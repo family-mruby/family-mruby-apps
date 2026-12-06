@@ -16,7 +16,7 @@ require_relative "fmrb_dev/runtime"
 
 module FmrbDev
   class McpServer
-    PROTOCOL_VERSIONS = %w[2025-06-18 2025-03-26 2024-11-05].freeze
+    PROTOCOL_VERSIONS = %w[2025-06-18 2025-11-25 2025-03-26 2024-11-05].freeze
     SERVER_INFO = { name: "fmrb-apps", title: "Family mruby app runtime", version: "0.1.0" }.freeze
 
     INSTRUCTIONS = <<~TXT
