@@ -12,6 +12,7 @@ class Area512RunnerApp < FmrbApp
 
   def on_create
     @gfx.set_font(:ja, 12)
+    @names = ::Dir.exist?(APPS_DIR) ? ::Dir.children(APPS_DIR).sort.join(",") : ""
     @games = installed_games
     @sel = 0
     draw_screen
@@ -100,7 +101,19 @@ class Area512RunnerApp < FmrbApp
     end
   end
 
+  # The list is read again when the apps under /app/usr change (one is
+  # installed from the store while this window is open, or removed), so it
+  # is right whenever the window comes to the front. There is no event for
+  # that, so the directory is looked at every 2 s; it costs one listing.
   def on_update
-    1000
+    names = ::Dir.exist?(APPS_DIR) ? ::Dir.children(APPS_DIR).sort.join(",") : ""
+    if names != @names
+      @names = names
+      @games = installed_games
+      @sel = @games.size - 1 if @sel >= @games.size
+      @sel = 0 if @sel < 0
+      draw_screen
+    end
+    2000
   end
 end
