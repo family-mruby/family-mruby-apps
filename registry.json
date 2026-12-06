@@ -2,6 +2,210 @@
   "format_version": 1,
   "apps": [
     {
+      "id": "area512_bomb",
+      "version": "0.1.0",
+      "name": "Bomb (AREA512)",
+      "name_ja": "Bomb (AREA512)",
+      "description": "Minesweeper from AREA512 for the Cardputer, run unchanged. Needs area512_runner",
+      "description_ja": "Cardputer の AREA512 のマインスイーパーを元のまま動かす。area512_runner が要る",
+      "category": "game",
+      "author": "hamachang (AREA512)",
+      "license": "MIT",
+      "source": "https://github.com/engneer-hamachan/area512",
+      "env": [
+        "retro",
+        "modern"
+      ],
+      "base": "apps/area512_bomb/",
+      "sha256": "aa43df4bda7cb6d32b12e2117355c5739afea3321db360ca4f86e45715b8040c",
+      "image": {
+        "path": "area512_bomb.png",
+        "size": 2022
+      },
+      "thumb": {
+        "path": "area512_bomb.thumb.png",
+        "size": 876
+      },
+      "files": [
+        {
+          "path": "area512_bomb.app.toml",
+          "size": 827
+        },
+        {
+          "path": "area512_bomb.app.rb",
+          "size": 364
+        },
+        {
+          "path": "LICENSE",
+          "size": 1066
+        },
+        {
+          "path": "README.md",
+          "size": 498
+        },
+        {
+          "path": "main.manifest",
+          "size": 57
+        },
+        {
+          "path": "const.rb",
+          "size": 1659
+        },
+        {
+          "path": "io.rb",
+          "size": 152
+        },
+        {
+          "path": "board.rb",
+          "size": 1541
+        },
+        {
+          "path": "logic.rb",
+          "size": 1401
+        },
+        {
+          "path": "render.rb",
+          "size": 2142
+        },
+        {
+          "path": "main.rb",
+          "size": 845
+        }
+      ]
+    },
+    {
+      "id": "area512_runner",
+      "version": "0.1.0",
+      "name": "AREA512 runner",
+      "name_ja": "AREA512 runner",
+      "description": "Runs apps written for AREA512 (PicoRuby OS for the Cardputer) as they are",
+      "description_ja": "AREA512 (Cardputer の PicoRuby の OS) 向けのアプリを元のまま動かす",
+      "category": "development",
+      "author": "Family mruby",
+      "license": "MIT",
+      "source": "https://github.com/family-mruby/family-mruby-apps",
+      "env": [
+        "retro",
+        "modern"
+      ],
+      "base": "apps/area512_runner/",
+      "sha256": "aadfffa23693222f905597478eb6f5b09ff5578c3c46a3e28f932c82f0b0f4d4",
+      "image": {
+        "path": "area512_runner.png",
+        "size": 2660
+      },
+      "thumb": {
+        "path": "area512_runner.thumb.png",
+        "size": 706
+      },
+      "files": [
+        {
+          "path": "area512_runner.app.toml",
+          "size": 715
+        },
+        {
+          "path": "area512_runner.app.rb",
+          "size": 1547
+        },
+        {
+          "path": "area512.rb",
+          "size": 13948
+        }
+      ]
+    },
+    {
+      "id": "area512_solitair",
+      "version": "0.1.0",
+      "name": "Solitair (AREA512)",
+      "name_ja": "Solitair (AREA512)",
+      "description": "Klondike solitaire from AREA512 for the Cardputer, run unchanged. Needs area512_runner",
+      "description_ja": "Cardputer の AREA512 のソリティアを元のまま動かす。area512_runner が要る",
+      "category": "game",
+      "author": "hamachang (AREA512)",
+      "license": "MIT",
+      "source": "https://github.com/engneer-hamachan/area512",
+      "env": [
+        "retro",
+        "modern"
+      ],
+      "base": "apps/area512_solitair/",
+      "sha256": "8c639185d442f17ef34fc3a6cee8b58c473f177e8c6f1ca7189f69c405b83e6d",
+      "image": {
+        "path": "area512_solitair.png",
+        "size": 1992
+      },
+      "thumb": {
+        "path": "area512_solitair.thumb.png",
+        "size": 817
+      },
+      "files": [
+        {
+          "path": "area512_solitair.app.toml",
+          "size": 910
+        },
+        {
+          "path": "area512_solitair.app.rb",
+          "size": 379
+        },
+        {
+          "path": "LICENSE",
+          "size": 1066
+        },
+        {
+          "path": "README.md",
+          "size": 1052
+        },
+        {
+          "path": "main.manifest",
+          "size": 120
+        },
+        {
+          "path": "const.rb",
+          "size": 2880
+        },
+        {
+          "path": "io.rb",
+          "size": 193
+        },
+        {
+          "path": "deck.rb",
+          "size": 2873
+        },
+        {
+          "path": "rules.rb",
+          "size": 1075
+        },
+        {
+          "path": "select.rb",
+          "size": 2203
+        },
+        {
+          "path": "move.rb",
+          "size": 3666
+        },
+        {
+          "path": "auto.rb",
+          "size": 2879
+        },
+        {
+          "path": "render_cards.rb",
+          "size": 1957
+        },
+        {
+          "path": "render_status.rb",
+          "size": 1539
+        },
+        {
+          "path": "render.rb",
+          "size": 2849
+        },
+        {
+          "path": "main.rb",
+          "size": 2087
+        }
+      ]
+    },
+    {
       "id": "hello_store",
       "version": "1.1.0",
       "name": "Hello Store",
