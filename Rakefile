@@ -1,3 +1,6 @@
+# Files here are UTF-8 even where the locale is unset (LANG=C in a bare container).
+Encoding.default_external = Encoding::UTF_8
+
 ROOT = __dir__
 
 desc "Check every app in apps/ (runs before registry)"

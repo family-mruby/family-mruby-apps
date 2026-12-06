@@ -30,6 +30,11 @@ require "socket"
 require "time"
 require "uri"
 
+# The manifests and scripts are UTF-8 whatever the locale says: a bare
+# container or a cron job runs with LANG unset, where Ruby reads files as
+# US-ASCII and the first Japanese name breaks a regexp.
+Encoding.default_external = Encoding::UTF_8
+
 require_relative "msgpack"
 require_relative "input"
 require_relative "sig"
