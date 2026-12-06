@@ -24,8 +24,9 @@ API you use against the signatures (below) -- do not guess method names.
 2. **Pick the id**: `[a-z0-9_]`, at most 31 chars, not already in `apps/`.
    The directory, the files and `app_id` all use it.
 3. **Write** `apps/<id>/<id>.app.rb` and `apps/<id>/<id>.app.toml` (shape in
-   app-guide.md, "Manifest"). Look at `apps/hello_store` for the smallest
-   complete one.
+   app-guide.md, "Manifest") with the Write tool, not a shell heredoc (a
+   permission check may refuse a heredoc full of Ruby). Look at
+   `apps/hello_store` for the smallest complete one.
 4. **Run**: `app_run` with the id. It copies the directory to `/app/usr/<id>/`
    (where the App Store installs apps), starts it (stopping an older copy
    first), and returns the screen plus what the log said. Read the answer
@@ -215,14 +216,18 @@ and buses (`gpio.rbs`, `i2c.rbs`, `uart.rbs`) do nothing in the runtime.
    screen is refused unless the app is fullscreen. Thin lines vanish at the
    store's 32x24 thumbnail; catch the app with something solid on screen.
 2. **Manifest**: `app_id`, `app_version` (`1.0.0`), `app_author` (ask the
-   user; do not invent a name), `app_description` (+ `_ja`), `app_category`,
+   user; when you cannot ask, use `git config user.name` and say so in your
+   summary; never invent a name), `app_description` (+ `_ja`), `app_category`,
    `app_env`, `app_license` (MIT unless the user says otherwise).
    `app_env` lists where it has actually run: the runtime counts as
    `modern`. Add `retro` / `web` only when the user has run it there or asks
    for it, after the size and memory checks above.
 3. `validate` with the id, until it says `ok: true`.
-4. `rake` at the top of the checkout (what CI runs: selftest, validate, and
-   the registry). It regenerates `registry.json`, `registry.tsv` and
+4. `rake registry` at the top of the checkout: validates every app and
+   regenerates `registry.json`, `registry.tsv` and
    `apps/<id>/<id>.thumb.png`; those belong in the same commit as the app.
+   Plain `rake` (what CI runs) also fails while any of that is uncommitted
+   ("not what apps/ generates") -- expected before the commit; after
+   committing, `rake` must pass.
 5. Do not delete `.work/` or other apps. Commit or open a pull request only
    when the user asks.
