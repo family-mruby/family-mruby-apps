@@ -207,7 +207,7 @@
     },
     {
       "id": "area512_runner",
-      "version": "0.3.0",
+      "version": "0.4.0",
       "name": "AREA512 runner",
       "name_ja": "AREA512 runner",
       "description": "Runs apps written for AREA512 (PicoRuby OS for the Cardputer) as they are",
@@ -221,7 +221,7 @@
         "modern"
       ],
       "base": "apps/area512_runner/",
-      "sha256": "2443e46b1f915385078a0af5db000a0c7f57fed88b7a408075e56d46723af32d",
+      "sha256": "7ab78b7b842ed49c9d17c15e28fcf177e597735c63020f8c6aa9a9e656861b5f",
       "image": {
         "path": "area512_runner.png",
         "size": 2660
@@ -233,83 +233,39 @@
       "files": [
         {
           "path": "area512_runner.app.toml",
-          "size": 1066
+          "size": 829
         },
         {
           "path": "area512_runner.app.rb",
           "size": 3430
         },
         {
+          "path": "LICENSE",
+          "size": 1535
+        },
+        {
+          "path": "README.md",
+          "size": 1326
+        },
+        {
           "path": "area512.rb",
-          "size": 21176
+          "size": 14976
         },
         {
           "path": "a512_sprite.rb",
-          "size": 4401
+          "size": 2232
         },
         {
           "path": "a512_quaternary.rb",
-          "size": 1548
-        },
-        {
-          "path": "a512_dot.rb",
-          "size": 7267
-        },
-        {
-          "path": "a512_dot_edit.rb",
-          "size": 6084
+          "size": 1679
         },
         {
           "path": "a512_sdfat.rb",
           "size": 1067
         },
         {
-          "path": "a512_widget.rb",
-          "size": 685
-        },
-        {
-          "path": "a512_w_base.rb",
-          "size": 2832
-        },
-        {
-          "path": "a512_w_bar.rb",
-          "size": 1855
-        },
-        {
-          "path": "a512_w_panel.rb",
-          "size": 1083
-        },
-        {
-          "path": "a512_w_text.rb",
-          "size": 3093
-        },
-        {
-          "path": "a512_w_table.rb",
-          "size": 1244
-        },
-        {
-          "path": "a512_w_indicator.rb",
-          "size": 2526
-        },
-        {
-          "path": "a512_w_chart.rb",
-          "size": 1475
-        },
-        {
-          "path": "a512_w_control.rb",
-          "size": 1368
-        },
-        {
-          "path": "a512_w_modal.rb",
-          "size": 4956
-        },
-        {
-          "path": "a512_widget_list.rb",
-          "size": 3537
-        },
-        {
-          "path": "a512_widget_text_view.rb",
-          "size": 3365
+          "path": "a512_keys.rb",
+          "size": 2165
         }
       ]
     },

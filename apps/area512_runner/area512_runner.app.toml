@@ -10,7 +10,7 @@ large_memory = 1
 
 # Keys the store reads.
 app_id = "area512_runner"
-app_version = "0.3.0"
+app_version = "0.4.0"
 app_author = "Family mruby"
 app_description = "Runs apps written for AREA512 (PicoRuby OS for the Cardputer) as they are"
 app_description_ja = "AREA512 (Cardputer の PicoRuby の OS) 向けのアプリを元のまま動かす"
@@ -18,4 +18,4 @@ app_category = "development"
 app_env = ["retro", "modern"]
 app_license = "MIT"
 app_source = "https://github.com/family-mruby/family-mruby-apps"
-app_files = ["area512.rb", "a512_sprite.rb", "a512_quaternary.rb", "a512_dot.rb", "a512_dot_edit.rb", "a512_sdfat.rb", "a512_widget.rb", "a512_w_base.rb", "a512_w_bar.rb", "a512_w_panel.rb", "a512_w_text.rb", "a512_w_table.rb", "a512_w_indicator.rb", "a512_w_chart.rb", "a512_w_control.rb", "a512_w_modal.rb", "a512_widget_list.rb", "a512_widget_text_view.rb"]
+app_files = ["LICENSE", "README.md", "area512.rb", "a512_sprite.rb", "a512_quaternary.rb", "a512_sdfat.rb", "a512_keys.rb"]

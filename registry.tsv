@@ -32,27 +32,16 @@ F	io.rb	141
 F	state.rb	3313
 F	render.rb	2618
 F	main.rb	332
-A	area512_runner	0.3.0	AREA512 runner	AREA512 runner	Runs apps written for AREA512 (PicoRuby OS for the Cardputer) as they are	AREA512 (Cardputer の PicoRuby の OS) 向けのアプリを元のまま動かす	development	Family mruby	retro,modern					2443e46b1f915385078a0af5db000a0c7f57fed88b7a408075e56d46723af32d	apps/area512_runner/	area512_runner.thumb.png	706
-F	area512_runner.app.toml	1066
+A	area512_runner	0.4.0	AREA512 runner	AREA512 runner	Runs apps written for AREA512 (PicoRuby OS for the Cardputer) as they are	AREA512 (Cardputer の PicoRuby の OS) 向けのアプリを元のまま動かす	development	Family mruby	retro,modern					7ab78b7b842ed49c9d17c15e28fcf177e597735c63020f8c6aa9a9e656861b5f	apps/area512_runner/	area512_runner.thumb.png	706
+F	area512_runner.app.toml	829
 F	area512_runner.app.rb	3430
-F	area512.rb	21176
-F	a512_sprite.rb	4401
-F	a512_quaternary.rb	1548
-F	a512_dot.rb	7267
-F	a512_dot_edit.rb	6084
+F	LICENSE	1535
+F	README.md	1326
+F	area512.rb	14976
+F	a512_sprite.rb	2232
+F	a512_quaternary.rb	1679
 F	a512_sdfat.rb	1067
-F	a512_widget.rb	685
-F	a512_w_base.rb	2832
-F	a512_w_bar.rb	1855
-F	a512_w_panel.rb	1083
-F	a512_w_text.rb	3093
-F	a512_w_table.rb	1244
-F	a512_w_indicator.rb	2526
-F	a512_w_chart.rb	1475
-F	a512_w_control.rb	1368
-F	a512_w_modal.rb	4956
-F	a512_widget_list.rb	3537
-F	a512_widget_text_view.rb	3365
+F	a512_keys.rb	2165
 A	area512_solitair	0.1.1	Solitair (AREA512)	Solitair (AREA512)	Klondike solitaire from AREA512 for the Cardputer, run unchanged. Needs area512_runner	Cardputer の AREA512 のソリティアを元のまま動かす。area512_runner が要る	game	hamachang (AREA512)	retro,modern					3152ed6762e7e14c2bd0acb88bacb36300e174aaf86b61c17f861dfe0f693ed2	apps/area512_solitair/	area512_solitair.thumb.png	817
 F	area512_solitair.app.toml	927
 F	area512_solitair.app.rb	379

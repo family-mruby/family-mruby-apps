@@ -9,7 +9,9 @@
 # is ignored and sprites are pushed plain, as AREA512 does with crt off
 # (its default).
 #
-# The core reads a512_sprite (the Box) first; the theme is in the core.
+# The core reads a512_sprite (the Box) first; the theme is the firmware's.
+# The firmware's drawing methods take a palette index for a colour here
+# (they read @pal).
 
 QuaternarySprite.singleton_class.__send__(:remove_method, :new)
 
@@ -28,15 +30,15 @@ class QuaternarySprite
     BACKGROUND_COLOR_INDEX
   end
 
-  def _c332(index)
-    raise TypeError, "expected Integer" unless index.is_a?(Integer)
-    unless index >= 0 && index < 6
-      raise ArgumentError, "expected a QuaternarySprite color index constant"
-    end
-    Area512.color(@pal[index])
-  end
-
   def push(x, y, transparent_index = nil)
-    _push(x, y, transparent_index.nil? ? nil : _c332(transparent_index))
+    c = nil
+    unless transparent_index.nil?
+      raise TypeError, "expected Integer" unless transparent_index.is_a?(Integer)
+      unless transparent_index >= 0 && transparent_index < 6
+        raise ArgumentError, "expected a QuaternarySprite color index constant"
+      end
+      c = Area512.color(@pal[transparent_index])
+    end
+    _push(x, y, c)
   end
 end
