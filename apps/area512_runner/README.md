@@ -9,11 +9,12 @@ and starts one (Enter or a click; `r` looks again).
 
 An AREA512 app is a folder with a `main.manifest`, as on AREA512's card.
 
-- `/app/usr/<id>/`: installed from the store (area512_bomb, area512_writer,
-  ...). Each has a few-line `.app.rb` that requires the layer and is started
-  through it.
+- `/app/usr/<id>/`: installed from the store (area512_tour). Such an entry
+  has a few-line `.app.rb` that requires the layer and is started through it.
 - `/home/area512/` and, on the SD card, `/sd/area512/`, down to three levels:
-  copy a folder from AREA512 as it is (`/sd/area512/bomb/`, or
+  copy a folder from AREA512 as it is (the games and tools in the
+  [AREA512 repository](https://github.com/engneer-hamachan/area512);
+  `/sd/area512/bomb/`, or
   `/home/area512/home/game/bomb/` as on AREA512's card). Its `.mrb` files may
   stay; the `.rb` next to each is read. These are started in the host app
   (`area512_host.app.rb`, not in the launcher), which is handed the folder.
