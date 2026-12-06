@@ -209,17 +209,21 @@ and buses (`gpio.rbs`, `i2c.rbs`, `uart.rbs`) do nothing in the runtime.
 
 ## Ready for the store
 
-1. **Picture** `apps/<id>/<id>.png`: move the pointer away, `screenshot`,
-   then cut the window out of `.work/screen.png`:
-   `ruby tools/fmrb_dev.rb crop X Y W H apps/<id>/<id>.png` (X Y = the
-   window's position, W H = its size). A picture exactly the size of a
-   screen is refused unless the app is fullscreen. Thin lines vanish at the
-   store's 32x24 thumbnail; catch the app with something solid on screen.
+1. **Picture** `apps/<id>/<id>.png`: move the pointer away, then
+   `screenshot` with the window's rectangle and `out`:
+   `x`, `y` = the window's position, `w`, `h` = its size (frame included),
+   `out: "apps/<id>/<id>.png"`. The answer shows the cut-out; if it is off,
+   take it again with the corrected rectangle. (Outside MCP:
+   `ruby tools/fmrb_dev.rb crop X Y W H apps/<id>/<id>.png` cuts the last
+   `.work/screen.png`.) A picture exactly the size of a screen is refused
+   unless the app is fullscreen. Thin lines vanish at the store's 32x24
+   thumbnail; catch the app with something solid on screen.
 2. **Manifest**: `app_id`, `app_version` (`1.0.0`), `app_author` (ask the
    user; when you cannot ask, use `git config user.name` and say so in your
    summary; never invent a name), `app_description` (+ `_ja`), `app_category`,
    `app_env`, `app_license` (MIT unless the user says otherwise).
-   `app_env` lists where it has actually run: the runtime counts as
+   `app_env` lists where it has actually run. An app you ran and looked at
+   in the runtime (426x240) **counts as checked on `modern`**: list
    `modern`. Add `retro` / `web` only when the user has run it there or asks
    for it, after the size and memory checks above.
 3. `validate` with the id, until it says `ok: true`.

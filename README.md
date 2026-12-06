@@ -58,7 +58,7 @@ The tools it uses:
 | `runtime_up` / `runtime_down` | start / stop Family mruby (headless, 426x240) |
 | `app_run` | copy `apps/<id>/` to `/app/usr/<id>/` and start it; returns the screen, the app's log lines and its errors |
 | `app_ps` / `app_kill` | list / stop running apps |
-| `screenshot` | the screen as an image |
+| `screenshot` | the screen as an image; with `x y w h out` it also cuts that rectangle out to a file (the store picture `apps/<id>/<id>.png`) |
 | `input` | clicks, keys and text: `click 80 90 sleep 300 text "hi" key enter` |
 | `log` | the runtime's log (an app's `puts` and its exceptions land here) |
 | `validate` | `rake validate`'s checks for one app |

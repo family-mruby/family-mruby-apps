@@ -8,7 +8,7 @@
 #
 # Runs initialize, tools/list, then runtime_up -> validate -> app_run
 # (apps/hello_store) -> screenshot -> input (a click in its window) ->
-# screenshot -> app_ps -> app_kill -> log -> runtime_down. --keep leaves
+# screenshot -> screenshot cut out to a file -> app_ps -> app_kill -> log -> runtime_down. --keep leaves
 # the runtime running at the end. Needs docker; the first run builds the
 # image (a minute or two).
 
@@ -105,6 +105,14 @@ sleep 0.5
 err, _text, imgs, = c.call("screenshot")
 check "screenshot after the clicks differs", !err && imgs[0] && imgs[0] != before
 File.binwrite(File.join(ROOT, ".work", "smoke_after_click.png"), imgs[0]) if imgs[0]
+
+# The store picture: a rectangle cut out to a file inside the checkout.
+crop_out = File.join(".work", "smoke_crop.png")
+File.delete(File.join(ROOT, crop_out)) if File.exist?(File.join(ROOT, crop_out))
+err, text, imgs, = c.call("screenshot", x: 10, y: 20, w: 120, h: 80, out: crop_out)
+written = File.join(ROOT, crop_out)
+check "screenshot cuts out to a file", !err && png_size(imgs[0]) == [120, 80] && File.exist?(written) &&
+                                       png_size(File.binread(written)) == [120, 80], text.gsub(/\s+/, " ")[0, 200]
 
 err, text, = c.call("app_ps")
 apps = json(text)["apps"] || []

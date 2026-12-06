@@ -13,6 +13,7 @@ require "base64"
 require "json"
 require "shellwords"
 require_relative "fmrb_dev/runtime"
+require_relative "fmrb_dev/crop"
 
 module FmrbDev
   class McpServer
@@ -124,6 +125,28 @@ module FmrbDev
         isError: false }
     end
 
+    # screenshot, cut out and written to a file when x, y, w, h are given.
+    def screenshot(args)
+      keys = %w[x y w h]
+      given = keys.select { |k| args.key?(k) }
+      return with_shot({}) if given.empty? && !args.key?("out")
+      raise Error, "crop needs all of x, y, w, h and out" unless given.size == 4 && args["out"].is_a?(String)
+      out = File.expand_path(args["out"], @rt.config.root)
+      unless out.start_with?("#{@rt.config.root}/") && out.end_with?(".png")
+        raise Error, "out must be a .png path inside this checkout (it is #{args['out']})"
+      end
+      shot = @rt.screenshot
+      file = File.join(@rt.config.work, "screen.png")
+      File.binwrite(file, shot[:png])
+      x, y, w, h = keys.map { |k| Integer(args[k]) }
+      Crop.write(file, x, y, w, h, out)
+      { content: [{ type: "image", data: Base64.strict_encode64(File.binread(out)), mimeType: "image/png" },
+                  { type: "text", text: JSON.pretty_generate(screen: "#{shot[:width]}x#{shot[:height]}",
+                                                             screen_file: @rt.rel(file),
+                                                             crop: "#{x},#{y} #{w}x#{h}", written: @rt.rel(out)) }],
+        isError: false }
+    end
+
     def schema(props = {}, required = [])
       { type: "object", properties: props, required: required }
     end
@@ -231,9 +254,19 @@ module FmrbDev
             while a fullscreen high-resolution app is up). Drawing shows once
             the app presents; take another shot before deciding an input did
             nothing. Also written to .work/screen.png.
+
+            With x, y, w, h it also cuts that rectangle out (screen pixels)
+            and writes it to out, a .png path inside this checkout -- the
+            store picture is the app's window: out "apps/<id>/<id>.png" with
+            the window's own rectangle, frame included. The answer's image is
+            then the cut-out, so you see what was written.
           DESC
-          inputSchema: schema,
-          run: ->(_a) { with_shot({}) },
+          inputSchema: schema({ x: { type: "integer", description: "crop: left edge, screen pixels" },
+                                y: { type: "integer", description: "crop: top edge" },
+                                w: { type: "integer", description: "crop: width" },
+                                h: { type: "integer", description: "crop: height" },
+                                out: { type: "string", description: "crop: where to write it, e.g. apps/<id>/<id>.png" } }),
+          run: ->(a) { screenshot(a) },
         },
         {
           name: "input",

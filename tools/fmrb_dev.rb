@@ -26,6 +26,7 @@
 
 require "json"
 require_relative "fmrb_dev/runtime"
+require_relative "fmrb_dev/crop"
 
 def usage
   puts File.read(__FILE__)[/^# Run apps.*?(?=\nrequire)/m].gsub(/^# ?/, "")
@@ -67,12 +68,7 @@ def main(args)
     x, y, w, h = args.shift(4).map { |v| Integer(v) }
     out = args.shift or abort "crop X Y W H OUT.png [IN.png]"
     src = args.shift || File.join(rt.config.work, "screen.png")
-    require_relative "gen_thumb"
-    sw, sh, rows = FmrbPng.read_rgb(src)
-    abort "crop: #{x},#{y} #{w}x#{h} is not inside #{src} (#{sw}x#{sh})" if
-      w < 1 || h < 1 || x.negative? || y.negative? || x + w > sw || y + h > sh
-    px = (y...(y + h)).map { |r| rows[r].byteslice(x * 3, w * 3).unpack("C*").each_slice(3).to_a }
-    GenThumb.write_png(out, px)
+    FmrbDev::Crop.write(src, x, y, w, h, out)
     puts "crop: #{out} (#{w}x#{h} from #{src})"
   when "validate"
     r = rt.validate(args.shift)
