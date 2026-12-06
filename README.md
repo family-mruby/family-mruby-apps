@@ -50,6 +50,23 @@ when it asks (it is registered in `.mcp.json`):
 claude
 ```
 
+### From your phone
+
+Run Claude Code's Remote Control in the checkout on your PC, inside tmux (or
+any terminal that stays open), and drive it from the Code tab of the Claude
+mobile app or claude.ai/code:
+
+```
+tmux new -s fmrb-apps
+claude remote-control --name fmrb-apps --permission-mode acceptEdits
+```
+
+Start `claude` in the checkout once first, to answer the trust question for
+the folder. The first Remote Control run asks to enable it and how to start
+sessions (`same-dir` is the simple choice). Screenshots from the tools show
+up on the phone; the runtime and your board stay on the PC's network. Stop
+it with Ctrl+C.
+
 ### Your first app
 
 Ask for one, for example: *"Make an app `dice` that rolls a die when I click,

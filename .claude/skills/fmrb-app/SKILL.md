@@ -12,6 +12,10 @@ app is one directory, `apps/<id>/`, and the tools run it on the **released**
 Linux build in a docker container -- the Modern desktop, 426x240, headless.
 Nothing is built from source.
 
+**Talk to the user in the language they write in** (a Japanese request gets
+Japanese answers and reports), even though this guide is in English. Code,
+comments and commit messages stay in English.
+
 Read [app-guide.md](app-guide.md) before writing code: the app skeleton,
 drawing, Japanese text, keys, widgets and the picoruby traps. Check every
 API you use against the signatures (below) -- do not guess method names.
