@@ -6,10 +6,11 @@ default_window_width = 242
 default_window_height = 147
 default_window_pos_x = 20
 default_window_pos_y = 30
+large_memory = 1
 
 # Keys the store reads.
 app_id = "area512_gallery"
-app_version = "0.1.0"
+app_version = "0.1.1"
 app_author = "hamachang (AREA512)"
 app_description = "The widget sampler from AREA512 for the Cardputer, run unchanged. Needs area512_runner"
 app_description_ja = "Cardputer の AREA512 の部品の見本を元のまま動かす。area512_runner が要る"
