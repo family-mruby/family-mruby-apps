@@ -19,8 +19,16 @@ install the release's Linux package into a Docker container.
   the tools reach the container through Unix sockets in a mounted folder.)
 - Docker, usable without sudo (your user in the `docker` group, or Docker
   Desktop). Installing Docker is the only step that needs sudo.
-- Ruby 3.1 or later. No gems: the tools use the standard library only.
+- Ruby 3.1 or later (with rake) and git. No gems: the tools use the standard
+  library only.
 - Claude Code.
+
+On Ubuntu (24.04 or later) that is, once:
+
+```
+sudo apt install ruby git docker.io
+sudo usermod -aG docker $USER     # then log out and in again
+```
 
 ### Setup
 
