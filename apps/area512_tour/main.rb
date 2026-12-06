@@ -25,7 +25,11 @@ class Tour
     when 18 then draw_sprite_box
     when 19 then draw_dot_scene
     when 20 then draw_quaternary
-    when 21 then draw_end
+    when 21 then draw_files
+    when 22 then draw_io
+    when 23 then draw_sandbox
+    when 24 then draw_run_next
+    when 25 then draw_end
     end
   end
 
@@ -50,6 +54,9 @@ class Tour
     regenerate if @scene == 5
     machine_calls if @scene == 5
     visit_sd if @scene == 6
+    visit_files if @scene == 21
+    visit_io if @scene == 22
+    visit_sandbox if @scene == 23
   end
 
   def handle(key)
@@ -88,6 +95,10 @@ class Tour
       @view.handle(key)
     when 19
       handle_dot(key)
+    when 22
+      io_key(key)
+    when 24
+      run_next_key(key)
     when 17
       if key == " " || key == "ENTER"
         i = Widget.menu(@sp, "MODALS", ["Input", "Number", "Confirm", "Dialog", "Menu", "Alert"], 0)

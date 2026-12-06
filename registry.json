@@ -3,7 +3,7 @@
   "apps": [
     {
       "id": "area512_bomb",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "name": "Bomb (AREA512)",
       "name_ja": "Bomb (AREA512)",
       "description": "Minesweeper from AREA512 for the Cardputer, run unchanged. Needs area512_runner",
@@ -17,7 +17,7 @@
         "modern"
       ],
       "base": "apps/area512_bomb/",
-      "sha256": "5853d5b73b6bcb587f706f494fa69998065546505853fd631d1e0978e5405a66",
+      "sha256": "07be9e55bae3f3f4502ea8503f03f1107027112037e5c36c74cb49267bfb80ba",
       "image": {
         "path": "area512_bomb.png",
         "size": 2022
@@ -29,7 +29,7 @@
       "files": [
         {
           "path": "area512_bomb.app.toml",
-          "size": 844
+          "size": 872
         },
         {
           "path": "area512_bomb.app.rb",
@@ -74,8 +74,100 @@
       ]
     },
     {
+      "id": "area512_calc",
+      "version": "0.1.0",
+      "name": "Calc (AREA512)",
+      "name_ja": "Calc (AREA512)",
+      "description": "A small spreadsheet from AREA512 for the Cardputer, run unchanged. Needs area512_runner",
+      "description_ja": "Cardputer の AREA512 の小さな表計算を元のまま動かす。area512_runner が要る",
+      "category": "tool",
+      "author": "hamachang (AREA512)",
+      "license": "MIT",
+      "source": "https://github.com/engneer-hamachan/area512",
+      "env": [
+        "retro",
+        "modern"
+      ],
+      "base": "apps/area512_calc/",
+      "sha256": "c652521bc4eea4ed9c5a890180ecf1a095e22932cb9db7f00696eac3ffc9c206",
+      "image": {
+        "path": "area512_calc.png",
+        "size": 1399
+      },
+      "thumb": {
+        "path": "area512_calc.thumb.png",
+        "size": 521
+      },
+      "files": [
+        {
+          "path": "area512_calc.app.toml",
+          "size": 945
+        },
+        {
+          "path": "area512_calc.app.rb",
+          "size": 343
+        },
+        {
+          "path": "LICENSE",
+          "size": 1066
+        },
+        {
+          "path": "README.md",
+          "size": 1133
+        },
+        {
+          "path": "main.manifest",
+          "size": 118
+        },
+        {
+          "path": "const.rb",
+          "size": 1780
+        },
+        {
+          "path": "io.rb",
+          "size": 675
+        },
+        {
+          "path": "sheet.rb",
+          "size": 1905
+        },
+        {
+          "path": "eval.rb",
+          "size": 805
+        },
+        {
+          "path": "eval_cache.rb",
+          "size": 1216
+        },
+        {
+          "path": "eval_parse.rb",
+          "size": 1939
+        },
+        {
+          "path": "eval_sum.rb",
+          "size": 1833
+        },
+        {
+          "path": "edit.rb",
+          "size": 780
+        },
+        {
+          "path": "files.rb",
+          "size": 2280
+        },
+        {
+          "path": "render.rb",
+          "size": 1358
+        },
+        {
+          "path": "main.rb",
+          "size": 2411
+        }
+      ]
+    },
+    {
       "id": "area512_gallery",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "name": "Gallery (AREA512)",
       "name_ja": "Gallery (AREA512)",
       "description": "The widget sampler from AREA512 for the Cardputer, run unchanged. Needs area512_runner",
@@ -89,7 +181,7 @@
         "modern"
       ],
       "base": "apps/area512_gallery/",
-      "sha256": "042d5e0ee11176d8a62a3b6a8dfb7381813b7e2a6d0e1d4ac9834497ca43ef5e",
+      "sha256": "fbfd1576dc845b30081be7e16dfb3e59263535023cd5ff20097e2d1c5923372e",
       "image": {
         "path": "area512_gallery.png",
         "size": 2678
@@ -101,7 +193,7 @@
       "files": [
         {
           "path": "area512_gallery.app.toml",
-          "size": 839
+          "size": 867
         },
         {
           "path": "area512_gallery.app.rb",
@@ -139,7 +231,7 @@
     },
     {
       "id": "area512_paint",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "name": "Paint (AREA512)",
       "name_ja": "Paint (AREA512)",
       "description": "The pixel paint tool from AREA512 for the Cardputer, run unchanged. Needs area512_runner",
@@ -153,7 +245,7 @@
         "modern"
       ],
       "base": "apps/area512_paint/",
-      "sha256": "9ae4b8cdd27f1774f923d6e05d1128551f0fa7b257fcda8b887cc6def1c8bf6e",
+      "sha256": "ec1590a94e20c2527f4f02b08cc13f49864738a9e079123239057f05367350fa",
       "image": {
         "path": "area512_paint.png",
         "size": 1275
@@ -165,7 +257,7 @@
       "files": [
         {
           "path": "area512_paint.app.toml",
-          "size": 832
+          "size": 860
         },
         {
           "path": "area512_paint.app.rb",
@@ -207,9 +299,9 @@
     },
     {
       "id": "area512_runner",
-      "version": "0.4.0",
-      "name": "AREA512 runner",
-      "name_ja": "AREA512 runner",
+      "version": "0.5.0",
+      "name": "AREA512 Launcher",
+      "name_ja": "AREA512 ランチャー",
       "description": "Runs apps written for AREA512 (PicoRuby OS for the Cardputer) as they are",
       "description_ja": "AREA512 (Cardputer の PicoRuby の OS) 向けのアプリを元のまま動かす",
       "category": "development",
@@ -221,7 +313,7 @@
         "modern"
       ],
       "base": "apps/area512_runner/",
-      "sha256": "7ab78b7b842ed49c9d17c15e28fcf177e597735c63020f8c6aa9a9e656861b5f",
+      "sha256": "e0a9c0a5036df0323458a8e6494c65132e65908d10046c455e311fe7f0673c2c",
       "image": {
         "path": "area512_runner.png",
         "size": 2660
@@ -233,11 +325,11 @@
       "files": [
         {
           "path": "area512_runner.app.toml",
-          "size": 829
+          "size": 918
         },
         {
           "path": "area512_runner.app.rb",
-          "size": 3430
+          "size": 6766
         },
         {
           "path": "LICENSE",
@@ -245,11 +337,11 @@
         },
         {
           "path": "README.md",
-          "size": 1326
+          "size": 2747
         },
         {
           "path": "area512.rb",
-          "size": 14976
+          "size": 19176
         },
         {
           "path": "a512_sprite.rb",
@@ -266,12 +358,192 @@
         {
           "path": "a512_keys.rb",
           "size": 2165
+        },
+        {
+          "path": "a512_fs.rb",
+          "size": 2334
+        },
+        {
+          "path": "a512_io.rb",
+          "size": 811
+        },
+        {
+          "path": "a512_sandbox.rb",
+          "size": 2119
+        },
+        {
+          "path": "area512_host.app.rb",
+          "size": 1135
+        },
+        {
+          "path": "area512_host.app.toml",
+          "size": 388
+        }
+      ]
+    },
+    {
+      "id": "area512_scheduler",
+      "version": "0.1.0",
+      "name": "Scheduler (AREA512)",
+      "name_ja": "Scheduler (AREA512)",
+      "description": "A calendar and day planner from AREA512 for the Cardputer, run unchanged. Needs area512_runner",
+      "description_ja": "Cardputer の AREA512 の予定表を元のまま動かす。area512_runner が要る",
+      "category": "tool",
+      "author": "hamachang (AREA512)",
+      "license": "MIT",
+      "source": "https://github.com/engneer-hamachan/area512",
+      "env": [
+        "retro",
+        "modern"
+      ],
+      "base": "apps/area512_scheduler/",
+      "sha256": "01868024bf8256bc13ecda5b53b2d0f93e46afc2a128398ae697e6c69185e10b",
+      "image": {
+        "path": "area512_scheduler.png",
+        "size": 2427
+      },
+      "thumb": {
+        "path": "area512_scheduler.thumb.png",
+        "size": 743
+      },
+      "files": [
+        {
+          "path": "area512_scheduler.app.toml",
+          "size": 968
+        },
+        {
+          "path": "area512_scheduler.app.rb",
+          "size": 350
+        },
+        {
+          "path": "LICENSE",
+          "size": 1066
+        },
+        {
+          "path": "README.md",
+          "size": 878
+        },
+        {
+          "path": "main.manifest",
+          "size": 130
+        },
+        {
+          "path": "const.rb",
+          "size": 905
+        },
+        {
+          "path": "date_math.rb",
+          "size": 1593
+        },
+        {
+          "path": "state.rb",
+          "size": 788
+        },
+        {
+          "path": "storage.rb",
+          "size": 1265
+        },
+        {
+          "path": "input.rb",
+          "size": 1662
+        },
+        {
+          "path": "render_common.rb",
+          "size": 1058
+        },
+        {
+          "path": "render_calendar.rb",
+          "size": 871
+        },
+        {
+          "path": "render_day.rb",
+          "size": 702
+        },
+        {
+          "path": "actions.rb",
+          "size": 2229
+        },
+        {
+          "path": "main.rb",
+          "size": 0
+        }
+      ]
+    },
+    {
+      "id": "area512_slide",
+      "version": "0.1.0",
+      "name": "Slide (AREA512)",
+      "name_ja": "Slide (AREA512)",
+      "description": "A Markdown slide viewer and editor from AREA512 for the Cardputer, run unchanged. Needs area512_runner",
+      "description_ja": "Cardputer の AREA512 のスライド (Markdown) を元のまま動かす。area512_runner が要る",
+      "category": "presentation",
+      "author": "hamachang (AREA512)",
+      "license": "MIT",
+      "source": "https://github.com/engneer-hamachan/area512",
+      "env": [
+        "retro",
+        "modern"
+      ],
+      "base": "apps/area512_slide/",
+      "sha256": "5832eb99a598319b8db99c0d860fdbca79bf2cd5b989d03b10b25a6cfb3874fe",
+      "image": {
+        "path": "area512_slide.png",
+        "size": 2124
+      },
+      "thumb": {
+        "path": "area512_slide.thumb.png",
+        "size": 642
+      },
+      "files": [
+        {
+          "path": "area512_slide.app.toml",
+          "size": 916
+        },
+        {
+          "path": "area512_slide.app.rb",
+          "size": 340
+        },
+        {
+          "path": "LICENSE",
+          "size": 1066
+        },
+        {
+          "path": "README.md",
+          "size": 900
+        },
+        {
+          "path": "main.manifest",
+          "size": 67
+        },
+        {
+          "path": "const.rb",
+          "size": 857
+        },
+        {
+          "path": "storage.rb",
+          "size": 3069
+        },
+        {
+          "path": "markdown.rb",
+          "size": 2182
+        },
+        {
+          "path": "render.rb",
+          "size": 3049
+        },
+        {
+          "path": "actions.rb",
+          "size": 881
+        },
+        {
+          "path": "main.rb",
+          "size": 676
         }
       ]
     },
     {
       "id": "area512_solitair",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "name": "Solitair (AREA512)",
       "name_ja": "Solitair (AREA512)",
       "description": "Klondike solitaire from AREA512 for the Cardputer, run unchanged. Needs area512_runner",
@@ -285,7 +557,7 @@
         "modern"
       ],
       "base": "apps/area512_solitair/",
-      "sha256": "3152ed6762e7e14c2bd0acb88bacb36300e174aaf86b61c17f861dfe0f693ed2",
+      "sha256": "5e304c9d2011cb7cf7fd6a1fefe62bca57138dd60a429cf79fbfe4555cb1833c",
       "image": {
         "path": "area512_solitair.png",
         "size": 1992
@@ -297,7 +569,7 @@
       "files": [
         {
           "path": "area512_solitair.app.toml",
-          "size": 927
+          "size": 955
         },
         {
           "path": "area512_solitair.app.rb",
@@ -362,8 +634,84 @@
       ]
     },
     {
+      "id": "area512_theme",
+      "version": "0.1.0",
+      "name": "Theme (AREA512)",
+      "name_ja": "Theme (AREA512)",
+      "description": "The colour theme picker from AREA512 for the Cardputer, run unchanged. Needs area512_runner",
+      "description_ja": "Cardputer の AREA512 の色の組の選び手を元のまま動かす。area512_runner が要る",
+      "category": "tool",
+      "author": "hamachang (AREA512)",
+      "license": "MIT",
+      "source": "https://github.com/engneer-hamachan/area512",
+      "env": [
+        "retro",
+        "modern"
+      ],
+      "base": "apps/area512_theme/",
+      "sha256": "cf0e629798ca6c8b4b8d6d8e7aae19b1e3276fc37e7fe758bc4b38a1f2c38e9d",
+      "image": {
+        "path": "area512_theme.png",
+        "size": 2687
+      },
+      "thumb": {
+        "path": "area512_theme.thumb.png",
+        "size": 889
+      },
+      "files": [
+        {
+          "path": "area512_theme.app.toml",
+          "size": 905
+        },
+        {
+          "path": "area512_theme.app.rb",
+          "size": 353
+        },
+        {
+          "path": "LICENSE",
+          "size": 1066
+        },
+        {
+          "path": "README.md",
+          "size": 690
+        },
+        {
+          "path": "main.manifest",
+          "size": 76
+        },
+        {
+          "path": "const.rb",
+          "size": 1587
+        },
+        {
+          "path": "color.rb",
+          "size": 952
+        },
+        {
+          "path": "storage.rb",
+          "size": 1976
+        },
+        {
+          "path": "render.rb",
+          "size": 3090
+        },
+        {
+          "path": "preview.rb",
+          "size": 1616
+        },
+        {
+          "path": "actions.rb",
+          "size": 2381
+        },
+        {
+          "path": "main.rb",
+          "size": 754
+        }
+      ]
+    },
+    {
       "id": "area512_tour",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "name": "AREA512 tour",
       "name_ja": "AREA512 tour",
       "description": "A walk through the AREA512 Ruby API, written with that API only. Needs area512_runner",
@@ -377,7 +725,7 @@
         "modern"
       ],
       "base": "apps/area512_tour/",
-      "sha256": "3eeeeef8472699ac8f32dca18d6649088429a84efd27fc71420238c8f3f4178c",
+      "sha256": "37f64fe0bec310d94fbf8e48883eea035cdaf3f22067a8b67488fd435538a586",
       "image": {
         "path": "area512_tour.png",
         "size": 2302
@@ -389,7 +737,7 @@
       "files": [
         {
           "path": "area512_tour.app.toml",
-          "size": 870
+          "size": 916
         },
         {
           "path": "area512_tour.app.rb",
@@ -397,15 +745,15 @@
         },
         {
           "path": "README.md",
-          "size": 1408
+          "size": 1826
         },
         {
           "path": "main.manifest",
-          "size": 73
+          "size": 89
         },
         {
           "path": "state.rb",
-          "size": 2679
+          "size": 2770
         },
         {
           "path": "scenes_basic.rb",
@@ -420,8 +768,92 @@
           "size": 5605
         },
         {
+          "path": "scenes_more.rb",
+          "size": 5410
+        },
+        {
           "path": "main.rb",
-          "size": 3503
+          "size": 3778
+        }
+      ]
+    },
+    {
+      "id": "area512_writer",
+      "version": "0.1.0",
+      "name": "Writer (AREA512)",
+      "name_ja": "Writer (AREA512)",
+      "description": "A small word processor from AREA512 for the Cardputer, run unchanged. Needs area512_runner",
+      "description_ja": "Cardputer の AREA512 の小さなワープロを元のまま動かす。area512_runner が要る",
+      "category": "tool",
+      "author": "hamachang (AREA512)",
+      "license": "MIT",
+      "source": "https://github.com/engneer-hamachan/area512",
+      "env": [
+        "retro",
+        "modern"
+      ],
+      "base": "apps/area512_writer/",
+      "sha256": "39bdb5c98798e9909df3f343abbea317cfed9bf11322708b79ef451038d4f88b",
+      "image": {
+        "path": "area512_writer.png",
+        "size": 1689
+      },
+      "thumb": {
+        "path": "area512_writer.thumb.png",
+        "size": 518
+      },
+      "files": [
+        {
+          "path": "area512_writer.app.toml",
+          "size": 911
+        },
+        {
+          "path": "area512_writer.app.rb",
+          "size": 350
+        },
+        {
+          "path": "LICENSE",
+          "size": 1066
+        },
+        {
+          "path": "README.md",
+          "size": 791
+        },
+        {
+          "path": "main.manifest",
+          "size": 78
+        },
+        {
+          "path": "const.rb",
+          "size": 924
+        },
+        {
+          "path": "io.rb",
+          "size": 336
+        },
+        {
+          "path": "document.rb",
+          "size": 1998
+        },
+        {
+          "path": "wrap.rb",
+          "size": 3540
+        },
+        {
+          "path": "files.rb",
+          "size": 2224
+        },
+        {
+          "path": "edit.rb",
+          "size": 2657
+        },
+        {
+          "path": "render.rb",
+          "size": 1984
+        },
+        {
+          "path": "main.rb",
+          "size": 1311
         }
       ]
     },

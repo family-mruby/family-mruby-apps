@@ -2,4 +2,5 @@ state.mrb
 scenes_basic.mrb
 scenes_widget.mrb
 scenes_picture.mrb
+scenes_more.mrb
 main.mrb

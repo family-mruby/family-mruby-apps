@@ -7,10 +7,11 @@ default_window_height = 147
 default_window_pos_x = 30
 default_window_pos_y = 40
 large_memory = 1
+exclusive_group = "area512"
 
 # Keys the store reads.
 app_id = "area512_tour"
-app_version = "0.2.0"
+app_version = "0.3.0"
 app_author = "Family mruby"
 app_description = "A walk through the AREA512 Ruby API, written with that API only. Needs area512_runner"
 app_description_ja = "AREA512 の Ruby の API を場面ごとに見せる。AREA512 の API だけで書いてある。area512_runner が要る"
@@ -18,4 +19,4 @@ app_category = "demo"
 app_env = ["retro", "modern"]
 app_license = "MIT"
 app_source = "https://github.com/family-mruby/family-mruby-apps"
-app_files = ["README.md", "main.manifest", "state.rb", "scenes_basic.rb", "scenes_widget.rb", "scenes_picture.rb", "main.rb"]
+app_files = ["README.md", "main.manifest", "state.rb", "scenes_basic.rb", "scenes_widget.rb", "scenes_picture.rb", "scenes_more.rb", "main.rb"]
