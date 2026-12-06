@@ -11,10 +11,34 @@ F	board.rb	1541
 F	logic.rb	1401
 F	render.rb	2142
 F	main.rb	845
-A	area512_runner	0.1.0	AREA512 runner	AREA512 runner	Runs apps written for AREA512 (PicoRuby OS for the Cardputer) as they are	AREA512 (Cardputer の PicoRuby の OS) 向けのアプリを元のまま動かす	development	Family mruby	retro,modern					aadfffa23693222f905597478eb6f5b09ff5578c3c46a3e28f932c82f0b0f4d4	apps/area512_runner/	area512_runner.thumb.png	706
-F	area512_runner.app.toml	715
-F	area512_runner.app.rb	1547
-F	area512.rb	13948
+A	area512_gallery	0.1.0	Gallery (AREA512)	Gallery (AREA512)	The widget sampler from AREA512 for the Cardputer, run unchanged. Needs area512_runner	Cardputer の AREA512 の部品の見本を元のまま動かす。area512_runner が要る	development	hamachang (AREA512)	retro,modern					9a49177d4c0fbe82cd372f99e4fc6b5c021122c1931c8d06e1b5242e0c6986be	apps/area512_gallery/	area512_gallery.thumb.png	902
+F	area512_gallery.app.toml	822
+F	area512_gallery.app.rb	374
+F	LICENSE	1066
+F	README.md	823
+F	main.manifest	42
+F	state.rb	1058
+F	render.rb	2790
+F	actions.rb	3107
+F	main.rb	568
+A	area512_runner	0.2.0	AREA512 runner	AREA512 runner	Runs apps written for AREA512 (PicoRuby OS for the Cardputer) as they are	AREA512 (Cardputer の PicoRuby の OS) 向けのアプリを元のまま動かす	development	Family mruby	retro,modern					d45f6b416321506b0bf72857cf7d68a01c681797efd3d66cb55171a0a477a286	apps/area512_runner/	area512_runner.thumb.png	706
+F	area512_runner.app.toml	992
+F	area512_runner.app.rb	2791
+F	area512.rb	13131
+F	a512_sprite.rb	6275
+F	a512_sdfat.rb	1067
+F	a512_widget.rb	3819
+F	a512_w_base.rb	2856
+F	a512_w_bar.rb	1855
+F	a512_w_panel.rb	1083
+F	a512_w_text.rb	3093
+F	a512_w_table.rb	1244
+F	a512_w_indicator.rb	2526
+F	a512_w_chart.rb	1475
+F	a512_w_control.rb	1368
+F	a512_w_modal.rb	4956
+F	a512_widget_list.rb	3537
+F	a512_widget_text_view.rb	3365
 A	area512_solitair	0.1.0	Solitair (AREA512)	Solitair (AREA512)	Klondike solitaire from AREA512 for the Cardputer, run unchanged. Needs area512_runner	Cardputer の AREA512 のソリティアを元のまま動かす。area512_runner が要る	game	hamachang (AREA512)	retro,modern					8c639185d442f17ef34fc3a6cee8b58c473f177e8c6f1ca7189f69c405b83e6d	apps/area512_solitair/	area512_solitair.thumb.png	817
 F	area512_solitair.app.toml	910
 F	area512_solitair.app.rb	379
@@ -32,6 +56,15 @@ F	render_cards.rb	1957
 F	render_status.rb	1539
 F	render.rb	2849
 F	main.rb	2087
+A	area512_tour	0.1.0	AREA512 tour	AREA512 tour	A walk through the AREA512 Ruby API, written with that API only. Needs area512_runner	AREA512 の Ruby の API を場面ごとに見せる。AREA512 の API だけで書いてある。area512_runner が要る	demo	Family mruby	retro,modern					2e544ea8da0b59bd00a6068e2fa839a543a1aadaf9637f70a8ed7546bbf490a4	apps/area512_tour/	area512_tour.thumb.png	694
+F	area512_tour.app.toml	832
+F	area512_tour.app.rb	350
+F	README.md	975
+F	main.manifest	54
+F	state.rb	2588
+F	scenes_basic.rb	4761
+F	scenes_widget.rb	5962
+F	main.rb	3236
 A	hello_store	1.1.0	Hello Store	こんにちは	The smallest app the store can carry	店が運べる一番小さなアプリ	demo	family-mruby	retro,modern,web					714b35fa8e4e3610f4e8aa9a5ce1bce691ef7df47856e2da5e76fbc2c15151c8	apps/hello_store/	hello_store.thumb.png	460
 F	hello_store.app.toml	620
 F	hello_store.app.rb	1230

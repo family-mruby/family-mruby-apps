@@ -74,8 +74,72 @@
       ]
     },
     {
-      "id": "area512_runner",
+      "id": "area512_gallery",
       "version": "0.1.0",
+      "name": "Gallery (AREA512)",
+      "name_ja": "Gallery (AREA512)",
+      "description": "The widget sampler from AREA512 for the Cardputer, run unchanged. Needs area512_runner",
+      "description_ja": "Cardputer の AREA512 の部品の見本を元のまま動かす。area512_runner が要る",
+      "category": "development",
+      "author": "hamachang (AREA512)",
+      "license": "MIT",
+      "source": "https://github.com/engneer-hamachan/area512",
+      "env": [
+        "retro",
+        "modern"
+      ],
+      "base": "apps/area512_gallery/",
+      "sha256": "9a49177d4c0fbe82cd372f99e4fc6b5c021122c1931c8d06e1b5242e0c6986be",
+      "image": {
+        "path": "area512_gallery.png",
+        "size": 2678
+      },
+      "thumb": {
+        "path": "area512_gallery.thumb.png",
+        "size": 902
+      },
+      "files": [
+        {
+          "path": "area512_gallery.app.toml",
+          "size": 822
+        },
+        {
+          "path": "area512_gallery.app.rb",
+          "size": 374
+        },
+        {
+          "path": "LICENSE",
+          "size": 1066
+        },
+        {
+          "path": "README.md",
+          "size": 823
+        },
+        {
+          "path": "main.manifest",
+          "size": 42
+        },
+        {
+          "path": "state.rb",
+          "size": 1058
+        },
+        {
+          "path": "render.rb",
+          "size": 2790
+        },
+        {
+          "path": "actions.rb",
+          "size": 3107
+        },
+        {
+          "path": "main.rb",
+          "size": 568
+        }
+      ]
+    },
+    {
+      "id": "area512_runner",
+      "version": "0.2.0",
       "name": "AREA512 runner",
       "name_ja": "AREA512 runner",
       "description": "Runs apps written for AREA512 (PicoRuby OS for the Cardputer) as they are",
@@ -89,7 +153,7 @@
         "modern"
       ],
       "base": "apps/area512_runner/",
-      "sha256": "aadfffa23693222f905597478eb6f5b09ff5578c3c46a3e28f932c82f0b0f4d4",
+      "sha256": "d45f6b416321506b0bf72857cf7d68a01c681797efd3d66cb55171a0a477a286",
       "image": {
         "path": "area512_runner.png",
         "size": 2660
@@ -101,15 +165,71 @@
       "files": [
         {
           "path": "area512_runner.app.toml",
-          "size": 715
+          "size": 992
         },
         {
           "path": "area512_runner.app.rb",
-          "size": 1547
+          "size": 2791
         },
         {
           "path": "area512.rb",
-          "size": 13948
+          "size": 13131
+        },
+        {
+          "path": "a512_sprite.rb",
+          "size": 6275
+        },
+        {
+          "path": "a512_sdfat.rb",
+          "size": 1067
+        },
+        {
+          "path": "a512_widget.rb",
+          "size": 3819
+        },
+        {
+          "path": "a512_w_base.rb",
+          "size": 2856
+        },
+        {
+          "path": "a512_w_bar.rb",
+          "size": 1855
+        },
+        {
+          "path": "a512_w_panel.rb",
+          "size": 1083
+        },
+        {
+          "path": "a512_w_text.rb",
+          "size": 3093
+        },
+        {
+          "path": "a512_w_table.rb",
+          "size": 1244
+        },
+        {
+          "path": "a512_w_indicator.rb",
+          "size": 2526
+        },
+        {
+          "path": "a512_w_chart.rb",
+          "size": 1475
+        },
+        {
+          "path": "a512_w_control.rb",
+          "size": 1368
+        },
+        {
+          "path": "a512_w_modal.rb",
+          "size": 4956
+        },
+        {
+          "path": "a512_widget_list.rb",
+          "size": 3537
+        },
+        {
+          "path": "a512_widget_text_view.rb",
+          "size": 3365
         }
       ]
     },
@@ -202,6 +322,66 @@
         {
           "path": "main.rb",
           "size": 2087
+        }
+      ]
+    },
+    {
+      "id": "area512_tour",
+      "version": "0.1.0",
+      "name": "AREA512 tour",
+      "name_ja": "AREA512 tour",
+      "description": "A walk through the AREA512 Ruby API, written with that API only. Needs area512_runner",
+      "description_ja": "AREA512 の Ruby の API を場面ごとに見せる。AREA512 の API だけで書いてある。area512_runner が要る",
+      "category": "demo",
+      "author": "Family mruby",
+      "license": "MIT",
+      "source": "https://github.com/family-mruby/family-mruby-apps",
+      "env": [
+        "retro",
+        "modern"
+      ],
+      "base": "apps/area512_tour/",
+      "sha256": "2e544ea8da0b59bd00a6068e2fa839a543a1aadaf9637f70a8ed7546bbf490a4",
+      "image": {
+        "path": "area512_tour.png",
+        "size": 2302
+      },
+      "thumb": {
+        "path": "area512_tour.thumb.png",
+        "size": 694
+      },
+      "files": [
+        {
+          "path": "area512_tour.app.toml",
+          "size": 832
+        },
+        {
+          "path": "area512_tour.app.rb",
+          "size": 350
+        },
+        {
+          "path": "README.md",
+          "size": 975
+        },
+        {
+          "path": "main.manifest",
+          "size": 54
+        },
+        {
+          "path": "state.rb",
+          "size": 2588
+        },
+        {
+          "path": "scenes_basic.rb",
+          "size": 4761
+        },
+        {
+          "path": "scenes_widget.rb",
+          "size": 5962
+        },
+        {
+          "path": "main.rb",
+          "size": 3236
         }
       ]
     },
