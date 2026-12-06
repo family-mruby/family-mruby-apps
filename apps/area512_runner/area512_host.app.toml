@@ -1,0 +1,12 @@
+# AREA512 host: started by the AREA512 launcher and the File Manager with an
+# app's folder; not listed in the launcher.
+app_screen_name = "AREA512"
+app_screen_name_ja = "AREA512"
+launcher_visible = false
+default_window_mode = "window"
+default_window_width = 242
+default_window_height = 147
+default_window_pos_x = 20
+default_window_pos_y = 30
+large_memory = 1
+exclusive_group = "area512"

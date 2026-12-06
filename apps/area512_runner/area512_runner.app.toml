@@ -1,16 +1,15 @@
 # Keys the device itself reads.
-app_screen_name = "AREA512 runner"
-app_screen_name_ja = "AREA512 runner"
+app_screen_name = "AREA512 Launcher"
+app_screen_name_ja = "AREA512 ランチャー"
 default_window_mode = "window"
 default_window_width = 230
-default_window_height = 180
+default_window_height = 200
 default_window_pos_x = 40
-default_window_pos_y = 30
-large_memory = 1
+default_window_pos_y = 20
 
 # Keys the store reads.
 app_id = "area512_runner"
-app_version = "0.4.0"
+app_version = "0.5.0"
 app_author = "Family mruby"
 app_description = "Runs apps written for AREA512 (PicoRuby OS for the Cardputer) as they are"
 app_description_ja = "AREA512 (Cardputer の PicoRuby の OS) 向けのアプリを元のまま動かす"
@@ -18,4 +17,4 @@ app_category = "development"
 app_env = ["retro", "modern"]
 app_license = "MIT"
 app_source = "https://github.com/family-mruby/family-mruby-apps"
-app_files = ["LICENSE", "README.md", "area512.rb", "a512_sprite.rb", "a512_quaternary.rb", "a512_sdfat.rb", "a512_keys.rb"]
+app_files = ["LICENSE", "README.md", "area512.rb", "a512_sprite.rb", "a512_quaternary.rb", "a512_sdfat.rb", "a512_keys.rb", "a512_fs.rb", "a512_io.rb", "a512_sandbox.rb", "area512_host.app.rb", "area512_host.app.toml"]

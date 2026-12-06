@@ -42,11 +42,18 @@
 #
 # Drawing: AREA512 draws on a 240x135 screen in RGB888. Here the screen is
 # a 240x135 area centred in the window, and every colour is cut to RGB332.
-# efont sizes are mapped to the nearest :ja size. A Sprite keeps its pixels
+# efont sizes are drawn in :ja faces (the firmware's Area512.font_key):
+# 10 in 10, 12 in 12, 14 in 12, 16 in 16 and 24 in 12 at text size 2
+# (efont 14 and 24 are not carried whole). A Sprite keeps its pixels
 # in a sprite image on the graphics side.
 #
-# Files: SD's root is /home/area512 on the device (SD.write("/data/x")
-# writes /home/area512/data/x).
+# Files: AREA512's card is the root of its file system; here that root is
+# /home/area512 (SD.write("/data/x") and File.open("/data/x", "w") both
+# write /home/area512/data/x; a512_fs.rb does File and Dir).
+#
+# Where an app comes from: the directory of the .app.rb that names a
+# subclass (a store entry), or, for the host app (area512_host.app.rb, which
+# the launcher and the File Manager start), the folder handed to it.
 
 module Area512
   SCREEN_W = 240
@@ -66,6 +73,8 @@ module Area512
     "rng" => nil, "machine" => nil, "sandbox" => nil, "gpio" => nil,
     "i2c" => nil, "spi" => nil
   }
+  # What a512_keys.rb defines on Widget and Dot.
+  KEY_METHODS = ["read_key", "input", "confirm", "dialog", "menu", "alert", "edit"]
   # Files that need others first.
   NEEDS = { "a512_quaternary" => "a512_sprite" }
 
@@ -104,8 +113,26 @@ module Area512
   # variable names and without a file name (no line numbers kept); an app's
   # files keep their name, for its error messages.
   def self.load_source(path, lean = false)
-    src = ::File.open(path, "r") { |f| f.read }
-    raise LoadError, "cannot load such file -- #{path}" unless src
+    raise LoadError, "cannot load such file -- #{path}" unless exist?(path)
+    src = read(path)
+    # An app that uses File or Dir gets AREA512's paths for them.
+    unless lean
+      need("a512_fs") if src.include?("File.") || src.include?("Dir.")
+      # A method the app defines at the top level is Object's, so Widget and
+      # Dot have it too and their stub (method_missing) is never asked:
+      # Widget.read_key would run the app's own read_key. Such an app gets
+      # the key-waiting methods now. (AREA512's apps define read_key so.)
+      unless loaded?("a512_keys")
+        i = 0
+        while i < KEY_METHODS.size
+          if src.include?("def " + KEY_METHODS[i])
+            need("a512_keys")
+            break
+          end
+          i += 1
+        end
+      end
+    end
     sb = Sandbox.new("area512")
     begin
       ok = lean ? sb.compile(src, remove_lv: true) : sb.compile(src, filename: path)
@@ -128,6 +155,51 @@ module Area512
     need(d) if d
     @loaded[name] = true
     load_source(LIB_DIR + "/" + name + ".rb", true)
+  end
+
+  # The FM path for an AREA512 path: an absolute path is on AREA512's card,
+  # so it goes under SD_ROOT. A path already there, one under /app/ or /sd/
+  # (AREA512 has neither) and a relative one stay as they are.
+  def self.path(p)
+    s = p.to_s
+    return s unless s.start_with?("/")
+    r = SD_ROOT
+    return s if s == r || s.start_with?(r + "/") || s.start_with?("/app/") || s.start_with?("/sd/")
+    s == "/" ? r : r + s
+  end
+
+  # A whole file, read past a512_fs.rb's mapping (the layer's own paths are
+  # this machine's).
+  def self.read(path)
+    f = ::File.respond_to?(:_fm_new) ? ::File._fm_new(path, "r") : ::File.new(path, "r")
+    begin
+      f.read || ""
+    ensure
+      f.close
+    end
+  end
+
+  def self.exist?(path)
+    ::File.respond_to?(:_fm_exist?) ? ::File._fm_exist?(path) : ::File.exist?(path)
+  end
+
+  def self.directory?(path)
+    ::File.respond_to?(:_fm_directory?) ? ::File._fm_directory?(path) : ::File.directory?(path)
+  end
+
+  # Area512.run_next(path): run this app (a folder or a .rb/.mrb, AREA512's
+  # path) when the current one returns, in the same window and VM, as
+  # AREA512 does; "" cancels.
+  def self.run_next(path)
+    s = path.to_s
+    @next = s.empty? ? nil : self.path(s)
+    nil
+  end
+
+  def self.take_next
+    n = @next
+    @next = nil
+    n
   end
 
   def self.loaded?(name)
@@ -179,7 +251,9 @@ module Kernel
 end
 
 class Display
-  # full_screen and console do nothing here (nil); brightness= is taken.
+  # There is no text console and the app is always in a window, so
+  # full_screen and console do nothing (nil); brightness= is taken and
+  # dropped (the backlight is the system's).
   class << self
     attr_reader :width, :height, :screen_width, :screen_height,
                 :full_screen, :console
@@ -265,6 +339,21 @@ module SD
   end
 end
 
+# IO's class methods of AREA512's io-console (get_cursor_position,
+# wait_terminal, clear_screen) and the Sandbox methods AREA512 adds are in
+# files of their own, read on the first call.
+class IO
+  def self.method_missing(name, *args)
+    Area512.stub("a512_io", self, name, args)
+  end
+end
+
+class Sandbox
+  def method_missing(name, *args)
+    Area512.stub("a512_sandbox", self, name, args)
+  end
+end
+
 # The palette index constants are asked for before any call, so they are
 # here rather than in the file.
 class QuaternarySprite
@@ -322,6 +411,22 @@ module Machine
   end
 end
 
+# Machine.get_hwclock raises NotImplementedError on a POSIX build (the sim);
+# there the clock is the host's.
+if Machine.posix?
+  module Machine
+    class << self
+      alias_method :_a512_get_hwclock, :get_hwclock
+    end
+
+    def self.get_hwclock
+      _a512_get_hwclock
+    rescue NotImplementedError
+      [Time.now.to_i, 0]
+    end
+  end
+end
+
 # RNG.uuid is in the firmware; this is for a build without it.
 module RNG
   unless respond_to?(:uuid)
@@ -365,53 +470,82 @@ class Area512App < FmrbApp
     end
   end
 
-  # Read the files main.manifest lists (one a line, .mrb read as .rb) from
-  # the directory of this app's .app.rb, in order; the last one runs the
-  # app. A file that fails is shown in the window until a key, and so is
-  # why the firmware's part is not there (Area512.native_error).
-  def a512_run
+  # Where this app's files are: a folder, a main.manifest or a .rb (this
+  # machine's path). A store entry runs from its own directory; the host
+  # app waits for the folder it is handed (Area512Host).
+  def a512_source
     path = FmrbApp.script_path.to_s
     i = path.rindex("/")
-    dir = i ? path[0, i] : "."
+    i ? path[0, i] : "."
+  end
+
+  # Run the app, then what it asked for with Area512.run_next, until there
+  # is nothing more. A file that fails is shown in the window until a key,
+  # and so is why the firmware's part is not there (Area512.native_error).
+  def a512_run
     begin
       raise RuntimeError, Area512.native_error if Area512.native_error
-      src = ::File.open(dir + "/main.manifest", "r") { |f| f.read } || ""
-      lines = src.split("\n")
-      i = 0
-      while i < lines.size
-        name = lines[i].strip
-        i += 1
-        next if name.empty? || name.start_with?("#")
-        name = name[0, name.length - 4] + ".rb" if name.end_with?(".mrb")
-        Log.info("area512: load #{dir}/#{name}")
-        Area512.load_source(dir + "/" + name)
+      src = a512_source
+      while src
+        a512_run_path(src)
+        src = Area512.take_next
       end
     rescue Area512::Quit
       return
     rescue Exception => e   # NotImplementedError and other ScriptErrors too
       Log.error("area512: #{e.class}: #{e.message}")
-      begin
-        if running? && @gfx
-          clear_user_area(BG)
-          @gfx.set_font(:ja, 12)
-          Area512.font(nil) unless Area512.native_error
-          @gfx.draw_text(4, 4, "AREA512 app stopped:", FmrbGfx::RED)
-          msg = Area512.native_error || "#{e.class}: #{e.message}"
-          y = 20
-          while !msg.empty? && y < @user_area_height - 24
-            @gfx.draw_text(4, y, msg[0, 38], FmrbGfx::WHITE)
-            msg = msg[38, msg.length] || ""
-            y += 14
-          end
-          @gfx.draw_text(4, @user_area_height - 16, "Press a key to close.", FmrbGfx::WHITE)
-          @gfx.present
-          a512_getch(nil)
-        end
-      rescue Area512::Quit
-        nil
-      end
+      a512_show_error(Area512.native_error || "#{e.class}: #{e.message}")
     end
     stop if running?
+  end
+
+  # Read the files main.manifest lists (one a line, .mrb read as .rb), in
+  # order; the last one runs the app. path: a folder, its main.manifest, or
+  # one .rb (.mrb) file.
+  def a512_run_path(path)
+    if path.end_with?(".rb") || path.end_with?(".mrb")
+      i = path.rindex("/")
+      dir = i ? path[0, i] : "."
+      names = [path[i ? i + 1 : 0, path.length]]
+    else
+      dir = path
+      if path.end_with?(".manifest")
+        i = path.rindex("/")
+        dir = i ? path[0, i] : "."
+      end
+      mf = dir + "/main.manifest"
+      raise RuntimeError, "#{dir}: no main.manifest" unless Area512.exist?(mf)
+      names = Area512.read(mf).split("\n")
+    end
+    i = 0
+    while i < names.size
+      name = names[i].strip
+      i += 1
+      next if name.empty? || name.start_with?("#")
+      name = name[0, name.length - 4] + ".rb" if name.end_with?(".mrb")
+      Log.info("area512: load #{dir}/#{name}")
+      Area512.load_source(dir + "/" + name)
+    end
+  end
+
+  def a512_show_error(msg)
+    return unless running? && @gfx
+    clear_user_area(BG)
+    @gfx.set_text_size(1)
+    @gfx.set_font(:ja, 12)
+    Area512.font(nil) unless Area512.native_error
+    @gfx.draw_text(4, 4, "AREA512 app stopped:", FmrbGfx::RED)
+    y = 20
+    while !msg.empty? && y < @user_area_height - 24
+      @gfx.draw_text(4, y, msg[0, 38], FmrbGfx::WHITE)
+      msg = msg[38, msg.length] || ""
+      y += 14
+    end
+    @gfx.draw_text(4, @user_area_height - 16, "Press a key to close.", FmrbGfx::WHITE)
+    @gfx.present
+    a512_getch(nil)
+  rescue Area512::Quit
+    nil
   end
 
   # A key. The game's task sleeps in steps of one scheduler tick; on_update
