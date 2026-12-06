@@ -47,4 +47,9 @@ task check_registry: :registry do
         "run `rake registry` and commit the result"
 end
 
+desc "Download the Family mruby release and build the runtime image the app tools use"
+task :setup do
+  ruby File.join(ROOT, "tools", "fmrb_dev.rb"), "setup"
+end
+
 task default: %i[selftest check_registry]

@@ -6,6 +6,86 @@ list the store reads.
 Write an app in Ruby, open a pull request, and once it is merged the app shows
 up in the browser store and can be installed on a device.
 
+## Writing an app with Claude Code
+
+This repository comes with tools that let [Claude Code](https://claude.com/claude-code)
+run the app it is writing on the released Family mruby, look at the screen,
+click and type, and read the log. Nothing is built from source: the tools
+install the release's Linux package into a Docker container.
+
+### Requirements
+
+- Linux on x86-64 or arm64, including WSL2 on Windows. (macOS is untested:
+  the tools reach the container through Unix sockets in a mounted folder.)
+- Docker, usable without sudo (your user in the `docker` group, or Docker
+  Desktop). Installing Docker is the only step that needs sudo.
+- Ruby 3.1 or later. No gems: the tools use the standard library only.
+- Claude Code.
+
+### Setup
+
+```
+git clone https://github.com/family-mruby/family-mruby-apps.git
+cd family-mruby-apps
+rake setup
+```
+
+`rake setup` downloads the release `.deb` named in `runtime/release.env` from
+GitHub (about 4 MB, checked against its sha256) and builds the image
+`fmrb-apps-runtime:<version>-<arch>` (about 430 MB, a minute or two). You can
+skip it: the first `runtime_up` does the same.
+
+Then start Claude Code in the checkout and allow the `fmrb-apps` MCP server
+when it asks (it is registered in `.mcp.json`):
+
+```
+claude
+```
+
+### Your first app
+
+Ask for one, for example: *"Make an app `dice` that rolls a die when I click,
+run it and show me the screen."* Claude will start the runtime, write
+`apps/dice/dice.app.rb` and `dice.app.toml`, run it and look at the
+screen. The tools it uses:
+
+| tool | what it does |
+|---|---|
+| `runtime_up` / `runtime_down` | start / stop Family mruby (headless, 426x240) |
+| `app_run` | copy `apps/<id>/` to `/app/usr/<id>/` and start it; returns the screen, the app's log lines and its errors |
+| `app_ps` / `app_kill` | list / stop running apps |
+| `screenshot` | the screen as an image |
+| `input` | clicks, keys and text: `click 80 90 sleep 300 text "hi" key enter` |
+| `log` | the runtime's log (an app's `puts` and its exceptions land here) |
+| `validate` | `rake validate`'s checks for one app |
+
+The same is there for you on the command line:
+
+```
+ruby tools/fmrb_dev.rb up
+ruby tools/fmrb_dev.rb run hello_store
+ruby tools/fmrb_dev.rb shot            # .work/screen.png
+ruby tools/fmrb_dev.rb input click 100 110
+ruby tools/fmrb_dev.rb log 40
+ruby tools/fmrb_dev.rb down
+```
+
+`ruby tools/mcp_smoke.rb` runs the MCP server through all of its tools once.
+
+### Where things are
+
+- `.work/` (not in git): the downloaded `.deb`, the runtime's sockets
+  (`.work/run`) and its `/home`, `/etc` and `/app/usr` (`.work/user`). It
+  survives `runtime_down`; delete it to start from a fresh machine.
+- `.env` (not in git), optional settings:
+  `FMRB_APPS_PORT` (the debug server's port on 127.0.0.1, default 15565),
+  `FMRB_APPS_CONTAINER` (default `fmrb-apps-runtime`; give a second checkout
+  its own name and port), `FMRB_KEYBOARD` (`us` or `jp`), `FMRB_LANGUAGE`
+  (`en` or `ja`), `FMRB_ARCH` (`amd64` or `arm64`). The keyboard and the
+  language apply to a fresh `.work/user`.
+- To move to a newer release, change the three lines of `runtime/release.env`
+  and run `runtime_up` (it builds the new image by itself).
+
 ## What an app looks like
 
 One directory under `apps/`, named after the app's id:

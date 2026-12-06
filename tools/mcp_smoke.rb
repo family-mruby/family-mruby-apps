@@ -1,0 +1,129 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# A smoke test of tools/mcp_server.rb over its real stdio: JSON-RPC in,
+# JSON-RPC out, the way Claude Code talks to it.
+#
+#   ruby tools/mcp_smoke.rb [--keep]
+#
+# Runs initialize, tools/list, then runtime_up -> validate -> app_run
+# (apps/hello_store) -> screenshot -> input (a click in its window) ->
+# screenshot -> app_ps -> app_kill -> log -> runtime_down. --keep leaves
+# the runtime running at the end. Needs docker; the first run builds the
+# image (a minute or two).
+
+require "base64"
+require "json"
+require "open3"
+
+ROOT = File.expand_path("..", __dir__)
+keep = ARGV.include?("--keep")
+
+class Client
+  def initialize
+    @in, @out, err, @wait = Open3.popen3("ruby", File.join(ROOT, "tools", "mcp_server.rb"), chdir: ROOT)
+    @err_thr = Thread.new { err.each_line { |l| warn "  [server] #{l}" } }
+    @id = 0
+  end
+
+  def request(method, params = {})
+    @id += 1
+    @in.write(JSON.generate(jsonrpc: "2.0", id: @id, method: method, params: params) + "\n")
+    @in.flush
+    line = @out.gets or raise "the server closed its stdout"
+    msg = JSON.parse(line)
+    raise "id #{msg['id']} != #{@id}" unless msg["id"] == @id
+    raise "JSON-RPC error: #{msg['error']}" if msg["error"]
+    msg["result"]
+  end
+
+  def notify(method)
+    @in.write(JSON.generate(jsonrpc: "2.0", method: method) + "\n")
+    @in.flush
+  end
+
+  def call(name, args = {})
+    t = Time.now
+    r = request("tools/call", name: name, arguments: args)
+    texts = r["content"].select { |c| c["type"] == "text" }.map { |c| c["text"] }
+    images = r["content"].select { |c| c["type"] == "image" }.map { |c| Base64.decode64(c["data"]) }
+    [r["isError"], texts.join("\n"), images, Time.now - t]
+  end
+
+  def close
+    @in.close
+    @wait.value
+  end
+end
+
+$failures = 0
+def check(what, ok, detail = nil)
+  puts "#{ok ? 'ok  ' : 'FAIL'} #{what}#{detail ? " -- #{detail}" : ''}"
+  $failures += 1 unless ok
+end
+
+def json(text)
+  JSON.parse(text)
+rescue JSON::ParserError
+  {}
+end
+
+def png_size(bytes)
+  return nil unless bytes&.start_with?("\x89PNG".b)
+  bytes.byteslice(16, 8).unpack("NN")
+end
+
+c = Client.new
+init = c.request("initialize", protocolVersion: "2025-06-18", capabilities: {},
+                               clientInfo: { name: "mcp_smoke", version: "0" })
+c.notify("notifications/initialized")
+check "initialize", init.dig("serverInfo", "name") == "fmrb-apps", init["protocolVersion"]
+names = c.request("tools/list")["tools"].map { |t| t["name"] }
+want = %w[runtime_up runtime_down app_run app_ps app_kill screenshot input log validate]
+check "tools/list", (want - names).empty?, names.join(" ")
+
+err, text, imgs, dt = c.call("runtime_up")
+check "runtime_up", !err && png_size(imgs[0]), format("%.1f s %s", dt, json(text).slice("reused", "built", "build_seconds", "boot_seconds"))
+
+err, text, = c.call("validate", app: "hello_store")
+check "validate hello_store", !err && json(text)["ok"] == true, (text[0, 300] unless json(text)["ok"])
+err, text, = c.call("validate", app: "no_such_app")
+check "validate refuses a missing app", err == true, json(text)["error"]
+
+err, text, imgs, dt = c.call("app_run", app: "hello_store")
+run = json(text)
+pid = run["pid"]
+check "app_run hello_store", !err && pid.is_a?(Integer) && run["running"] && png_size(imgs[0]),
+      format("pid %s, %.1f s, errors %d", pid.inspect, dt, Array(run["errors"]).size)
+before = imgs[0]
+
+# The window opens near the top left of the desktop; its text area is about
+# 40 px in and 40 px down from there. A click anywhere inside counts.
+err, text, = c.call("input", commands: "click 100 110 sleep 200 click 100 110")
+check "input", !err, text.lines.first.to_s.strip
+sleep 0.5
+err, _text, imgs, = c.call("screenshot")
+check "screenshot after the clicks differs", !err && imgs[0] && imgs[0] != before
+File.binwrite(File.join(ROOT, ".work", "smoke_after_click.png"), imgs[0]) if imgs[0]
+
+err, text, = c.call("app_ps")
+apps = json(text)["apps"] || []
+check "app_ps lists it", !err && apps.any? { |a| a["pid"] == pid }, apps.map { |a| "#{a['pid']}:#{a['name']}" }.join(" ")
+
+err, text, = c.call("app_kill", pid: 0)
+check "app_kill refuses the kernel", err == true
+err, text, = c.call("app_kill", pid: pid)
+check "app_kill", !err, text.gsub(/\s+/, " ")
+
+err, text, = c.call("log", lines: 20, grep: "Hello Store")
+check "log", !err && text.include?("Hello Store")
+
+if keep
+  puts "kept the runtime running (--keep)"
+else
+  err, text, = c.call("runtime_down")
+  check "runtime_down", !err && json(text)["stopped"] == true
+end
+c.close
+puts $failures.zero? ? "mcp_smoke: all passed" : "mcp_smoke: #{$failures} failed"
+exit($failures.zero? ? 0 : 1)
