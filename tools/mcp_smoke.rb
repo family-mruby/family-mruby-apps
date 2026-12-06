@@ -11,8 +11,13 @@
 # screenshot -> screenshot cut out to a file -> app_ps -> app_kill -> log -> runtime_down. --keep leaves
 # the runtime running at the end. Needs docker; the first run builds the
 # image (a minute or two).
+#
+# With FMRB_SMOKE_DEVICE=<name> (a device registered with device_add) it
+# also sends apps/hello_store to that board, starts it, looks, clicks,
+# stops it and removes it again. Without it the device steps are skipped.
 
 require "base64"
+require "fileutils"
 require "json"
 require "open3"
 
@@ -79,7 +84,8 @@ init = c.request("initialize", protocolVersion: "2025-06-18", capabilities: {},
 c.notify("notifications/initialized")
 check "initialize", init.dig("serverInfo", "name") == "fmrb-apps", init["protocolVersion"]
 names = c.request("tools/list")["tools"].map { |t| t["name"] }
-want = %w[runtime_up runtime_down app_run app_ps app_kill screenshot input log validate]
+want = %w[runtime_up runtime_down app_run app_ps app_kill screenshot input log validate
+          device_add device_list device_push device_run device_screenshot device_input]
 check "tools/list", (want - names).empty?, names.join(" ")
 
 err, text, imgs, dt = c.call("runtime_up")
@@ -125,6 +131,38 @@ check "app_kill", !err, text.gsub(/\s+/, " ")
 
 err, text, = c.call("log", lines: 20, grep: "Hello Store")
 check "log", !err && text.include?("Hello Store")
+
+device = ENV["FMRB_SMOKE_DEVICE"].to_s
+if device.empty?
+  puts "skip device steps (set FMRB_SMOKE_DEVICE to a device registered with device_add)"
+else
+  # A throwaway copy of hello_store under its own id, so a hello_store the
+  # user installed from the store is never touched.
+  sdir = File.join(ROOT, ".work", "smoke_device", "fmrb_smoke")
+  FileUtils.rm_rf(sdir)
+  FileUtils.mkdir_p(sdir)
+  hs = File.join(ROOT, "apps", "hello_store")
+  File.write(File.join(sdir, "fmrb_smoke.app.rb"), File.read(File.join(hs, "hello_store.app.rb")))
+  File.write(File.join(sdir, "fmrb_smoke.app.toml"),
+             File.read(File.join(hs, "hello_store.app.toml")).sub(/^app_id\s*=.*$/, 'app_id = "fmrb_smoke"')
+                 .sub(/^app_screen_name\s*=.*$/, 'app_screen_name = "fmrb smoke"'))
+  FileUtils.cp(File.join(hs, "hello_store.png"), File.join(sdir, "fmrb_smoke.png"))
+  sapp = ".work/smoke_device/fmrb_smoke"
+  err, text, = c.call("device_push", app: sapp, device: device)
+  check "device_push (a copy of hello_store)", !err, text.gsub(/\s+/, " ")[0, 200]
+  err, text, = c.call("device_run", action: "launch", app: sapp, device: device)
+  dpid = json(text)["pid"]
+  check "device_run launch", !err && dpid.is_a?(Integer), text.gsub(/\s+/, " ")[0, 200]
+  sleep 1.5
+  err, text, imgs, = c.call("device_screenshot", device: device)
+  check "device_screenshot", !err && imgs[0]&.start_with?("\xFF\xD8".b), json(text)["screen"]
+  err, text, = c.call("device_input", commands: "move 200 120", device: device)
+  check "device_input", !err, text.gsub(/\s+/, " ")[0, 120]
+  err, text, = c.call("device_run", action: "ps", device: device)
+  check "device_run ps lists it", !err && (json(text)["apps"] || []).any? { |a| a["pid"] == dpid }
+  err, text, = c.call("device_run", action: "remove", app: sapp, device: device)
+  check "device_run remove", !err && json(text)["removed"] == true, text.gsub(/\s+/, " ")[0, 200]
+end
 
 if keep
   puts "kept the runtime running (--keep)"

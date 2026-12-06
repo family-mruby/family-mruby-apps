@@ -14,6 +14,7 @@ require "json"
 require "shellwords"
 require_relative "fmrb_dev/runtime"
 require_relative "fmrb_dev/crop"
+require_relative "fmrb_dev/device"
 
 module FmrbDev
   class McpServer
@@ -38,10 +39,16 @@ module FmrbDev
       How to write an app, test it and get it ready for the store: the
       fmrb-app skill (.claude/skills/fmrb-app). The release's API
       signatures are in .work/sig after runtime_up.
+
+      A real board (Modern: Tab5, P4-Nano) over Wi-Fi: device_add once with
+      its name and ip (and the pair code for a release build) -> device_push
+      the app -> device_run launch -> device_screenshot / device_input ->
+      device_run kill. Only when the user asks to try it on their device.
     TXT
 
     def initialize(runtime = Runtime.new)
       @rt = runtime
+      @dev = Devices.new(runtime)
       @tools = build_tools
     end
 
@@ -145,6 +152,165 @@ module FmrbDev
                                                              screen_file: @rt.rel(file),
                                                              crop: "#{x},#{y} #{w}x#{h}", written: @rt.rel(out)) }],
         isError: false }
+    end
+
+    DEVICE_NOTE = <<~TXT
+      A device is a Family mruby board with a remote desktop (Modern: Tab5,
+      P4-Nano) on the same network, registered once with device_add. Every
+      device_* tool takes an optional device (the name given to device_add);
+      without it the default one is used. Use a device only when the user
+      asks to try the app on their board; the runtime is for everything else.
+    TXT
+
+    def device_shot(name)
+      r = @dev.screenshot(device: name)
+      file = File.join(@rt.config.work, "device_screen.jpg")
+      FileUtils.mkdir_p(File.dirname(file))
+      File.binwrite(file, r[:jpeg])
+      { content: [{ type: "image", data: Base64.strict_encode64(r[:jpeg]), mimeType: "image/jpeg" },
+                  { type: "text", text: JSON.pretty_generate(device: r[:device], screen: r[:size],
+                                                             screen_file: @rt.rel(file)) }],
+        isError: false }
+    end
+
+    def device_tools
+      dev = { type: "string", description: "the device's name from device_add (default: the default device)" }
+      [
+        {
+          name: "device_add",
+          title: "Register a device",
+          description: <<~DESC,
+            #{DEVICE_NOTE}
+            Register a board under a name you choose (e.g. "tab5") at its ip
+            address (the user reads it from the board: Config shows it). It
+            asks the board who it is (/status) and keeps name, ip, the board's
+            own network name and its keyboard layout in ~/.config/fmrb/
+            devices.json on this PC -- not in the repository. Calling it again
+            with the same name updates the entry (a new ip after the router
+            gave the board another address).
+
+            A development build answers anyone: nothing more is needed. A
+            release build answers a paired PC only. Ask the user to open
+            Config > Remote control on the board, step it to "Pair a PC" and
+            read you the six-digit number shown there; pass it as pair_code
+            while it still shows. The token is kept in
+            ~/.config/fmrb/remote_tokens.json (shared with the family-mruby
+            tools) and sent from then on. Never put an ip or a token in a
+            file of the repository.
+          DESC
+          inputSchema: schema({ name: { type: "string", description: "a short name for the board, e.g. tab5" },
+                                ip: { type: "string", description: "its address on the network" },
+                                pair_code: { type: "string", description: "release build: the number in Config > Remote control > Pair a PC" },
+                                keyboard: { type: "string", enum: %w[us jp], description: "its keyboard layout (default: read from the board)" } },
+                              %w[name ip]),
+          run: lambda do |a|
+            text_result(@dev.add(name: a["name"], ip: a["ip"], pair_code: a["pair_code"], keyboard: a["keyboard"]))
+          end,
+        },
+        {
+          name: "device_list",
+          title: "List registered devices",
+          description: <<~DESC,
+            The devices registered on this PC (device_add): name, ip, board,
+            keyboard, whether a token is stored, and which is the default.
+          DESC
+          inputSchema: schema,
+          run: ->(_a) { text_result(devices: @dev.list, file: DeviceStore.devices_path) },
+        },
+        {
+          name: "device_push",
+          title: "Send an app to a device",
+          description: <<~DESC,
+            #{DEVICE_NOTE}
+            Send apps/<id>/ to /app/usr/<id>/ on the board -- the files the App
+            Store installs (the manifest, the script, app_files, stamps; not the
+            picture). Only files that differ are sent (compared by MD5), and
+            each one sent is checked on the board afterwards. When the board
+            has too little room it refuses before sending anything. The
+            launcher is asked to list the app again. Then device_run launch.
+          DESC
+          inputSchema: schema({ app: { type: "string", description: "app id under apps/, or a directory" }, device: dev },
+                              ["app"]),
+          run: ->(a) { text_result(@dev.push(a["app"], device: a["device"])) },
+        },
+        {
+          name: "device_run",
+          title: "Start, list, stop or remove apps on a device",
+          description: <<~DESC,
+            #{DEVICE_NOTE}
+              action "launch", app: "<id>"   start /app/usr/<id>/<id>.app.rb (a running
+                                             copy is stopped first) -> pid
+              action "ps"                    the running apps: pid, name, state
+              action "kill", pid: N          stop an app (or app: "<id>" stops its copies);
+                                             the board refuses the system's own
+              action "remove", app: "<id>"   stop it and delete /app/usr/<id>/ from the
+                                             board (only that directory; for a test copy
+                                             the user does not want to keep)
+
+            The board's log does not come over Wi-Fi: an app that raised shows
+            its error window on the screen -- take device_screenshot. Find the
+            line in the runtime (app_run) where the log is readable.
+          DESC
+          inputSchema: schema({ action: { type: "string", enum: %w[launch ps kill remove] },
+                                app: { type: "string", description: "app id (launch, kill, remove)" },
+                                pid: { type: "integer", description: "pid (kill)" },
+                                device: dev },
+                              ["action"]),
+          run: lambda do |a|
+            r = case a["action"]
+                when "launch" then @dev.launch(a["app"], device: a["device"])
+                when "ps" then @dev.ps(device: a["device"])
+                when "kill" then @dev.kill(pid: a["pid"], app: a["app"], device: a["device"])
+                when "remove" then @dev.remove_app(a["app"], device: a["device"])
+                else raise Error, "action is launch, ps, kill or remove"
+                end
+            text_result(r)
+          end,
+        },
+        {
+          name: "device_screenshot",
+          title: "See a device's screen",
+          description: <<~DESC,
+            #{DEVICE_NOTE}
+            One frame of the board's screen as a JPEG (426x240 on most boards;
+            640x360 on a board whose desktop is that size or while a
+            fullscreen high-resolution app is up -- screen says which; it is
+            also the coordinate system of device_input). Also written to
+            .work/device_screen.jpg. Drawing shows when the app presents; take
+            another shot before deciding an input did nothing.
+          DESC
+          inputSchema: schema(device: dev),
+          run: ->(a) { device_shot(a["device"]) },
+        },
+        {
+          name: "device_input",
+          title: "Click and type on a device",
+          description: <<~DESC,
+            #{DEVICE_NOTE}
+            The runtime's input words, sent to the board's remote desktop:
+
+              click X Y | move X Y | down X Y | up X Y | click X Y --button 3
+              key NAME | key shift+NAME | key ctrl+NAME | key alt+NAME
+              keydown NAME | keyup NAME | wheel N | text "ASCII" | sleep MS
+
+            Coordinates are the screen pixels of device_screenshot. text types
+            ASCII with the board's keyboard layout (from device_add). ime is
+            not available on a device. Take device_screenshot afterwards.
+          DESC
+          inputSchema: schema({ commands: { type: "string", description: "e.g. \"click 40 60 sleep 300 key enter\"" },
+                                device: dev },
+                              ["commands"]),
+          run: lambda do |a|
+            words = begin
+              Shellwords.split(a["commands"].to_s)
+            rescue ArgumentError => e
+              raise Error, "could not split the commands (#{e.message}); quote a string with spaces: text \"a b\""
+            end
+            raise Error, "no commands" if words.empty?
+            text_result(@dev.input(words, device: a["device"]).merge(sent: words))
+          end,
+        },
+      ]
     end
 
     def schema(props = {}, required = [])
@@ -331,6 +497,7 @@ module FmrbDev
           inputSchema: schema({ app: { type: "string", description: "app id under apps/, or a directory" } }, ["app"]),
           run: ->(a) { text_result(@rt.validate(a["app"])) },
         },
+        *device_tools,
       ]
     end
   end

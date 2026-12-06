@@ -1,6 +1,6 @@
 ---
 name: fmrb-app
-description: Write, run, check and fix a Family mruby app (apps/<id>/<id>.app.rb + <id>.app.toml) in this repository, on the released Family mruby through the fmrb-apps MCP tools (runtime_up, app_run, screenshot, input, log, validate), then make it ready for the App Store. Use for any request to make, change, try or debug an app or a game here, e.g. "make an app that ...", "add a feature to apps/foo", "why does my app crash". Japanese requests too, e.g. 「アプリを作って」「ゲームを作って」「〇〇するアプリ」「このアプリを直して」「画面で確かめて」「App Store に出したい」.
+description: Write, run, check and fix a Family mruby app (apps/<id>/<id>.app.rb + <id>.app.toml) in this repository, on the released Family mruby through the fmrb-apps MCP tools (runtime_up, app_run, screenshot, input, log, validate), try it on the user's board over Wi-Fi (device_push, device_run), and make it ready for the App Store up to a pull request draft. Use for any request to make, change, try or debug an app or a game here, e.g. "make an app that ...", "add a feature to apps/foo", "why does my app crash". Japanese requests too, e.g. 「アプリを作って」「ゲームを作って」「〇〇するアプリ」「このアプリを直して」「画面で確かめて」「実機で動かして」「App Store に出したい」「PR を出して」.
 ---
 
 # Making a Family mruby app
@@ -38,9 +38,12 @@ API you use against the signatures (below) -- do not guess method names.
    `grep: "<your prefix>"` for your own `puts` lines.
 7. **Fix and run again**: edit, `app_run` again (it reloads). Repeat 4-7.
 8. **Check memory** with `app_ps` after using the app for a while (below).
-9. **Make it ready for the store**: picture, `validate`, `rake` (below). Stop
-   before opening a pull request unless the user asks for one.
-10. `runtime_down` when finished (the image and `.work/` stay).
+9. **On the user's board** (only when they ask): `device_push`, `device_run`,
+   `device_screenshot`, `device_input` (below).
+10. **Make it ready for the store**: picture, `validate`, `rake` (below). Stop
+   before opening a pull request unless the user asks for one; then follow
+   "Pull request" below.
+11. `runtime_down` when finished (the image and `.work/` stay).
 
 Tell the user what you saw on the screen (and show the screenshot) rather
 than only that it "should work".
@@ -235,3 +238,63 @@ and buses (`gpio.rbs`, `i2c.rbs`, `uart.rbs`) do nothing in the runtime.
    committing, `rake` must pass.
 5. Do not delete `.work/` or other apps. Commit or open a pull request only
    when the user asks.
+
+## On a device (Wi-Fi)
+
+A Modern board (Tab5, P4-Nano) runs the app the same way, sent over Wi-Fi.
+Do this when the user asks to try it on their board, after it works in the
+runtime.
+
+1. `device_list`. If their board is not there, ask for its address (Config
+   on the board shows it) and a short name, then `device_add`.
+   - The answer's `build` says `development` (open to anyone: done) or
+     `release`. A release build needs pairing once: ask the user to open
+     Config > Remote control on the board, step to "Pair a PC" and read you
+     the six-digit number; `device_add` again with `pair_code` while it is
+     still shown.
+   - The address and the token stay on this PC (`~/.config/fmrb/`). Never
+     write an address, a board name or a token into a file of the
+     repository, an app or a commit.
+2. `device_push` with the id: sends what the store would install (manifest,
+   script, `app_files`), only what changed, and checks it on the board.
+3. `device_run` `action: "launch"`, then `device_screenshot` and
+   `device_input` (same words as `input`; `ime` is not there, `alt+` is).
+   The board's screen may be 640x360; the screenshot says its size.
+4. The board's log does not come over Wi-Fi. An exception shows as an error
+   window on its screen: read it from the screenshot, then reproduce it in
+   the runtime (`app_run`, `log errors_only: true`) to find the line.
+5. `device_run` `action: "kill"` when done. `action: "remove"` deletes
+   `/app/usr/<id>/` from the board -- only for a copy the user does not want
+   to keep; it refuses when that directory holds files the app did not send.
+   Never delete anything else on the board.
+
+A device that does not answer: the board is off, asleep or on another
+network, or its address changed (`device_add` again with the new one). Ask
+the user; do not guess addresses.
+
+## Pull request
+
+Only when the user asks for a pull request (or asks to "publish" the app,
+in any language, and agrees to one). Never push or open it on your own.
+
+1. "Ready for the store" above is done: `validate` says ok, `rake registry`
+   ran.
+2. A branch: `git switch -c app/<id>` (from an up-to-date `main`).
+3. Commit the app with what `rake registry` regenerated:
+   `git add apps/<id> registry.json registry.tsv`, a message like
+   `Add <id>: <one line of what it does>`. Then `rake` must pass (it is
+   what CI runs).
+4. Draft the pull request and show it to the user before sending:
+   title `Add <id>: ...`; body: what the app does, how to use it (keys,
+   clicks), where it ran (`app_env`, the runtime and/or their board), the
+   VM pool use you saw, the picture. Do not put addresses or board names
+   in it.
+5. When the user says to send it: `git push -u origin app/<id>` (their fork
+   if they cannot push here), then
+   `gh pr create --repo family-mruby/family-mruby-apps --base main --title "..." --body-file <draft>`.
+   Without `gh`: fork family-mruby-apps on GitHub, `git remote add fork
+   <your fork's URL>`, `git push -u fork app/<id>`, and open the pull request
+   from the "Compare & pull request" button on GitHub.
+
+CI runs `rake` (selftest, validate, registry) on the pull request; once it
+is merged the app appears in the store.

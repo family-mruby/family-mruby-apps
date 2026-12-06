@@ -62,6 +62,10 @@ The tools it uses:
 | `input` | clicks, keys and text: `click 80 90 sleep 300 text "hi" key enter` |
 | `log` | the runtime's log (an app's `puts` and its exceptions land here) |
 | `validate` | `rake validate`'s checks for one app |
+| `device_add` / `device_list` | register your board (name and address; pairs a release build) |
+| `device_push` | send `apps/<id>/` to the board's `/app/usr/<id>/` (only what changed, checked on the board) |
+| `device_run` | launch / ps / kill / remove on the board |
+| `device_screenshot` / `device_input` | the board's screen; clicks and keys on it |
 
 The same is there for you on the command line:
 
@@ -76,6 +80,36 @@ ruby tools/fmrb_dev.rb down
 ```
 
 `ruby tools/mcp_smoke.rb` runs the MCP server through all of its tools once.
+
+### Your board (Wi-Fi)
+
+A Modern board (Tab5, P4-Nano) on the same network can run the app too:
+ask *"Run it on my board"*. Claude asks for the board's address (shown in
+Config on the board) and registers it with `device_add`. A development
+firmware answers anyone; a release firmware answers a paired PC only: open
+Config > Remote control > Pair a PC on the board and give Claude the
+six-digit number it shows, once. Then `device_push` and `device_run`.
+
+```
+ruby tools/fmrb_dev.rb device add myboard <address> [<pair number>]
+ruby tools/fmrb_dev.rb device push hello_store
+ruby tools/fmrb_dev.rb device run hello_store
+ruby tools/fmrb_dev.rb device shot           # .work/device_screen.jpg
+ruby tools/fmrb_dev.rb device kill hello_store
+```
+
+The board's name, address and token are kept on your PC in
+`~/.config/fmrb/` (`devices.json`, `remote_tokens.json`; `FMRB_CONFIG_DIR`
+moves them), never in the checkout. The family-mruby repository's
+remote-control tools use the same token file, so a PC paired by either is
+paired for both. `rake device_test` tests these tools against a fake board.
+
+### Publishing
+
+When the app is ready, ask Claude for a pull request: it commits the app on
+a branch with the regenerated registry, drafts the pull request and shows it
+to you, and sends it only when you say so (with `gh`, or by pushing to your
+fork and opening it on GitHub).
 
 ### Where things are
 

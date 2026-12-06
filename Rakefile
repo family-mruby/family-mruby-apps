@@ -57,4 +57,9 @@ task :sig do
   ruby File.join(ROOT, "tools", "fmrb_dev.rb"), "sig"
 end
 
+desc "Test the device tools (tools/fmrb_dev/device.rb) against a fake board on a loopback port"
+task :device_test do
+  ruby File.join(ROOT, "tools", "device_test.rb")
+end
+
 task default: %i[selftest check_registry]

@@ -1,0 +1,302 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Tests of the device tools (tools/fmrb_dev/device.rb) against a fake board
+# on a loopback port: registering, pairing a release build and keeping the
+# token, pushing only what differs, refusing when the board is full,
+# launching and stopping, removing, one frame of the stream, and the input
+# messages. Nothing touches ~/.config/fmrb or a real board.
+#
+#   ruby tools/device_test.rb
+#
+# The fake answers the way the firmware does (fmruby-core
+# main/drivers/devctl/devctl_http.c and remote_desktop/rd_http.c), modelled
+# on the family-mruby repository's tools/fmrb_rd_token_test.rb.
+
+require "minitest/autorun"
+require "digest"
+require "json"
+require "socket"
+require "tmpdir"
+require "uri"
+
+ENV["FMRB_CONFIG_DIR"] = File.join(Dir.mktmpdir("fmrb-device-test"), "conf")
+require_relative "fmrb_dev/runtime"
+require_relative "fmrb_dev/device"
+
+class FakeBoard
+  TOKEN = "0123456789abcdef0123456789abcdef"
+  JPEG = "\xFF\xD8\xFF\xC0\x00\x11\x08\x00\xF0\x01\xAA\x03\x01\x22\x00\x02\x11\x01\x03\x11\x01\xFF\xD9".b
+  attr_accessor :guard, :free, :md5
+  attr_reader :port, :files, :dirs, :apps, :ws_frames, :hits
+
+  def initialize
+    @server = TCPServer.new("127.0.0.1", 0)
+    @port = @server.addr[1]
+    @guard = nil # nil: development build; :open / :closed: release
+    @free = 4 * 1024 * 1024
+    @md5 = true
+    @files = { "/etc/system_conf.toml" => "keyboard_layout = \"jp\"\n".b }
+    @dirs = %w[/ /app /etc /home]
+    @apps = [{ "pid" => 0, "name" => "fmrb_kernel", "state" => "running" },
+             { "pid" => 2, "name" => "system_desktop", "state" => "running" }]
+    @next_pid = 5
+    @ws_frames = []
+    @hits = []
+    @thread = Thread.new { loop { Thread.new(@server.accept) { |c| serve(c) } } rescue nil }
+  end
+
+  def addr = "127.0.0.1:#{@port}"
+
+  def stop
+    @thread.kill
+    @server.close
+  end
+
+  private
+
+  def serve(c)
+    method, target, = c.gets.to_s.split
+    headers = {}
+    while (h = c.gets.to_s) && !h.strip.empty?
+      k, v = h.split(":", 2)
+      headers[k.strip.downcase] = v.to_s.strip
+    end
+    body = headers["content-length"] ? c.read(headers["content-length"].to_i) : nil
+    path, query = target.to_s.split("?", 2)
+    q = URI.decode_www_form(query.to_s).to_h
+    tok = headers["x-fmrb-token"] || q["token"]
+    @hits << [method, path, q["path"]]
+    return websocket(c) if path == "/ws" && authorized?(tok)
+    status, out = route(method, path, q, body, tok)
+    if path == "/stream" && status == 200
+      c.write("HTTP/1.1 200 OK\r\nContent-Type: multipart/x-mixed-replace;boundary=f\r\n\r\n" \
+              "--f\r\nContent-Type: image/jpeg\r\n\r\n".b + JPEG + "\r\n".b)
+      return
+    end
+    c.write("HTTP/1.1 #{status} X\r\nContent-Type: application/json\r\nContent-Length: #{out.bytesize}\r\n" \
+            "Connection: close\r\n\r\n#{out}")
+  rescue StandardError
+    nil
+  ensure
+    c.close rescue nil
+  end
+
+  def authorized?(tok) = @guard.nil? || (@guard == :open && tok == TOKEN)
+
+  def route(method, path, q, body, tok)
+    g = @guard.nil? ? "free" : @guard.to_s
+    case [method, path]
+    when %w[GET /status]
+      return [200, %({"ip":"127.0.0.1","mode":"mjpeg","streaming":false,"fps":0.0,"kbps":0,) +
+                   %("board":"naryav4","host":"fmruby-c0ffee","guard":"#{g}"})]
+    when %w[POST /pair]
+      return [200, '{"ok":true,"guard":"free","token":""}'] if @guard.nil?
+      return [403, '{"ok":false,"guard":"closed","err":"remote control is off on this board"}'] if @guard == :closed
+      return q["code"] == "042137" ? [200, %({"ok":true,"guard":"open","token":"#{TOKEN}"})] :
+                                     [403, '{"ok":false,"guard":"wrong","err":"that is not the number"}']
+    end
+    unless authorized?(tok)
+      return [401, %({"ok":false,"guard":"#{@guard == :closed ? 'closed' : 'no_token'}","err":"this PC is not paired"})]
+    end
+    p = q["path"]
+    case [method, path]
+    when %w[GET /auth] then [200, '{"ok":true}']
+    when %w[GET /stream] then [200, ""]
+    when %w[GET /fs/list]
+      return [404, '{"ok":false,"err":"no such directory"}'] unless @dirs.include?(p)
+      entries = (@files.keys + @dirs).select { |f| f != p && File.dirname(f) == p }.uniq.map do |f|
+        { name: File.basename(f), size: @files[f]&.bytesize || 0, dir: @dirs.include?(f) }
+      end
+      [200, JSON.generate(ok: true, entries: entries)]
+    when %w[GET /fs/get] then @files[p] ? [200, @files[p]] : [404, '{"ok":false,"err":"no such file"}']
+    when %w[GET /fs/md5]
+      return [404, "not found"] unless @md5
+      @files[p] ? [200, JSON.generate(ok: true, md5: Digest::MD5.hexdigest(@files[p]), size: @files[p].bytesize)] :
+                  [404, '{"ok":false,"err":"no such file"}']
+    when %w[GET /fs/df] then [200, JSON.generate(ok: true, total: 8 << 20, free: @free)]
+    when %w[PUT /fs/put]
+      return [500, '{"ok":false,"err":"cannot create file (directory missing?)"}'] unless @dirs.include?(File.dirname(p))
+      @files[p] = body.to_s.b
+      [200, '{"ok":true}']
+    when %w[POST /fs/mkdir]
+      return [200, '{"ok":true,"existed":true}'] if @dirs.include?(p)
+      return [500, '{"ok":false,"err":"mkdir failed (parent missing?)"}'] unless @dirs.include?(File.dirname(p))
+      @dirs << p
+      [200, '{"ok":true}']
+    when %w[DELETE /fs/del]
+      if @dirs.include?(p)
+        return [409, '{"ok":false,"err":"directory not empty"}'] if (@files.keys + @dirs).any? { |f| File.dirname(f) == p && f != p }
+        @dirs.delete(p)
+      else
+        return [404, '{"ok":false,"err":"no such file"}'] unless @files.delete(p)
+      end
+      [200, '{"ok":true}']
+    when %w[GET /app/list] then [200, JSON.generate(apps: @apps)]
+    when %w[POST /app/launch]
+      return [200, '{"ok":false,"err":-1}'] unless @files[p]
+      id = File.basename(p, ".app.rb")
+      toml = @files[p.sub(/\.app\.rb\z/, ".app.toml")].to_s
+      name = toml[/app_screen_name\s*=\s*"([^"]*)"/, 1] || id
+      @apps << { "pid" => @next_pid, "name" => name, "state" => "running" }
+      @next_pid += 1
+      [200, %({"ok":true,"pid":#{@next_pid - 1}})]
+    when %w[POST /app/kill]
+      pid = q["pid"].to_i
+      return [200, '{"ok":false,"err":"system"}'] if pid <= 2
+      @apps.reject! { |a| a["pid"] == pid }
+      [200, '{"ok":true}']
+    when %w[POST /app/rescan] then [200, '{"ok":true}']
+    else [404, "not found"]
+    end
+  end
+
+  def websocket(c)
+    c.write("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n")
+    loop do
+      head = c.read(2) or break
+      break if head.bytesize < 2
+      len = head.getbyte(1) & 0x7F
+      mask = c.read(4).bytes
+      data = c.read(len).bytes.each_with_index.map { |b, i| b ^ mask[i % 4] }.pack("C*")
+      @ws_frames << data
+    end
+  end
+end
+
+class DeviceToolsTest < Minitest::Test
+  ROOT = File.expand_path("..", __dir__)
+
+  def setup
+    FileUtils.rm_rf(FmrbDev::DeviceStore.dir)
+    @board = FakeBoard.new
+    @rt = FmrbDev::Runtime.new
+    @dev = FmrbDev::Devices.new(@rt)
+  end
+
+  def teardown
+    @board.stop
+  end
+
+  def add(**kw) = @dev.add(name: "board", ip: @board.addr, **kw)
+
+  def test_add_a_development_build_reads_its_layout_and_keeps_no_token
+    r = add
+    assert_equal "development", r[:build]
+    assert_equal "jp", r[:keyboard]
+    assert_equal "fmruby-c0ffee", r[:host]
+    refute File.exist?(FmrbDev::DeviceStore.tokens_path)
+    assert_equal 0o600, File.stat(FmrbDev::DeviceStore.devices_path).mode & 0o777
+    assert_equal 0o700, File.stat(FmrbDev::DeviceStore.dir).mode & 0o777
+    assert_equal [["board", true]], @dev.list.map { |d| [d[:name], d[:default]] }
+  end
+
+  def test_release_build_pairs_and_the_token_is_kept_in_the_shared_file
+    @board.guard = :open
+    r = add
+    assert_match(/needs pairing/, r[:access])
+    e = assert_raises(FmrbDev::Error) { @dev.ps }
+    assert_match(/401.*Pair a PC.*pair_code/, e.message)
+    assert_raises(FmrbDev::Error) { add(pair_code: "111111") }
+    r = add(pair_code: "042137")
+    assert_equal "paired", r[:access]
+    tokens = JSON.parse(File.read(FmrbDev::DeviceStore.tokens_path))
+    assert_equal FakeBoard::TOKEN, tokens.dig("boards", "fmruby-c0ffee", "token") # fmrb_rd_token.rb's format
+    assert_equal 0o600, File.stat(FmrbDev::DeviceStore.tokens_path).mode & 0o777
+    assert_equal "stored", @dev.list.first[:token]
+    assert_equal %w[fmrb_kernel system_desktop], @dev.ps[:apps].map { |a| a["name"] }
+  end
+
+  def test_closed_release_build_says_to_turn_it_on
+    @board.guard = :closed
+    add
+    e = assert_raises(FmrbDev::Error) { @dev.ps }
+    assert_match(/Remote control: ON/, e.message)
+  end
+
+  def test_push_sends_what_differs_and_checks_it
+    add
+    r = @dev.push("hello_store")
+    assert_equal %w[hello_store.app.toml hello_store.app.rb], r[:sent].map { |s| s.split.first }
+    assert_equal "md5", r[:checked]
+    src = File.binread(File.join(ROOT, "apps/hello_store/hello_store.app.rb"))
+    assert_equal src, @board.files["/app/usr/hello_store/hello_store.app.rb"]
+    refute @board.files.key?("/app/usr/hello_store/hello_store.png") # the store does not install the picture
+    r = @dev.push("hello_store")
+    assert_empty r[:sent]
+    assert_equal 2, r[:unchanged].size
+    @board.files["/app/usr/hello_store/hello_store.app.rb"] = "changed".b
+    @board.files["/app/usr/hello_store/notes.txt"] = "the user's".b
+    r = @dev.push("hello_store")
+    assert_equal ["hello_store.app.rb"], r[:sent].map { |s| s.split.first }
+    assert_equal ["notes.txt"], r[:not_in_app]
+  end
+
+  def test_push_without_md5_compares_sizes
+    @board.md5 = false
+    add
+    assert_equal "size", @dev.push("hello_store")[:checked]
+  end
+
+  def test_push_refuses_when_the_board_is_full
+    add
+    @board.free = 10_000
+    e = assert_raises(FmrbDev::Error) { @dev.push("hello_store") }
+    assert_match(/not enough room.*nothing was sent/, e.message)
+    refute @board.dirs.include?("/app/usr/hello_store")
+  end
+
+  def test_launch_restarts_a_running_copy_and_kill_and_remove
+    add
+    e = assert_raises(FmrbDev::Error) { @dev.launch("hello_store") }
+    assert_match(/device_push/, e.message)
+    @dev.push("hello_store")
+    first = @dev.launch("hello_store")
+    second = @dev.launch("hello_store")
+    assert_equal [first[:pid]], second[:stopped_before]
+    assert_equal [second[:pid]], @dev.kill(app: "hello_store")[:stopped]
+    @dev.launch("hello_store")
+    @board.files["/app/usr/hello_store/save.dat"] = "the user's".b
+    e = assert_raises(FmrbDev::Error) { @dev.remove_app("hello_store") }
+    assert_match(/save\.dat.*nothing was deleted/, e.message)
+    assert @board.files.key?("/app/usr/hello_store/hello_store.app.rb")
+    @board.files.delete("/app/usr/hello_store/save.dat")
+    r = @dev.remove_app("hello_store")
+    assert r[:removed]
+    refute @board.dirs.include?("/app/usr/hello_store")
+    assert_empty @board.files.keys.grep(%r{/app/usr/hello_store})
+    assert_equal 2, @dev.ps[:apps].size
+    refute @dev.remove_app("hello_store")[:removed]
+  end
+
+  def test_screenshot_is_one_jpeg_of_the_stream
+    add
+    r = @dev.screenshot
+    assert_equal FakeBoard::JPEG, r[:jpeg]
+    assert_equal "426x240", r[:size]
+  end
+
+  def test_input_messages
+    add(keyboard: "us")
+    r = @dev.input(["click", "10", "20", "key", "ctrl+s", "text", "A:", "wheel", "-2"])
+    sleep 0.3
+    f = @board.ws_frames
+    assert_equal r[:events], f.size
+    assert_equal [0x01, 10, 20], f[0].unpack("Cs<s<")
+    assert_equal [0x02, 10, 20, 1, 1], f[1].unpack("Cs<s<C2")
+    assert_equal [0x03, 1, 0x16, 0x04], f[3].unpack("C4")            # ctrl+s
+    assert_equal [0x03, 1, 0x04, 0x01], f[5].unpack("C4")            # A = shift+a
+    assert_equal [0x03, 1, 0x33, 0x01], f[7].unpack("C4")            # : = shift+; on us
+    assert_equal [0x06, 10, 20, -2], f[9].unpack("Cs<s<c")
+    assert_raises(FmrbDev::Error) { @dev.input(%w[ime x]) }
+  end
+
+  def test_a_board_at_the_address_that_is_another_board_is_refused
+    add
+    doc = FmrbDev::DeviceStore.devices
+    doc["devices"]["board"]["host"] = "fmruby-123456"
+    FmrbDev::DeviceStore.save_devices(doc)
+    e = assert_raises(FmrbDev::Error) { @dev.ps }
+    assert_match(/another board/, e.message)
+  end
+end

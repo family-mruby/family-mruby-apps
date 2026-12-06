@@ -20,6 +20,19 @@
 #   ruby tools/fmrb_dev.rb log [N]          the last N lines of the runtime's log
 #   ruby tools/fmrb_dev.rb validate APP     rake validate's checks for one app
 #
+# A board over Wi-Fi (Modern: Tab5, P4-Nano); --device NAME picks one, else the default:
+#
+#   ruby tools/fmrb_dev.rb device add NAME IP [PAIR_CODE]   register it (pair a release build)
+#   ruby tools/fmrb_dev.rb device list | forget NAME
+#   ruby tools/fmrb_dev.rb device push APP      send apps/APP to /app/usr/<id>/ (what differs)
+#   ruby tools/fmrb_dev.rb device run APP       start it (a running copy is stopped first)
+#   ruby tools/fmrb_dev.rb device ps | kill PID|APP | remove APP
+#   ruby tools/fmrb_dev.rb device shot [OUT.jpg]
+#   ruby tools/fmrb_dev.rb device input CMD...
+#
+# Devices and tokens are kept per user in ~/.config/fmrb/ (FMRB_CONFIG_DIR),
+# never in the checkout.
+#
 # Settings (.env at the top of the checkout, not in git): FMRB_APPS_PORT,
 # FMRB_APPS_CONTAINER, FMRB_KEYBOARD (us/jp), FMRB_LANGUAGE (en/ja),
 # FMRB_ARCH (amd64/arm64).
@@ -27,6 +40,7 @@
 require "json"
 require_relative "fmrb_dev/runtime"
 require_relative "fmrb_dev/crop"
+require_relative "fmrb_dev/device"
 
 def usage
   puts File.read(__FILE__)[/^# Run apps.*?(?=\nrequire)/m].gsub(/^# ?/, "")
@@ -74,11 +88,45 @@ def main(args)
     r = rt.validate(args.shift)
     puts JSON.pretty_generate(r)
     exit 1 unless r[:ok]
+  when "device" then device(rt, args)
   when nil, "-h", "--help" then usage
   else abort "unknown command #{cmd} (see --help)"
   end
 rescue FmrbDev::Error => e
   abort "fmrb_dev: #{e.message}"
+end
+
+def device(rt, args)
+  dev = FmrbDev::Devices.new(rt)
+  name = nil
+  if (i = args.index("--device"))
+    name = args[i + 1]
+    args.slice!(i, 2)
+  end
+  sub = args.shift
+  out = case sub
+        when "add"
+          n, ip, code = args
+          abort "device add NAME IP [PAIR_CODE]" unless n && ip
+          dev.add(name: n, ip: ip, pair_code: code)
+        when "list" then dev.list
+        when "forget" then dev.remove(args.shift.to_s)
+        when "push" then dev.push(args.shift, device: name)
+        when "run" then dev.launch(args.shift, device: name)
+        when "ps" then dev.ps(device: name)
+        when "kill"
+          a = args.shift.to_s
+          a.match?(/\A\d+\z/) ? dev.kill(pid: a.to_i, device: name) : dev.kill(app: a, device: name)
+        when "remove" then dev.remove_app(args.shift, device: name)
+        when "shot"
+          r = dev.screenshot(device: name)
+          file = args.shift || File.join(rt.config.work, "device_screen.jpg")
+          File.binwrite(file, r[:jpeg])
+          { device: r[:device], screen: r[:size], file: file }
+        when "input" then dev.input(args, device: name)
+        else abort "device add|list|forget|push|run|ps|kill|remove|shot|input (see --help)"
+        end
+  puts JSON.pretty_generate(out)
 end
 
 main(ARGV.dup)
