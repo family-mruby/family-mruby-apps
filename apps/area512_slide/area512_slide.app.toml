@@ -1,0 +1,22 @@
+# Keys the device itself reads.
+app_screen_name = "Slide (AREA512)"
+app_screen_name_ja = "Slide (AREA512)"
+default_window_mode = "window"
+default_window_width = 242
+default_window_height = 147
+default_window_pos_x = 20
+default_window_pos_y = 30
+large_memory = 1
+exclusive_group = "area512"
+
+# Keys the store reads.
+app_id = "area512_slide"
+app_version = "0.1.0"
+app_author = "hamachang (AREA512)"
+app_description = "A Markdown slide viewer and editor from AREA512 for the Cardputer, run unchanged. Needs area512_runner"
+app_description_ja = "Cardputer の AREA512 のスライド (Markdown) を元のまま動かす。area512_runner が要る"
+app_category = "presentation"
+app_env = ["retro", "modern"]
+app_license = "MIT"
+app_source = "https://github.com/engneer-hamachan/area512"
+app_files = ["LICENSE", "README.md", "main.manifest", "const.rb", "storage.rb", "markdown.rb", "render.rb", "actions.rb", "main.rb"]
