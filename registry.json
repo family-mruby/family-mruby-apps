@@ -3,7 +3,7 @@
   "apps": [
     {
       "id": "area512_bomb",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "name": "Bomb (AREA512)",
       "name_ja": "Bomb (AREA512)",
       "description": "Minesweeper from AREA512 for the Cardputer, run unchanged. Needs area512_runner",
@@ -16,8 +16,12 @@
         "retro",
         "modern"
       ],
+      "requires": [
+        "area512_runner"
+      ],
+      "min_os": "3.3.0",
       "base": "apps/area512_bomb/",
-      "sha256": "07be9e55bae3f3f4502ea8503f03f1107027112037e5c36c74cb49267bfb80ba",
+      "sha256": "a5b1d7b8c46fa5b113b5833fa8ae474f9debcc9306843179f753073b0dd7d590",
       "image": {
         "path": "area512_bomb.png",
         "size": 2022
@@ -29,11 +33,11 @@
       "files": [
         {
           "path": "area512_bomb.app.toml",
-          "size": 872
+          "size": 927
         },
         {
           "path": "area512_bomb.app.rb",
-          "size": 364
+          "size": 471
         },
         {
           "path": "LICENSE",
@@ -75,7 +79,7 @@
     },
     {
       "id": "area512_calc",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "name": "Calc (AREA512)",
       "name_ja": "Calc (AREA512)",
       "description": "A small spreadsheet from AREA512 for the Cardputer, run unchanged. Needs area512_runner",
@@ -88,8 +92,12 @@
         "retro",
         "modern"
       ],
+      "requires": [
+        "area512_runner"
+      ],
+      "min_os": "3.3.0",
       "base": "apps/area512_calc/",
-      "sha256": "c652521bc4eea4ed9c5a890180ecf1a095e22932cb9db7f00696eac3ffc9c206",
+      "sha256": "4adc216f31bf36e6fd55d5ac564be0e6eafffd104c825bac11de933834b86ff3",
       "image": {
         "path": "area512_calc.png",
         "size": 1399
@@ -101,11 +109,11 @@
       "files": [
         {
           "path": "area512_calc.app.toml",
-          "size": 945
+          "size": 1000
         },
         {
           "path": "area512_calc.app.rb",
-          "size": 343
+          "size": 450
         },
         {
           "path": "LICENSE",
@@ -167,7 +175,7 @@
     },
     {
       "id": "area512_gallery",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "name": "Gallery (AREA512)",
       "name_ja": "Gallery (AREA512)",
       "description": "The widget sampler from AREA512 for the Cardputer, run unchanged. Needs area512_runner",
@@ -180,8 +188,12 @@
         "retro",
         "modern"
       ],
+      "requires": [
+        "area512_runner"
+      ],
+      "min_os": "3.3.0",
       "base": "apps/area512_gallery/",
-      "sha256": "fbfd1576dc845b30081be7e16dfb3e59263535023cd5ff20097e2d1c5923372e",
+      "sha256": "1680a9ba957f08ab0c683f04ba88610287a600bacfd8400679397deed8c3e7dd",
       "image": {
         "path": "area512_gallery.png",
         "size": 2678
@@ -193,11 +205,11 @@
       "files": [
         {
           "path": "area512_gallery.app.toml",
-          "size": 867
+          "size": 922
         },
         {
           "path": "area512_gallery.app.rb",
-          "size": 374
+          "size": 481
         },
         {
           "path": "LICENSE",
@@ -231,7 +243,7 @@
     },
     {
       "id": "area512_paint",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "name": "Paint (AREA512)",
       "name_ja": "Paint (AREA512)",
       "description": "The pixel paint tool from AREA512 for the Cardputer, run unchanged. Needs area512_runner",
@@ -244,8 +256,12 @@
         "retro",
         "modern"
       ],
+      "requires": [
+        "area512_runner"
+      ],
+      "min_os": "3.3.0",
       "base": "apps/area512_paint/",
-      "sha256": "ec1590a94e20c2527f4f02b08cc13f49864738a9e079123239057f05367350fa",
+      "sha256": "67610cfa8200b4e69b3d4873903411ffbcdbf36e9b5144df21d3532794701d52",
       "image": {
         "path": "area512_paint.png",
         "size": 1275
@@ -257,11 +273,11 @@
       "files": [
         {
           "path": "area512_paint.app.toml",
-          "size": 860
+          "size": 915
         },
         {
           "path": "area512_paint.app.rb",
-          "size": 372
+          "size": 479
         },
         {
           "path": "LICENSE",
@@ -299,7 +315,7 @@
     },
     {
       "id": "area512_runner",
-      "version": "0.5.0",
+      "version": "0.5.1",
       "name": "AREA512 Launcher",
       "name_ja": "AREA512 ランチャー",
       "description": "Runs apps written for AREA512 (PicoRuby OS for the Cardputer) as they are",
@@ -312,8 +328,9 @@
         "retro",
         "modern"
       ],
+      "min_os": "3.3.0",
       "base": "apps/area512_runner/",
-      "sha256": "e0a9c0a5036df0323458a8e6494c65132e65908d10046c455e311fe7f0673c2c",
+      "sha256": "7f2ea1043145f7a066ae63213ab6e9c413d5b251bc0b30b585f654deca0021a9",
       "image": {
         "path": "area512_runner.png",
         "size": 2990
@@ -325,7 +342,7 @@
       "files": [
         {
           "path": "area512_runner.app.toml",
-          "size": 918
+          "size": 939
         },
         {
           "path": "area512_runner.app.rb",
@@ -383,7 +400,7 @@
     },
     {
       "id": "area512_scheduler",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "name": "Scheduler (AREA512)",
       "name_ja": "Scheduler (AREA512)",
       "description": "A calendar and day planner from AREA512 for the Cardputer, run unchanged. Needs area512_runner",
@@ -396,8 +413,12 @@
         "retro",
         "modern"
       ],
+      "requires": [
+        "area512_runner"
+      ],
+      "min_os": "3.3.0",
       "base": "apps/area512_scheduler/",
-      "sha256": "01868024bf8256bc13ecda5b53b2d0f93e46afc2a128398ae697e6c69185e10b",
+      "sha256": "d42f0d0f5cb375a70854ef56cf478ac7753a4c5ac24a7307338e6051dd9e546a",
       "image": {
         "path": "area512_scheduler.png",
         "size": 2427
@@ -409,11 +430,11 @@
       "files": [
         {
           "path": "area512_scheduler.app.toml",
-          "size": 968
+          "size": 1023
         },
         {
           "path": "area512_scheduler.app.rb",
-          "size": 350
+          "size": 457
         },
         {
           "path": "LICENSE",
@@ -471,7 +492,7 @@
     },
     {
       "id": "area512_slide",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "name": "Slide (AREA512)",
       "name_ja": "Slide (AREA512)",
       "description": "A Markdown slide viewer and editor from AREA512 for the Cardputer, run unchanged. Needs area512_runner",
@@ -484,8 +505,12 @@
         "retro",
         "modern"
       ],
+      "requires": [
+        "area512_runner"
+      ],
+      "min_os": "3.3.0",
       "base": "apps/area512_slide/",
-      "sha256": "5832eb99a598319b8db99c0d860fdbca79bf2cd5b989d03b10b25a6cfb3874fe",
+      "sha256": "8c0578b55d0c1807264c4d93fbedbf54b34248eba9c2f910e2ebdb6e3c2fbf61",
       "image": {
         "path": "area512_slide.png",
         "size": 2124
@@ -497,11 +522,11 @@
       "files": [
         {
           "path": "area512_slide.app.toml",
-          "size": 916
+          "size": 971
         },
         {
           "path": "area512_slide.app.rb",
-          "size": 340
+          "size": 447
         },
         {
           "path": "LICENSE",
@@ -543,7 +568,7 @@
     },
     {
       "id": "area512_solitair",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "name": "Solitair (AREA512)",
       "name_ja": "Solitair (AREA512)",
       "description": "Klondike solitaire from AREA512 for the Cardputer, run unchanged. Needs area512_runner",
@@ -556,8 +581,12 @@
         "retro",
         "modern"
       ],
+      "requires": [
+        "area512_runner"
+      ],
+      "min_os": "3.3.0",
       "base": "apps/area512_solitair/",
-      "sha256": "5e304c9d2011cb7cf7fd6a1fefe62bca57138dd60a429cf79fbfe4555cb1833c",
+      "sha256": "74206a3295acbb882cbdd64d8dfa9fb1a3b008589512c2c46469ddf8ad4d1d1e",
       "image": {
         "path": "area512_solitair.png",
         "size": 1992
@@ -569,11 +598,11 @@
       "files": [
         {
           "path": "area512_solitair.app.toml",
-          "size": 955
+          "size": 1010
         },
         {
           "path": "area512_solitair.app.rb",
-          "size": 379
+          "size": 486
         },
         {
           "path": "LICENSE",
@@ -635,7 +664,7 @@
     },
     {
       "id": "area512_theme",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "name": "Theme (AREA512)",
       "name_ja": "Theme (AREA512)",
       "description": "The colour theme picker from AREA512 for the Cardputer, run unchanged. Needs area512_runner",
@@ -648,8 +677,12 @@
         "retro",
         "modern"
       ],
+      "requires": [
+        "area512_runner"
+      ],
+      "min_os": "3.3.0",
       "base": "apps/area512_theme/",
-      "sha256": "cf0e629798ca6c8b4b8d6d8e7aae19b1e3276fc37e7fe758bc4b38a1f2c38e9d",
+      "sha256": "525158c2b9f82020a70b6da0ea301c2502b471da7216a58dd06839f759b67d11",
       "image": {
         "path": "area512_theme.png",
         "size": 2687
@@ -661,11 +694,11 @@
       "files": [
         {
           "path": "area512_theme.app.toml",
-          "size": 905
+          "size": 960
         },
         {
           "path": "area512_theme.app.rb",
-          "size": 353
+          "size": 460
         },
         {
           "path": "LICENSE",
@@ -711,7 +744,7 @@
     },
     {
       "id": "area512_tour",
-      "version": "0.3.0",
+      "version": "0.3.1",
       "name": "AREA512 tour",
       "name_ja": "AREA512 tour",
       "description": "A walk through the AREA512 Ruby API, written with that API only. Needs area512_runner",
@@ -724,8 +757,12 @@
         "retro",
         "modern"
       ],
+      "requires": [
+        "area512_runner"
+      ],
+      "min_os": "3.3.0",
       "base": "apps/area512_tour/",
-      "sha256": "37f64fe0bec310d94fbf8e48883eea035cdaf3f22067a8b67488fd435538a586",
+      "sha256": "c58432d72948e72edcb5ed357cd08c96410eb391efb9e9a52ad9fb6683e2532c",
       "image": {
         "path": "area512_tour.png",
         "size": 2302
@@ -737,11 +774,11 @@
       "files": [
         {
           "path": "area512_tour.app.toml",
-          "size": 916
+          "size": 971
         },
         {
           "path": "area512_tour.app.rb",
-          "size": 350
+          "size": 457
         },
         {
           "path": "README.md",
@@ -779,7 +816,7 @@
     },
     {
       "id": "area512_writer",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "name": "Writer (AREA512)",
       "name_ja": "Writer (AREA512)",
       "description": "A small word processor from AREA512 for the Cardputer, run unchanged. Needs area512_runner",
@@ -792,8 +829,12 @@
         "retro",
         "modern"
       ],
+      "requires": [
+        "area512_runner"
+      ],
+      "min_os": "3.3.0",
       "base": "apps/area512_writer/",
-      "sha256": "39bdb5c98798e9909df3f343abbea317cfed9bf11322708b79ef451038d4f88b",
+      "sha256": "6b1a7665843d36e1e873b6aff50503a02bcb0c992dd4d474677f60e1c2615433",
       "image": {
         "path": "area512_writer.png",
         "size": 1689
@@ -805,11 +846,11 @@
       "files": [
         {
           "path": "area512_writer.app.toml",
-          "size": 911
+          "size": 966
         },
         {
           "path": "area512_writer.app.rb",
-          "size": 350
+          "size": 457
         },
         {
           "path": "LICENSE",

@@ -1,7 +1,7 @@
 1
-A	area512_bomb	0.1.2	Bomb (AREA512)	Bomb (AREA512)	Minesweeper from AREA512 for the Cardputer, run unchanged. Needs area512_runner	Cardputer の AREA512 のマインスイーパーを元のまま動かす。area512_runner が要る	game	hamachang (AREA512)	retro,modern					07be9e55bae3f3f4502ea8503f03f1107027112037e5c36c74cb49267bfb80ba	apps/area512_bomb/	area512_bomb.thumb.png	876
-F	area512_bomb.app.toml	872
-F	area512_bomb.app.rb	364
+A	area512_bomb	0.1.3	Bomb (AREA512)	Bomb (AREA512)	Minesweeper from AREA512 for the Cardputer, run unchanged. Needs area512_runner	Cardputer の AREA512 のマインスイーパーを元のまま動かす。area512_runner が要る	game	hamachang (AREA512)	retro,modern					a5b1d7b8c46fa5b113b5833fa8ae474f9debcc9306843179f753073b0dd7d590	apps/area512_bomb/	area512_bomb.thumb.png	876	area512_runner	3.3.0
+F	area512_bomb.app.toml	927
+F	area512_bomb.app.rb	471
 F	LICENSE	1066
 F	README.md	498
 F	main.manifest	57
@@ -11,9 +11,9 @@ F	board.rb	1541
 F	logic.rb	1401
 F	render.rb	2142
 F	main.rb	845
-A	area512_calc	0.1.0	Calc (AREA512)	Calc (AREA512)	A small spreadsheet from AREA512 for the Cardputer, run unchanged. Needs area512_runner	Cardputer の AREA512 の小さな表計算を元のまま動かす。area512_runner が要る	tool	hamachang (AREA512)	retro,modern					c652521bc4eea4ed9c5a890180ecf1a095e22932cb9db7f00696eac3ffc9c206	apps/area512_calc/	area512_calc.thumb.png	521
-F	area512_calc.app.toml	945
-F	area512_calc.app.rb	343
+A	area512_calc	0.1.1	Calc (AREA512)	Calc (AREA512)	A small spreadsheet from AREA512 for the Cardputer, run unchanged. Needs area512_runner	Cardputer の AREA512 の小さな表計算を元のまま動かす。area512_runner が要る	tool	hamachang (AREA512)	retro,modern					4adc216f31bf36e6fd55d5ac564be0e6eafffd104c825bac11de933834b86ff3	apps/area512_calc/	area512_calc.thumb.png	521	area512_runner	3.3.0
+F	area512_calc.app.toml	1000
+F	area512_calc.app.rb	450
 F	LICENSE	1066
 F	README.md	1133
 F	main.manifest	118
@@ -28,9 +28,9 @@ F	edit.rb	780
 F	files.rb	2280
 F	render.rb	1358
 F	main.rb	2411
-A	area512_gallery	0.1.2	Gallery (AREA512)	Gallery (AREA512)	The widget sampler from AREA512 for the Cardputer, run unchanged. Needs area512_runner	Cardputer の AREA512 の部品の見本を元のまま動かす。area512_runner が要る	development	hamachang (AREA512)	retro,modern					fbfd1576dc845b30081be7e16dfb3e59263535023cd5ff20097e2d1c5923372e	apps/area512_gallery/	area512_gallery.thumb.png	902
-F	area512_gallery.app.toml	867
-F	area512_gallery.app.rb	374
+A	area512_gallery	0.1.3	Gallery (AREA512)	Gallery (AREA512)	The widget sampler from AREA512 for the Cardputer, run unchanged. Needs area512_runner	Cardputer の AREA512 の部品の見本を元のまま動かす。area512_runner が要る	development	hamachang (AREA512)	retro,modern					1680a9ba957f08ab0c683f04ba88610287a600bacfd8400679397deed8c3e7dd	apps/area512_gallery/	area512_gallery.thumb.png	902	area512_runner	3.3.0
+F	area512_gallery.app.toml	922
+F	area512_gallery.app.rb	481
 F	LICENSE	1066
 F	README.md	823
 F	main.manifest	42
@@ -38,9 +38,9 @@ F	state.rb	1058
 F	render.rb	2790
 F	actions.rb	3107
 F	main.rb	568
-A	area512_paint	0.1.1	Paint (AREA512)	Paint (AREA512)	The pixel paint tool from AREA512 for the Cardputer, run unchanged. Needs area512_runner	Cardputer の AREA512 のお絵かきを元のまま動かす。area512_runner が要る	tool	hamachang (AREA512)	retro,modern					ec1590a94e20c2527f4f02b08cc13f49864738a9e079123239057f05367350fa	apps/area512_paint/	area512_paint.thumb.png	368
-F	area512_paint.app.toml	860
-F	area512_paint.app.rb	372
+A	area512_paint	0.1.2	Paint (AREA512)	Paint (AREA512)	The pixel paint tool from AREA512 for the Cardputer, run unchanged. Needs area512_runner	Cardputer の AREA512 のお絵かきを元のまま動かす。area512_runner が要る	tool	hamachang (AREA512)	retro,modern					67610cfa8200b4e69b3d4873903411ffbcdbf36e9b5144df21d3532794701d52	apps/area512_paint/	area512_paint.thumb.png	368	area512_runner	3.3.0
+F	area512_paint.app.toml	915
+F	area512_paint.app.rb	479
 F	LICENSE	1066
 F	README.md	696
 F	main.manifest	47
@@ -49,8 +49,8 @@ F	io.rb	141
 F	state.rb	3313
 F	render.rb	2618
 F	main.rb	332
-A	area512_runner	0.5.0	AREA512 Launcher	AREA512 ランチャー	Runs apps written for AREA512 (PicoRuby OS for the Cardputer) as they are	AREA512 (Cardputer の PicoRuby の OS) 向けのアプリを元のまま動かす	development	Family mruby	retro,modern					e0a9c0a5036df0323458a8e6494c65132e65908d10046c455e311fe7f0673c2c	apps/area512_runner/	area512_runner.thumb.png	810
-F	area512_runner.app.toml	918
+A	area512_runner	0.5.1	AREA512 Launcher	AREA512 ランチャー	Runs apps written for AREA512 (PicoRuby OS for the Cardputer) as they are	AREA512 (Cardputer の PicoRuby の OS) 向けのアプリを元のまま動かす	development	Family mruby	retro,modern					7f2ea1043145f7a066ae63213ab6e9c413d5b251bc0b30b585f654deca0021a9	apps/area512_runner/	area512_runner.thumb.png	810		3.3.0
+F	area512_runner.app.toml	939
 F	area512_runner.app.rb	6766
 F	LICENSE	1535
 F	README.md	2747
@@ -64,9 +64,9 @@ F	a512_io.rb	811
 F	a512_sandbox.rb	2119
 F	area512_host.app.rb	1135
 F	area512_host.app.toml	388
-A	area512_scheduler	0.1.0	Scheduler (AREA512)	Scheduler (AREA512)	A calendar and day planner from AREA512 for the Cardputer, run unchanged. Needs area512_runner	Cardputer の AREA512 の予定表を元のまま動かす。area512_runner が要る	tool	hamachang (AREA512)	retro,modern					01868024bf8256bc13ecda5b53b2d0f93e46afc2a128398ae697e6c69185e10b	apps/area512_scheduler/	area512_scheduler.thumb.png	743
-F	area512_scheduler.app.toml	968
-F	area512_scheduler.app.rb	350
+A	area512_scheduler	0.1.1	Scheduler (AREA512)	Scheduler (AREA512)	A calendar and day planner from AREA512 for the Cardputer, run unchanged. Needs area512_runner	Cardputer の AREA512 の予定表を元のまま動かす。area512_runner が要る	tool	hamachang (AREA512)	retro,modern					d42f0d0f5cb375a70854ef56cf478ac7753a4c5ac24a7307338e6051dd9e546a	apps/area512_scheduler/	area512_scheduler.thumb.png	743	area512_runner	3.3.0
+F	area512_scheduler.app.toml	1023
+F	area512_scheduler.app.rb	457
 F	LICENSE	1066
 F	README.md	878
 F	main.manifest	130
@@ -80,9 +80,9 @@ F	render_calendar.rb	871
 F	render_day.rb	702
 F	actions.rb	2229
 F	main.rb	0
-A	area512_slide	0.1.0	Slide (AREA512)	Slide (AREA512)	A Markdown slide viewer and editor from AREA512 for the Cardputer, run unchanged. Needs area512_runner	Cardputer の AREA512 のスライド (Markdown) を元のまま動かす。area512_runner が要る	presentation	hamachang (AREA512)	retro,modern					5832eb99a598319b8db99c0d860fdbca79bf2cd5b989d03b10b25a6cfb3874fe	apps/area512_slide/	area512_slide.thumb.png	642
-F	area512_slide.app.toml	916
-F	area512_slide.app.rb	340
+A	area512_slide	0.1.1	Slide (AREA512)	Slide (AREA512)	A Markdown slide viewer and editor from AREA512 for the Cardputer, run unchanged. Needs area512_runner	Cardputer の AREA512 のスライド (Markdown) を元のまま動かす。area512_runner が要る	presentation	hamachang (AREA512)	retro,modern					8c0578b55d0c1807264c4d93fbedbf54b34248eba9c2f910e2ebdb6e3c2fbf61	apps/area512_slide/	area512_slide.thumb.png	642	area512_runner	3.3.0
+F	area512_slide.app.toml	971
+F	area512_slide.app.rb	447
 F	LICENSE	1066
 F	README.md	900
 F	main.manifest	67
@@ -92,9 +92,9 @@ F	markdown.rb	2182
 F	render.rb	3049
 F	actions.rb	881
 F	main.rb	676
-A	area512_solitair	0.1.2	Solitair (AREA512)	Solitair (AREA512)	Klondike solitaire from AREA512 for the Cardputer, run unchanged. Needs area512_runner	Cardputer の AREA512 のソリティアを元のまま動かす。area512_runner が要る	game	hamachang (AREA512)	retro,modern					5e304c9d2011cb7cf7fd6a1fefe62bca57138dd60a429cf79fbfe4555cb1833c	apps/area512_solitair/	area512_solitair.thumb.png	817
-F	area512_solitair.app.toml	955
-F	area512_solitair.app.rb	379
+A	area512_solitair	0.1.3	Solitair (AREA512)	Solitair (AREA512)	Klondike solitaire from AREA512 for the Cardputer, run unchanged. Needs area512_runner	Cardputer の AREA512 のソリティアを元のまま動かす。area512_runner が要る	game	hamachang (AREA512)	retro,modern					74206a3295acbb882cbdd64d8dfa9fb1a3b008589512c2c46469ddf8ad4d1d1e	apps/area512_solitair/	area512_solitair.thumb.png	817	area512_runner	3.3.0
+F	area512_solitair.app.toml	1010
+F	area512_solitair.app.rb	486
 F	LICENSE	1066
 F	README.md	1052
 F	main.manifest	120
@@ -109,9 +109,9 @@ F	render_cards.rb	1957
 F	render_status.rb	1539
 F	render.rb	2849
 F	main.rb	2087
-A	area512_theme	0.1.0	Theme (AREA512)	Theme (AREA512)	The colour theme picker from AREA512 for the Cardputer, run unchanged. Needs area512_runner	Cardputer の AREA512 の色の組の選び手を元のまま動かす。area512_runner が要る	tool	hamachang (AREA512)	retro,modern					cf0e629798ca6c8b4b8d6d8e7aae19b1e3276fc37e7fe758bc4b38a1f2c38e9d	apps/area512_theme/	area512_theme.thumb.png	889
-F	area512_theme.app.toml	905
-F	area512_theme.app.rb	353
+A	area512_theme	0.1.1	Theme (AREA512)	Theme (AREA512)	The colour theme picker from AREA512 for the Cardputer, run unchanged. Needs area512_runner	Cardputer の AREA512 の色の組の選び手を元のまま動かす。area512_runner が要る	tool	hamachang (AREA512)	retro,modern					525158c2b9f82020a70b6da0ea301c2502b471da7216a58dd06839f759b67d11	apps/area512_theme/	area512_theme.thumb.png	889	area512_runner	3.3.0
+F	area512_theme.app.toml	960
+F	area512_theme.app.rb	460
 F	LICENSE	1066
 F	README.md	690
 F	main.manifest	76
@@ -122,9 +122,9 @@ F	render.rb	3090
 F	preview.rb	1616
 F	actions.rb	2381
 F	main.rb	754
-A	area512_tour	0.3.0	AREA512 tour	AREA512 tour	A walk through the AREA512 Ruby API, written with that API only. Needs area512_runner	AREA512 の Ruby の API を場面ごとに見せる。AREA512 の API だけで書いてある。area512_runner が要る	demo	Family mruby	retro,modern					37f64fe0bec310d94fbf8e48883eea035cdaf3f22067a8b67488fd435538a586	apps/area512_tour/	area512_tour.thumb.png	694
-F	area512_tour.app.toml	916
-F	area512_tour.app.rb	350
+A	area512_tour	0.3.1	AREA512 tour	AREA512 tour	A walk through the AREA512 Ruby API, written with that API only. Needs area512_runner	AREA512 の Ruby の API を場面ごとに見せる。AREA512 の API だけで書いてある。area512_runner が要る	demo	Family mruby	retro,modern					c58432d72948e72edcb5ed357cd08c96410eb391efb9e9a52ad9fb6683e2532c	apps/area512_tour/	area512_tour.thumb.png	694	area512_runner	3.3.0
+F	area512_tour.app.toml	971
+F	area512_tour.app.rb	457
 F	README.md	1826
 F	main.manifest	89
 F	state.rb	2770
@@ -133,9 +133,9 @@ F	scenes_widget.rb	5962
 F	scenes_picture.rb	5605
 F	scenes_more.rb	5410
 F	main.rb	3778
-A	area512_writer	0.1.0	Writer (AREA512)	Writer (AREA512)	A small word processor from AREA512 for the Cardputer, run unchanged. Needs area512_runner	Cardputer の AREA512 の小さなワープロを元のまま動かす。area512_runner が要る	tool	hamachang (AREA512)	retro,modern					39bdb5c98798e9909df3f343abbea317cfed9bf11322708b79ef451038d4f88b	apps/area512_writer/	area512_writer.thumb.png	518
-F	area512_writer.app.toml	911
-F	area512_writer.app.rb	350
+A	area512_writer	0.1.1	Writer (AREA512)	Writer (AREA512)	A small word processor from AREA512 for the Cardputer, run unchanged. Needs area512_runner	Cardputer の AREA512 の小さなワープロを元のまま動かす。area512_runner が要る	tool	hamachang (AREA512)	retro,modern					6b1a7665843d36e1e873b6aff50503a02bcb0c992dd4d474677f60e1c2615433	apps/area512_writer/	area512_writer.thumb.png	518	area512_runner	3.3.0
+F	area512_writer.app.toml	966
+F	area512_writer.app.rb	457
 F	LICENSE	1066
 F	README.md	791
 F	main.manifest	78
