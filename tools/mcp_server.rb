@@ -34,6 +34,9 @@ module FmrbDev
 
       The screen is 426x240 (Modern); input coordinates are screen pixels.
       An app that raised shows errors in app_run's answer, or later in log.
+      How to write an app, test it and get it ready for the store: the
+      fmrb-app skill (.claude/skills/fmrb-app). The release's API
+      signatures are in .work/sig after runtime_up.
     TXT
 
     def initialize(runtime = Runtime.new)
@@ -139,6 +142,9 @@ module FmrbDev
             builds the image fmrb-apps-runtime:<version>-<arch> -- about one to
             two minutes. Later calls start the container in a few seconds. A
             container that is already running is reused as it is.
+
+            It also fetches the release's API type signatures (RBS) into
+            .work/sig -- read them to check a method exists.
 
             The machine is the Modern one (426x240 screen, the desktop with its
             launcher). Its /home, /etc and /app/usr are the folder .work/user

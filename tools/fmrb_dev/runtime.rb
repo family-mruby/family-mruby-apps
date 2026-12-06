@@ -32,6 +32,7 @@ require "uri"
 
 require_relative "msgpack"
 require_relative "input"
+require_relative "sig"
 
 module FmrbDev
   ROOT = File.expand_path("../..", __dir__)
@@ -271,7 +272,7 @@ module FmrbDev
       if running? && !rebuild
         check_ours
         wait_ready(Time.now + timeout)
-        return { reused: true, image: config.image, seconds: (Time.now - t0).round(1) }
+        return { reused: true, image: config.image, seconds: (Time.now - t0).round(1), sig: ensure_sig(log) }
       end
       down if container_state
       built = build_image(rebuild: rebuild, log: log)
@@ -289,7 +290,17 @@ module FmrbDev
       raise Error, "docker run failed: #{out.strip}" unless ok
       wait_ready(Time.now + timeout)
       { reused: false, image: config.image, built: built,
-        build_seconds: (t_built - t0).round(1), boot_seconds: (Time.now - t_built).round(1) }
+        build_seconds: (t_built - t0).round(1), boot_seconds: (Time.now - t_built).round(1),
+        sig: ensure_sig(log) }
+    end
+
+    # The release's API signatures in .work/sig, fetched when missing or of
+    # another version. Not having them does not stop the runtime.
+    def ensure_sig(log = nil)
+      Sig.fetch(config, log: log)
+      "#{rel(Sig.dir(config))} (#{Sig.version(config)})"
+    rescue Error => e
+      "not fetched (#{e.message}); `rake sig` tries again"
     end
 
     # A container of the same name started from another checkout mounts

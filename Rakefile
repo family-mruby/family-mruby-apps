@@ -47,9 +47,14 @@ task check_registry: :registry do
         "run `rake registry` and commit the result"
 end
 
-desc "Download the Family mruby release and build the runtime image the app tools use"
+desc "Download the Family mruby release, build the runtime image the app tools use, and fetch its API signatures"
 task :setup do
   ruby File.join(ROOT, "tools", "fmrb_dev.rb"), "setup"
+end
+
+desc "Download the API type signatures of the release in runtime/release.env to .work/sig"
+task :sig do
+  ruby File.join(ROOT, "tools", "fmrb_dev.rb"), "sig"
 end
 
 task default: %i[selftest check_registry]

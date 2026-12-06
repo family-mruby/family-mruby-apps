@@ -47,7 +47,11 @@ claude
 Ask for one, for example: *"Make an app `dice` that rolls a die when I click,
 run it and show me the screen."* Claude will start the runtime, write
 `apps/dice/dice.app.rb` and `dice.app.toml`, run it and look at the
-screen. The tools it uses:
+screen. The skill `fmrb-app` (`.claude/skills/fmrb-app/`) tells it how an
+app is written, tested and made ready for the store, so plain requests work:
+*"Make a game where the arrow keys move a square"*, *"Add a high score to
+apps/dice"*, *"Get apps/dice ready for the App Store"* (in Japanese too).
+The tools it uses:
 
 | tool | what it does |
 |---|---|
@@ -67,6 +71,7 @@ ruby tools/fmrb_dev.rb run hello_store
 ruby tools/fmrb_dev.rb shot            # .work/screen.png
 ruby tools/fmrb_dev.rb input click 100 110
 ruby tools/fmrb_dev.rb log 40
+ruby tools/fmrb_dev.rb crop 50 50 200 120 apps/dice/dice.png   # a window out of .work/screen.png
 ruby tools/fmrb_dev.rb down
 ```
 
@@ -75,8 +80,10 @@ ruby tools/fmrb_dev.rb down
 ### Where things are
 
 - `.work/` (not in git): the downloaded `.deb`, the runtime's sockets
-  (`.work/run`) and its `/home`, `/etc` and `/app/usr` (`.work/user`). It
-  survives `runtime_down`; delete it to start from a fresh machine.
+  (`.work/run`), its `/home`, `/etc` and `/app/usr` (`.work/user`), and the
+  release's API type signatures (`.work/sig`, RBS from fmruby-core at the
+  release's tag; `rake sig` fetches them again). It survives
+  `runtime_down`; delete it to start from a fresh machine.
 - `.env` (not in git), optional settings:
   `FMRB_APPS_PORT` (the debug server's port on 127.0.0.1, default 15565),
   `FMRB_APPS_CONTAINER` (default `fmrb-apps-runtime`; give a second checkout
@@ -84,7 +91,8 @@ ruby tools/fmrb_dev.rb down
   (`en` or `ja`), `FMRB_ARCH` (`amd64` or `arm64`). The keyboard and the
   language apply to a fresh `.work/user`.
 - To move to a newer release, change the three lines of `runtime/release.env`
-  and run `runtime_up` (it builds the new image by itself).
+  and run `runtime_up` (it builds the new image and fetches the new
+  signatures by itself).
 
 ## What an app looks like
 

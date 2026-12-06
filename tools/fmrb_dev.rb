@@ -4,7 +4,8 @@
 # Run apps on the released Family mruby without building any firmware: the
 # command-line side of what tools/mcp_server.rb gives Claude Code.
 #
-#   ruby tools/fmrb_dev.rb setup            download the release .deb and build the image
+#   ruby tools/fmrb_dev.rb setup            download the release .deb, build the image, fetch sig
+#   ruby tools/fmrb_dev.rb sig [--force]    fetch the release's API signatures to .work/sig
 #   ruby tools/fmrb_dev.rb up [--rebuild]   start the runtime container (setup if needed)
 #   ruby tools/fmrb_dev.rb down             stop it
 #   ruby tools/fmrb_dev.rb status
@@ -13,6 +14,9 @@
 #   ruby tools/fmrb_dev.rb kill PID
 #   ruby tools/fmrb_dev.rb shot [OUT.png]   the screen (default .work/screen.png)
 #   ruby tools/fmrb_dev.rb input CMD...     e.g. click 40 60 sleep 300 text "hello" key enter
+#   ruby tools/fmrb_dev.rb crop X Y W H OUT.png [IN.png]
+#                                           cut a rectangle out of a screenshot (default .work/screen.png),
+#                                           e.g. an app's window for its apps/<id>/<id>.png
 #   ruby tools/fmrb_dev.rb log [N]          the last N lines of the runtime's log
 #   ruby tools/fmrb_dev.rb validate APP     rake validate's checks for one app
 #
@@ -37,6 +41,10 @@ def main(args)
     t = Time.now
     r = rt.build_image(rebuild: args.include?("--rebuild"), log: log)
     puts "setup: image #{rt.config.image} #{r} (#{(Time.now - t).round(1)} s)"
+    puts "setup: signatures #{FmrbDev::Sig.fetch(rt.config, log: log)} in #{rt.rel(FmrbDev::Sig.dir(rt.config))}"
+  when "sig"
+    r = FmrbDev::Sig.fetch(rt.config, force: args.include?("--force"), log: log)
+    puts "sig: #{r}, #{rt.rel(FmrbDev::Sig.dir(rt.config))} is #{FmrbDev::Sig.version(rt.config)}"
   when "up"
     r = rt.up(rebuild: args.include?("--rebuild"), log: log)
     puts "up: #{JSON.generate(r)}"
@@ -55,7 +63,17 @@ def main(args)
     puts "shot: #{out} (#{s[:width]}x#{s[:height]})"
   when "input"
     puts "input: #{JSON.generate(rt.input(args))}"
-  when "log" then print rt.logs(tail: (args.shift || 60).to_i)
+  when "crop"
+    x, y, w, h = args.shift(4).map { |v| Integer(v) }
+    out = args.shift or abort "crop X Y W H OUT.png [IN.png]"
+    src = args.shift || File.join(rt.config.work, "screen.png")
+    require_relative "gen_thumb"
+    sw, sh, rows = FmrbPng.read_rgb(src)
+    abort "crop: #{x},#{y} #{w}x#{h} is not inside #{src} (#{sw}x#{sh})" if
+      w < 1 || h < 1 || x.negative? || y.negative? || x + w > sw || y + h > sh
+    px = (y...(y + h)).map { |r| rows[r].byteslice(x * 3, w * 3).unpack("C*").each_slice(3).to_a }
+    GenThumb.write_png(out, px)
+    puts "crop: #{out} (#{w}x#{h} from #{src})"
   when "validate"
     r = rt.validate(args.shift)
     puts JSON.pretty_generate(r)

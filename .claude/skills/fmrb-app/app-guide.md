@@ -1,0 +1,279 @@
+# Writing a Family mruby app
+
+What an app in `apps/<id>/` looks like and the rules it lives by. For every
+method, the signature in `.work/sig/` is the authority (SKILL.md, "API
+signatures"); this page is the map.
+
+## Skeleton
+
+```ruby
+class DiceApp < FmrbApp
+  def on_create                 # once, after the window exists
+    @gfx.set_font(:ja, 12)      # only if you draw Japanese
+    @n = 0
+    draw_screen
+  end
+
+  def draw_screen
+    clear_user_area             # the theme's paper colour; also redraws the frame
+    @gfx.draw_text(4, 4, "count: #{@n}", theme_fg)   # (0, 0) = top left of the user area
+    @gfx.present                # nothing shows until present
+  end
+
+  def on_event(ev)              # moving / closing the window is already handled
+    return unless ev[:type] == :mouse_up && ev[:button] == 1
+    @n += 1
+    draw_screen
+  end
+
+  def on_update                 # return value = ms until the next call
+    200
+  end
+
+  def on_destroy                # optional: stop sounds, unsubscribe
+  end
+end
+```
+
+- The file **only defines classes**. No `DiceApp.new.start` at the end and
+  no top-level `begin/rescue`: once the file is read, the firmware makes the
+  one `FmrbApp` subclass and starts it. With two subclasses in one file
+  (e.g. a shared base), name the one to start with `class = "DiceApp"` in the
+  manifest.
+- Callbacks: `on_create`, `on_event(ev)`, `on_update` (returns ms),
+  `on_resize(w, h)`, `on_control(msg)` (messages, Pub/Sub, files),
+  `on_suspend` / `on_resume`, `on_destroy`, `on_quit_request`. All are in
+  `fmrb_app.rbs`.
+- **An exception in any callback ends the app** with an error window. Do
+  not wrap callbacks in `rescue` to hide one; fix it.
+- Never block: no `sleep`, no long loops in a callback. Spread work over
+  `on_update` calls, or `set_timer(ms) { ... }` for a one-shot later call.
+
+## Manifest (`apps/<id>/<id>.app.toml`)
+
+```toml
+# What the device reads
+app_screen_name = "Dice"
+app_screen_name_ja = "..."           # the name in Japanese
+default_window_mode = "window"      # or "fullscreen"
+default_window_width = 200          # the default is 100x100: about 15 characters a line
+default_window_height = 120
+default_window_pos_x = 50
+default_window_pos_y = 50
+
+# What the store reads
+app_id = "dice"                     # = the directory name, [a-z0-9_]{1,31}
+app_version = "1.0.0"
+app_author = "..."                  # ask the user
+app_description = "Roll a die with a click"
+app_description_ja = "..."           # the description in Japanese
+app_category = "game"               # game tool education demo media presentation
+                                    # iot robotics development stamp other
+app_env = ["modern"]                # where it has actually run (SKILL.md)
+app_license = "MIT"
+```
+
+- No `#---fmrb` block in the `.rb`: the store needs the `.app.toml`, and
+  `validate` rejects having both.
+- Optional keys worth knowing: `single_instance = true` (refuse a second
+  copy), `fullscreen_hires = true` (a fullscreen app that wants 640x360 on
+  Modern; lay out from the size it gets), `fullscreen_any_size = true` (a
+  fullscreen app that lays itself out at any size), `window_frame = "none"`
+  (no frame: a mascot or avatar), `resizable = 1` with `min_window_width` /
+  `_height`, `app_min_width` / `app_min_height` (the screen it needs; then
+  leave out the environments it does not fit), `app_files = [...]` (extra
+  files to install next to the script, e.g. pictures).
+- Leave out `task_stack_kb`, `required_heap_kb_*` and `large_memory` unless
+  something actually fails without them.
+- `app_files` are installed in `/app/usr/<id>/`; read them from there.
+
+## Coordinates and the window
+
+- `@gfx` and mouse events (`ev[:x]`, `ev[:y]`) both measure from the top
+  left of the **user area**: inside the frame for a window, the whole screen
+  for fullscreen. Never add the window's position yourself.
+- Its size: `@user_area_width`, `@user_area_height` (also `user_area_width`).
+  It changes on fullscreen and resize; `on_resize(w, h)` is called, redraw
+  there.
+- Clear with `clear_user_area` (or `clear_user_area(FmrbGfx::BLACK)`). Do not
+  `@gfx.clear` or fill the whole window: that erases the frame. Do not call
+  `draw_window_frame` yourself.
+- `@window_gfx` draws on the frame (origin = the window's top left);
+  `ev[:wx]`, `ev[:wy]` are mouse positions in that space.
+
+## Drawing
+
+- Colours are RGB332 integers (0-255): `FmrbGfx::WHITE`, `BLACK`, `RED`, ...,
+  or a number (`0xE0` red, `0x1C` green, `0x03` blue). A colour is cut to
+  3-3-2 bits.
+- **Use the theme for ordinary screens**: `clear_user_area` (paper colour),
+  text in `theme_fg`, faint text and lines `theme_border`, emphasis
+  `theme_accent`, text on a dark fill `theme_fg_light`. The desktop is light;
+  white text on it disappears. Yellow, cyan and bright green are unreadable
+  on white: use darker values (orange `0xE8`, dark green `0x14`, blue `0x03`).
+- A game or a picture may choose its own colours; say so with an explicit
+  `clear_user_area(FmrbGfx::BLACK)`.
+- `0x01` is the see-through colour; do not draw with it.
+- Call `@gfx.present` once after a batch of drawing. Draw only what changed:
+  every draw call travels to the graphics side one at a time.
+- Shapes: `fill_rect`, `draw_rect`, `fill_round_rect`, `draw_line`,
+  `fill_circle`, `draw_circle`, `fill_triangle`, ...; images: `load_image` /
+  `draw_image` (PNG); sprites in `fmrb_sprite.rbs`; `draw_button(x, y, w, h,
+  label, fill, fg)` draws a rounded button (picture only).
+
+## Text and Japanese
+
+- `@gfx.set_font(:ja, 12)` for Japanese (12 px high, ASCII 6 px wide,
+  full-width 12 px). `:ja, 8` is smaller; `:ja, 16` does not exist on Retro;
+  `:default` is the 6x8 ASCII font. Plain `draw_text` draws mixed Japanese
+  and ASCII correctly; do not pass `mixed: true` (it forces 8 px kanji).
+- `@gfx.text_width(str)` measures with the font and size selected **now**:
+  select the font first. `@gfx.font_height` is the line height.
+- Long text: `@gfx.fit_text(str, width_px, "..")`, `wrap_text`,
+  `draw_text_lines`. Do not cut strings by character count.
+- `String#length` counts UTF-8 characters; use `bytesize` / `getbyte` for
+  bytes.
+- Language of the machine: `FmrbApp.language` (`"ja"` / `"en"`); the runtime
+  starts in `en` unless `.env` says `FMRB_LANGUAGE=ja`. `FmrbI18n` keeps
+  translated strings.
+
+## Keys and mouse
+
+```ruby
+def on_event(ev)
+  case ev[:type]
+  when :key_down
+    case ev[:scancode]                # HID usage id: the same on every machine
+    when FmrbConst::KEY_LEFT  then move(-1, 0)
+    when FmrbConst::KEY_RIGHT then move(1, 0)
+    when FmrbConst::KEY_UP    then move(0, -1)
+    when FmrbConst::KEY_DOWN  then move(0, 1)
+    when FmrbConst::KEY_SPACE then fire
+    end
+  when :mouse_down, :mouse_up, :mouse_move
+    # ev[:x], ev[:y] in the user area; ev[:button] 1 = left, 3 = right
+  when :mouse_wheel
+    # wheel_notches(ev)
+  end
+end
+```
+
+- Match keys on `ev[:scancode]` with `FmrbConst::KEY_*`, not on
+  `ev[:keycode]` (differs by platform). `ev[:character]` is the typed
+  character code. Modifiers: `ev_ctrl?(ev)`, `ev_shift?(ev)`.
+- There is no key repeat event; for "while held", note key_down / key_up in
+  a flag and move in `on_update`.
+- Do not depend on Alt: the tools cannot send it, so it cannot be checked.
+
+## Text input
+
+- `FmrbUI#text_field` gives a one-line field: click to focus, Enter makes
+  `handle` return its id, `field_text(id)` reads it. **It takes ASCII only.**
+- Japanese arrives from an input method (or the runtime's `input ime "..."`)
+  as one `key_down` per UTF-8 byte, `scancode` 0 and `character` the byte.
+  Collect them yourself:
+
+  ```ruby
+  # in on_create: @text = String.new; @pend = String.new; @need = 0
+  def take_byte(b)                    # call for key_down with scancode 0, character >= 0x80
+    if @need == 0
+      @need = b >= 0xF0 ? 3 : (b >= 0xE0 ? 2 : (b >= 0xC0 ? 1 : 0))
+      @pend = String.new
+    else
+      @need -= 1
+    end
+    @pend << b.chr
+    @text << @pend if @need == 0      # a whole character arrived
+  end
+  ```
+
+  ASCII keys come as ordinary key_downs with `character` 32-126; Backspace
+  is `FmrbConst::KEY_BACKSPACE`.
+
+## Widgets (FmrbUI)
+
+For screens with buttons, toggles and fields, do not write hit tests and
+pressed looks yourself:
+
+```ruby
+def on_create
+  @ui = FmrbUI.new(self)
+  @ui.button(:roll, 4, 4, 60, 16, "Roll")
+  @ui.toggle(:big, 70, 4, 50, 16, "Big", on: false)
+  @st = @ui.stepper(:count, 4, 24, 108, 14, 1, 1, 5)   # value, min, max
+  clear_user_area
+  @ui.flush
+end
+
+def on_event(ev)
+  case @ui.handle(ev)                 # returns the id of what was used, or nil
+  when :roll  then roll
+  when :count then @count = @st.value
+  when nil    then return @ui.flush   # only the pressed look changed
+  end
+  draw_picture                        # your own drawing
+  @ui.flush                           # draws dirty widgets and presents
+end
+```
+
+- Widgets: `label`, `button`, `toggle` (`group:` makes radio buttons),
+  `stepper`, `enum`, `scrollbar`, `text_field`. Build them once in
+  `on_create`; `flush` draws only what changed. Do not draw them every
+  frame, and do not pass blocks: `handle` returns an id to `case` on.
+- Text too long for a widget is shortened with `..` by the widget.
+- A screen redrawn whole every time (a game table): draw buttons with
+  `@gfx.draw_button` and register the clickable rectangles in
+  `FmrbUI::HitAreas` (`clear`, `add(id, x, y, w, h)`, `id_at(x, y)`).
+
+## Time
+
+- `on_update`'s return value is the delay to the next call in ms (16-33 for
+  animation, 100-1000 for a clock or a slow screen).
+- Measure real time with `Machine.board_millis`; do not count frames.
+- `set_timer(ms) { ... }` runs a block once, later; `clear_timer(id)`.
+  Inside such a block use instance variables, not outer locals.
+- Never `sleep` in a callback; it freezes the app.
+
+## Saving, messages, files
+
+- Settings that survive a restart: `app_settings` (a Hash) and
+  `save_app_settings(hash)`; larger state: `app_state` / `save_app_state`.
+- Pub/Sub between apps: `subscribe("topic")` in `on_create`,
+  `publish("topic", {"k" => 1})`; the data arrives in
+  `on_control(msg)` with `msg["cmd"] == "topic_data"`, `msg["topic"]`,
+  `msg["data"]` (String keys). The publisher does not receive its own
+  message, and nothing is retained for later subscribers.
+- Opened with a file: when the user opens a file with your app (an
+  association) or a file dialog (`request_file_select`) returns,
+  `on_control(msg)` gets `msg["cmd"] == "file_selected"` and `msg["path"]`.
+- Files: `File.open(path, "r")` / `"w"` with `read` / `write`; check paths
+  with `File.exist?`. The user's files are under `/home`.
+
+## picoruby traps
+
+The device's Ruby is small. The PC's Ruby will run things it will not.
+
+- **Block calls are slow** (about 0.4 ms each on a board). For loops over
+  more than a few dozen items use `while` with an index, not `each` /
+  `times` / `map`. `Array#include?` is slow too: use `index` or plain
+  comparisons in hot paths.
+- Missing in 3.2.0 (each raises NoMethodError / NameError, measured in the
+  runtime): `Regexp` (no `=~`, no pattern in `gsub`), `Struct`,
+  `File.binread`, `defined?`; `Array#sort_by`, `min_by`, `max_by`, `sum`,
+  `shuffle`, `sample`, `each_slice`, `zip`, `tally`, `count { }`;
+  `Hash#fetch`, `Hash#sort_by`; `Integer#clamp`. Write the loop yourself,
+  pick a random element with `a[rand(a.length)]`.
+- There, though easy to doubt: `Array#pack`, `String#unpack`, `gsub` /
+  `sub` with a String pattern, `format`, `inject` / `reduce`, `sort { }`,
+  `find`, `any?`, `flatten`, `rjust`, `divmod`, `Array.new(n) { }`.
+- Inside a class body, a bare constant such as `JSON` or `File` is looked up
+  as `DiceApp::JSON` and fails: write `::JSON`, `::File`.
+- Multiple assignment into array elements (`a[i], a[j] = a[j], a[i]`) is
+  broken: swap through a temporary.
+- Constant tables in the class body: use number literals or
+  `FmrbConst::...`; `FmrbGfx::WHITE` and friends are safe inside methods.
+- Start a string you will append to with `String.new` or `"...".dup`, not a
+  literal.
+- The core-class signatures (`string.rbs`, `array.rbs`, `hash.rbs`, ...)
+  list what is promised, not everything there is. Before relying on a
+  method that is not listed, try it in a scratch app (SKILL.md, "Testing").
