@@ -165,6 +165,43 @@ module Selftest
       add("#{d}/apps/stamps_basic/stamps_basic.app.toml", 'app_image = "01_smile.png"')
     }, "must be stamps_basic.png"],
 
+    # ---- dependencies and the firmware version ----
+
+    ["a dependency that is not in the registry", ->(d) {
+      add("#{d}/apps/paint_pad/paint_pad.app.toml", 'app_requires = ["no_such_app"]')
+    }, "is not an app in this registry"],
+
+    ["an app that requires itself", ->(d) {
+      add("#{d}/apps/paint_pad/paint_pad.app.toml", 'app_requires = ["paint_pad"]')
+    }, "lists the app itself"],
+
+    ["dependencies that go round in a loop", ->(d) {
+      add("#{d}/apps/paint_pad/paint_pad.app.toml", 'app_requires = ["hello_store"]')
+      add("#{d}/apps/hello_store/hello_store.app.toml", 'app_requires = ["wide_only"]')
+      add("#{d}/apps/wide_only/wide_only.app.toml", 'app_requires = ["paint_pad"]')
+    }, "goes round in a loop"],
+
+    ["a dependency that does not run where the app does", ->(d) {
+      add("#{d}/apps/paint_pad/paint_pad.app.toml", 'app_requires = ["stamps_basic"]')
+    }, "which does not list retro"],
+
+    ["a dependency given as a string", ->(d) {
+      add("#{d}/apps/paint_pad/paint_pad.app.toml", 'app_requires = "hello_store"')
+    }, "app_requires must be an array"],
+
+    ["a dependency chain without a loop", ->(d) {
+      add("#{d}/apps/wide_only/wide_only.app.toml", 'app_requires = ["paint_pad"]')
+      add("#{d}/apps/paint_pad/paint_pad.app.toml", 'app_requires = ["hello_store"]')
+    }, :no_error],
+
+    ["a firmware version that is not <n>.<n>.<n>", ->(d) {
+      add("#{d}/apps/paint_pad/paint_pad.app.toml", 'app_min_os = "3.3"')
+    }, "app_min_os \"3.3\" is not"],
+
+    ["a firmware version given as a number", ->(d) {
+      add("#{d}/apps/paint_pad/paint_pad.app.toml", "app_min_os = 3")
+    }, "app_min_os 3 is not"],
+
     ["a table in the manifest", ->(d) {
       add("#{d}/apps/paint_pad/paint_pad.app.toml", "[extra]\nkey = 1")
     }, "tables are not supported"],

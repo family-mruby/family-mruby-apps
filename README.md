@@ -42,6 +42,8 @@ app_min_width = 320                  # optional
 app_min_height = 240
 app_license = "MIT"                  # optional, SPDX
 app_source = "https://..."           # optional
+app_requires = ["area512_runner"]    # optional, apps installed with this one
+app_min_os = "3.3.0"                 # optional, the oldest firmware it runs on
 ```
 
 The app itself only defines a class. Once the file has been read, the firmware
@@ -133,6 +135,28 @@ fits everywhere else, and that is nearly every app.
 required_heap_kb_esp32 = 700    # Retro / Modern
 required_heap_kb_linux = 1400   # the Linux simulator and the browser
 ```
+
+### Dependencies and the firmware version
+
+`app_requires` names other apps in this repository that yours needs installed
+beside it -- the AREA512 games need `area512_runner`, which holds the layer
+they run on. When someone installs your app, the store installs those first
+if they are not there yet, and says so on the app's details beforehand.
+Removing your app leaves them where they are; removing one of them asks first
+when an installed app still uses it. `rake validate` checks that each id is
+an app here, that the list does not go round in a loop, and that each one
+runs everywhere your `app_env` says yours does.
+
+`app_min_os` is the oldest Family mruby your app runs on, for an app that
+needs something the firmware only gained in that version. A store on an older
+firmware still lists the app, marked with the version it needs, and will not
+install it.
+
+Both keys are ignored by a store older than them: it installs the app
+alone, on any firmware. An app that depends on another should therefore say
+something understandable when that other one is missing -- the AREA512 games
+catch the `LoadError` of their `require` and raise a sentence naming the app
+to install.
 
 ## Stamp packs
 

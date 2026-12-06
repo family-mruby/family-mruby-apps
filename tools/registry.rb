@@ -57,6 +57,11 @@ module Registry
     e["min_width"]  = m["app_min_width"]  if m["app_min_width"]
     e["min_height"] = m["app_min_height"] if m["app_min_height"]
 
+    # What the store installs first, and the oldest firmware the app runs
+    # on. Both only when said, so an app without them reads as before.
+    e["requires"] = m["app_requires"] if m["app_requires"].is_a?(Array) && !m["app_requires"].empty?
+    e["min_os"]   = m["app_min_os"] if m["app_min_os"]
+
     heap = {}
     heap["esp32"] = m["required_heap_kb_esp32"] if m["required_heap_kb_esp32"]
     heap["linux"] = m["required_heap_kb_linux"] if m["required_heap_kb_linux"]
@@ -126,14 +131,21 @@ module Registry
   #   F <TAB> path <TAB> size        the files of the app above it, in order
   #
   # A reader skips a line whose first field it does not know, so a later
-  # version can add line types without breaking an older store.
+  # version can add line types without breaking an older store. Fields are
+  # only ever added to the END of a line: a store reads the fields it knows by
+  # position and ignores the rest, so requires and min_os (added after
+  # thumb_size) are invisible to a store that predates them, and the version
+  # stays 1 -- raising it would make every older store refuse the whole list.
   TSV_VERSION = 1
 
   APP_FIELDS = %w[
     id version name name_ja description description_ja category author
     env min_width min_height heap_esp32 heap_linux sha256 base
-    thumb_path thumb_size
+    thumb_path thumb_size requires min_os
   ].freeze
+
+  # How many fields the line had before requires and min_os.
+  OLD_FIELDS = 17
 
   def self.render_tsv(data)
     out = "#{TSV_VERSION}\n"
@@ -146,8 +158,13 @@ module Registry
         (a["env"] || []).join(","),
         a["min_width"], a["min_height"], heap["esp32"], heap["linux"],
         a["sha256"], a["base"], thumb["path"], thumb["size"],
+        (a["requires"] || []).join(","), a["min_os"],
       ]
-      out << "A\t" << row.map { |v| field(v) }.join("\t") << "\n"
+      row = row.map { |v| field(v) }
+      # Empty fields after thumb_size are left off, so the line of an app
+      # that says neither is byte for byte what it was before they existed.
+      row.pop while row.size > OLD_FIELDS && row.last.empty?
+      out << "A\t" << row.join("\t") << "\n"
       (a["files"] || []).each do |f|
         out << "F\t" << field(f["path"]) << "\t" << field(f["size"]) << "\n"
       end

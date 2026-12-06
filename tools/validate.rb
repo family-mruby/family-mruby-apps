@@ -34,6 +34,7 @@ module Validate
   def self.run(root)
     errors = []
     seen = {}
+    manifests = {}   # app_id -> [manifest, rel], for the checks across apps
 
     dirs = Dir.children(File.join(root, "apps")).sort.map { |d| File.join(root, "apps", d) }
     dirs.select! { |d| File.directory?(d) }
@@ -48,8 +49,10 @@ module Validate
         next
       end
       errors.concat(check(m, rel, seen, root))
+      manifests[m["app_id"]] = [m, rel] if m["app_id"].is_a?(String)
     end
 
+    errors.concat(check_requires(manifests))
     errors
   end
 
@@ -93,6 +96,11 @@ module Validate
       e << "#{rel}: #{k} contains a tab or a newline" if v.include?("\t") || v.include?("\n")
     end
 
+    os = m["app_min_os"]
+    if !os.nil? && !(os.is_a?(String) && os =~ /\A\d+\.\d+\.\d+\z/)
+      e << "#{rel}: app_min_os #{os.inspect} is not <n>.<n>.<n> (a firmware version, as Family mruby 3.3.0 is \"3.3.0\")"
+    end
+
     lic = m["app_license"]
     e << "#{rel}: app_license #{lic.inspect} is not an SPDX identifier we know" if lic && !SPDX.include?(lic)
 
@@ -103,6 +111,72 @@ module Validate
     e.concat(check_stamp_pack(m, rel, envs))
     e.concat(check_install_paths(m, rel))
     e
+  end
+
+  # ---- dependencies --------------------------------------------------------
+  #
+  # app_requires lists the ids of the apps an app needs installed beside it
+  # (the AREA512 games need area512_runner). The store installs them first,
+  # so every one has to be in this registry, the list cannot loop, and each
+  # must run everywhere the app says it runs -- otherwise the store would
+  # offer the app and then refuse its dependency.
+
+  def self.check_requires(manifests)
+    e = []
+    manifests.each do |id, (m, rel)|
+      req = m["app_requires"]
+      next if req.nil?
+      unless req.is_a?(Array)
+        e << "#{rel}: app_requires must be an array of app ids"
+        next
+      end
+      req.each do |dep|
+        if dep == id
+          e << "#{rel}: app_requires lists the app itself"
+        elsif !manifests.key?(dep)
+          e << "#{rel}: app_requires #{dep.inspect} is not an app in this registry"
+        else
+          envs = m["app_env"].is_a?(Array) ? m["app_env"] : []
+          dep_envs = manifests[dep][0]["app_env"].is_a?(Array) ? manifests[dep][0]["app_env"] : []
+          (envs - dep_envs).each do |env|
+            e << "#{rel}: app_requires #{dep.inspect}, which does not list #{env} in app_env"
+          end
+        end
+      end
+      e << "#{rel}: app_requires lists an app twice" if req.uniq.size != req.size
+    end
+    e.concat(check_require_loops(manifests))
+    e
+  end
+
+  # A loop would have the store install forever (or refuse every app on it).
+  # Reported once per loop, from the app with the smallest id in it.
+  def self.check_require_loops(manifests)
+    e = []
+    reported = {}
+    manifests.keys.sort.each do |start|
+      path = find_loop(manifests, start, [start])
+      next unless path
+      key = path.sort.join(",")
+      next if reported[key]
+      reported[key] = true
+      e << "#{manifests[start][1]}: app_requires goes round in a loop: #{(path + [start]).join(' -> ')}"
+    end
+    e
+  end
+
+  # The path from start back to start, or nil.
+  def self.find_loop(manifests, start, path)
+    deps = manifests[path.last][0]["app_requires"]
+    return nil unless deps.is_a?(Array)
+    deps.each do |dep|
+      next if dep == path.last          # the app itself: reported above
+      return path if dep == start
+      next if path.include?(dep) || !manifests.key?(dep)
+      found = find_loop(manifests, start, path + [dep])
+      return found if found
+    end
+    nil
   end
 
   # ---- stamp packs ----------------------------------------------------------
