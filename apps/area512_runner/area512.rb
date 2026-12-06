@@ -19,17 +19,24 @@
 # until the game quits, so the loading runs in a Task of its own; the
 # app's main loop keeps turning, takes keys and hands them to getch.
 #
-# This file is the core only. The classes of the API live in files of their
-# own next to it (a512_*.rb) and are read when an app needs them: when it
-# requires their AREA512 name ('area512-sprite', 'area512-widget',
-# 'area512-sdfat'), or on the first call to one of the classes without
-# that require (on AREA512 they are always there; see the stubs below).
-# Widget is split further and reads a group of its methods on the first
-# call to one of them.
+# This file is the core: what every AREA512 app uses (Display,
+# BandedSprite, the theme colours of Widget, the keys). The rest of the API
+# lives in files of its own next to it (a512_*.rb), read when an app needs
+# them: when it requires their AREA512 name, or on the first call to one of
+# the classes without that require (on AREA512 they are always there; see
+# the stubs below). Widget is split further and reads a group of its
+# methods on the first call to one of them.
+#
+# Memory: every method written in Ruby costs about 2 KB of the VM pool
+# (64-bit sim; the compiled method stays), and every file read about 6 KB
+# more, so what all apps load is kept in this one file and kept short, and
+# a method that only gives a value back is an attr_reader (no compiled
+# code).
 #
 # Drawing: AREA512 draws on a 240x135 screen in RGB888. Here the screen is
 # a 240x135 area centred in the window, and every colour is cut to RGB332
 # (FmrbGfx.rgb_to_332). efont sizes are mapped to the nearest :ja size.
+# A Sprite keeps its pixels in a sprite image on the graphics side.
 #
 # Files: SD's root is /home/area512 on the device (SD.write("/data/x")
 # writes /home/area512/data/x).
@@ -39,19 +46,21 @@ module Area512
   SCREEN_H = 135
   SD_ROOT = "/home/area512"
   LIB_DIR = "/app/usr/area512_runner"
+  FONT_SIZES = [10, 12, 14, 16, 24]
 
   # The AREA512 names an app requires, and the file that answers each.
-  # nil: nothing to read (the class is in the firmware already, or it is a
-  # HW class that is not carried over).
+  # nil: nothing to read (in this file, in the firmware already, or a HW
+  # class that is not carried over).
   FEATURES = {
-    "area512-sprite" => "a512_sprite",
-    "area512-display" => "a512_sprite",
-    "area512-widget" => "a512_widget",
     "area512-sdfat" => "a512_sdfat",
-    "area512" => nil, "area512-dot" => nil, "io/console" => nil,
-    "rng" => nil, "machine" => nil, "sandbox" => nil,
-    "gpio" => nil, "i2c" => nil, "spi" => nil
+    "area512-dot" => "a512_dot",
+    "area512-quaternary-sprite" => "a512_quaternary",
+    "area512-sprite" => nil, "area512-display" => nil, "area512-widget" => nil,
+    "area512" => nil, "io/console" => nil, "rng" => nil, "machine" => nil,
+    "sandbox" => nil, "gpio" => nil, "i2c" => nil, "spi" => nil
   }
+  # Files that need others first.
+  NEEDS = { "a512_quaternary" => "a512_sprite" }
 
   # Raised in the game's task when the window has gone, so the game's own
   # loop unwinds. Not a StandardError: a bare `rescue` in a game must not
@@ -60,29 +69,38 @@ module Area512
   end
 
   @app = nil
+  @ox = 0   # where the 240x135 screen's (0, 0) is in the window
+  @oy = 0
   @font = 0
   @colors = {}
   @font_keys = {}
   @loaded = {}
 
-  def self.app
-    @app
+  def self._attach(app, ox, oy)
+    @app = app
+    @ox = ox
+    @oy = oy
+    @font = 0
   end
 
-  def self._attach(app)
-    @app = app
-    @font = 0
+  class << self
+    attr_reader :app, :ox, :oy
   end
 
   # Read one Ruby file into this VM: a Sandbox task on the same VM, waited
   # for. The file is closed before its code runs (Kernel#load would hold it
   # open until the code ends, and a game's last file runs the whole game).
-  def self.load_source(path, remove_lv = false)
+  #
+  # The layer's own files (lean = true) are compiled without their local
+  # variable names and without a file name (no line numbers kept); an app's
+  # files keep their name, for its error messages.
+  def self.load_source(path, lean = false)
     src = ::File.open(path, "r") { |f| f.read }
     raise LoadError, "cannot load such file -- #{path}" unless src
     sb = Sandbox.new("area512")
     begin
-      raise RuntimeError, "#{path}: compile failed" unless sb.compile(src, remove_lv: remove_lv, filename: path)
+      ok = lean ? sb.compile(src, remove_lv: true) : sb.compile(src, filename: path)
+      raise RuntimeError, "#{path}: compile failed" unless ok
       src = nil
       sb.execute
       sb.wait(timeout: nil)
@@ -97,6 +115,8 @@ module Area512
   # Read one file of this layer (a512_*.rb) once. True when it was read now.
   def self.need(name)
     return false if @loaded[name]
+    d = NEEDS[name]
+    need(d) if d
     @loaded[name] = true
     load_source(LIB_DIR + "/" + name + ".rb", true)
   end
@@ -112,14 +132,6 @@ module Area512
     g = a.gfx
     raise Quit, "window closed" unless g
     g
-  end
-
-  def self.ox
-    @app ? @app.a512_ox : 0
-  end
-
-  def self.oy
-    @app ? @app.a512_oy : 0
   end
 
   # RGB888 -> RGB332, cached. 0x01 is the colour key that is drawn as
@@ -138,6 +150,7 @@ module Area512
   def self.font_key(size)
     k = @font_keys[size]
     return k if k
+    raise ArgumentError, "font size must be 10, 12, 14, 16, or 24" unless FONT_SIZES.index(size)
     s = 12
     s = 8 if size <= 10
     s = 16 if size >= 16
@@ -146,17 +159,17 @@ module Area512
     k
   end
 
+  # Set the canvas's face for an efont size (nil: ask for it again next
+  # time; the window's frame and other drawing may change it in between).
   def self.font(size)
+    if size.nil?
+      @font = 0
+      return
+    end
     k = font_key(size)
     return if k.equal?(@font)
     gfx.set_font(k[0], k[1])
     @font = k
-  end
-
-  # The face is asked for again on the next text (the window's frame and
-  # other drawing may change it in between).
-  def self.forget_font
-    @font = 0
   end
 
   def self.text_width(str, size)
@@ -166,23 +179,118 @@ module Area512
     a.gfx.text_width(str, k[0], k[1])
   end
 
-  def self.getch
+  # A key (a one-byte String). ms: wait at most that long and give nil
+  # (0: do not wait).
+  def self.getch(ms = nil)
     a = @app
     raise Quit, "no window" unless a
-    a.a512_getch
+    a.a512_getch(ms)
   end
 
-  # A key within ms, or nil.
-  def self.getch_timeout(ms)
-    a = @app
-    raise Quit, "no window" unless a
-    a.a512_getch_timeout(ms)
+  # The part of str (drawn at x) that lies within x0...x1, whole characters
+  # only: [str, x], or nil when nothing is left. The canvas would wrap a
+  # line that runs past its edge, where AREA512 cuts it.
+  def self.cut_text(str, x, size, x0, x1)
+    s = 0
+    n = str.bytesize
+    while s < n && x < x0
+      e = s + 1
+      e += 1 while e < n && (str.getbyte(e) & 0xC0) == 0x80
+      x += text_width(str.byteslice(s, e - s), size)
+      s = e
+    end
+    e = s
+    w = x
+    while e < n
+      f = e + 1
+      f += 1 while f < n && (str.getbyte(f) & 0xC0) == 0x80
+      cw = text_width(str.byteslice(e, f - e), size)
+      break if w + cw > x1
+      w += cw
+      e = f
+    end
+    return nil if e <= s
+    [str.byteslice(s, e - s), x]
   end
 
-  def self.read_nonblock
-    a = @app
-    raise Quit, "no window" unless a
-    a.a512_read_nonblock
+  # On AREA512 every class of the API is there without a require. Here the
+  # ones not in this file are stubs until their file is read: the first
+  # class method called (new for the sprites and the lists) reads the file,
+  # which takes the stub's place, and the call is made again.
+  # (Object.const_missing cannot do this: it is called from C, where the
+  # Sandbox that reads the file never gets to run.)
+  def self.stub(file, recv, name, args)
+    raise NoMethodError, "undefined method '#{name}' for #{recv}" if loaded?(file)
+    need(file)
+    recv.__send__(name, *args)
+  end
+
+  # The drawing primitives of Sprite, BandedSprite and QuaternarySprite.
+  # Each draws at once: _begin(colour) aims the canvas at the right place
+  # and gives the RGB332 colour (nil: draw nothing), _end aims it back.
+  # (@dx, @dy) is where the sprite's (0, 0) lies in the window.
+  module Draw
+    # width, height, and the efont size text is drawn in (Widget switches
+    # to 24 and back).
+    attr_reader :width, :height
+    attr_accessor :_font_size
+
+    def fill(color)
+      fill_rect(0, 0, @width, @height, color)
+    end
+
+    def pixel(x, y, color)
+      fill_rect(x, y, 1, 1, color)
+    end
+
+    def line(x0, y0, x1, y1, color)
+      c = _begin(color)
+      return self unless c
+      Area512.gfx.draw_line(x0 + @dx, y0 + @dy, x1 + @dx, y1 + @dy, c)
+      _end
+    end
+
+    def rect(x, y, w, h, color)
+      c = _begin(color)
+      return self unless c
+      Area512.gfx.draw_rect(x + @dx, y + @dy, w, h, c)
+      _end
+    end
+
+    def fill_rect(x, y, w, h, color)
+      c = _begin(color)
+      return self unless c
+      Area512.gfx.fill_rect(x + @dx, y + @dy, w, h, c)
+      _end
+    end
+
+    def circle(x, y, r, color)
+      c = _begin(color)
+      return self unless c
+      Area512.gfx.draw_circle(x + @dx, y + @dy, r, c)
+      _end
+    end
+
+    def fill_circle(x, y, r, color)
+      c = _begin(color)
+      return self unless c
+      Area512.gfx.fill_circle(x + @dx, y + @dy, r, c)
+      _end
+    end
+
+    # Text cut to the sprite's columns, in its efont size (the sprite
+    # image or the canvas gets the face first, _face).
+    def text(x, y, str, color)
+      c = _begin(color)
+      return self unless c
+      str = str.to_s
+      _face
+      if x < 0 || x + Area512.text_width(str, @_font_size) > @width
+        str, x = Area512.cut_text(str, x, @_font_size, 0, @width)
+      end
+      Area512.gfx.draw_text(x + @dx, y + @dy, str, c) if str
+      _end
+    end
   end
 end
 
@@ -200,84 +308,211 @@ module Kernel
   end
 end
 
-# On AREA512 every class of the API is there without a require. Here each
-# is a stub until its file is read: the first class method called (new for
-# the sprites and the lists) reads the file, which takes the stub's place,
-# and the call is made again. (Object.const_missing cannot do this: it is
-# called from C, where the Sandbox that reads the file never gets to run.)
-module Area512
-  def self.stub_call(file, recv, name, args)
-    raise NoMethodError, "undefined method '#{name}' for #{recv}" if loaded?(file)
-    need(file)
-    recv.__send__(name, *args)
+class Display
+  # full_screen and console do nothing here (nil); brightness= is taken.
+  class << self
+    attr_reader :width, :height, :screen_width, :screen_height,
+                :full_screen, :console
+    attr_writer :brightness
   end
+  @width = @screen_width = Area512::SCREEN_W
+  @height = @screen_height = Area512::SCREEN_H
 
-  def self.stub_new(file, klass, args)
-    need(file)
-    klass.new(*args)
+  def self.fill_screen(color)
+    a = Area512.app
+    return nil unless a && a.running? && a.gfx
+    g = a.gfx
+    g.fill_rect(Area512.ox, Area512.oy, Area512::SCREEN_W, Area512::SCREEN_H, Area512.color(color))
+    g.present
+    nil
   end
 end
 
-class Display
+# AREA512 draws the screen one band of rows at a time to save RAM:
+#   while sp.draw; render; end
+# Here the canvas holds the whole screen, so there is a single band: the
+# first draw opens it (true), the second presents it (false). It draws
+# straight on the window.
+class BandedSprite
+  include Area512::Draw
+
+  def initialize(font_size = 12)
+    Area512.font_key(font_size)   # checks the size
+    @width = Area512::SCREEN_W
+    @height = Area512::SCREEN_H
+    @dx = Area512.ox
+    @dy = Area512.oy
+    @_font_size = font_size
+    @open = false
+  end
+
+  def _begin(color)
+    Area512.color(color)
+  end
+
+  def _end
+    self
+  end
+
+  def _face
+    Area512.font(@_font_size)
+  end
+
+  def draw
+    if @open
+      @open = false
+      Area512.gfx.present
+      return false
+    end
+    Area512.font(nil)
+    @open = true
+    true
+  end
+
+  def region_top
+    0
+  end
+
+  def region_bottom
+    @height
+  end
+
+  def delete
+    nil
+  end
+end
+
+# Widget: the theme and the sizes the groups share. The drawing parts and
+# the rest are in groups (a512_w_*.rb and a512_widget.rb), each read on the
+# first call to one of its methods (method_missing), so an app that only
+# takes the theme colours (Bomb, Solitair) does not carry them.
+class Widget
+  WIDTH = 240
+  HEIGHT = 135
+  FONT_H = 13
+  ROW_H = 16
+  HEADER_H = 17
+  FOOTER_H = 14
+
+  # The theme, from /etc/theme on the card (here /home/area512/etc/theme),
+  # one key=0xRRGGBB per line; AREA512's defaults otherwise.
+  class << self
+    attr_reader :theme_background, :theme_text, :theme_emphasis,
+                :theme_border, :theme_selected, :theme_box
+  end
+  @theme_background = 0x000000
+  @theme_text = 0xCFA45F
+  @theme_emphasis = 0xEC5E00
+  @theme_border = 0xF5972D
+  @theme_selected = 0xFFD966
+  @theme_box = 0x241604
+  path = Area512::SD_ROOT + "/etc/theme"
+  if ::File.exist?(path)
+    lines = (::File.open(path, "r") { |f| f.read } || "").split("\n")
+    i = 0
+    while i < lines.size
+      line = lines[i].strip
+      i += 1
+      eq = line.index("=")
+      next unless eq
+      key = line[0, eq].strip
+      val = line[eq + 1, line.length].strip
+      next unless ["background", "text", "emphasis", "border", "selected", "box"].index(key)
+      next unless val.start_with?("0x") || val.start_with?("0X")
+      instance_variable_set(("@theme_" + key).to_sym, val[2, val.length].to_i(16) & 0xFFFFFF)
+    end
+  end
+
+  # The methods each group file defines.
+  GROUPS = {
+    bg: "a512_widget", amber: "a512_widget", dim: "a512_widget",
+    gold: "a512_widget", dark: "a512_widget", char_width: "a512_widget",
+    row_height: "a512_widget", header_height: "a512_widget",
+    body_top: "a512_widget", body_bottom: "a512_widget",
+    body_height: "a512_widget",
+    text_width: "a512_w_base", clip: "a512_w_base", read_key: "a512_w_base",
+    _vc: "a512_w_base", _clamp: "a512_w_base", _focus_color: "a512_w_base",
+    header: "a512_w_bar", footer: "a512_w_bar", hints: "a512_w_bar",
+    separator: "a512_w_bar", vseparator: "a512_w_bar", tabs: "a512_w_bar",
+    panel: "a512_w_panel", titled_panel: "a512_w_panel", toast: "a512_w_panel",
+    splash: "a512_w_panel",
+    text_center: "a512_w_text", text_right: "a512_w_text",
+    center_lines: "a512_w_text", wrap_text: "a512_w_text",
+    marquee: "a512_w_text", big_text: "a512_w_text",
+    cell: "a512_w_table", table_header: "a512_w_table",
+    table_row: "a512_w_table", field: "a512_w_table",
+    gauge: "a512_w_indicator", slider: "a512_w_indicator",
+    scrollbar: "a512_w_indicator", hscrollbar: "a512_w_indicator",
+    badge: "a512_w_indicator", battery: "a512_w_indicator",
+    busy: "a512_w_indicator", page_dots: "a512_w_indicator",
+    bar_chart: "a512_w_chart", line_chart: "a512_w_chart",
+    button: "a512_w_control", checkbox: "a512_w_control",
+    radio: "a512_w_control", toggle: "a512_w_control",
+    spinner: "a512_w_control",
+    input: "a512_w_modal", input_number: "a512_w_modal",
+    confirm: "a512_w_modal", dialog: "a512_w_modal", menu: "a512_w_modal",
+    alert: "a512_w_modal"
+  }
+
   def self.method_missing(name, *args)
-    Area512.stub_call("a512_sprite", self, name, args)
+    f = GROUPS[name]
+    return super unless f && !Area512.loaded?(f)
+    Area512.need(f)
+    __send__(name, *args)
+  end
+
+  def self.respond_to_missing?(name, include_private = false)
+    GROUPS.key?(name)
   end
 end
 
 class Sprite
   def self.new(*args)
-    Area512.stub_new("a512_sprite", self, args)
-  end
-end
-
-class BandedSprite
-  def self.new(*args)
-    Area512.stub_new("a512_sprite", self, args)
+    Area512.stub("a512_sprite", self, :new, args)
   end
 end
 
 module SD
   def self.method_missing(name, *args)
-    Area512.stub_call("a512_sdfat", self, name, args)
+    Area512.stub("a512_sdfat", self, name, args)
   end
 end
 
-class Widget
+class Dot
   def self.method_missing(name, *args)
-    Area512.stub_call("a512_widget", self, name, args)
+    Area512.stub("a512_dot", self, name, args)
+  end
+end
+
+# The palette index constants are asked for before any call, so they are
+# here rather than in the file.
+class QuaternarySprite
+  BACKGROUND_COLOR_INDEX = 0
+  TEXT_COLOR_INDEX = 1
+  EMPHASIS_COLOR_INDEX = 2
+  BORDER_COLOR_INDEX = 3
+  SELECTED_COLOR_INDEX = 4
+  BOX_COLOR_INDEX = 5
+
+  def self.new(*args)
+    Area512.stub("a512_quaternary", self, :new, args)
   end
 end
 
 class WidgetList
   def self.new(*args)
-    Area512.stub_new("a512_widget_list", self, args)
+    Area512.stub("a512_widget_list", self, :new, args)
   end
 end
 
 class WidgetTextView
   def self.new(*args)
-    Area512.stub_new("a512_widget_text_view", self, args)
+    Area512.stub("a512_widget_text_view", self, :new, args)
   end
 end
 
 # The keyboard, as AREA512's io/console has it: STDIN (an IO already) gets
 # the console methods.
-module Area512
-  def self.read_nonblock_str(maxlen, outbuf)
-    s = String.new
-    while s.length < maxlen
-      c = read_nonblock
-      break unless c
-      s << c
-    end
-    if outbuf
-      outbuf.replace(s)
-      return outbuf
-    end
-    s.empty? ? nil : s
-  end
-end
-
 stdin = ::STDIN
 def stdin.getch; Area512.getch; end
 def stdin.raw; yield self; end
@@ -285,9 +520,21 @@ def stdin.raw!; self; end
 def stdin.cooked; yield self; end
 def stdin.cooked!; self; end
 def stdin.echo?; false; end
-def stdin.echo=(mode); mode; end
+class << stdin
+  attr_writer :echo   # taken; echo? stays false
+end
 def stdin.read_nonblock(maxlen, outbuf = nil)
-  Area512.read_nonblock_str(maxlen, outbuf)
+  s = String.new
+  while s.length < maxlen
+    c = Area512.getch(0)
+    break unless c
+    s << c
+  end
+  if outbuf
+    outbuf.replace(s)
+    return outbuf
+  end
+  s.empty? ? nil : s
 end
 $stdin = ::STDIN
 
@@ -306,6 +553,7 @@ module Machine
   end
 end
 
+# RNG.uuid is in the firmware; this is for a build without it.
 module RNG
   unless respond_to?(:uuid)
     def self.uuid
@@ -327,18 +575,14 @@ end
 
 # The window an AREA512 app runs in. A game's .app.rb only names a subclass.
 class Area512App < FmrbApp
-  attr_reader :a512_ox, :a512_oy
-
   BG = 0x00
 
   def on_create
-    Area512._attach(self)
+    ox = (@user_area_width - Area512::SCREEN_W) / 2
+    oy = (@user_area_height - Area512::SCREEN_H) / 2
+    Area512._attach(self, ox < 0 ? 0 : ox, oy < 0 ? 0 : oy)
     @a512_keys = []
     @a512_waiting = false
-    @a512_ox = (@user_area_width - Area512::SCREEN_W) / 2
-    @a512_oy = (@user_area_height - Area512::SCREEN_H) / 2
-    @a512_ox = 0 if @a512_ox < 0
-    @a512_oy = 0 if @a512_oy < 0
     clear_user_area(BG)
     @gfx.set_font(:ja, 12)
     @gfx.present
@@ -348,100 +592,72 @@ class Area512App < FmrbApp
     end
   end
 
-  # The directory of this app's .app.rb, where the game's files are.
-  def a512_dir
+  # Read the files main.manifest lists (one a line, .mrb read as .rb) from
+  # the directory of this app's .app.rb, in order; the last one runs the
+  # app. A file that fails is shown in the window until a key.
+  def a512_run
     path = FmrbApp.script_path.to_s
     i = path.rindex("/")
-    i ? path[0, i] : "."
-  end
-
-  # main.manifest, one file per line; .mrb read as .rb.
-  def a512_files(dir)
-    files = []
-    src = ::File.open(dir + "/main.manifest", "r") { |f| f.read } || ""
-    lines = src.split("\n")
-    i = 0
-    while i < lines.size
-      name = lines[i].strip
-      i += 1
-      next if name.empty? || name.start_with?("#")
-      name = name[0, name.length - 4] + ".rb" if name.end_with?(".mrb")
-      files << dir + "/" + name
-    end
-    files
-  end
-
-  def a512_run
-    dir = a512_dir
+    dir = i ? path[0, i] : "."
     begin
-      files = a512_files(dir)
+      src = ::File.open(dir + "/main.manifest", "r") { |f| f.read } || ""
+      lines = src.split("\n")
       i = 0
-      while i < files.size
-        Log.info("area512: load #{files[i]}")
-        Area512.load_source(files[i])
+      while i < lines.size
+        name = lines[i].strip
         i += 1
+        next if name.empty? || name.start_with?("#")
+        name = name[0, name.length - 4] + ".rb" if name.end_with?(".mrb")
+        Log.info("area512: load #{dir}/#{name}")
+        Area512.load_source(dir + "/" + name)
       end
     rescue Area512::Quit
       return
     rescue Exception => e   # NotImplementedError and other ScriptErrors too
       Log.error("area512: #{e.class}: #{e.message}")
-      a512_show_error(e)
+      begin
+        if running? && @gfx
+          clear_user_area(BG)
+          @gfx.set_font(:ja, 12)
+          Area512.font(nil)
+          @gfx.draw_text(4, 4, "AREA512 app stopped:", FmrbGfx::RED)
+          msg = "#{e.class}: #{e.message}"
+          y = 20
+          while !msg.empty? && y < @user_area_height - 24
+            @gfx.draw_text(4, y, msg[0, 38], FmrbGfx::WHITE)
+            msg = msg[38, msg.length] || ""
+            y += 14
+          end
+          @gfx.draw_text(4, @user_area_height - 16, "Press a key to close.", FmrbGfx::WHITE)
+          @gfx.present
+          a512_getch(nil)
+        end
+      rescue Area512::Quit
+        nil
+      end
     end
     stop if running?
   end
 
-  def a512_show_error(e)
-    return unless running? && @gfx
-    clear_user_area(BG)
-    @gfx.set_font(:ja, 12)
-    Area512.forget_font
-    @gfx.draw_text(4, 4, "AREA512 app stopped:", FmrbGfx::RED)
-    msg = "#{e.class}: #{e.message}"
-    y = 20
-    while !msg.empty? && y < @user_area_height - 24
-      @gfx.draw_text(4, y, msg[0, 38], FmrbGfx::WHITE)
-      msg = msg[38, msg.length] || ""
-      y += 14
-    end
-    @gfx.draw_text(4, @user_area_height - 16, "Press a key to close.", FmrbGfx::WHITE)
-    @gfx.present
-    a512_getch
-  rescue Area512::Quit
-    nil
-  end
-
-  # Wait for a key. The game's task sleeps in steps of one scheduler tick;
-  # on_update comes round again soon after a key arrives.
-  def a512_getch
+  # A key. The game's task sleeps in steps of one scheduler tick; on_update
+  # comes round again soon after a key arrives. ms: give nil after that
+  # long. The rest of an escape sequence is already queued when its first
+  # byte is (one key event queues the whole sequence), so a short wait is
+  # enough there.
+  def a512_getch(ms)
+    left = ms
     while @a512_keys.empty?
       raise Area512::Quit, "window closed" unless running?
-      @a512_waiting = true
+      if left
+        return nil if left <= 0
+        left -= 5
+      else
+        @a512_waiting = true
+      end
       sleep_ms 5
     end
     @a512_waiting = false
     @a512_keys.shift
-  end
-
-  # The rest of an escape sequence is already queued when its first byte
-  # is (one key event queues the whole sequence), so a short wait is enough.
-  def a512_getch_timeout(ms)
-    left = ms
-    while @a512_keys.empty?
-      raise Area512::Quit, "window closed" unless running?
-      return nil if left <= 0
-      sleep_ms 5
-      left -= 5
-    end
-    @a512_keys.shift
-  end
-
-  def a512_read_nonblock
-    @a512_keys.shift
-  end
-
-  def a512_queue(s)
-    @a512_keys << s
-    request_early_update
   end
 
   # Keys as AREA512's keyboards push them into stdin, one byte per getch:
@@ -451,32 +667,31 @@ class Area512App < FmrbApp
   def on_event(ev)
     return unless ev[:type] == :key_down
     sc = ev[:scancode]
+    k = @a512_keys
     arrow = nil
     arrow = "A" if sc == FmrbConst::KEY_UP
     arrow = "B" if sc == FmrbConst::KEY_DOWN
     arrow = "C" if sc == FmrbConst::KEY_RIGHT
     arrow = "D" if sc == FmrbConst::KEY_LEFT
     if arrow
-      @a512_keys << "\e"
-      @a512_keys << "["
-      a512_queue(arrow)
-      return
+      k << "\e" << "[" << arrow
+    elsif sc == FmrbConst::KEY_ESC
+      k << "\e"
+    else
+      c = ev[:character] || 0
+      return if c <= 0
+      c = 13 if c == 10
+      mod = ev[:modifier] || 0
+      if (mod & FmrbConst::MOD_CTRL) != 0
+        l = c | 0x20
+        return unless l >= 0x61 && l <= 0x7A
+        k << (l & 0x1F).chr
+      else
+        k << "\e" if (mod & FmrbConst::MOD_ALT) != 0 && c < 0x80
+        k << c.chr   # c >= 0x80: one byte of a UTF-8 character
+      end
     end
-    if sc == FmrbConst::KEY_ESC
-      a512_queue("\e")
-      return
-    end
-    c = ev[:character] || 0
-    return if c <= 0
-    c = 13 if c == 10
-    mod = ev[:modifier] || 0
-    if (mod & FmrbConst::MOD_CTRL) != 0
-      l = c | 0x20
-      a512_queue((l & 0x1F).chr) if l >= 0x61 && l <= 0x7A
-      return
-    end
-    @a512_keys << "\e" if (mod & FmrbConst::MOD_ALT) != 0 && c < 0x80
-    a512_queue(c.chr)   # c >= 0x80: one byte of a UTF-8 character
+    request_early_update
   end
 
   def on_update
@@ -489,6 +704,6 @@ class Area512App < FmrbApp
   end
 
   def on_destroy
-    Area512._attach(nil)
+    Area512._attach(nil, 0, 0)
   end
 end

@@ -85,10 +85,10 @@ class Widget
   def self.read_key
     b = Area512.getch
     if b == "\e"
-      return "ESC" unless Area512.getch_timeout(40) == "["
-      f = Area512.getch_timeout(40)
+      return "ESC" unless Area512.getch(40) == "["
+      f = Area512.getch(40)
       while f && f.getbyte(0) >= 0x20 && f.getbyte(0) < 0x40
-        f = Area512.getch_timeout(40)
+        f = Area512.getch(40)
       end
       return "UP" if f == "A"
       return "DOWN" if f == "B"
