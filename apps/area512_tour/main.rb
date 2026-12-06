@@ -22,7 +22,10 @@ class Tour
     when 15 then draw_list
     when 16 then draw_view
     when 17 then draw_modals
-    when 18 then draw_end
+    when 18 then draw_sprite_box
+    when 19 then draw_dot_scene
+    when 20 then draw_quaternary
+    when 21 then draw_end
     end
   end
 
@@ -32,6 +35,8 @@ class Tour
       render
     end
     push_sprites if @scene == 2
+    push_box_sprites if @scene == 18
+    push_quaternary if @scene == 20
   end
 
   def enter_scene
@@ -81,6 +86,8 @@ class Tour
       @message = "marked: " + @list.marked?(@list.index).to_s if key == "m"
     when 16
       @view.handle(key)
+    when 19
+      handle_dot(key)
     when 17
       if key == " " || key == "ENTER"
         i = Widget.menu(@sp, "MODALS", ["Input", "Number", "Confirm", "Dialog", "Menu", "Alert"], 0)
@@ -133,6 +140,8 @@ class Tour
       @sp.delete if @sp
       @list.delete if @list
       @view.delete if @view
+      @heart.delete if @heart
+      @edited.delete if @edited
       Display.fill_screen(Widget.theme_background)
     end
   end

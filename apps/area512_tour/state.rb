@@ -13,7 +13,8 @@ class Tour
   SCENES = [
     "TITLE", "DISPLAY", "SPRITE", "BANDED", "KEYS", "RNG+MACHINE", "SD",
     "THEME", "BARS", "TEXT", "PANELS", "TABLE", "INDICATORS", "CHARTS",
-    "CONTROLS", "LIST", "TEXT VIEW", "MODALS", "END"
+    "CONTROLS", "LIST", "TEXT VIEW", "MODALS", "SPRITE BOX", "DOT",
+    "QUATERNARY", "END"
   ] unless const_defined?(:SCENES)
   FILL_COLORS = [0x203040, 0x402010, 0x104020] unless const_defined?(:FILL_COLORS)
   SPINNER_VALUES = ["LOW", "MID", "HIGH"] unless const_defined?(:SPINNER_VALUES)
@@ -40,6 +41,9 @@ class Tour
     @spinner = 1
     @list = nil
     @view = nil
+    @heart = nil
+    @edited = nil
+    @dot_x = 120
   end
 
   def make_list

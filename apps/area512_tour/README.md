@@ -1,8 +1,9 @@
 # AREA512 tour
 
 A walk through the AREA512 Ruby API, one scene per part: Display, Sprite,
-BandedSprite, the keys (STDIN.getch), RNG and Machine, SD, and Widget,
-WidgetList and WidgetTextView. It is written with the AREA512 API only, so
+BandedSprite, the keys (STDIN.getch), RNG and Machine, SD, Widget,
+WidgetList and WidgetTextView, a Sprite as a box of pixels, Dot (.a5d
+images and the dot editor) and QuaternarySprite. It is written with the AREA512 API only, so
 the same files run on AREA512 itself (M5Stack Cardputer) and on Family
 mruby's area512_runner, and the two screens can be compared.
 
@@ -18,6 +19,11 @@ mruby's area512_runner, and the two screens can be compared.
 - WIDGETLIST: `j` / `k` move, `m` marks, `x` clears
 - WIDGETTEXTVIEW: `j` / `k` scroll
 - MODALS: `space` opens the menu of modals
+- DOT: `h` / `l` move the second heart (overlap? changes), `e` opens the dot
+  editor (`Dot.edit`) on `/tour/edit.a5d`; save there with `s`, leave with
+  `q`, and the saved image is loaded and shown
 
 The SD scene writes `/tour/note.txt` on the card
-(`/home/area512/tour/note.txt` on Family mruby).
+(`/home/area512/tour/note.txt` on Family mruby). The DOT scene writes
+`/tour/heart.a5d`, a 16x16 heart the tour makes from the text in
+`scenes_picture.rb`, and the dot editor saves `/tour/edit.a5d`.
