@@ -316,11 +316,11 @@
       "sha256": "e0a9c0a5036df0323458a8e6494c65132e65908d10046c455e311fe7f0673c2c",
       "image": {
         "path": "area512_runner.png",
-        "size": 2660
+        "size": 2990
       },
       "thumb": {
         "path": "area512_runner.thumb.png",
-        "size": 706
+        "size": 810
       },
       "files": [
         {
