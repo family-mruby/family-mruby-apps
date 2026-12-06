@@ -21,10 +21,10 @@ F	state.rb	1058
 F	render.rb	2790
 F	actions.rb	3107
 F	main.rb	568
-A	area512_runner	0.2.0	AREA512 runner	AREA512 runner	Runs apps written for AREA512 (PicoRuby OS for the Cardputer) as they are	AREA512 (Cardputer の PicoRuby の OS) 向けのアプリを元のまま動かす	development	Family mruby	retro,modern					d45f6b416321506b0bf72857cf7d68a01c681797efd3d66cb55171a0a477a286	apps/area512_runner/	area512_runner.thumb.png	706
+A	area512_runner	0.2.0	AREA512 runner	AREA512 runner	Runs apps written for AREA512 (PicoRuby OS for the Cardputer) as they are	AREA512 (Cardputer の PicoRuby の OS) 向けのアプリを元のまま動かす	development	Family mruby	retro,modern					ea05adf7471fb59ef86cf128fcaddf6a28c7ac26d2185bd1fc1203f0107211f4	apps/area512_runner/	area512_runner.thumb.png	706
 F	area512_runner.app.toml	992
 F	area512_runner.app.rb	2791
-F	area512.rb	13131
+F	area512.rb	13167
 F	a512_sprite.rb	6275
 F	a512_sdfat.rb	1067
 F	a512_widget.rb	3819

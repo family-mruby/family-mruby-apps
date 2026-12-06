@@ -133,8 +133,8 @@ module Area512
     c
   end
 
-  # efont 10/12/14/16/24 -> the :ja face this machine draws (8/12/16; Retro
-  # stops at 12).
+  # efont 10/12/14/16/24 -> the :ja face this machine draws (8/12/16;
+  # FmrbGfx.resolve_font picks the nearest one it carries).
   def self.font_key(size)
     k = @font_keys[size]
     return k if k
