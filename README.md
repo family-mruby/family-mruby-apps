@@ -241,6 +241,7 @@ app_license = "MIT"                  # optional, SPDX
 app_source = "https://..."           # optional
 app_requires = ["area512_runner"]    # optional, apps installed with this one
 app_min_os = "3.3.0"                 # optional, the oldest firmware it runs on
+app_files = ["data.txt", "assets/"] # optional, more files to install (see "More files")
 ```
 
 The app itself only defines a class. Once the file has been read, the firmware
@@ -276,6 +277,34 @@ end
 
 `apps/hello_store`, `apps/paint_pad` and `apps/wide_only` are complete
 examples of this shape.
+
+### More files
+
+The store installs the manifest and the script. Anything else the app reads
+-- pictures, data, more Ruby to `require` -- goes in `app_files`, and lands
+beside the script in `/app/usr/<app_id>/`, where the app reads it.
+
+```toml
+app_files = ["data.txt", "assets/"]
+app_min_os = "3.4.0"
+```
+
+A name that ends in `/` is a directory: every file under it is installed,
+the directories below it too, in name order (names that start with a dot are
+left out). `rake registry` writes the files out one by one, so the list the
+store reads names each of them.
+
+A file in a directory needs Family mruby 3.4.0 or later on the device: an
+older store can only write files straight into the app's directory. So an
+app with one says `app_min_os = "3.4.0"` (or later), and `rake validate`
+stops it otherwise; a store on an older firmware then lists it, marked with
+the version it needs, and does not install it.
+
+The store writes each file as it arrives into a hidden directory beside the
+app's, and puts it in place only once every file is there and the whole app
+matches the list's digest, so a large app needs no more memory than its
+largest file, and an install that fails leaves the app that was there as it
+was. Removing an app removes its directory with everything in it.
 
 ### Why a sidecar
 

@@ -85,7 +85,9 @@ app_license = "MIT"
   files to install next to the script, e.g. pictures).
 - Leave out `task_stack_kb`, `required_heap_kb_*` and `large_memory` unless
   something actually fails without them.
-- `app_files` are installed in `/app/usr/<id>/`; read them from there.
+- `app_files` are installed in `/app/usr/<id>/`; read them from there. An
+  entry ending in `/` (`"assets/"`) installs every file under that directory;
+  an app with files in directories needs `app_min_os = "3.4.0"` or later.
 
 ## Coordinates and the window
 

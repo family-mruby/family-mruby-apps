@@ -35,12 +35,10 @@ module Registry
     # always; anything else only when the author listed it. The picture and
     # the thumbnail are NOT here -- the store shows them, it does not install
     # them. A stamp pack has no script, and its stamps go in as its files.
-    names = []
-    names << File.basename(m[:toml_path]) if m[:toml_path]
-    names << File.basename(m[:script_path]) if m[:script_path]
-    names.concat(Array(m["app_files"]))
-    names.concat(Manifest.stamp_files(m)) if m["stamp_pack"] == true
-    names.uniq!
+    # An app_files entry "dir/" stands for every file under that directory
+    # (Manifest.install_files); the list names files only, so the store
+    # makes the directories as it writes them.
+    names = Manifest.install_files(m)
 
     e = {}
     e["id"]      = id

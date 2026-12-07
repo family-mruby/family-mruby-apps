@@ -202,6 +202,64 @@ module Selftest
       add("#{d}/apps/paint_pad/paint_pad.app.toml", "app_min_os = 3")
     }, "app_min_os 3 is not"],
 
+    # ---- files in directories (app_files "dir/") ----
+
+    ["a directory of files with a new enough firmware", ->(d) {
+      FileUtils.mkdir_p("#{d}/apps/paint_pad/assets/maps")
+      File.write("#{d}/apps/paint_pad/assets/a.txt", "a")
+      File.write("#{d}/apps/paint_pad/assets/maps/b.txt", "b")
+      File.write("#{d}/apps/paint_pad/assets/.hidden", "not listed")
+      add("#{d}/apps/paint_pad/paint_pad.app.toml", %(app_files = ["assets/"]\napp_min_os = "3.4.0"))
+    }, :no_error],
+
+    ["a directory of files without app_min_os", ->(d) {
+      FileUtils.mkdir_p("#{d}/apps/paint_pad/assets")
+      File.write("#{d}/apps/paint_pad/assets/a.txt", "a")
+      add("#{d}/apps/paint_pad/paint_pad.app.toml", 'app_files = ["assets/"]')
+    }, "say app_min_os = \"3.4.0\""],
+
+    ["a file in a directory with an older app_min_os", ->(d) {
+      FileUtils.mkdir_p("#{d}/apps/paint_pad/assets")
+      File.write("#{d}/apps/paint_pad/assets/a.txt", "a")
+      add("#{d}/apps/paint_pad/paint_pad.app.toml", %(app_files = ["assets/a.txt"]\napp_min_os = "3.3.0"))
+    }, "app_min_os \"3.3.0\" is older"],
+
+    ["a listed directory that is not there", ->(d) {
+      add("#{d}/apps/paint_pad/paint_pad.app.toml", %(app_files = ["assets/"]\napp_min_os = "3.4.0"))
+    }, "is not a directory"],
+
+    ["a directory listed without its slash", ->(d) {
+      FileUtils.mkdir_p("#{d}/apps/paint_pad/assets")
+      File.write("#{d}/apps/paint_pad/assets/a.txt", "a")
+      add("#{d}/apps/paint_pad/paint_pad.app.toml", %(app_files = ["assets"]\napp_min_os = "3.4.0"))
+    }, "write it as \"assets/\""],
+
+    ["a listed directory with no files in it", ->(d) {
+      FileUtils.mkdir_p("#{d}/apps/paint_pad/assets/empty")
+      File.write("#{d}/apps/paint_pad/assets/.keep", "")
+      add("#{d}/apps/paint_pad/paint_pad.app.toml", %(app_files = ["assets/"]\napp_min_os = "3.4.0"))
+    }, "holds no files"],
+
+    ["a path with a \".\" part", ->(d) {
+      FileUtils.mkdir_p("#{d}/apps/paint_pad/assets")
+      File.write("#{d}/apps/paint_pad/assets/a.txt", "a")
+      add("#{d}/apps/paint_pad/paint_pad.app.toml", %(app_files = ["./assets/a.txt"]\napp_min_os = "3.4.0"))
+    }, "has an empty or \".\" part"],
+
+    ["a link in a listed directory leading out", ->(d) {
+      FileUtils.mkdir_p("#{d}/apps/paint_pad/assets")
+      File.write("#{d}/apps/paint_pad/assets/a.txt", "a")
+      File.symlink("#{d}/apps/hello_store/hello_store.app.rb", "#{d}/apps/paint_pad/assets/b.rb")
+      add("#{d}/apps/paint_pad/paint_pad.app.toml", %(app_files = ["assets/"]\napp_min_os = "3.4.0"))
+    }, "leads out of the app directory"],
+
+    ["a file deep in a listed directory too long for the device", ->(d) {
+      deep = "#{d}/apps/paint_pad/assets/#{'b' * 20}"
+      FileUtils.mkdir_p(deep)
+      File.write("#{deep}/#{'c' * 20}.txt", "c")
+      add("#{d}/apps/paint_pad/paint_pad.app.toml", %(app_files = ["assets/"]\napp_min_os = "3.4.0"))
+    }, "the most it can hold"],
+
     ["a table in the manifest", ->(d) {
       add("#{d}/apps/paint_pad/paint_pad.app.toml", "[extra]\nkey = 1")
     }, "tables are not supported"],

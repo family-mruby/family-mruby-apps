@@ -259,12 +259,9 @@ module Validate
     e = []
     id = m["app_id"]
     return e unless id
-    names = []
-    names << File.basename(m[:toml_path]) if m[:toml_path]
-    names << File.basename(m[:script_path]) if m[:script_path]
-    names.concat(Array(m["app_files"])) if m["app_files"].is_a?(Array)
-    names.concat(Manifest.stamp_files(m)) if m["stamp_pack"] == true
-    names.uniq.each do |n|
+    return e if m["app_files"] && !m["app_files"].is_a?(Array)
+    Manifest.install_files(m).each do |n|
+      next unless n.is_a?(String)
       path = "/app/usr/#{id}/#{n}"
       if path.bytesize > PATH_MAX_BYTES
         e << "#{rel}: #{n}: #{path} is #{path.bytesize} bytes on the device; " \
@@ -273,6 +270,50 @@ module Validate
       e << "#{rel}: #{n}: a file name cannot hold a tab or a newline" if n.include?("\t") || n.include?("\n")
     end
     e
+  end
+
+  # ---- files in directories ------------------------------------------------
+  #
+  # A firmware older than this writes every file straight into /app/usr/<id>/
+  # and cannot make the directories below it, so an app with a file in a
+  # directory has to say it needs at least this one (app_min_os). The store
+  # of an older firmware then shows it greyed with the version it needs and
+  # refuses to install it, which it already does for app_min_os.
+  SUBDIR_MIN_OS = "3.4.0"
+
+  # The list after "dir/" entries are expanded: every path has to stay in the
+  # app directory (a link inside a listed directory could lead out of it),
+  # and a path with a directory in it needs SUBDIR_MIN_OS.
+  def self.check_expanded(m, rel)
+    e = []
+    names = Manifest.expand_files(m[:dir], m["app_files"]).select { |n| n.is_a?(String) && !n.end_with?("/") }
+    root = File.realpath(m[:dir])
+    names.each do |n|
+      if n.start_with?("/") || n.split("/").include?("..")
+        e << "#{rel}: #{n} escapes the app directory"
+        next
+      end
+      full = File.join(m[:dir], n)
+      next unless File.exist?(full)
+      real = File.realpath(full)
+      e << "#{rel}: #{n} leads out of the app directory (a link?)" unless real.start_with?("#{root}/")
+    end
+    deep = names.find { |n| n.include?("/") }
+    if deep
+      os = m["app_min_os"]
+      if !(os.is_a?(String) && os =~ /\A\d+\.\d+\.\d+\z/)
+        e << "#{rel}: #{deep} is in a directory, which the store installs from firmware " \
+             "#{SUBDIR_MIN_OS} on; say app_min_os = \"#{SUBDIR_MIN_OS}\" (or later)" if os.nil?
+      elsif version_lt?(os, SUBDIR_MIN_OS)
+        e << "#{rel}: #{deep} is in a directory, which the store installs from firmware " \
+             "#{SUBDIR_MIN_OS} on; app_min_os #{os.inspect} is older"
+      end
+    end
+    e
+  end
+
+  def self.version_lt?(a, b)
+    (a.split(".").map(&:to_i) <=> b.split(".").map(&:to_i)) < 0
   end
 
   # An app that asks for more room than an environment has cannot run there,
@@ -316,13 +357,36 @@ module Validate
         listed = []
       end
       listed.each do |f|
+        unless f.is_a?(String)
+          e << "#{rel}: app_files must hold file names (strings)"
+          next
+        end
         # The installer writes these under /app/usr/<id>/ and nowhere else.
         if f.start_with?("/") || f.split("/").include?("..")
           e << "#{rel}: app_files #{f.inspect} escapes the app directory"
           next
         end
-        e << "#{rel}: app_files #{f.inspect} does not exist" unless File.file?(File.join(m[:dir], f))
+        dir = f.end_with?("/")
+        parts = (dir ? f.chomp("/") : f).split("/", -1)
+        if parts.any? { |pc| pc.empty? || pc == "." }
+          e << "#{rel}: app_files #{f.inspect} has an empty or \".\" part"
+          next
+        end
+        full = File.join(m[:dir], f)
+        if dir
+          # "dir/" stands for every file under that directory
+          if !File.directory?(full)
+            e << "#{rel}: app_files #{f.inspect} is not a directory (a trailing / names a directory)"
+          elsif Manifest.walk(m[:dir], f).empty?
+            e << "#{rel}: app_files #{f.inspect} holds no files"
+          end
+        elsif File.directory?(full)
+          e << "#{rel}: app_files #{f.inspect} is a directory; write it as #{(f + '/').inspect}"
+        else
+          e << "#{rel}: app_files #{f.inspect} does not exist" unless File.file?(full)
+        end
       end
+      e.concat(check_expanded(m, rel))
     end
 
     img = m["app_image"] || "#{m[:id_from_path]}.png"
