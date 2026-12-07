@@ -1,5 +1,6 @@
 # dungeon_tale engine: the scenario -- its title, floors, words, party,
-# spells (dt_scenario.json) and monsters (dt_monsters.json).
+# spells (dt_scenario.json), monsters (dt_monsters.json) and items
+# (dt_items.json).
 #
 # Every text in these files is {"ja": ..., "en": ...}; only the machine's
 # language is kept after loading.
@@ -16,6 +17,7 @@ class DtScenario
     @town_name = pick(town["name"])
     @inn_cost = town["inn"]               # gold a night, for the party
     @temple_cost = town["temple"]         # gold to raise one, per level
+    @shop = town["shop"] || []            # item ids the shop sells
     @look = data["look"] || "stone"       # floors may name their own
     @floors = data["floors"]
     @words = pick_all(data["text"])
@@ -24,10 +26,21 @@ class DtScenario
     @party = data["party"]
     @spells = named(data["spells"])
     @monsters = named(read_json("dt_monsters.json"))
+    @items = named(read_json("dt_items.json"))
   end
 
   def spell(id) = @spells[id]
   def monster(id) = @monsters[id]
+  def item(id) = @items[id]
+
+  # The ids the shop sells of one sort: "weapon", "armor", or "tool"
+  # (anything not worn).
+  def shop_items(sort)
+    @shop.select do |id|
+      kind = @items[id]["kind"]
+      sort == "tool" ? (kind != "weapon" && kind != "armor") : kind == sort
+    end
+  end
 
   # The exp a member of this level needs for the next, or nil at the top.
   def exp_to_grow(level)

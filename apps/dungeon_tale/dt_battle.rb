@@ -2,7 +2,7 @@
 #
 # A battle is a few groups of monsters (from dt_monsters.json). Each round
 # every member is given an order through a menu -- fight, a spell, guard,
-# or run -- then everyone acts, quickest first, one action per step() so
+# run, or an item from the bag -- then everyone acts, quickest first, one action per step() so
 # the app can show them one by one.
 #
 # The menu (shared with DtCamp): labels, enabled?(i), choose(i), cancel,
@@ -77,13 +77,15 @@ class DtBattle
   ASK_SPELL = 1
   ASK_GROUP = 2
   ASK_ALLY = 3
+  ASK_ITEM = 4
 
   # The command menu's slots.
   FIGHT = 0
   SPELL = 1
   GUARD = 2
   RUN = 3
-  COMMANDS = ["cmd_fight", "cmd_spell", "cmd_guard", "cmd_run"]
+  ITEM = 4
+  COMMANDS = ["cmd_fight", "cmd_spell", "cmd_guard", "cmd_run", "cmd_item"]
 
   attr_reader :groups, :state, :labels
 
@@ -149,6 +151,9 @@ class DtBattle
       when "ally" then ask(ASK_ALLY)
       else order(@pending)
       end
+    when ASK_ITEM
+      @pending = [:item, @game.party.items[i]]
+      ask(ASK_ALLY)
     when ASK_GROUP then order(@pending + [@choices[i]])
     when ASK_ALLY then order(@pending + [i])
     end
@@ -189,6 +194,7 @@ class DtBattle
     when SPELL then ask(ASK_SPELL)
     when GUARD then order([:guard])
     when RUN then run
+    when ITEM then ask(ASK_ITEM)
     end
   end
 
@@ -200,7 +206,13 @@ class DtBattle
     case what
     when ASK_COMMAND
       COMMANDS.each { |key| @labels << @sc.text(key) }
-      @enabled << @game.party.front?(@actor) << !m.spells.empty? << true << @can_run
+      @enabled << @game.party.front?(@actor) << !m.spells.empty? << true << @can_run <<
+        !@game.party.items.empty?
+    when ASK_ITEM
+      @game.party.items.each do |id|
+        @labels << "#{@sc.item(id)["name"]} #{@game.party.count(id)}"
+        @enabled << true
+      end
     when ASK_SPELL
       m.spells.each do |id|
         spell = @sc.spell(id)
@@ -305,10 +317,10 @@ class DtBattle
   end
 
   def member_acts(m, o)
-    if o[0] == :fight
-      attack(m, target(o[1]))
-    else
-      cast(m, o[1], o[2])
+    case o[0]
+    when :fight then attack(m, target(o[1]))
+    when :item then @game.use_item(m, o[1], @members[o[2]])
+    else cast(m, o[1], o[2])
     end
   end
 

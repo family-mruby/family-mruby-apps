@@ -40,7 +40,8 @@ end
 
 # Up to six buttons, two columns by three rows, for a menu (see
 # dt_battle.rb): its labels in order, then "back" in the last slot when
-# the menu can be cancelled. Slots are numbered left to right, top down.
+# the menu can be cancelled (such a menu has five labels at most).
+# Slots are numbered left to right, top down.
 class DtMenuPad
   SLOTS = 6
   GAP = 4
@@ -66,8 +67,9 @@ class DtMenuPad
 
   def draw(menu, cursor, back_label)
     labels = menu.labels
+    last = menu.cancellable? ? back_slot : SLOTS
     i = 0
-    while i < labels.length && i < back_slot
+    while i < labels.length && i < last
       on = menu.enabled?(i)
       button(i, labels[i], on ? C_ON : C_OFF, on ? C_TEXT : C_OFF_TEXT)
       i += 1

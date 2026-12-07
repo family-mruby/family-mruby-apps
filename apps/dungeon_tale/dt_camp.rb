@@ -1,17 +1,22 @@
-# dungeon_tale engine: the camp -- casting healing spells between
-# battles. The same menu as DtBattle's (see dt_battle.rb): who casts,
-# which spell, on whom. Cancelling at the first question leaves the camp.
+# dungeon_tale engine: the camp -- healing between battles, with spells or
+# items. The same menu as DtBattle's (see dt_battle.rb): who casts (or the
+# bag), which spell (or item), on whom. Cancelling at the first question
+# leaves the camp.
 class DtCamp
   ASK_WHO = 0
   ASK_SPELL = 1
-  ASK_ALLY = 2
+  ASK_ITEM = 2
+  ASK_ALLY = 3
+
+  BAG = 4                 # the slot after the members'
 
   attr_reader :labels
 
   def initialize(game)
     @game = game
     @sc = game.scenario
-    @members = game.party.members
+    @party = game.party
+    @members = @party.members
     @closed = false
     ask(ASK_WHO)
   end
@@ -19,7 +24,7 @@ class DtCamp
   def closed? = @closed
 
   def actor
-    @ask == ASK_WHO ? nil : @caster
+    @ask == ASK_WHO || @item ? nil : @caster
   end
 
   def enabled?(i)
@@ -32,8 +37,12 @@ class DtCamp
     return unless i < @labels.length && @enabled[i]
     case @ask
     when ASK_WHO
-      @caster = i
-      ask(ASK_SPELL)
+      if i == BAG
+        ask(ASK_ITEM)
+      else
+        @caster = i
+        ask(ASK_SPELL)
+      end
     when ASK_SPELL
       @spell = @spells[i]
       if @sc.spell(@spell)["target"] == "party"
@@ -41,15 +50,27 @@ class DtCamp
       else
         ask(ASK_ALLY)
       end
-    when ASK_ALLY then cast(@members[i])
+    when ASK_ITEM
+      @item = @items[i]
+      ask(ASK_ALLY)
+    when ASK_ALLY
+      if @item
+        @game.use_item(nil, @item, @members[i])
+        if @party.count(@item) > 0 then ask(ASK_ALLY)
+        elsif @party.items.empty? then ask(ASK_WHO)
+        else ask(ASK_ITEM)
+        end
+      else
+        cast(@members[i])
+      end
     end
   end
 
   def cancel
-    if @ask == ASK_WHO
-      @closed = true
-    else
-      ask(@ask - 1)
+    case @ask
+    when ASK_WHO then @closed = true
+    when ASK_ALLY then ask(@item ? ASK_ITEM : ASK_SPELL)
+    else ask(ASK_WHO)
     end
   end
 
@@ -71,10 +92,13 @@ class DtCamp
     @enabled = []
     case what
     when ASK_WHO
+      @item = nil
       @members.each do |m|
         @labels << m.name
         @enabled << (m.alive? && !heal_spells(m).empty?)
       end
+      @labels << @sc.text("cmd_item")
+      @enabled << !@party.items.empty?
     when ASK_SPELL
       m = @members[@caster]
       @spells = heal_spells(m)
@@ -83,10 +107,18 @@ class DtCamp
         @labels << "#{spell["name"]} #{spell["mp"]}"
         @enabled << (m.mp >= spell["mp"])
       end
+    when ASK_ITEM
+      @item = nil
+      @items = @party.items
+      @items.each do |id|
+        @labels << "#{@sc.item(id)["name"]} #{@party.count(id)}"
+        @enabled << true
+      end
     when ASK_ALLY
+      mana = @item && @sc.item(@item)["kind"] == "mana"
       @members.each do |t|
         @labels << t.name
-        @enabled << (t.alive? && t.hp < t.max_hp)
+        @enabled << (t.alive? && (mana ? t.mp < t.max_mp : t.hp < t.max_hp))
       end
     end
   end

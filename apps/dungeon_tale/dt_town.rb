@@ -1,5 +1,5 @@
 # dungeon_tale engine: the town -- the inn, the stable, the temple, the
-# way back to the maze, and starting over. The same menu as DtBattle's
+# shop (DtShop), the way back to the maze, and starting over. The same menu as DtBattle's
 # (see dt_battle.rb). What each place does is the game's
 # (DtGame#stay_inn ...); this only asks.
 class DtTown
@@ -10,8 +10,9 @@ class DtTown
   INN = 0
   STABLE = 1
   TEMPLE = 2
-  LEAVE = 3
-  RESTART = 4
+  SHOP = 3
+  LEAVE = 4
+  RESTART = 5
 
   attr_reader :labels
 
@@ -46,6 +47,7 @@ class DtTown
     when INN then @game.stay_inn
     when STABLE then @game.stay_stable
     when TEMPLE then return temple
+    when SHOP then return @game.open_shop
     when LEAVE then return @game.leave_town
     when RESTART
       @game.say("restart_ask")
@@ -56,6 +58,11 @@ class DtTown
 
   def cancel
     ask(ASK_PLACE) if cancellable?
+  end
+
+  # Ask again where to go (after the shop: the gold may have changed).
+  def refresh
+    ask(ASK_PLACE)
   end
 
   private
@@ -74,8 +81,9 @@ class DtTown
     case what
     when ASK_PLACE
       @labels << format(@sc.text("town_inn"), @sc.inn_cost) << @sc.text("town_stable") <<
-        @sc.text("town_temple") << @sc.text("town_leave") << @sc.text("town_restart")
-      @enabled << (gold >= @sc.inn_cost) << true << true << true << true
+        @sc.text("town_temple") << @sc.text("town_shop") << @sc.text("town_leave") <<
+        @sc.text("town_restart")
+      @enabled << (gold >= @sc.inn_cost) << true << true << true << true << true
     when ASK_RAISE
       @dead.each do |m|
         cost = @game.raise_cost(m)

@@ -7,7 +7,8 @@
 
 # One member of the party.
 class DtMember
-  attr_reader :name, :job, :level, :spells, :max_hp, :max_mp, :power, :armor, :speed
+  attr_reader :name, :job, :level, :spells, :max_hp, :max_mp, :armor, :speed,
+              :weapon, :gear
   attr_accessor :hp, :mp, :exp, :ward, :guarding
 
   # data: the member's entry; name and job_name already in the machine's
@@ -15,7 +16,12 @@ class DtMember
   def initialize(data, name, job_name, job)
     @name = name
     @job = job_name
+    @job_id = data["job"]
     @job_data = job
+    @weapon = nil         # item ids, and what they add
+    @weapon_bonus = 0
+    @gear = nil
+    @gear_bonus = 0
     @level = 1
     @max_hp = data["hp"]
     @max_mp = data["mp"] || 0
@@ -47,11 +53,36 @@ class DtMember
     @spells.reject { |id| known.include?(id) }
   end
 
-  # What a save keeps of the member.
+  # Can this member's job use item (an entry of dt_items.json)?
+  def can_equip?(item)
+    item["jobs"].include?(@job_id)
+  end
+
+  # Put on item id (a weapon or armour) in place of what was worn there.
+  # Returns the id taken off, or nil.
+  def equip(id, item)
+    if item["kind"] == "weapon"
+      old = @weapon
+      @weapon = id
+      @weapon_bonus = item["power"]
+    else
+      old = @gear
+      @gear = id
+      @gear_bonus = item["armor"]
+    end
+    old
+  end
+
+  def power
+    @power + @weapon_bonus
+  end
+
+  # What a save keeps of the member (base numbers; the items on top).
   def to_save
     { "level" => @level, "exp" => @exp, "hp" => @hp, "mp" => @mp,
       "max_hp" => @max_hp, "max_mp" => @max_mp,
-      "power" => @power, "armor" => @armor, "speed" => @speed }
+      "power" => @power, "armor" => @armor, "speed" => @speed,
+      "weapon" => @weapon, "gear" => @gear }
   end
 
   def restore(s)
@@ -72,7 +103,14 @@ class DtMember
   end
 
   def defense
-    @armor + @ward
+    @armor + @gear_bonus + @ward
+  end
+
+  # Restore MP by n (not past the most); returns the points restored.
+  def refill(n)
+    n = @max_mp - @mp if @mp + n > @max_mp
+    @mp += n
+    n
   end
 
   def hurt(n)
@@ -107,16 +145,52 @@ class DtMember
   end
 end
 
-# The party: its members and gold, where it stands and which way it faces.
+# The party: its members, gold and bag, where it stands and which way it
+# faces.
 class DtParty
   FRONT = 2
+  BAG_MAX = 9           # of each item
 
-  attr_reader :members, :x, :y, :dir
+  attr_reader :members, :x, :y, :dir, :bag
   attr_accessor :gold
 
   def initialize(members)
     @members = members
     @gold = 0
+    @bag = {}             # item id -> how many
+  end
+
+  def count(id)
+    @bag[id] || 0
+  end
+
+  def bag_full?(id)
+    count(id) >= BAG_MAX
+  end
+
+  def add_item(id)
+    @bag[id] = count(id) + 1
+  end
+
+  # Take one id out of the bag; false when there is none.
+  def take_item(id)
+    n = count(id)
+    return false if n == 0
+    if n == 1
+      @bag.delete(id)
+    else
+      @bag[id] = n - 1
+    end
+    true
+  end
+
+  # The ids in the bag, in the order they came.
+  def items
+    @bag.keys
+  end
+
+  def restore_bag(bag)
+    @bag = bag || {}
   end
 
   def alive?

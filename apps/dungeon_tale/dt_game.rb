@@ -37,6 +37,7 @@ class DtGame
     @battle = nil
     @camp = nil
     @town = nil
+    @shop = nil
     @event_battle = false
     @over = false
     @runner.reset
@@ -61,8 +62,10 @@ class DtGame
     WALK
   end
 
-  # The menu that is up (a battle's, the camp's or the town's), or nil.
+  # The menu that is up (a battle's, the camp's, the shop's or the town's),
+  # or nil.
   def menu
+    return @shop if @shop
     return @town if @town
     return @battle if @battle && !@battle.playing?
     @camp
@@ -169,6 +172,18 @@ class DtGame
     line("healed", member.name, member.heal(roll(spell["power"])))
   end
 
+  # user (nil in camp) uses item id from the bag on target.
+  def use_item(user, id, target)
+    item = @scenario.item(id)
+    return line("no_item", item["name"]) unless @party.take_item(id)
+    user ? line("use_item", user.name, item["name"]) : line("used", item["name"])
+    return line("no_effect") unless target.alive?
+    case item["kind"]
+    when "heal" then heal(target, item)
+    when "mana" then line("mp_back", target.name, target.refill(roll(item["power"])))
+    end
+  end
+
   # ---- the town ----
 
   # Into town (saying the text for key, if any), and save.
@@ -177,6 +192,7 @@ class DtGame
     @floor = nil
     @floor_no = nil
     @camp = nil
+    @shop = nil
     @town = DtTown.new(self)
     say(key) if key
     save
@@ -206,6 +222,36 @@ class DtGame
     say("stable_slept")
     grow_all
     @party.members.each { |m| m.mp = m.max_mp if m.alive? }
+    save
+  end
+
+  def open_shop
+    @shop = DtShop.new(self) if @town
+  end
+
+  # Buy one of a tool into the bag.
+  def buy_tool(id)
+    item = @scenario.item(id)
+    return if @party.gold < item["price"] || @party.bag_full?(id)
+    @party.gold -= item["price"]
+    @party.add_item(id)
+    line("bought", item["name"], @party.count(id))
+    save
+  end
+
+  # Buy a weapon or armour for member, who puts it on at once; what it
+  # wore before is taken back for half its price.
+  def buy_gear(member, id)
+    item = @scenario.item(id)
+    return if @party.gold < item["price"] || !member.can_equip?(item)
+    @party.gold -= item["price"]
+    old = member.equip(id, item)
+    line("equipped", member.name, item["name"])
+    if old
+      back = @scenario.item(old)
+      @party.gold += back["price"] / 2
+      line("traded", back["name"], back["price"] / 2)
+    end
     save
   end
 
@@ -303,13 +349,19 @@ class DtGame
     opened = {}
     @opened.each { |n, list| opened[n.to_s] = list }
     { "version" => 1, "gold" => @party.gold, "members" => @party.members.map { |m| m.to_save },
-      "flags" => @flags, "seen" => seen, "opened" => opened }
+      "bag" => @party.bag, "flags" => @flags, "seen" => seen, "opened" => opened }
   end
 
   def restore(data)
     @party.gold = data["gold"]
+    @party.restore_bag(data["bag"])
     saved = data["members"]
-    @party.members.each_with_index { |m, i| m.restore(saved[i]) if saved[i] }
+    @party.members.each_with_index do |m, i|
+      s = saved[i]
+      next unless s
+      m.restore(s)
+      [s["weapon"], s["gear"]].each { |id| m.equip(id, @scenario.item(id)) if id }
+    end
     @flags = data["flags"] || {}
     (data["seen"] || {}).each do |n, s|
       cells = Array.new(s.length, false)
@@ -334,6 +386,10 @@ class DtGame
   # Fleeing from the battle closes its menu; the camp closes itself.
   def after_menu
     @camp = nil if @camp && @camp.closed?
+    if @shop && @shop.closed?
+      @shop = nil
+      @town.refresh
+    end
     end_battle if @battle && @battle.over?
   end
 

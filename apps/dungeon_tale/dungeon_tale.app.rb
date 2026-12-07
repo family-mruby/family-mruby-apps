@@ -10,6 +10,7 @@ require DT_ROOT + "dt_party"
 require DT_ROOT + "dt_battle"
 require DT_ROOT + "dt_camp"
 require DT_ROOT + "dt_town"
+require DT_ROOT + "dt_shop"
 require DT_ROOT + "dt_save"
 require DT_ROOT + "dt_event"
 require DT_ROOT + "dt_game"
@@ -138,7 +139,9 @@ class DungeonTaleApp < FmrbApp
     when FmrbConst::KEY_UP then move_cursor(@cursor - 2)
     when FmrbConst::KEY_DOWN then move_cursor(@cursor + 2)
     when FmrbConst::KEY_ENTER, FmrbConst::KEY_SPACE then pick(@cursor)
-    when FmrbConst::KEY_ESC, FmrbConst::KEY_BACKSPACE then pick(@menu_pad.back_slot)
+    when FmrbConst::KEY_ESC, FmrbConst::KEY_BACKSPACE
+      menu = @game.menu
+      pick(@menu_pad.back_slot) if menu && menu.cancellable?
     else
       n = code - FmrbConst::KEY_1
       pick(n) if n >= 0 && n < DtMenuPad::SLOTS
