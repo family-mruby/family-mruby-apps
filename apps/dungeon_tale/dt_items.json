@@ -18,5 +18,6 @@
   "plate": {"name": {"ja": "鋼の鎧", "en": "Breastplate"}, "kind": "armor", "armor": 6, "price": 300,
             "jobs": ["fighter"]},
   "herb": {"name": {"ja": "薬草", "en": "Herb"}, "kind": "heal", "power": [10, 16], "price": 8},
+  "antidote": {"name": {"ja": "毒消し", "en": "Antidote"}, "kind": "cure", "price": 12},
   "tonic": {"name": {"ja": "霊水", "en": "Tonic"}, "kind": "mana", "power": [4, 8], "price": 50}
 }

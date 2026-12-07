@@ -172,6 +172,24 @@ class DtGame
     line("healed", member.name, member.heal(roll(spell["power"])))
   end
 
+  # Rid member of poison or sleep.
+  def cure(member)
+    return line("no_effect") unless member.alive? && member.status
+    member.status = nil
+    line("cured", member.name)
+  end
+
+  # Would an effect ("heal", "mana" or "cure") do member any good now?
+  def helps?(kind, member)
+    return false unless member.alive?
+    case kind
+    when "heal" then member.hp < member.max_hp
+    when "mana" then member.mp < member.max_mp
+    when "cure" then !member.status.nil?
+    else false
+    end
+  end
+
   # user (nil in camp) uses item id from the bag on target.
   def use_item(user, id, target)
     item = @scenario.item(id)
@@ -181,6 +199,7 @@ class DtGame
     case item["kind"]
     when "heal" then heal(target, item)
     when "mana" then line("mp_back", target.name, target.refill(roll(item["power"])))
+    when "cure" then cure(target)
     end
   end
 

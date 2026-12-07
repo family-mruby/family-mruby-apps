@@ -1,8 +1,8 @@
 # dungeon_tale: the parts of the screen beside the view -- the party's
 # list, the menu buttons, and the monsters drawn over the view.
 
-# The party, one block per member: name and job, HP and MP. The member
-# being asked for an order is marked.
+# The party, one block per member: name and job, HP, MP and status. The
+# member being asked for an order is marked.
 class DtPartyPanel
   ROW_H = 33
   C_TEXT = 0xFF
@@ -10,12 +10,15 @@ class DtPartyPanel
   C_DEAD = 0xA0
   C_LOW = 0xF4          # HP at a quarter or less
   C_MARK = 0x0A
+  C_STATUS = {"poison" => 0x1C, "sleep" => 0x5F}
 
-  def initialize(gfx, x, y, w)
+  # tags: status -> its short word ({"poison" => "毒", ...}).
+  def initialize(gfx, x, y, w, tags)
     @gfx = gfx
     @x = x
     @y = y
     @w = w
+    @tags = tags
   end
 
   def draw(party, actor)
@@ -33,6 +36,10 @@ class DtPartyPanel
       hp_color = !m.alive? ? C_DEAD : (m.hp * 4 <= m.max_hp ? C_LOW : C_TEXT)
       g.draw_text(@x + 4, y + 17, "HP #{m.hp}/#{m.max_hp}", hp_color)
       g.draw_text(@x + 92, y + 17, "MP #{m.mp}", C_DIM) if m.max_mp > 0
+      if m.status
+        tag = @tags[m.status]
+        g.draw_text(@x + @w - 4 - g.text_width(tag), y + 17, tag, C_STATUS[m.status])
+      end
       i += 1
     end
   end

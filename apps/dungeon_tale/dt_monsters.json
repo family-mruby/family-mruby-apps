@@ -6,8 +6,8 @@
   "bones": {"name": {"ja": "骸骨兵", "en": "Bone Soldier"}, "sprite": 4, "hp": 14, "power": 7, "armor": 3, "speed": 4, "exp": 14, "gold": 5},
   "kobold": {"name": {"ja": "コボルド", "en": "Kobold"}, "sprite": 5, "hp": 14, "power": 9, "armor": 3, "speed": 6, "exp": 14, "gold": 8},
   "ooze": {"name": {"ja": "赤い粘体", "en": "Red Ooze"}, "sprite": 6, "hp": 24, "power": 8, "armor": 0, "speed": 2, "exp": 16, "gold": 3},
-  "centipede": {"name": {"ja": "大ムカデ", "en": "Giant Centipede"}, "sprite": 7, "hp": 16, "power": 7, "armor": 3, "speed": 7, "hits": 2, "exp": 18, "gold": 2},
-  "eater": {"name": {"ja": "屍喰い", "en": "Corpse Eater"}, "sprite": 8, "hp": 24, "power": 11, "armor": 3, "speed": 4, "exp": 24, "gold": 10},
-  "shade": {"name": {"ja": "嘆きの霊", "en": "Wailing Shade"}, "sprite": 9, "hp": 18, "power": 10, "armor": 5, "speed": 8, "exp": 26, "gold": 12},
+  "centipede": {"name": {"ja": "大ムカデ", "en": "Giant Centipede"}, "sprite": 7, "hp": 16, "power": 7, "armor": 3, "speed": 7, "hits": 2, "inflict": ["poison", 30], "exp": 18, "gold": 2},
+  "eater": {"name": {"ja": "屍喰い", "en": "Corpse Eater"}, "sprite": 8, "hp": 24, "power": 11, "armor": 3, "speed": 4, "inflict": ["poison", 20], "exp": 24, "gold": 10},
+  "shade": {"name": {"ja": "嘆きの霊", "en": "Wailing Shade"}, "sprite": 9, "hp": 18, "power": 10, "armor": 5, "speed": 8, "inflict": ["sleep", 25], "exp": 26, "gold": 12},
   "warden": {"name": {"ja": "石像の番人", "en": "Stone Warden"}, "sprite": 10, "hp": 90, "power": 13, "armor": 6, "speed": 7, "hits": 2, "exp": 150, "gold": 120}
 }

@@ -1,5 +1,5 @@
-# dungeon_tale engine: the camp -- healing between battles, with spells or
-# items. The same menu as DtBattle's (see dt_battle.rb): who casts (or the
+# dungeon_tale engine: the camp -- healing and curing between battles,
+# with spells or items. The same menu as DtBattle's (see dt_battle.rb): who casts (or the
 # bag), which spell (or item), on whom. Cancelling at the first question
 # leaves the camp.
 class DtCamp
@@ -82,7 +82,11 @@ class DtCamp
     spell = @sc.spell(@spell)
     m.mp -= spell["mp"]
     @game.line("cast", m.name, spell["name"])
-    @game.heal(target, spell)
+    if spell["kind"] == "cure"
+      @game.cure(target)
+    else
+      @game.heal(target, spell)
+    end
     ask(ASK_WHO)
   end
 
@@ -115,16 +119,19 @@ class DtCamp
         @enabled << true
       end
     when ASK_ALLY
-      mana = @item && @sc.item(@item)["kind"] == "mana"
+      kind = (@item ? @sc.item(@item) : @sc.spell(@spell))["kind"]
       @members.each do |t|
         @labels << t.name
-        @enabled << (t.alive? && (mana ? t.mp < t.max_mp : t.hp < t.max_hp))
+        @enabled << @game.helps?(kind, t)
       end
     end
   end
 
   # The spells m knows that work outside battle.
   def heal_spells(m)
-    m.spells.select { |id| @sc.spell(id)["kind"] == "heal" }
+    m.spells.select do |id|
+      kind = @sc.spell(id)["kind"]
+      kind == "heal" || kind == "cure"
+    end
   end
 end

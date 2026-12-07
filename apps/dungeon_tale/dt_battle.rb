@@ -22,6 +22,7 @@ class DtFoe
   def defense = @kind["armor"]
   def speed = @kind["speed"]
   def hits = @kind["hits"] || 1
+  def inflict = @kind["inflict"]   # [status, chance %] a hit may bring, or nil
   def guarding = false
 
   def alive?
@@ -119,12 +120,14 @@ class DtBattle
     @state == CHOOSE ? @actor : nil
   end
 
-  # The members' state after the battle.
+  # The members' state after the battle: sleepers wake; poison stays.
   def finish
     i = 0
     while i < @members.length
-      @members[i].ward = 0
-      @members[i].guarding = false
+      m = @members[i]
+      m.ward = 0
+      m.guarding = false
+      m.status = nil if m.status == "sleep"
       i += 1
     end
   end
@@ -176,12 +179,14 @@ class DtBattle
       who = @queue[@qi]
       order = @queue[@qi + 1]
       @qi += 3
-      next unless who.alive?
+      next unless order ? who.can_act? : who.alive?   # fell asleep: no turn
       order ? member_acts(who, order) : foe_acts(who)
       check_end
       return
     end
-    begin_round
+    end_round
+    check_end
+    begin_round if @state == PLAY
   end
 
   private
@@ -255,14 +260,31 @@ class DtBattle
       i += 1
     end
     @actor = next_actor(-1)
+    return play unless @actor            # all asleep: the monsters act
     @state = CHOOSE
     ask(ASK_COMMAND)
+  end
+
+  # After everyone has acted: poison bites, and sleepers may wake.
+  def end_round
+    i = 0
+    while i < @members.length
+      m = @members[i]
+      i += 1
+      if m.status == "poison" && m.alive?
+        dmg = m.max_hp / 8
+        hurt(m, dmg < 1 ? 1 : dmg, "poison_hurt")
+      elsif m.status == "sleep" && rand(2) == 0
+        m.status = nil
+        @game.line("woke", m.name)
+      end
+    end
   end
 
   def next_actor(i)
     i += 1
     while i < @members.length
-      return i if @members[i].alive?
+      return i if @members[i].can_act?
       i += 1
     end
     nil
@@ -271,7 +293,7 @@ class DtBattle
   def prev_actor(i)
     i -= 1
     while i >= 0
-      return i if @members[i].alive?
+      return i if @members[i].can_act?
       i -= 1
     end
     nil
@@ -339,6 +361,7 @@ class DtBattle
         hurt(target(at), @game.roll(spell["power"]))
       end
     when "heal" then @game.heal(at ? @members[at] : nil, spell)
+    when "cure" then @game.cure(@members[at])
     when "ward"
       @members.each { |t| t.ward += spell["power"][0] if t.alive? }
       @game.line("ward_on")
@@ -375,11 +398,19 @@ class DtBattle
     dmg = a.power / 2 + rand(a.power / 2 + 1) - d.defense / 2
     dmg = (dmg + 1) / 2 if d.guarding
     hurt(d, dmg < 1 ? 1 : dmg)
+    afflict(a.inflict, d) if a.is_a?(DtFoe) && a.inflict
   end
 
-  def hurt(d, dmg)
+  # A monster's hit may bring a status (inflict: [status, chance %]).
+  def afflict(inflict, d)
+    return unless d.alive? && d.status.nil? && rand(100) < inflict[1]
+    d.status = inflict[0]
+    @game.line("st_" + inflict[0], d.name)
+  end
+
+  def hurt(d, dmg, key = "hit")
     d.hurt(dmg)
-    @game.line("hit", d.name, dmg)
+    @game.line(key, d.name, dmg)
     return if d.alive?
     @game.line(d.is_a?(DtFoe) ? "slain" : "fallen", d.name)
   end

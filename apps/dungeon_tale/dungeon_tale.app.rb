@@ -67,7 +67,8 @@ class DungeonTaleApp < FmrbApp
                           DT_ROOT + "dt_monsters.png", sc.sprite_count)
     map_x = PANEL_X + (PANEL_W - MAP_CELLS * MAP_CELL) / 2
     @minimap = DtMinimap.new(@gfx, map_x, PANEL_Y, MAP_CELLS, MAP_CELL)
-    @party_panel = DtPartyPanel.new(@gfx, PANEL_X, PANEL_Y, PANEL_W)
+    tags = {"poison" => sc.text("st_tag_poison"), "sleep" => sc.text("st_tag_sleep")}
+    @party_panel = DtPartyPanel.new(@gfx, PANEL_X, PANEL_Y, PANEL_W, tags)
     @show_party = false
     @menu_pad = DtMenuPad.new(@gfx, PANEL_X, PAD_Y, PANEL_W, PAD_H)
     @menu_labels = nil                    # the menu the cursor belongs to

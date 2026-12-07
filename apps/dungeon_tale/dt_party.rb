@@ -9,7 +9,8 @@
 class DtMember
   attr_reader :name, :job, :level, :spells, :max_hp, :max_mp, :armor, :speed,
               :weapon, :gear
-  attr_accessor :hp, :mp, :exp, :ward, :guarding
+  attr_accessor :hp, :mp, :exp, :ward, :guarding,
+                :status   # nil, "poison" or "sleep"
 
   # data: the member's entry; name and job_name already in the machine's
   # language; job: the job's entry ("grow", "spells": [[id, level], ...]).
@@ -33,6 +34,7 @@ class DtMember
     @exp = 0
     @ward = 0             # armour a spell gives for one battle
     @guarding = false     # for one round
+    @status = nil
     learn
   end
 
@@ -82,7 +84,7 @@ class DtMember
     { "level" => @level, "exp" => @exp, "hp" => @hp, "mp" => @mp,
       "max_hp" => @max_hp, "max_mp" => @max_mp,
       "power" => @power, "armor" => @armor, "speed" => @speed,
-      "weapon" => @weapon, "gear" => @gear }
+      "weapon" => @weapon, "gear" => @gear, "status" => @status }
   end
 
   def restore(s)
@@ -95,11 +97,17 @@ class DtMember
     @power = s["power"]
     @armor = s["armor"]
     @speed = s["speed"]
+    @status = s["status"]
     learn
   end
 
   def alive?
     @hp > 0
+  end
+
+  # Alive and awake: can be given an order.
+  def can_act?
+    @hp > 0 && @status != "sleep"
   end
 
   def defense
@@ -115,7 +123,9 @@ class DtMember
 
   def hurt(n)
     @hp -= n
-    @hp = 0 if @hp < 0
+    return if @hp > 0
+    @hp = 0
+    @status = nil         # the fallen are past poison
   end
 
   # Heal n points (not past the most); returns the points healed.
@@ -125,10 +135,11 @@ class DtMember
     n
   end
 
-  # Back to full strength (a night at the inn).
+  # Back to full strength and well (a night at the inn).
   def rest
     @hp = @max_hp
     @mp = @max_mp
+    @status = nil
   end
 
   private
@@ -227,6 +238,19 @@ class DtParty
     @x += DtFloor::DX[d]
     @y += DtFloor::DY[d]
     floor.mark_seen(@x, @y)
+    sicken
     kind
+  end
+
+  private
+
+  # Poison takes 1 HP a step from those who have it, but never the last.
+  def sicken
+    i = 0
+    while i < @members.length
+      m = @members[i]
+      m.hp -= 1 if m.status == "poison" && m.hp > 1
+      i += 1
+    end
   end
 end
