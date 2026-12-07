@@ -87,10 +87,18 @@ claude remote-control --name fmrb-apps --permission-mode acceptEdits
 ```
 
 Start `claude` in the checkout once first, to answer the trust question for
-the folder. The first Remote Control run asks to enable it and how to start
-sessions (`same-dir` is the simple choice). Screenshots from the tools show
-up on the phone; the runtime and your board stay on the PC's network. Stop
-it with Ctrl+C.
+the folder. The first Remote Control run asks to enable it (`y`) and how to
+start sessions (`1`, `same-dir`, is the simple choice); it is ready when it
+says `Connected`.
+
+- **Leave it running**: press `Ctrl+b`, then `d`. You are back in your shell
+  and Remote Control keeps running inside tmux; the terminal can be closed.
+- **On the phone**: open the Code tab of the Claude app (or claude.ai/code),
+  pick `fmrb-apps` and start a session there. Screenshots from the tools show
+  up on the phone; the runtime and your board stay on the PC's network.
+- **Look at it again**: `tmux attach -t fmrb-apps`.
+- **Stop it**: attach, press `Ctrl+C`, then `exit` to close tmux.
+- A restart of the PC stops it: run the two commands above again.
 
 ### Your first app
 
