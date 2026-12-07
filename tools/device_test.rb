@@ -279,6 +279,33 @@ class DeviceToolsTest < Minitest::Test
     refute @board.dirs.include?("/app/usr/hello_store")
   end
 
+  def test_push_and_remove_an_app_with_files_in_directories
+    add
+    app = File.join(Dir.mktmpdir("fmrb-device-test-app"), "hello_store")
+    FileUtils.cp_r(File.join(ROOT, "apps/hello_store"), app)
+    FileUtils.mkdir_p(File.join(app, "assets/maps"))
+    File.write(File.join(app, "assets/a.txt"), "a")
+    File.write(File.join(app, "assets/maps/b.txt"), "bb")
+    toml = File.join(app, "hello_store.app.toml")
+    File.write(toml, File.read(toml) + %(\napp_files = ["assets/"]\napp_min_os = "3.4.0"\n))
+    r = @dev.push(app)
+    assert_equal %w[hello_store.app.toml hello_store.app.rb assets/a.txt assets/maps/b.txt],
+                 r[:sent].map { |s| s.split.first }
+    assert @board.dirs.include?("/app/usr/hello_store/assets/maps")
+    assert_equal "bb", @board.files["/app/usr/hello_store/assets/maps/b.txt"]
+    assert_empty @dev.push(app)[:sent]
+    @board.files["/app/usr/hello_store/assets/maps/b.txt"] = "changed".b
+    assert_equal ["assets/maps/b.txt"], @dev.push(app)[:sent].map { |s| s.split.first }
+    @board.files["/app/usr/hello_store/assets/notes.txt"] = "the user's".b
+    e = assert_raises(FmrbDev::Error) { @dev.remove_app(app) }
+    assert_match(%r{assets/notes\.txt.*nothing was deleted}, e.message)
+    @board.files.delete("/app/usr/hello_store/assets/notes.txt")
+    r = @dev.remove_app(app)
+    assert r[:removed]
+    assert_empty @board.files.keys.grep(%r{/app/usr/hello_store})
+    assert_empty @board.dirs.grep(%r{/app/usr/hello_store})
+  end
+
   def test_push_with_overwrite_marks_even_when_nothing_differs
     add
     @dev.push("hello_store")

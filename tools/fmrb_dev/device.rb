@@ -346,16 +346,13 @@ module FmrbDev
 
     # --- push -----------------------------------------------------------------
 
-    # The files the App Store installs: manifest, script, app_files, stamps.
+    # The files the App Store installs: manifest, script, app_files (a "dir/"
+    # entry expanded to the files under it), stamps. Paths relative to the
+    # app directory, some of them in directories ("assets/a.png").
     def install_set(dir)
       require File.join(@rt.config.root, "tools", "manifest")
       m = Manifest.load(dir)
-      names = []
-      names << File.basename(m[:toml_path]) if m[:toml_path]
-      names << File.basename(m[:script_path]) if m[:script_path]
-      names.concat(Array(m["app_files"]))
-      names.concat(Manifest.stamp_files(m)) if m["stamp_pack"] == true
-      names.uniq.map do |n|
+      Manifest.install_files(m).map do |n|
         path = File.join(dir, n)
         raise Error, "#{@rt.rel(path)}: listed in the manifest but missing" unless File.file?(path)
         n
@@ -372,7 +369,7 @@ module FmrbDev
       name, l, = link(device)
       t0 = Time.now
       remote_dir = "/app/usr/#{id}"
-      on_board = remote_entries(l, remote_dir)
+      on_board = remote_tree(l, remote_dir)
       marked = on_board.key?(PUSH_MARK)
       if !marked && on_board.key?("#{id}.app.toml") && !overwrite
         raise Error, "#{remote_dir} on #{name} holds #{id} installed by the App Store (or another way than " \
@@ -401,6 +398,12 @@ module FmrbDev
         l.json(Net::HTTP::Post, "/fs/mkdir", { path: "/app/usr" })
         l.json(Net::HTTP::Post, "/fs/mkdir", { path: remote_dir })
       end
+      # The directories the files to send sit in, each parent before its
+      # children; the ones already on the board are left alone.
+      send.flat_map { |p| parents_of(p[:name]) }.uniq.each do |d|
+        next if on_board.dig(d, "dir")
+        l.json(Net::HTTP::Post, "/fs/mkdir", { path: "#{remote_dir}/#{d}" })
+      end
       # The mark goes first, so a push cut short is still this tool's to redo.
       l.put_file("#{remote_dir}/#{PUSH_MARK}", %({"sent_by":"fmrb_dev device_push","app":"#{id}"}\n)) unless marked
       sent = send.map do |p|
@@ -408,13 +411,13 @@ module FmrbDev
         l.put_file(path, p[:data])
         got = remote_md5(l, path)
         want = Digest::MD5.hexdigest(p[:data])
-        if got ? got != want : remote_entries(l, remote_dir).dig(p[:name], "size") != p[:data].bytesize
+        if got ? got != want : remote_entries(l, File.dirname(path)).dig(File.basename(p[:name]), "size") != p[:data].bytesize
           raise Error, "#{path}: what landed on the board differs from #{@rt.rel(File.join(dir, p[:name]))}; push again"
         end
         "#{p[:name]} (#{p[:data].bytesize} bytes)"
       end
       rescan = sent.empty? ? nil : rescan(l)
-      extra = on_board.keys - names
+      extra = on_board.reject { |_n, e| e["dir"] }.keys - names
       r = { device: name, app: id, device_path: "#{remote_dir}/#{id}.app.rb", sent: sent,
             unchanged: plan.select { |p| p[:same] }.map { |p| p[:name] },
             checked: remote_md5_supported?(l) ? "md5" : "size", seconds: (Time.now - t0).round(1) }
@@ -432,7 +435,7 @@ module FmrbDev
       id = File.basename(dir)
       name, l, = link(device)
       remote_dir = "/app/usr/#{id}"
-      entries = remote_entries(l, remote_dir)
+      entries = remote_tree(l, remote_dir)
       return { device: name, app: id, removed: false, note: "#{remote_dir} is not on the board" } if entries.empty? && !dir_exists?(l, remote_dir)
       if !entries.key?(PUSH_MARK) && entries.key?("#{id}.app.toml") && !force
         raise Error, "#{remote_dir} on #{name} holds #{id} installed by the App Store (or another way than " \
@@ -441,14 +444,17 @@ module FmrbDev
       end
       stop(l, dir)
       # Only what a push puts there: anything else may be the user's.
-      others = entries.keys - install_set(dir) - [PUSH_MARK]
+      files, dirs = entries.partition { |_n, e| !e["dir"] }.map { |kv| kv.map(&:first) }
+      others = files - install_set(dir) - [PUSH_MARK]
       unless others.empty?
         raise Error, "#{remote_dir} on #{name} also holds #{others.join(', ')}, which this app does not " \
                      "send; nothing was deleted (remove it on the board if it is not needed)"
       end
-      entries.each_key { |n| l.json(Net::HTTP::Delete, "/fs/del", { path: "#{remote_dir}/#{n}" }) }
+      files.each { |n| l.json(Net::HTTP::Delete, "/fs/del", { path: "#{remote_dir}/#{n}" }) }
+      # the directories, the deepest first, so each is empty when it goes
+      dirs.sort_by { |d| -d.count("/") }.each { |d| l.json(Net::HTTP::Delete, "/fs/del", { path: "#{remote_dir}/#{d}" }) }
       l.json(Net::HTTP::Delete, "/fs/del", { path: remote_dir })
-      { device: name, app: id, removed: true, files: entries.keys, launcher: rescan(l) }
+      { device: name, app: id, removed: true, files: files, launcher: rescan(l) }
     end
 
     # --- apps -----------------------------------------------------------------
@@ -531,6 +537,24 @@ module FmrbDev
       doc = l.json(Net::HTTP::Get, "/fs/list", { path: dir }, allow: [404])
       return {} unless doc["ok"]
       (doc["entries"] || []).to_h { |e| [e["name"], e] }
+    end
+
+    # Everything under dir, every level: relative path -> its entry (files
+    # and directories; a directory's entry has "dir" => true).
+    def remote_tree(l, dir, rel = "")
+      out = {}
+      remote_entries(l, rel.empty? ? dir : "#{dir}/#{rel}").each do |n, e|
+        path = rel.empty? ? n : "#{rel}/#{n}"
+        out[path] = e
+        out.merge!(remote_tree(l, dir, path)) if e["dir"]
+      end
+      out
+    end
+
+    # "a/b/c.png" -> ["a", "a/b"]
+    def parents_of(path)
+      parts = path.split("/")[0...-1]
+      (1..parts.size).map { |i| parts[0, i].join("/") }
     end
 
     def dir_exists?(l, dir)
