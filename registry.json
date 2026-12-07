@@ -159,6 +159,126 @@
       ]
     },
     {
+      "id": "dungeon_tale",
+      "version": "0.1.0",
+      "name": "Dungeon Tale",
+      "name_ja": "Dungeon Tale",
+      "description": "A first-person dungeon RPG: lead a party of four through a stone maze, fight monsters, and grow stronger in town",
+      "description_ja": "4人のパーティで石の迷宮を一人称で探索し、魔物と戦い、町で鍛えるダンジョン RPG",
+      "category": "game",
+      "author": "kishima",
+      "license": "MIT",
+      "env": [
+        "modern"
+      ],
+      "min_width": 426,
+      "min_height": 240,
+      "base": "apps/dungeon_tale/",
+      "sha256": "5f8b28553db0e233dd924ca6618a2816cd0b2d76d59442c098ec2df4ca6404f2",
+      "image": {
+        "path": "dungeon_tale.png",
+        "size": 17640
+      },
+      "thumb": {
+        "path": "dungeon_tale.thumb.png",
+        "size": 1222
+      },
+      "files": [
+        {
+          "path": "dungeon_tale.app.toml",
+          "size": 973
+        },
+        {
+          "path": "dungeon_tale.app.rb",
+          "size": 9764
+        },
+        {
+          "path": "dt_layout.rb",
+          "size": 3552
+        },
+        {
+          "path": "dt_look_stone.png",
+          "size": 64956
+        },
+        {
+          "path": "dt_monsters.png",
+          "size": 4378
+        },
+        {
+          "path": "dt_monsters.json",
+          "size": 1716
+        },
+        {
+          "path": "dt_floor.rb",
+          "size": 3906
+        },
+        {
+          "path": "dt_party.rb",
+          "size": 5647
+        },
+        {
+          "path": "dt_battle.rb",
+          "size": 10949
+        },
+        {
+          "path": "dt_camp.rb",
+          "size": 3074
+        },
+        {
+          "path": "dt_town.rb",
+          "size": 2393
+        },
+        {
+          "path": "dt_shop.rb",
+          "size": 2055
+        },
+        {
+          "path": "dt_items.json",
+          "size": 1616
+        },
+        {
+          "path": "dt_save.rb",
+          "size": 947
+        },
+        {
+          "path": "dt_town.png",
+          "size": 5330
+        },
+        {
+          "path": "dt_ui.rb",
+          "size": 4210
+        },
+        {
+          "path": "dt_event.rb",
+          "size": 3876
+        },
+        {
+          "path": "dt_game.rb",
+          "size": 11781
+        },
+        {
+          "path": "dt_scenario.rb",
+          "size": 3016
+        },
+        {
+          "path": "dt_view.rb",
+          "size": 6661
+        },
+        {
+          "path": "dt_scenario.json",
+          "size": 8057
+        },
+        {
+          "path": "dt_floor1.json",
+          "size": 1893
+        },
+        {
+          "path": "dt_floor2.json",
+          "size": 1825
+        }
+      ]
+    },
+    {
       "id": "hello_store",
       "version": "1.1.0",
       "name": "Hello Store",
