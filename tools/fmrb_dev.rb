@@ -24,7 +24,9 @@
 #
 #   ruby tools/fmrb_dev.rb device add NAME IP [PAIR_CODE]   register it (pair a release build)
 #   ruby tools/fmrb_dev.rb device list | forget NAME
-#   ruby tools/fmrb_dev.rb device push APP      send apps/APP to /app/usr/<id>/ (what differs)
+#   ruby tools/fmrb_dev.rb device push APP [--overwrite]
+#                                           send apps/APP to /app/usr/<id>/ (what differs);
+#                                           refuses an app the App Store installed unless --overwrite
 #   ruby tools/fmrb_dev.rb device run APP       start it (a running copy is stopped first)
 #   ruby tools/fmrb_dev.rb device ps | kill PID|APP | remove APP
 #   ruby tools/fmrb_dev.rb device shot [OUT.jpg]
@@ -111,7 +113,9 @@ def device(rt, args)
           dev.add(name: n, ip: ip, pair_code: code)
         when "list" then dev.list
         when "forget" then dev.remove(args.shift.to_s)
-        when "push" then dev.push(args.shift, device: name)
+        when "push"
+          over = !args.delete("--overwrite").nil?
+          dev.push(args.shift, device: name, overwrite: over)
         when "run" then dev.launch(args.shift, device: name)
         when "ps" then dev.ps(device: name)
         when "kill"

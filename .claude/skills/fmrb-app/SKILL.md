@@ -261,6 +261,12 @@ runtime.
      repository, an app or a commit.
 2. `device_push` with the id: sends what the store would install (manifest,
    script, `app_files`), only what changed, and checks it on the board.
+   - It refuses an app the board already has from the App Store (or from
+     anywhere but `device_push`), saying so, and sends nothing. Tell the
+     user that sending would replace their store copy with this checkout's,
+     and pass `overwrite: true` only when they agree. An app `device_push`
+     sent before is updated without asking (it leaves a `.fmrb_dev_push`
+     mark in the folder; leave that file alone).
 3. `device_run` `action: "launch"`, then `device_screenshot` and
    `device_input` (same words as `input`; `ime` is not there, `alt+` is).
    The board's screen may be 640x360; the screenshot says its size.

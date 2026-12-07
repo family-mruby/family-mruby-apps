@@ -228,10 +228,20 @@ module FmrbDev
             each one sent is checked on the board afterwards. When the board
             has too little room it refuses before sending anything. The
             launcher is asked to list the app again. Then device_run launch.
+            An app the board already has from the App Store (or put there
+            any way other than device_push) is refused with the reason and
+            nothing is sent: device_push leaves a mark (.fmrb_dev_push) in
+            the folders it fills, and a folder with <id>.app.toml but no
+            mark is not its own. Ask the user before passing overwrite: true,
+            which replaces the store's copy with this checkout's. An app
+            device_push sent earlier is updated without it.
           DESC
-          inputSchema: schema({ app: { type: "string", description: "app id under apps/, or a directory" }, device: dev },
+          inputSchema: schema({ app: { type: "string", description: "app id under apps/, or a directory" }, device: dev,
+                                overwrite: { type: "boolean",
+                                             description: "send even over a copy device_push did not put there " \
+                                                          "(e.g. installed from the App Store)" } },
                               ["app"]),
-          run: ->(a) { text_result(@dev.push(a["app"], device: a["device"])) },
+          run: ->(a) { text_result(@dev.push(a["app"], device: a["device"], overwrite: a["overwrite"] == true)) },
         },
         {
           name: "device_run",

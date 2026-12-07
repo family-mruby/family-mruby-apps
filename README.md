@@ -154,6 +154,13 @@ moves them), never in the checkout. The family-mruby repository's
 remote-control tools use the same token file, so a PC paired by either is
 paired for both. `rake device_test` tests these tools against a fake board.
 
+`device push` does not overwrite an app the board got from the App Store:
+it says so and sends nothing, unless you add `--overwrite` (MCP:
+`overwrite: true`), which replaces the store's copy with your checkout's.
+An app it sent itself is updated without the flag; it knows them by a
+small `.fmrb_dev_push` file it leaves in `/app/usr/<id>/` (the launcher
+ignores it, and the store removes it with the folder).
+
 ### Publishing
 
 When the app is ready, ask Claude for a pull request: it commits the app on

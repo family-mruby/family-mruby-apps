@@ -253,6 +253,15 @@ module FmrbDev
   class Devices
     # Room kept free on the board's filesystem after a push.
     RESERVE_BYTES = 64 * 1024
+    # The mark a push leaves in /app/usr/<id>/. The App Store keeps no record
+    # of its own beyond the files it writes (its installed list is "the
+    # folder has <id>.app.toml", fmruby-core main/ruby/default_app/
+    # appstore.app.rb), so an app folder with <id>.app.toml and without this
+    # mark was put there by the store (or another way than this tool) and is
+    # not overwritten unless asked. The launcher lists *.app.rb only, so it
+    # does not see the mark; the store's reinstall or removal deletes the
+    # whole folder, the mark with it.
+    PUSH_MARK = ".fmrb_dev_push"
 
     def initialize(runtime)
       @rt = runtime
@@ -355,7 +364,7 @@ module FmrbDev
       raise Error, e.message.sub("#{@rt.config.root}/", "")
     end
 
-    def push(spec, device: nil)
+    def push(spec, device: nil, overwrite: false)
       dir = @rt.resolve_app(spec)
       id = File.basename(dir)
       raise Error, "#{@rt.rel(dir)}: the directory name must be the app id ([a-z0-9_])" unless id.match?(/\A[a-z0-9_]{1,31}\z/)
@@ -364,6 +373,13 @@ module FmrbDev
       t0 = Time.now
       remote_dir = "/app/usr/#{id}"
       on_board = remote_entries(l, remote_dir)
+      marked = on_board.key?(PUSH_MARK)
+      if !marked && on_board.key?("#{id}.app.toml") && !overwrite
+        raise Error, "#{remote_dir} on #{name} holds #{id} installed by the App Store (or another way than " \
+                     "device_push: it has no #{PUSH_MARK}); nothing was sent. Sending would replace the " \
+                     "store's copy with this checkout's; pass overwrite: true (--overwrite) to do that"
+      end
+      on_board.delete(PUSH_MARK)
       plan = names.map do |n|
         data = File.binread(File.join(dir, n))
         e = on_board[n]
@@ -381,10 +397,12 @@ module FmrbDev
         raise Error, "not enough room on #{name}: #{need} bytes to send, #{df['free']} free " \
                      "(#{RESERVE_BYTES / 1024} KB kept free); nothing was sent"
       end
-      unless send.empty?
+      unless send.empty? && marked
         l.json(Net::HTTP::Post, "/fs/mkdir", { path: "/app/usr" })
         l.json(Net::HTTP::Post, "/fs/mkdir", { path: remote_dir })
       end
+      # The mark goes first, so a push cut short is still this tool's to redo.
+      l.put_file("#{remote_dir}/#{PUSH_MARK}", %({"sent_by":"fmrb_dev device_push","app":"#{id}"}\n)) unless marked
       sent = send.map do |p|
         path = "#{remote_dir}/#{p[:name]}"
         l.put_file(path, p[:data])
@@ -403,6 +421,7 @@ module FmrbDev
       r[:free_after] = df["free"].to_i - [need, 0].max if df
       r[:launcher] = rescan if rescan
       r[:not_in_app] = extra unless extra.empty?
+      r[:replaced] = "the copy that was not sent by device_push (overwrite: true)" if !marked && overwrite && !on_board.empty?
       r
     end
 
@@ -416,7 +435,7 @@ module FmrbDev
       entries = remote_entries(l, remote_dir)
       return { device: name, app: id, removed: false, note: "#{remote_dir} is not on the board" } if entries.empty? && !dir_exists?(l, remote_dir)
       # Only what a push puts there: anything else may be the user's.
-      others = entries.keys - install_set(dir)
+      others = entries.keys - install_set(dir) - [PUSH_MARK]
       unless others.empty?
         raise Error, "#{remote_dir} on #{name} also holds #{others.join(', ')}, which this app does not " \
                      "send; nothing was deleted (remove it on the board if it is not needed)"

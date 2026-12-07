@@ -4,7 +4,7 @@
 # Tests of the device tools (tools/fmrb_dev/device.rb) against a fake board
 # on a loopback port: registering, pairing a release build and keeping the
 # token, pushing only what differs, refusing when the board is full,
-# launching and stopping, removing, one frame of the stream, and the input
+# refusing an app the App Store installed, launching and stopping, removing, one frame of the stream, and the input
 # messages. Nothing touches ~/.config/fmrb or a real board.
 #
 #   ruby tools/device_test.rb
@@ -230,6 +230,49 @@ class DeviceToolsTest < Minitest::Test
     r = @dev.push("hello_store")
     assert_equal ["hello_store.app.rb"], r[:sent].map { |s| s.split.first }
     assert_equal ["notes.txt"], r[:not_in_app]
+  end
+
+  def test_push_leaves_its_mark_and_updates_its_own_copy_without_overwrite
+    add
+    @dev.push("hello_store")
+    mark = "/app/usr/hello_store/#{FmrbDev::Devices::PUSH_MARK}"
+    assert_match(/device_push/, @board.files[mark])
+    @board.files["/app/usr/hello_store/hello_store.app.rb"] = "changed".b
+    r = @dev.push("hello_store")
+    assert_equal ["hello_store.app.rb"], r[:sent].map { |s| s.split.first }
+    refute r.key?(:not_in_app) # the mark is not reported as the user's
+    refute r.key?(:replaced)
+  end
+
+  def test_push_refuses_an_app_the_store_installed_unless_overwrite
+    add
+    store = { "hello_store.app.toml" => "app_id = \"hello_store\"\napp_version = \"1.0\"\n",
+              "hello_store.app.rb" => "# the store's copy\n" }
+    @board.dirs.push("/app/usr", "/app/usr/hello_store")
+    store.each { |n, d| @board.files["/app/usr/hello_store/#{n}"] = d.b }
+    e = assert_raises(FmrbDev::Error) { @dev.push("hello_store") }
+    assert_match(/installed by the App Store.*nothing was sent.*overwrite: true/m, e.message)
+    store.each { |n, d| assert_equal d, @board.files["/app/usr/hello_store/#{n}"] }
+    refute @board.files.key?("/app/usr/hello_store/#{FmrbDev::Devices::PUSH_MARK}")
+    refute @board.hits.any? { |m, _p, _q| m == "PUT" }
+    r = @dev.push("hello_store", overwrite: true)
+    assert_equal 2, r[:sent].size
+    assert r[:replaced]
+    src = File.binread(File.join(ROOT, "apps/hello_store/hello_store.app.rb"))
+    assert_equal src, @board.files["/app/usr/hello_store/hello_store.app.rb"]
+    assert @board.files.key?("/app/usr/hello_store/#{FmrbDev::Devices::PUSH_MARK}")
+    assert_empty @dev.push("hello_store")[:sent] # now its own: no flag needed
+  end
+
+  def test_push_with_overwrite_marks_even_when_nothing_differs
+    add
+    @dev.push("hello_store")
+    @board.files.delete("/app/usr/hello_store/#{FmrbDev::Devices::PUSH_MARK}")
+    assert_raises(FmrbDev::Error) { @dev.push("hello_store") }
+    r = @dev.push("hello_store", overwrite: true)
+    assert_empty r[:sent]
+    assert @board.files.key?("/app/usr/hello_store/#{FmrbDev::Devices::PUSH_MARK}")
+    @dev.push("hello_store")
   end
 
   def test_push_without_md5_compares_sizes
