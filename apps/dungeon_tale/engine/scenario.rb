@@ -29,7 +29,6 @@ class DtScenario
     @spells = named(data["spells"])
     @monsters = named(read_json("monsters.json"))
     @items = named(read_json("items.json"))
-    @compiled = {}                        # floor number -> its file's proc
     @scenes = {}
     common = data["common"]               # scenes any floor may play
     if common
@@ -95,16 +94,12 @@ class DtScenario
   end
 
   # Load floor n (0 = the first): its file, in the scenario language, is
-  # run with a DtFloorDsl. The previous floor is the caller's to drop.
-  #
-  # Each file is compiled once and its proc kept: the device's eval does not
-  # give back what it compiled (some 11KB for B2's file, each time), so
-  # compiling on every visit would eat the pool. Kept, a floor costs that
-  # once; running the kept proc again makes a fresh floor.
+  # compiled and run with a DtFloorDsl. The previous floor is the caller's
+  # to drop; its code goes with it at the next GC (eval gives back what it
+  # compiled from Family mruby 3.4.0 on), so only the floor in use is held.
   def load_floor(n)
-    code = (@compiled[n] ||= compile(@floors[n]))
     dsl = DtFloorDsl.new(@lang)
-    dsl.instance_eval(&code)
+    dsl.instance_eval(&compile(@floors[n]))
     DtFloor.new(dsl.spec)
   end
 
