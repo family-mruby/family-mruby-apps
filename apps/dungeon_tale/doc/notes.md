@@ -262,7 +262,10 @@
 - `engine/scenario.rb` の `@compiled` をやめ、入るたびに eval する。共通の場面（common.rb）は最初に1回だけ（ずっと使うので）
 - ランタイムの版: MCP サーバーは `runtime/release.env` を起動時に1回読むだけ。版を上げた後は
   `ruby tools/fmrb_dev.rb up` で起こすと新しい版のコンテナになり、MCP の道具はそれをそのまま使う
-  （ただし言語の設定が引き継がれず英語になった）
+  （その後 `/mcp` で再接続すれば `runtime_up` も 3.4.0 を使う）
+- 罠: 3.4.0 にしたらランタイムの表示が英語になった。言語はランタイムの `/etc/system_conf.toml`
+  （`.work/user/etc/system_conf.toml`）の `language` で決まる。`"ja"` に直してランタイムを起こし直すと日本語に戻った。
+  `.env` の `FMRB_LANGUAGE=ja` だけでは変わらなかった
 - 測定用アプリ `.work/probe_mem/` を作り直した: 決まった回数（5・45・105・205）で自分の mem_used と
   mem_frag（`FmrbApp.ps` の自分の行。`mem_free` もある）を log と窓に出す。実機でも読める
 - 結果（ランタイム 3.4.0、Linux 64 ビット）:
