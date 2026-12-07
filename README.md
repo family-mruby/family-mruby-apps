@@ -105,7 +105,7 @@ The tools it uses:
 
 | tool | what it does |
 |---|---|
-| `runtime_up` / `runtime_down` | start / stop Family mruby (headless, 426x240) |
+| `runtime_up` / `runtime_down` | start / stop Family mruby (headless, 426x240; `screen` picks 320x240 or 640x360 from 3.3.0 on) |
 | `app_run` | copy `apps/<id>/` to `/app/usr/<id>/` and start it; returns the screen, the app's log lines and its errors |
 | `app_ps` / `app_kill` | list / stop running apps |
 | `screenshot` | the screen as an image; with `x y w h out` it also cuts that rectangle out to a file (the store picture `apps/<id>/<id>.png`) |
@@ -121,6 +121,7 @@ The same is there for you on the command line:
 
 ```
 ruby tools/fmrb_dev.rb up
+ruby tools/fmrb_dev.rb up --screen 320x240   # Retro's size (640x360: a P4-Nano's); restarts at that size
 ruby tools/fmrb_dev.rb run hello_store
 ruby tools/fmrb_dev.rb shot            # .work/screen.png
 ruby tools/fmrb_dev.rb input click 100 110

@@ -65,4 +65,9 @@ task :device_test do
   ruby File.join(ROOT, "tools", "device_test.rb")
 end
 
-task default: %i[selftest check_registry]
+desc "Test the runtime tools' argument checks (no docker needed)"
+task :runtime_test do
+  ruby File.join(ROOT, "tools", "runtime_test.rb")
+end
+
+task default: %i[selftest runtime_test check_registry]

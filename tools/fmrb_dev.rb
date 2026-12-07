@@ -6,7 +6,12 @@
 #
 #   ruby tools/fmrb_dev.rb setup            download the release .deb, build the image, fetch sig
 #   ruby tools/fmrb_dev.rb sig [--force]    fetch the release's API signatures to .work/sig
-#   ruby tools/fmrb_dev.rb up [--rebuild]   start the runtime container (setup if needed)
+#   ruby tools/fmrb_dev.rb up [--rebuild] [--screen WxH]
+#                                           start the runtime container (setup if needed); WxH is
+#                                           320x240 (Retro), 426x240 (Modern, the default) or
+#                                           640x360 (P4-Nano), from Family mruby 3.3.0 on. A runtime
+#                                           up at another size is restarted at this one; without
+#                                           --screen a running one keeps its size
 #   ruby tools/fmrb_dev.rb down             stop it
 #   ruby tools/fmrb_dev.rb status
 #   ruby tools/fmrb_dev.rb run APP          copy apps/APP (or a directory) to /app/usr/<id>/ and start it
@@ -64,7 +69,13 @@ def main(args)
     r = FmrbDev::Sig.fetch(rt.config, force: args.include?("--force"), log: log)
     puts "sig: #{r}, #{rt.rel(FmrbDev::Sig.dir(rt.config))} is #{FmrbDev::Sig.version(rt.config)}"
   when "up"
-    r = rt.up(rebuild: args.include?("--rebuild"), log: log)
+    screen = nil
+    if (i = args.index("--screen"))
+      screen = args[i + 1] or abort "up --screen WxH (#{FmrbDev::Runtime::SCREENS.join(', ')})"
+    elsif (a = args.find { |x| x.start_with?("--screen=") })
+      screen = a.delete_prefix("--screen=")
+    end
+    r = rt.up(rebuild: args.include?("--rebuild"), screen: screen, log: log)
     puts "up: #{JSON.generate(r)}"
   when "down" then puts "down: #{JSON.generate(rt.down)}"
   when "status"

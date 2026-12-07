@@ -9,7 +9,8 @@ Family mruby runs Ruby apps (mruby / picoruby, a smaller Ruby than the PC's)
 on small boards: Retro (ESP32-S3, 320x240) and Modern (ESP32-P4, 426x240,
 some 640x360), plus a browser build and a Linux build. In this repository an
 app is one directory, `apps/<id>/`, and the tools run it on the **released**
-Linux build in a docker container -- the Modern desktop, 426x240, headless.
+Linux build in a docker container -- the Modern desktop, headless, at 426x240
+(or Retro's 320x240 / a P4-Nano's 640x360 when you ask `runtime_up` for it).
 Nothing is built from source.
 
 **Talk to the user in the language they write in** (a Japanese request gets
@@ -77,9 +78,11 @@ than only that it "should work".
 
 ## Screen and input
 
-- The screenshot is the whole screen, 426x240 (640x360 while a fullscreen
-  app with `fullscreen_hires = true` is up). `input` coordinates are screen
-  pixels of that picture.
+- The screenshot is the whole screen at the size `runtime_up` started it
+  at (426x240 unless you asked for another; 640x360 while a fullscreen app
+  with `fullscreen_hires = true` is up, and on a 640x360 screen 426x240
+  while a fullscreen app without `fullscreen_hires` / `fullscreen_any_size`
+  is up). `input` coordinates are screen pixels of that picture.
 - A window with a frame puts its drawing area (the "user area") at
   `(default_window_pos_x + 1, default_window_pos_y + 11)` on the screen, and
   the user area is 2 px narrower and 12 px shorter than
@@ -168,8 +171,26 @@ app uses about half, and Retro's pool is 500 KB -- Retro is the limit.
 
 ## Screen sizes
 
-The runtime shows Modern's 426x240 only. It cannot show Retro's 320x240, nor
-a board whose desktop is 640x360. Write so the app survives all of them:
+`runtime_up` takes `screen`: `426x240` (Modern, the default), `320x240`
+(Retro's size) or `640x360` (a P4-Nano's desktop). A runtime already up at
+another size is restarted at the one asked for (`restarted` in the answer
+says so; apps you started are gone, `app_run` again); without `screen` it
+keeps the size it has, and the answer's `screen` says which. Sizes other than
+426x240 need Family mruby 3.3.0 or later in `runtime/release.env`; an older
+release refuses them with a message saying so -- then say in your summary
+that those sizes were not seen.
+
+Write so the app survives all of them, and **look at it on each**:
+
+- **Retro**: `runtime_up screen: "320x240"`, `app_run`, `screenshot`. Only
+  the screen is Retro's -- the memory and speed are still the PC's, so the
+  memory check above still decides whether it fits Retro.
+- **P4-Nano**: `runtime_up screen: "640x360"`. A window sits on the bigger
+  desktop; a fullscreen app without `fullscreen_hires` /
+  `fullscreen_any_size` runs at 426x240 there, as on the board, and one
+  with `fullscreen_hires = true` at 640x360.
+- Go back with `runtime_up screen: "426x240"` before the store picture, so it
+  is taken at Modern's size.
 
 - **A window**: keep `default_window_width` <= 300 and
   `default_window_height` <= 200 and it fits Retro too (its menu bar takes
@@ -178,11 +199,12 @@ a board whose desktop is 640x360. Write so the app survives all of them:
 - **Fullscreen**: the user area is 320x240 on Retro and 426x240 on Modern.
   Lay out from `@user_area_width` / `@user_area_height` (and redraw in
   `on_resize`), or design for 320x240 and centre it. `fullscreen_hires =
-  true` gives 640x360 (you can see this in the runtime); app-guide.md has the
-  other keys.
+  true` gives 640x360 (you can see this in the runtime at any size);
+  app-guide.md has the other keys.
 - Japanese text: `set_font(:ja, 12)` exists everywhere; `:ja, 16` does not
   on Retro.
-- Say in your summary which sizes you actually saw.
+- Say in your summary which sizes you actually saw (the runtime's three, a
+  board's).
 
 ## API signatures (.work/sig)
 
@@ -232,7 +254,8 @@ and buses (`gpio.rbs`, `i2c.rbs`, `uart.rbs`) do nothing in the runtime.
    `app_env` lists where it has actually run. An app you ran and looked at
    in the runtime (426x240) **counts as checked on `modern`**: list
    `modern`. Add `retro` / `web` only when the user has run it there or asks
-   for it, after the size and memory checks above.
+   for it, after the size and memory checks above (seeing it at 320x240 in
+   the runtime is the size check, not the run on Retro).
 3. `validate` with the id, until it says `ok: true`.
 4. `rake registry` at the top of the checkout: validates every app and
    regenerates `registry.json`, `registry.tsv` and

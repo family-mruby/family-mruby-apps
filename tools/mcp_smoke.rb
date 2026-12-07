@@ -8,7 +8,8 @@
 #
 # Runs initialize, tools/list, then runtime_up -> validate -> app_run
 # (apps/hello_store) -> screenshot -> input (a click in its window) ->
-# screenshot -> screenshot cut out to a file -> app_ps -> app_kill -> log -> runtime_down. --keep leaves
+# screenshot -> screenshot cut out to a file -> app_ps -> app_kill -> log ->
+# runtime_up at the other screen sizes (3.3.0 and later) -> runtime_down. --keep leaves
 # the runtime running at the end. Needs docker; the first run builds the
 # image (a minute or two).
 #
@@ -20,6 +21,7 @@ require "base64"
 require "fileutils"
 require "json"
 require "open3"
+require_relative "fmrb_dev/runtime"
 
 ROOT = File.expand_path("..", __dir__)
 keep = ARGV.include?("--keep")
@@ -163,6 +165,33 @@ else
   err, text, = c.call("device_run", action: "remove", app: sapp, device: device)
   check "device_run remove", !err && json(text)["removed"] == true, text.gsub(/\s+/, " ")[0, 200]
 end
+
+# The screen sizes: 320x240 restarts the runtime at that size, and asking
+# again without a size keeps it. Releases before 3.3.0 show 426x240 only
+# and must refuse; the leg is skipped there after checking the refusal.
+version = FmrbDev::Config.new(ROOT).version
+if Gem::Version.new(version) < Gem::Version.new("3.3.0")
+  err, text, = c.call("runtime_up", screen: "320x240")
+  check "runtime_up refuses 320x240 on #{version}", err == true && text.include?("3.3.0"), json(text)["error"]
+  puts "skip the screen size leg (runtime/release.env is #{version}; sizes need 3.3.0)"
+else
+  err, text, imgs, dt = c.call("runtime_up", screen: "320x240")
+  r = json(text)
+  check "runtime_up screen 320x240 restarts", !err && r["screen"] == "320x240" && r["restarted"] &&
+                                              png_size(imgs[0]) == [320, 240], format("%.1f s %s", dt, r["restarted"])
+  err, text, imgs, = c.call("runtime_up")
+  r = json(text)
+  check "runtime_up without screen keeps 320x240", !err && r["reused"] && r["screen"] == "320x240" &&
+                                                   png_size(imgs[0]) == [320, 240]
+  err, text, imgs, dt = c.call("runtime_up", screen: "640x360")
+  r = json(text)
+  check "runtime_up screen 640x360", !err && r["screen"] == "640x360" && png_size(imgs[0]) == [640, 360],
+        format("%.1f s", dt)
+  err, text, imgs, = c.call("runtime_up", screen: "426x240")
+  check "runtime_up back to 426x240", !err && json(text)["screen"] == "426x240" && png_size(imgs[0]) == [426, 240]
+end
+err, text, = c.call("runtime_up", screen: "800x480")
+check "runtime_up refuses 800x480", err == true, json(text)["error"]
 
 if keep
   puts "kept the runtime running (--keep)"

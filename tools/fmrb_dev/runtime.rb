@@ -160,6 +160,16 @@ module FmrbDev
 
   class Runtime
     BOOT_MARK = "Boot complete"
+    # The screens the native program can be started at (--set
+    # screen.form=WxH): Retro's, Modern's (the default) and P4-Nano's.
+    # On 640x360 a fullscreen app without fullscreen_hires /
+    # fullscreen_any_size runs at 426x240, as on a P4-Nano.
+    SCREENS = %w[320x240 426x240 640x360].freeze
+    DEFAULT_SCREEN = "426x240"
+    # The first release whose native program takes the other two sizes.
+    SCREEN_SINCE = "3.3.0"
+    # The container's label that says which screen it was started at.
+    SCREEN_LABEL = "fmrb.screen"
     # The kernel, the host and the desktop: stopping one of them leaves a
     # machine that takes no input.
     SYSTEM_PIDS = [0, 1, 2].freeze
@@ -171,6 +181,33 @@ module FmrbDev
 
     def initialize(config = Config.new)
       @config = config
+    end
+
+    # The screen asked for, checked: nil stays nil (keep what runs, else the
+    # default); anything else must be one of SCREENS, and a size other than
+    # the default needs a release from SCREEN_SINCE on.
+    def self.check_screen(screen, version)
+      return nil if screen.nil? || screen.to_s.strip.empty?
+      s = screen.to_s.strip.downcase.tr("*", "x")
+      unless SCREENS.include?(s)
+        raise Error, "screen #{screen.inspect}: one of #{SCREENS.join(', ')} (default #{DEFAULT_SCREEN})"
+      end
+      if s != DEFAULT_SCREEN && Gem::Version.new(version) < Gem::Version.new(SCREEN_SINCE)
+        raise Error, "screen #{s} needs Family mruby #{SCREEN_SINCE} or later; runtime/release.env is " \
+                     "#{version}, whose runtime shows #{DEFAULT_SCREEN} only"
+      end
+      s
+    rescue ArgumentError
+      raise Error, "runtime/release.env: FMRB_VERSION #{version.inspect} is not a version"
+    end
+
+    # The screen the running container was started at (one started before
+    # the label existed is the default).
+    def running_screen
+      out, ok = docker("container", "inspect", "--format",
+                       "{{index .Config.Labels \"#{SCREEN_LABEL}\"}}", config.container)
+      v = ok ? out.strip : ""
+      SCREENS.include?(v) ? v : DEFAULT_SCREEN
     end
 
     def run_dir = File.join(config.work, "run")
@@ -270,15 +307,29 @@ module FmrbDev
 
     # Starts the container (building the image first if needed) and waits for
     # the desktop and the debug server. A container already running is
-    # reused as it is.
-    def up(timeout: 90, rebuild: false, log: nil)
+    # reused as it is, unless a different screen is asked for: then it is
+    # restarted at that size. With no screen a running one keeps its own
+    # (also through rebuild) and a new one gets the default.
+    def up(timeout: 90, rebuild: false, screen: nil, log: nil)
+      screen = self.class.check_screen(screen, config.version)
       check_docker
       t0 = Time.now
-      if running? && !rebuild
+      restarted = nil
+      current = nil
+      if running?
         check_ours
-        wait_ready(Time.now + timeout)
-        return { reused: true, image: config.image, seconds: (Time.now - t0).round(1), sig: ensure_sig(log) }
+        current = running_screen
       end
+      if current && !rebuild
+        if screen.nil? || screen == current
+          wait_ready(Time.now + timeout)
+          return { reused: true, image: config.image, screen: current, seconds: (Time.now - t0).round(1),
+                   sig: ensure_sig(log) }
+        end
+        restarted = "the runtime was up at #{current}; restarted it at #{screen}"
+        log&.call(restarted)
+      end
+      screen ||= current || DEFAULT_SCREEN
       down if container_state
       built = build_image(rebuild: rebuild, log: log)
       t_built = Time.now
@@ -290,13 +341,19 @@ module FmrbDev
               "-e", "FMRB_KEYBOARD=#{config['FMRB_KEYBOARD']}",
               "-e", "FMRB_LANGUAGE=#{config['FMRB_LANGUAGE']}",
               "-v", "#{run_dir}:/run/fm", "-v", "#{user_dir}:/data",
+              "--label", "#{SCREEN_LABEL}=#{screen}",
               config.image]
+      # The default is not passed, so a release before SCREEN_SINCE starts
+      # as it always did.
+      args += ["--set", "screen.form=#{screen}"] unless screen == DEFAULT_SCREEN
       out, ok = docker(*args)
       raise Error, "docker run failed: #{out.strip}" unless ok
       wait_ready(Time.now + timeout)
-      { reused: false, image: config.image, built: built,
-        build_seconds: (t_built - t0).round(1), boot_seconds: (Time.now - t_built).round(1),
-        sig: ensure_sig(log) }
+      r = { reused: false, image: config.image, screen: screen, built: built,
+            build_seconds: (t_built - t0).round(1), boot_seconds: (Time.now - t_built).round(1),
+            sig: ensure_sig(log) }
+      r[:restarted] = restarted if restarted
+      r
     end
 
     # The release's API signatures in .work/sig, fetched when missing or of

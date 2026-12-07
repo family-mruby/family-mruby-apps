@@ -34,7 +34,9 @@ module FmrbDev
       old copy is stopped first) -> validate before a pull request ->
       runtime_down when finished.
 
-      The screen is 426x240 (Modern); input coordinates are screen pixels.
+      The screen is 426x240 (Modern) unless runtime_up was given another
+      (screen: 320x240 for Retro, 640x360 for a P4-Nano); input coordinates
+      are screen pixels.
       An app that raised shows errors in app_run's answer, or later in log.
       How to write an app, test it and get it ready for the store: the
       fmrb-app skill (.claude/skills/fmrb-app). The release's API
@@ -351,15 +353,28 @@ module FmrbDev
             It also fetches the release's API type signatures (RBS) into
             .work/sig -- read them to check a method exists.
 
-            The machine is the Modern one (426x240 screen, the desktop with its
-            launcher). Its /home, /etc and /app/usr are the folder .work/user
-            of this checkout, so files survive runtime_down; its debug server
-            is on 127.0.0.1 only. rebuild: true builds the image again (after
+            The machine is the Modern desktop with its launcher. screen picks
+            its size: 426x240 (Modern, the default), 320x240 (Retro's size) or
+            640x360 (a P4-Nano's; there a fullscreen app without
+            fullscreen_hires / fullscreen_any_size runs at 426x240, as on the
+            board). Sizes other than 426x240 need Family mruby 3.3.0 or later
+            in runtime/release.env; an older release refuses them. A runtime
+            already up at another size is restarted at the asked one (the
+            answer says so in "restarted"); without screen a running runtime
+            keeps its size. "screen" in the answer is the size it runs at.
+            Only the screen changes: memory and speed stay the PC's, not
+            Retro's.
+
+            Its /home, /etc and /app/usr are the folder .work/user of this
+            checkout, so files survive runtime_down; its debug server is on
+            127.0.0.1 only. rebuild: true builds the image again (after
             runtime/release.env changed to a new release).
           DESC
-          inputSchema: schema(rebuild: { type: "boolean", description: "build the image again first (default false)" }),
+          inputSchema: schema(rebuild: { type: "boolean", description: "build the image again first (default false)" },
+                              screen: { type: "string", enum: Runtime::SCREENS,
+                                         description: "screen size: 426x240 (default), 320x240 or 640x360 (3.3.0 and later)" }),
           run: lambda do |a|
-            r = @rt.up(rebuild: a["rebuild"] == true, log: ->(s) { warn "fmrb-apps: #{s}" })
+            r = @rt.up(rebuild: a["rebuild"] == true, screen: a["screen"], log: ->(s) { warn "fmrb-apps: #{s}" })
             with_shot(r)
           end,
         },
@@ -432,8 +447,9 @@ module FmrbDev
           name: "screenshot",
           title: "See the screen",
           description: <<~DESC,
-            The runtime's screen as a PNG at its own size (426x240; 640x360
-            while a fullscreen high-resolution app is up). Drawing shows once
+            The runtime's screen as a PNG at its own size (the size runtime_up
+            started it at; 640x360 while a fullscreen high-resolution app is
+            up, 426x240 while a plain fullscreen app is up on 640x360). Drawing shows once
             the app presents; take another shot before deciding an input did
             nothing. Also written to .work/screen.png.
 
