@@ -275,7 +275,9 @@ runtime.
    the runtime (`app_run`, `log errors_only: true`) to find the line.
 5. `device_run` `action: "kill"` when done. `action: "remove"` deletes
    `/app/usr/<id>/` from the board -- only for a copy the user does not want
-   to keep; it refuses when that directory holds files the app did not send.
+   to keep; it refuses when that directory holds files the app did not send,
+   and refuses a copy installed from the App Store (no `.fmrb_dev_push`
+   mark) unless `force: true`, which you pass only when the user agrees.
    Never delete anything else on the board.
 
 A device that does not answer: the board is off, asleep or on another

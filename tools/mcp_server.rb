@@ -255,7 +255,10 @@ module FmrbDev
                                              the board refuses the system's own
               action "remove", app: "<id>"   stop it and delete /app/usr/<id>/ from the
                                              board (only that directory; for a test copy
-                                             the user does not want to keep)
+                                             the user does not want to keep). A copy
+                                             installed from the App Store (no
+                                             .fmrb_dev_push mark) is refused unless
+                                             force: true -- ask the user first
 
             The board's log does not come over Wi-Fi: an app that raised shows
             its error window on the screen -- take device_screenshot. Find the
@@ -264,6 +267,9 @@ module FmrbDev
           inputSchema: schema({ action: { type: "string", enum: %w[launch ps kill remove] },
                                 app: { type: "string", description: "app id (launch, kill, remove)" },
                                 pid: { type: "integer", description: "pid (kill)" },
+                                force: { type: "boolean",
+                                         description: "remove even a copy device_push did not put there " \
+                                                      "(e.g. installed from the App Store)" },
                                 device: dev },
                               ["action"]),
           run: lambda do |a|
@@ -271,7 +277,7 @@ module FmrbDev
                 when "launch" then @dev.launch(a["app"], device: a["device"])
                 when "ps" then @dev.ps(device: a["device"])
                 when "kill" then @dev.kill(pid: a["pid"], app: a["app"], device: a["device"])
-                when "remove" then @dev.remove_app(a["app"], device: a["device"])
+                when "remove" then @dev.remove_app(a["app"], device: a["device"], force: a["force"] == true)
                 else raise Error, "action is launch, ps, kill or remove"
                 end
             text_result(r)

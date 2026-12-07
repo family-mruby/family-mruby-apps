@@ -159,7 +159,9 @@ it says so and sends nothing, unless you add `--overwrite` (MCP:
 `overwrite: true`), which replaces the store's copy with your checkout's.
 An app it sent itself is updated without the flag; it knows them by a
 small `.fmrb_dev_push` file it leaves in `/app/usr/<id>/` (the launcher
-ignores it, and the store removes it with the folder).
+ignores it, and the store removes it with the folder). `device remove`
+follows the same rule: it keeps a store-installed copy unless you add
+`--force` (MCP: `force: true`).
 
 ### Publishing
 

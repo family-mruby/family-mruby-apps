@@ -28,7 +28,8 @@
 #                                           send apps/APP to /app/usr/<id>/ (what differs);
 #                                           refuses an app the App Store installed unless --overwrite
 #   ruby tools/fmrb_dev.rb device run APP       start it (a running copy is stopped first)
-#   ruby tools/fmrb_dev.rb device ps | kill PID|APP | remove APP
+#   ruby tools/fmrb_dev.rb device ps | kill PID|APP | remove APP [--force]
+#                                           (remove refuses an app the App Store installed unless --force)
 #   ruby tools/fmrb_dev.rb device shot [OUT.jpg]
 #   ruby tools/fmrb_dev.rb device input CMD...
 #
@@ -121,7 +122,9 @@ def device(rt, args)
         when "kill"
           a = args.shift.to_s
           a.match?(/\A\d+\z/) ? dev.kill(pid: a.to_i, device: name) : dev.kill(app: a, device: name)
-        when "remove" then dev.remove_app(args.shift, device: name)
+        when "remove"
+          force = !args.delete("--force").nil?
+          dev.remove_app(args.shift, device: name, force: force)
         when "shot"
           r = dev.screenshot(device: name)
           file = args.shift || File.join(rt.config.work, "device_screen.jpg")

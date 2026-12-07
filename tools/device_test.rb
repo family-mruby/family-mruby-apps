@@ -264,6 +264,21 @@ class DeviceToolsTest < Minitest::Test
     assert_empty @dev.push("hello_store")[:sent] # now its own: no flag needed
   end
 
+  def test_remove_refuses_an_app_the_store_installed_unless_force
+    add
+    store = { "hello_store.app.toml" => "app_id = \"hello_store\"\n", "hello_store.app.rb" => "# store\n" }
+    @board.dirs.push("/app/usr", "/app/usr/hello_store")
+    store.each { |n, d| @board.files["/app/usr/hello_store/#{n}"] = d.b }
+    @board.apps << { "pid" => 9, "name" => "hello_store", "state" => "running" }
+    e = assert_raises(FmrbDev::Error) { @dev.remove_app("hello_store") }
+    assert_match(/installed by the App Store.*nothing was deleted.*force: true/m, e.message)
+    store.each_key { |n| assert @board.files.key?("/app/usr/hello_store/#{n}") }
+    assert(@board.apps.any? { |a| a["pid"] == 9 }) # not stopped either
+    r = @dev.remove_app("hello_store", force: true)
+    assert r[:removed]
+    refute @board.dirs.include?("/app/usr/hello_store")
+  end
+
   def test_push_with_overwrite_marks_even_when_nothing_differs
     add
     @dev.push("hello_store")

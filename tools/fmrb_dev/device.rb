@@ -426,14 +426,20 @@ module FmrbDev
     end
 
     # Deletes /app/usr/<id>/ on the board: only an app of this checkout.
-    def remove_app(spec, device: nil)
+    # A copy the store installed (the same test as push's) is kept unless force.
+    def remove_app(spec, device: nil, force: false)
       dir = @rt.resolve_app(spec)
       id = File.basename(dir)
       name, l, = link(device)
-      stop(l, dir)
       remote_dir = "/app/usr/#{id}"
       entries = remote_entries(l, remote_dir)
       return { device: name, app: id, removed: false, note: "#{remote_dir} is not on the board" } if entries.empty? && !dir_exists?(l, remote_dir)
+      if !entries.key?(PUSH_MARK) && entries.key?("#{id}.app.toml") && !force
+        raise Error, "#{remote_dir} on #{name} holds #{id} installed by the App Store (or another way than " \
+                     "device_push: it has no #{PUSH_MARK}); nothing was deleted. Pass force: true (--force) " \
+                     "only if the user wants the installed app gone"
+      end
+      stop(l, dir)
       # Only what a push puts there: anything else may be the user's.
       others = entries.keys - install_set(dir) - [PUSH_MARK]
       unless others.empty?
