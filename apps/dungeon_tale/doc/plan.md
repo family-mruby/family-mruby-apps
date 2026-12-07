@@ -68,6 +68,7 @@ TOWN、WAIT（会話の「次へ」待ち）、CHOICE（イベントの選択肢
 | `monsters.json` | 魔物: name, sprite, hp, power, armor, speed, exp, gold, 省略可で hits（攻撃回数）、inflict（["poison", 30] のように状態異常とその確率%） |
 | `items.json` | 道具: name, kind（weapon / armor / heal / mana / cure）, price, power または armor, jobs（装備できる職業） |
 | `floors/b1.rb`, `b2.rb` | 各階（シナリオ言語） |
+| `common.rb` | どの階からも `play` で呼べる場面（scenario.json の `common` で指定。常にメモリにある） |
 | `gfx/look_stone.png` | 石壁の遠近アトラス（`tools/bake_look.rb` で作る） |
 | `gfx/monsters.png` | 魔物の絵を32px で横に並べたもの（`tools/bake_monsters.rb`） |
 | `gfx/town.png` | 町の絵 252x168（`tools/bake_town.rb`） |
@@ -102,7 +103,14 @@ end
   「手順」（小さな Array）として記録し、後から順に再生する
 - 待ちのある命令（ask、choose、talk の line、fight）は、その後に起きることを
   ブロックで受け取る（picoruby に Fiber がないため）
-- 条件（`flag?`、`has?`、`gold?`、`level?`）は、そのブロックが始まった時点の状態で判定する
+- 条件（`flag?`、`count`、`has?`、`gold?`、`level?`）は、そのブロックが始まった時点の状態で判定する
+- イベントの起き方: 入ったとき（既定）、`bump: :east`（ぶつかったとき）、`search: true` /
+  `search: :east`（探したとき。向きを指定できる）
+- `zone :dark / :quiet, x, y, w, h`: 暗闇（視界が黒く、地図に残らない）、呪文が使えない
+- カウンター: `add :name, n`、`count(:name)`。`clear :name` で 0 に戻る
+- 場面: `scene :name do ... end`（common.rb か階のファイル）を、イベントから `play :name` で呼ぶ。
+  場面はその場に書いたのと同じに動く（引数はない）
+- `recover`: 生きている仲間の HP・MP を満たし、状態異常を治す
 
 ### セーブ
 
@@ -111,7 +119,7 @@ end
 
 ```
 {"version": 1, "gold", "members": [{level, exp, hp, mp, max_hp, max_mp, power, armor,
- speed, weapon, gear, status}], "bag": {id: 個数}, "flags": {名前: true},
+ speed, weapon, gear, status}], "bag": {id: 個数}, "flags": {名前: true}, "counts": {名前: 数},
  "seen": {"階番号": "0101…"}, "opened": {"階番号": [x, y, 方向, …]}}
 ```
 
@@ -130,7 +138,9 @@ end
 +-------------------------+  +----------------+
 ```
 
-- 歩行: ←↑→、呪文（キャンプ）、↓、仲間/地図 の切り替え
+- 歩行: ←↑→、呪文（キャンプ）、↓、探す。キーは矢印、C（呪文）、F / Enter / Space（探す）
+- 右の欄（地図 / 仲間）はタップか Tab / P で切り替える（第7段で、切り替えボタンを「探す」に譲った）
+- 暗闇のマスでは視界が黒くなる
 - メニュー: 2列×3段のボタン。キーは矢印・Enter・Esc・1〜6
 - はい/いいえ、次へ（会話）、全滅時は「何かキーで町から」
 
@@ -156,6 +166,10 @@ end
 - 魔物・道具・職業などの表は、ひとまず JSON のまま。Ruby に移すかは後で決める
   （表はデータなので、JSON のほうが読み込みもメモリも軽い。Claude の判断で、ユーザーとは未確認）
 - 長い文は実行時に折り返さない。点検ツールで幅を超えた行を警告する（Claude の判断）
+- 第7段（DSL の拡張）を地下3階より先にする（ユーザーが Claude のおすすめどおり選んだ）
+- 「探す」ボタンは、歩行パッドの「仲間/地図」ボタンと入れ替えた。切り替えは右の欄のタップと Tab に移した
+  （パッドは 2段×3列のまま。4列にするとボタンが細くなりすぎる。Claude の判断）
+- 場面は引数を取らない（picoruby に `instance_exec` がないため。違いはイベント側に書く）
 
 ## 段の一覧
 
@@ -172,13 +186,13 @@ end
 | 5d | ストア用の画像、validate、registry | 済 |
 | 6a | engine/ と scenario/ へのディレクトリ分け | 済 |
 | 6b | シナリオ言語（Ruby DSL）、会話、選択肢、点検ツール、SCENARIO.md | 済 |
-| 7 | DSL の拡張:「調べる」ボタン、マスの性質（暗闇、魔法禁止など）、カウンター変数、どの階からも呼べる共通イベント | 予定 |
+| 7 | DSL の拡張:「探す」ボタン、マスの性質（暗闇、呪文封じ）、カウンター、どの階からも呼べる場面、`recover` | 済 |
 | 8 | 地下3階以降、宝箱、罠、新しい魔物 | 予定 |
 | 9 | 実機（Tab5 / P4-Nano、3.4.0 以上）で試す | 予定 |
 | 10 | PR を出してストアに公開する | 予定（ユーザーが頼んだら） |
 
 ## 次にやること
 
-1. ユーザーに、7（DSL の拡張）と 8（地下3階）のどちらを先にするか聞く（前回の報告で聞いたまま、答えはまだ）
+1. 8（地下3階以降、宝箱、罠、新しい魔物）。第7段の書き方を使う
 2. テストが `.work/` にあってコミットされていない。`apps/dungeon_tale/test/` のような、端末に入らない場所へ移すか決める
 3. ストア用の画像を撮り直す（今のものはテスト用に書き換えたセーブで撮ったので、オルンに「眠」の印が付いている）

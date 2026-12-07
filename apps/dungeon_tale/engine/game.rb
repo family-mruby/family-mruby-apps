@@ -32,6 +32,8 @@ class DtGame
   def start
     @party = @scenario.new_party
     @flags = {}
+    @counts = {}          # the scenario's counters, name -> Integer
+    @zone = 0             # the zone bits of the party's cell
     @seen = {}            # floor number -> its automap, kept between visits
     @opened = {}          # floor number -> [x, y, dir, ...] sides opened
     @floor = nil
@@ -115,13 +117,32 @@ class DtGame
     when nil then return bump((@party.dir + rel) & 3)
     when DtFloor::DOOR then say("door")
     end
+    note_zone
     id = @floor.event_id_at(@party.x, @party.y)
-    if id && !@floor.event(id).bump
+    if id && @floor.event(id).on_enter?
       run_event(id)
     else
       encounter
     end
   end
+
+  # Look about the party's cell: its search event, if it has one for the
+  # way the party faces.
+  def search
+    return unless mode == WALK
+    id = @floor.event_id_at(@party.x, @party.y)
+    ev = id ? @floor.event(id) : nil
+    s = ev ? ev.search : nil
+    if s && (s == true || s == @party.dir) && !(ev.once && flag?(once_key(id)))
+      run_event(id)
+    else
+      say("found_nothing")
+    end
+  end
+
+  # Is the party standing in the dark, or where spells fail?
+  def dark? = !@floor.nil? && @floor.dark?(@party.x, @party.y)
+  def quiet? = !@floor.nil? && @floor.quiet?(@party.x, @party.y)
 
   def choose(i)
     m = menu
@@ -230,6 +251,7 @@ class DtGame
     @seen[@floor_no] = @floor.seen_cells if @floor
     @floor = nil
     @floor_no = nil
+    @zone = 0
     @camp = nil
     @shop = nil
     @town = DtTown.new(self)
@@ -311,12 +333,27 @@ class DtGame
     @flags[name] == true
   end
 
+  # Clearing a name clears its count too.
   def set_flag(name, on)
     if on
       @flags[name] = true
     else
       @flags.delete(name)
+      @counts.delete(name)
     end
+  end
+
+  def count(name)
+    @counts[name] || 0
+  end
+
+  def add_count(name, by)
+    @counts[name] = count(name) + by
+  end
+
+  # A scene of the floor's, or of the scenario's common ones; nil if none.
+  def scene(name)
+    (@floor && @floor.scene(name)) || @scenario.scene(name)
   end
 
   def go_floor(n, x, y, dir)
@@ -388,7 +425,8 @@ class DtGame
     opened = {}
     @opened.each { |n, list| opened[n.to_s] = list }
     { "version" => 1, "gold" => @party.gold, "members" => @party.members.map { |m| m.to_save },
-      "bag" => @party.bag, "flags" => @flags, "seen" => seen, "opened" => opened }
+      "bag" => @party.bag, "flags" => @flags, "counts" => @counts, "seen" => seen,
+      "opened" => opened }
   end
 
   def restore(data)
@@ -402,6 +440,7 @@ class DtGame
       [s["weapon"], s["gear"]].each { |id| m.equip(id, @scenario.item(id)) if id }
     end
     @flags = data["flags"] || {}
+    @counts = data["counts"] || {}
     (data["seen"] || {}).each do |n, s|
       cells = Array.new(s.length, false)
       i = 0
@@ -464,7 +503,22 @@ class DtGame
   end
 
   def run_event(id)
-    @runner.start(@floor.event(id), "#{@floor_no}:#{id}")
+    @runner.start(@floor.event(id), once_key(id))
+  end
+
+  # The flag that marks a once: event of this floor done.
+  def once_key(id)
+    "#{@floor_no}:#{id}"
+  end
+
+  # Say so when the party steps into the dark, or where spells fail.
+  def note_zone
+    was = @zone
+    @zone = 0
+    @zone |= DtFloor::DARK if dark?
+    @zone |= DtFloor::QUIET if quiet?
+    say("dark") if (@zone & ~was & DtFloor::DARK) != 0
+    say("quiet") if (@zone & ~was & DtFloor::QUIET) != 0
   end
 
   # Read floor n, keeping the automap of the one being left.
@@ -488,5 +542,6 @@ class DtGame
 
   def arrive
     @floor.mark_seen(@party.x, @party.y)
+    note_zone
   end
 end

@@ -32,26 +32,50 @@ end
 
 # One event of a floor: its block, and how it is met.
 class DtEvent
-  attr_reader :block, :mark, :once, :bump
+  attr_reader :block, :mark, :once, :bump, :search
 
   # mark: "up" / "down" (stairs, drawn) or nil; once: run to its end only
-  # once; bump: the side (0..3) walking into runs it, nil for entering.
-  def initialize(block, mark, once, bump)
+  # once; bump: the side (0..3) walking into runs it; search: true when
+  # searching the cell runs it, or the side (0..3) the party must face.
+  # With neither, entering the cell runs it.
+  def initialize(block, mark, once, bump, search)
     @block = block
     @mark = mark
     @once = once
     @bump = bump
+    @search = search
+  end
+
+  # Is it run by entering its cell?
+  def on_enter? = @bump.nil? && @search.nil?
+end
+
+# Scenes any event may play (play :name): scenario/common.rb, made of
+#
+#   scene :fountain do ... end
+#
+# and a floor's own (scene in its file), looked for first.
+class DtSceneBook
+  attr_reader :scenes
+
+  def initialize
+    @scenes = {}
+  end
+
+  def scene(name, &block)
+    @scenes[name.to_s] = block
   end
 end
 
 # What a floor file is evaluated with: it fills spec, the floor as plain
 # data (see DtFloor).
-class DtFloorDsl
+class DtFloorDsl < DtSceneBook
   attr_reader :spec
 
   def initialize(lang)
+    super()
     @lang = lang
-    @spec = { "events" => {} }
+    @spec = { "events" => {}, "zones" => [], "scenes" => @scenes }
   end
 
   def floor(name, en: nil, &block)
@@ -81,9 +105,16 @@ class DtFloorDsl
     @spec["map"] = text.split("\n")
   end
 
-  def event(id, mark: nil, once: false, bump: nil, &block)
+  # Cells x, y (w by h) are kind: :dark (nothing seen, nothing mapped) or
+  # :quiet (no spells).
+  def zone(kind, x, y, w = 1, h = 1)
+    @spec["zones"] << [DtFloor.zone(kind), x, y, w, h]
+  end
+
+  def event(id, mark: nil, once: false, bump: nil, search: nil, &block)
+    search = DtFloor.dir(search) if search.is_a?(Symbol)
     @spec["events"][id.to_s] =
-      DtEvent.new(block, mark ? mark.to_s : nil, once, bump ? DtFloor.dir(bump) : nil)
+      DtEvent.new(block, mark ? mark.to_s : nil, once, bump ? DtFloor.dir(bump) : nil, search)
   end
 end
 
@@ -108,37 +139,38 @@ class DtScript
   # ---- words ----
 
   def say(text, en: nil)
-    add(:say, words(text, en))
+    step(:say, words(text, en))
   end
 
   # Lines said by someone, one at a time, each waiting for the player.
   def talk(name, en: nil)
     outer = @speaker
     @speaker = DtText.pick(@lang, name, en)
-    add(:say, "【#{@speaker}】")
+    step(:say, "【#{@speaker}】")
     yield
     @speaker = outer
   end
 
   def line(text, en: nil)
-    add(:line, "「#{words(text, en)}」")
+    step(:line, "「#{words(text, en)}」")
   end
 
   # A yes / no question; the block gets true or false.
   def ask(text, en: nil, &block)
-    add(:ask, words(text, en), block, @speaker)
+    step(:ask, words(text, en), block, @speaker)
   end
 
   # A choice of up to six; each option a String or [ja, en]. The block
   # gets the index chosen.
   def choose(text, *options, en: nil, &block)
     labels = options.map { |o| o.is_a?(Array) ? DtText.pick(@lang, o[0], o[1]) : o }
-    add(:choose, words(text, en), labels, block, @speaker)
+    step(:choose, words(text, en), labels, block, @speaker)
   end
 
   # ---- the state, read now ----
 
   def flag?(name) = @game.flag?(name.to_s)
+  def count(name) = @game.count(name.to_s)
   def has?(item) = @game.party.count(item.to_s) > 0
   def gold?(amount) = @game.party.gold >= amount
 
@@ -149,29 +181,40 @@ class DtScript
 
   # ---- deeds, queued ----
 
-  def set(name) = add(:set, name.to_s)
-  def clear(name) = add(:clear, name.to_s)
-  def give(item) = add(:give, item.to_s)
-  def take(item) = add(:take, item.to_s)
-  def gold(amount) = add(:gold, amount)
-  def go(floor, x, y, dir) = add(:go, floor, x, y, DtFloor.dir(dir))
-  def warp(x, y, dir = nil) = add(:warp, x, y, dir ? DtFloor.dir(dir) : nil)
-  def spin = add(:spin)
-  def back = add(:back)
-  def town = add(:town)
-  def open_side(x, y, dir) = add(:open, x, y, DtFloor.dir(dir))
+  def set(name) = step(:set, name.to_s)
+  def clear(name) = step(:clear, name.to_s)     # a flag, or a count back to 0
+  def add(name, by = 1) = step(:add, name.to_s, by)
+  def give(item) = step(:give, item.to_s)
+  def take(item) = step(:take, item.to_s)
+  def gold(amount) = step(:gold, amount)
+  def go(floor, x, y, dir) = step(:go, floor, x, y, DtFloor.dir(dir))
+  def warp(x, y, dir = nil) = step(:warp, x, y, dir ? DtFloor.dir(dir) : nil)
+  def recover = step(:recover)                 # the living: full HP, MP, well
+  def spin = step(:spin)
+  def back = step(:back)
+  def town = step(:town)
+  def open_side(x, y, dir) = step(:open, x, y, DtFloor.dir(dir))
 
   # A battle: groups [monster, fewest, most]. The block, if any, runs only
   # when it is won; fleeing ends the event. run: false forbids fleeing.
   def fight(*groups, run: true, &block)
     spec = groups.map { |g| [g[0].to_s, g[1], g[2]] }
-    add(:fight, spec, run, block, @speaker)
+    step(:fight, spec, run, block, @speaker)
+  end
+
+  # A scene (the floor's, or scenario/common.rb's), run here as if its
+  # words were written in this block.
+  def play(name)
+    block = @game.scene(name.to_s)
+    raise ArgumentError, "dungeon_tale: no scene :#{name}" unless block
+    instance_eval(&block)
+    nil
   end
 
   private
 
-  def add(*step)
-    @steps << step
+  def step(*s)
+    @steps << s
     nil
   end
 

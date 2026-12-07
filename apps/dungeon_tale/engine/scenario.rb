@@ -29,7 +29,17 @@ class DtScenario
     @spells = named(data["spells"])
     @monsters = named(read_json("monsters.json"))
     @items = named(read_json("items.json"))
+    @scenes = {}
+    common = data["common"]               # scenes any floor may play
+    if common
+      book = DtSceneBook.new
+      book.instance_eval(&compile(common))
+      @scenes = book.scenes
+    end
   end
+
+  # A scene of scenario/common.rb, or nil.
+  def scene(name) = @scenes[name]
 
   # The path of a picture in gfx/.
   def gfx(name)
@@ -86,13 +96,18 @@ class DtScenario
   # Load floor n (0 = the first): its file, in the scenario language, is
   # run with a DtFloorDsl. The previous floor is the caller's to drop.
   def load_floor(n)
-    text = ::File.open(@dir + @floors[n], "r") { |f| f.read }
     dsl = DtFloorDsl.new(@lang)
-    dsl.instance_eval(&eval("proc do\n" + text + "\nend"))
+    dsl.instance_eval(&compile(@floors[n]))
     DtFloor.new(dsl.spec)
   end
 
   private
+
+  # A file of the scenario language, as a proc to instance_eval.
+  def compile(name)
+    text = ::File.open(@dir + name, "r") { |f| f.read }
+    eval("proc do\n" + text + "\nend")
+  end
 
   def read_json(name)
     ::JSON.parse(::File.open(@dir + name, "r") { |f| f.read })

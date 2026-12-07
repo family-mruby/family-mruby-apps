@@ -99,7 +99,7 @@ class DtCamp
       @item = nil
       @members.each do |m|
         @labels << m.name
-        @enabled << (m.alive? && !heal_spells(m).empty?)
+        @enabled << (m.alive? && !@game.quiet? && !heal_spells(m).empty?)
       end
       @labels << @sc.text("cmd_item")
       @enabled << !@party.items.empty?

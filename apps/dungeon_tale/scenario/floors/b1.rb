@@ -13,7 +13,7 @@ floor "地下１階", en: "B1F" do
     +-+-+-+-+-+-+-+-+-+-+
     |u    |       D     |
     + +-+ + +-+-+-+ +-+ +
-    | | |   |     | |k| |
+    | |f|   |     | |k| |
     + + +-+-+ +-+ + + + +
     |   |     | |   |   |
     +-+ + +-+-+ +-+-+-+D+
@@ -29,7 +29,7 @@ floor "地下１階", en: "B1F" do
     + + + +-+-+D+-+ +-+-+
     |   |   |     |     |
     +-+ +-+ + +-+ +-+-+ +
-    |       D   |       |
+    |       D   |      t|
     +-+-+-+-+-+-+-+-+-+-+
   MAP
 
@@ -56,6 +56,16 @@ floor "地下１階", en: "B1F" do
     else
       say "鉄格子に鍵がかかっている。", en: "An iron gate is locked."
     end
+  end
+
+  event :f do
+    play :spring
+  end
+
+  # Found only by searching the corner.
+  event :t, search: true, once: true do
+    say "壁の隙間に薬草が挟まっていた。", en: "A herb is tucked in a crack."
+    give :herb
   end
 
   event :d, mark: :down do

@@ -211,7 +211,7 @@ class DtBattle
     case what
     when ASK_COMMAND
       COMMANDS.each { |key| @labels << @sc.text(key) }
-      @enabled << @game.party.front?(@actor) << !m.spells.empty? << true << @can_run <<
+      @enabled << @game.party.front?(@actor) << (!m.spells.empty? && !@game.quiet?) << true << @can_run <<
         !@game.party.items.empty?
     when ASK_ITEM
       @game.party.items.each do |id|

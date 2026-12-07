@@ -41,9 +41,10 @@ class DungeonTaleApp < FmrbApp
   C_YES = 0x2D
   C_NO = 0x49
 
-  # The walking pad: id, column, row. :camp and :panel have words.
+  # The walking pad: id, column, row. :camp and :search have words. The
+  # panel above it (map or party) switches when touched.
   PAD = [[:left, 0, 0], [:forward, 1, 0], [:right, 2, 0],
-         [:camp, 0, 1], [:back, 1, 1], [:panel, 2, 1]]
+         [:camp, 0, 1], [:back, 1, 1], [:search, 2, 1]]
 
   def on_create
     @gfx.set_font(:ja, 12)
@@ -66,11 +67,12 @@ class DungeonTaleApp < FmrbApp
     @cursor = 0
     @pad_hits = FmrbUI::HitAreas.new
     PAD.each { |id, col, row| @pad_hits.add(id, pad_x(col), pad_y(row), BTN_W, BTN_H) }
+    @pad_hits.add(:panel, PANEL_X, PANEL_Y, PANEL_W, PAD_Y - PANEL_Y - BTN_GAP)
     @ask_hits = FmrbUI::HitAreas.new
     @ask_hits.add(:yes, ask_x(0), PAD_Y, ASK_W, BTN_H)
     @ask_hits.add(:no, ask_x(1), PAD_Y, ASK_W, BTN_H)
     @words = {}
-    ["yes", "no", "next", "back", "camp", "party", "map", "over"].each { |k| @words[k] = sc.text(k) }
+    ["yes", "no", "next", "back", "camp", "search", "over"].each { |k| @words[k] = sc.text(k) }
     @game.start
     clear_user_area(FmrbGfx::BLACK)
     draw_all
@@ -119,6 +121,7 @@ class DungeonTaleApp < FmrbApp
       when FmrbConst::KEY_LEFT, FmrbConst::KEY_A then act(:left)
       when FmrbConst::KEY_RIGHT, FmrbConst::KEY_D then act(:right)
       when FmrbConst::KEY_C then act(:camp)
+      when FmrbConst::KEY_F, FmrbConst::KEY_ENTER, FmrbConst::KEY_SPACE then act(:search)
       when FmrbConst::KEY_P, FmrbConst::KEY_TAB then act(:panel)
       end
     else
@@ -166,6 +169,7 @@ class DungeonTaleApp < FmrbApp
     when :no then @game.answer(false)
     when :next then @game.proceed
     when :camp then @game.open_camp
+    when :search then @game.search
     when :panel then @show_party = !@show_party
     else return
     end
@@ -226,7 +230,12 @@ class DungeonTaleApp < FmrbApp
       @look = @game.look
       @view.use_look(@game.scenario.gfx("look_" + @look + ".png"))
     end
-    @view.draw(@game.floor, party.x, party.y, party.dir)
+    if @game.dark?
+      @gfx.fill_rect(VIEW_X, VIEW_Y, VIEW_W, VIEW_H, FmrbGfx::BLACK)
+      @gfx.draw_rect(VIEW_X, VIEW_Y, VIEW_W, VIEW_H, C_BOX)
+    else
+      @view.draw(@game.floor, party.x, party.y, party.dir)
+    end
     @foes.draw(@game.battle.groups) if @game.battle
   end
 
@@ -280,9 +289,7 @@ class DungeonTaleApp < FmrbApp
       x = pad_x(col)
       y = pad_y(row)
       case id
-      when :camp then @gfx.draw_button(x, y, BTN_W, BTN_H, @words["camp"], C_BOX, C_TEXT)
-      when :panel
-        @gfx.draw_button(x, y, BTN_W, BTN_H, @words[@show_party ? "map" : "party"], C_BOX, C_TEXT)
+      when :camp, :search then @gfx.draw_button(x, y, BTN_W, BTN_H, @words[id.to_s], C_BOX, C_TEXT)
       else
         @gfx.fill_round_rect(x, y, BTN_W, BTN_H, 4, C_PAD)
         draw_icon(id, x + BTN_W / 2, y + BTN_H / 2)

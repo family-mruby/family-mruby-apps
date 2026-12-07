@@ -31,8 +31,9 @@ end
 class FakeGame
   attr_reader :scenario, :party
 
-  def initialize(scenario, yes)
+  def initialize(scenario, floor, yes)
     @scenario = scenario
+    @floor = floor
     @yes = yes
     @party = scenario.new_party
     @party.gold = yes ? 99_999 : 0
@@ -40,6 +41,8 @@ class FakeGame
   end
 
   def flag?(_name) = @yes
+  def count(_name) = @yes ? 99 : 0
+  def scene(name) = @floor.scene(name) || @scenario.scene(name)
 end
 
 class Checker
@@ -119,7 +122,7 @@ class Checker
 
   # Every branch of an event.
   def walk(where, floor, ev, yes)
-    game = FakeGame.new(@sc, yes)
+    game = FakeGame.new(@sc, floor, yes)
     script = DtScript.new(game, @lang)
     steps = []
     script.into(steps)

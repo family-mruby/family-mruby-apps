@@ -17,7 +17,7 @@ floor "地下２階", en: "B2F" do
     +-+-+ + +-+ +-+ +
     |  h  |   |   | |
     + +-+-+-+ +-+ + +
-    |   |      p| | |
+    |f  |      p| | |
     + + + +-+-+ + + +
     | |   |   | |   |
     + +-+-+ + + +-+D+
@@ -27,9 +27,12 @@ floor "地下２階", en: "B2F" do
     + + +-+-+ +-+-+ +
     | |     |   |w  |
     + +-+-+ +-+ + + +
-    |       |m    | |
+    |      x|m    | |
     +-+-+-+-+-+-+-+-+
   MAP
+
+  zone :dark, 3, 3, 3, 2           # cells (3,3) to (5,4)
+  zone :quiet, 4, 6, 2, 1          # the way into the warden's hall
 
   event :u, mark: :up do
     ask :stairs_up do |yes|
@@ -55,6 +58,16 @@ floor "地下２階", en: "B2F" do
         end
       end
     end
+  end
+
+  event :f do
+    play :spring
+  end
+
+  # A way into the warden's hall, for those who search the east wall.
+  event :x, search: :east, once: true do
+    say "壁の石がずれた。隠し扉だ！", en: "A stone shifts. A hidden door!"
+    open_side 3, 7, :east
   end
 
   event :p do

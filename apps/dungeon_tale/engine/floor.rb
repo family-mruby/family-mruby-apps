@@ -26,6 +26,11 @@ class DtFloor
 
   DIRS = [:north, :east, :south, :west]
 
+  # Zones: bits of a cell's nature.
+  DARK = 1              # nothing seen, nothing mapped
+  QUIET = 2             # no spells
+  ZONES = { dark: DARK, quiet: QUIET }
+
   # :north, :east, :south, :west -> 0..3.
   def self.dir(name)
     d = DIRS.index(name)
@@ -33,23 +38,33 @@ class DtFloor
     d
   end
 
+  # :dark, :quiet -> its bit.
+  def self.zone(name)
+    z = ZONES[name]
+    raise ArgumentError, "dungeon_tale: no zone #{name.inspect}" unless z
+    z
+  end
+
   # spec: what DtFloorDsl made of the floor's file -- "name", "intro"
   # (texts in the machine's language), "look", "start" [x, y, dir],
-  # "encounters" {"rate", "parties"}, "map" (rows) and "events" (letter ->
-  # DtEvent).
+  # "encounters" {"rate", "parties"}, "map" (rows), "events" (letter ->
+  # DtEvent), "zones" ([bit, x, y, w, h], ...) and "scenes" (name -> block).
   def initialize(spec)
     @name = spec["name"]
     @intro = spec["intro"]
     @look = spec["look"]
     @encounters = spec["encounters"]
     @events = spec["events"]
+    @scenes = spec["scenes"] || {}
     @event_ids = {}                       # cell index -> event id
     rows = spec["map"]
     @height = (rows.length - 1) / 2
     @width = (rows[0].length - 1) / 2
     @sides = Array.new(@width * @height, 0)
     @seen = Array.new(@width * @height, false)
+    @zones = nil                          # cell index -> zone bits, if any
     parse(rows)
+    (spec["zones"] || []).each { |z| add_zone(*z) }
     start = spec["start"]
     @start_x = start[0]
     @start_y = start[1]
@@ -89,6 +104,21 @@ class DtFloor
     @events[id]
   end
 
+  # This floor's own scene of that name, or nil.
+  def scene(name)
+    @scenes[name]
+  end
+
+  # ---- zones ----
+
+  def dark?(x, y) = zone?(x, y, DARK)
+  def quiet?(x, y) = zone?(x, y, QUIET)
+
+  def zone?(x, y, bit)
+    return false unless @zones && inside?(x, y)
+    (@zones[y * @width + x] & bit) != 0
+  end
+
   # What is drawn in cell (x, y): "up", "down" (stairs) or nil.
   def mark_at(x, y)
     id = event_id_at(x, y)
@@ -97,8 +127,9 @@ class DtFloor
 
   # ---- automap: the cells the party has stood in ----
 
+  # A dark cell is not mapped.
   def mark_seen(x, y)
-    @seen[y * @width + x] = true if inside?(x, y)
+    @seen[y * @width + x] = true if inside?(x, y) && !dark?(x, y)
   end
 
   def seen?(x, y)
@@ -115,6 +146,20 @@ class DtFloor
   end
 
   private
+
+  def add_zone(bit, x0, y0, w, h)
+    @zones ||= Array.new(@width * @height, 0)
+    y = y0
+    while y < y0 + h
+      x = x0
+      while x < x0 + w
+        raise ArgumentError, "dungeon_tale: zone cell (#{x},#{y}) off the map" unless inside?(x, y)
+        @zones[y * @width + x] |= bit
+        x += 1
+      end
+      y += 1
+    end
+  end
 
   def set_one(x, y, dir, kind)
     return unless inside?(x, y)

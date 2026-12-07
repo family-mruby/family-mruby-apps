@@ -136,11 +136,13 @@ class DtEventRunner
       g.start_battle(s[1], s[2], true)
     when :set then g.set_flag(s[1], true)
     when :clear then g.set_flag(s[1], false)
+    when :add then g.add_count(s[1], s[2])
     when :give then g.receive(s[1])
     when :take then g.party.take_item(s[1])
     when :gold then g.add_gold(s[1])
     when :go then g.go_floor(s[1], s[2], s[3], s[4])
     when :warp then g.warp(s[1], s[2], s[3])
+    when :recover then g.party.members.each { |m| m.rest if m.alive? }
     when :spin then g.spin
     when :back then g.step_back
     when :town then g.go_town
