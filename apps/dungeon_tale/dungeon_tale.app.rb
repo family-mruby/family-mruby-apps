@@ -4,7 +4,7 @@
 # engine/, and the scenario (words, floors, events, monsters, pictures) in
 # scenario/.
 DT_ROOT = "/app/usr/dungeon_tale/"
-%w[layout floor party battle camp town shop save event game scenario view ui].each do |name|
+%w[layout floor party battle camp town shop save dsl event game scenario view ui].each do |name|
   require DT_ROOT + "engine/" + name
 end
 
@@ -70,7 +70,7 @@ class DungeonTaleApp < FmrbApp
     @ask_hits.add(:yes, ask_x(0), PAD_Y, ASK_W, BTN_H)
     @ask_hits.add(:no, ask_x(1), PAD_Y, ASK_W, BTN_H)
     @words = {}
-    ["yes", "no", "back", "camp", "party", "map", "over"].each { |k| @words[k] = sc.text(k) }
+    ["yes", "no", "next", "back", "camp", "party", "map", "over"].each { |k| @words[k] = sc.text(k) }
     @game.start
     clear_user_area(FmrbGfx::BLACK)
     draw_all
@@ -103,6 +103,10 @@ class DungeonTaleApp < FmrbApp
     return if @game.busy?
     case @game.mode
     when DtGame::OVER then restart
+    when DtGame::WAIT
+      case code
+      when FmrbConst::KEY_ENTER, FmrbConst::KEY_SPACE, FmrbConst::KEY_DOWN then act(:next)
+      end
     when DtGame::ASK
       case code
       when FmrbConst::KEY_Y, FmrbConst::KEY_ENTER then act(:yes)
@@ -143,6 +147,7 @@ class DungeonTaleApp < FmrbApp
     return if @game.busy?
     case @game.mode
     when DtGame::OVER then restart
+    when DtGame::WAIT then act(:next)      # anywhere
     when DtGame::ASK then act(@ask_hits.id_at(x, y))
     when DtGame::WALK then act(@pad_hits.id_at(x, y))
     else
@@ -159,6 +164,7 @@ class DungeonTaleApp < FmrbApp
     when :right then @game.turn(1)
     when :yes then @game.answer(true)
     when :no then @game.answer(false)
+    when :next then @game.proceed
     when :camp then @game.open_camp
     when :panel then @show_party = !@show_party
     else return
@@ -202,6 +208,8 @@ class DungeonTaleApp < FmrbApp
     case mode
     when DtGame::WALK then draw_pad
     when DtGame::ASK then draw_ask
+    when DtGame::WAIT
+      @gfx.draw_button(ask_x(1), PAD_Y, ASK_W, BTN_H, @words["next"], C_YES, C_TEXT)
     when DtGame::OVER then @gfx.draw_text(PANEL_X + 4, PAD_Y + 4, @words["over"], C_DIM)
     else draw_menu
     end

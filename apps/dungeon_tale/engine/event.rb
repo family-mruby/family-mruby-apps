@@ -1,36 +1,21 @@
-# dungeon_tale engine: running events.
+# dungeon_tale engine: running events (written in the scenario language,
+# see dsl.rb).
 #
-# An event (in a floor's "events") is a list of commands, each a one-key
-# object. Text is always a key of the floor's or the scenario's "text".
+# An event's block is run with the script, which queues steps; the steps
+# are then played in order until one waits for the player: a talk's line
+# (until proceed), a question (until answer), a choice (until its menu is
+# chosen), or a battle (until it is won). The block given to the step that
+# waited then runs, and its steps are played before the rest. The lists
+# being played are a stack of (list, position).
 #
-#   {"msg": "key"}                          show a line
-#   {"ask": "key", "yes": [...], "no": [...]}  wait for yes / no
-#   {"set": "flag"}  {"clear": "flag"}      flags live for the whole game
-#   {"if": "flag", "then": [...], "else": [...]}
-#   {"floor": [n, x, y, "S"]}               go to floor n (0 = the first)
-#   {"warp": [x, y, "N"]}                   move within this floor
-#   {"spin": true}                          face a random way
-#   {"back": true}                          return to the cell walked from
-#   {"open": [x, y, "E"]}                   open that side (a gate) for good
-#   {"town": true}                          back to town (and save)
-#   {"fight": [["id", 1, 3], ...]}          a battle: groups of 1..3 of a
-#                                           monster; "run": false forbids
-#                                           fleeing. Winning goes on; fleeing
-#                                           steps back and ends the event.
-#
-# An event may say "once": true (once it has run to its end, never again) and
-# "mark": "up" / "down" (stairs, drawn in the view and on the map).
-# An event with "bump": "E" runs not when its cell is entered but when the
-# party walks into that side of it (a locked gate, a wall that speaks).
-#
-# Commands run until an "ask" or a "fight"; the answer, or winning,
-# resumes them. Nested lists are a stack of (list, position) so nothing
-# is copied.
+# An event with once: true is marked done (a flag) only when it has played
+# to its end.
 class DtEventRunner
-  attr_reader :question
+  attr_reader :menu
 
   def initialize(game)
     @game = game
+    @script = DtScript.new(game, game.scenario.lang)
     reset
   end
 
@@ -38,49 +23,80 @@ class DtEventRunner
   def reset
     @lists = []
     @pos = []
-    @ask = nil
-    @question = nil
-    @fighting = false
+    @asking = nil         # the block awaiting a yes / no
+    @menu = nil           # the choice being made (a DtChoice)
+    @waiting = false      # a line awaiting proceed
+    @won = nil            # the battle being fought: its step
     @once_key = nil
   end
 
-  def asking?
-    !@question.nil?
-  end
+  def asking? = !@asking.nil?
+  def waiting? = @waiting
 
-  # Run event (a Hash); once_key names it among the game's flags.
+  # Run event (a DtEvent); once_key names it among the game's flags.
   def start(event, once_key)
-    return if event["once"] && @game.flag?(once_key)
-    @once_key = event["once"] ? once_key : nil
-    push(event["do"])
+    return if event.once && @game.flag?(once_key)
+    @once_key = event.once ? once_key : nil
+    @script.speaker = nil
+    steps = []
+    @script.into(steps)
+    @script.instance_eval(&event.block)
+    push(steps)
     run
   end
 
   def answer(yes)
-    return unless @ask
-    branch = @ask[yes ? "yes" : "no"]
-    @ask = nil
-    @question = nil
-    push(branch)
+    block = @asking
+    return unless block
+    @asking = nil
+    follow(block, yes)
+  end
+
+  def proceed
+    return unless @waiting
+    @waiting = false
     run
   end
 
-  # The event's battle was won: go on.
+  def chosen(i)
+    choice = @menu
+    return unless choice
+    @menu = nil
+    follow(choice.block, i)
+  end
+
+  # The event's battle was won: its block, then the rest.
   def resume
-    @fighting = false
-    run
+    step = @won
+    return unless step
+    @won = nil
+    @script.speaker = step[4]
+    step[3] ? follow(step[3], nil) : run
   end
 
   private
 
+  def busy?
+    @asking || @menu || @waiting || @won
+  end
+
+  # Run the block that follows an answer, then go on.
+  def follow(block, value)
+    steps = []
+    @script.into(steps)
+    block.call(value)
+    push(steps)
+    run
+  end
+
   def push(list)
-    return unless list
+    return if list.empty?
     @lists << list
     @pos << 0
   end
 
   def run
-    while @question.nil? && !@fighting && !@lists.empty?
+    while !busy? && !@lists.empty?
       top = @lists.length - 1
       list = @lists[top]
       i = @pos[top]
@@ -89,10 +105,10 @@ class DtEventRunner
         @pos.pop
       else
         @pos[top] = i + 1
-        exec(list[i])
+        play(list[i])
       end
     end
-    finish if @lists.empty? && @question.nil? && !@fighting
+    finish if @lists.empty? && !busy?
   end
 
   def finish
@@ -100,36 +116,56 @@ class DtEventRunner
     @once_key = nil
   end
 
-  def exec(cmd)
-    if (key = cmd["msg"])
-      @game.say(key)
-    elsif (key = cmd["ask"])
-      @game.say(key)
-      @ask = cmd
-      @question = key
-    elsif (flag = cmd["set"])
-      @game.set_flag(flag, true)
-    elsif (flag = cmd["clear"])
-      @game.set_flag(flag, false)
-    elsif (flag = cmd["if"])
-      push(@game.flag?(flag) ? cmd["then"] : cmd["else"])
-    elsif (to = cmd["floor"])
-      @game.go_floor(to[0], to[1], to[2], DtFloor.dir_of(to[3]))
-    elsif (to = cmd["warp"])
-      @game.warp(to[0], to[1], to[2] ? DtFloor.dir_of(to[2]) : nil)
-    elsif cmd["spin"]
-      @game.spin
-    elsif cmd["back"]
-      @game.step_back
-    elsif (groups = cmd["fight"])
-      @fighting = true
-      @game.start_battle(groups, cmd["run"] != false, true)
-    elsif cmd["town"]
-      @game.go_town
-    elsif (at = cmd["open"])
-      @game.open_side(at[0], at[1], DtFloor.dir_of(at[2]))
-    else
-      puts "dungeon_tale: unknown command #{cmd.inspect}"
+  def play(s)
+    g = @game
+    case s[0]
+    when :say then g.say_text(s[1])
+    when :line
+      g.say_text(s[1])
+      @waiting = true
+    when :ask
+      g.say_text(s[1])
+      @script.speaker = s[3]
+      @asking = s[2]
+    when :choose
+      g.say_text(s[1])
+      @script.speaker = s[4]
+      @menu = DtChoice.new(self, s[2], s[3])
+    when :fight
+      @won = s
+      g.start_battle(s[1], s[2], true)
+    when :set then g.set_flag(s[1], true)
+    when :clear then g.set_flag(s[1], false)
+    when :give then g.receive(s[1])
+    when :take then g.party.take_item(s[1])
+    when :gold then g.add_gold(s[1])
+    when :go then g.go_floor(s[1], s[2], s[3], s[4])
+    when :warp then g.warp(s[1], s[2], s[3])
+    when :spin then g.spin
+    when :back then g.step_back
+    when :town then g.go_town
+    when :open then g.open_side(s[1], s[2], s[3])
     end
   end
+end
+
+# A choice an event offers: the same menu as DtBattle's (see battle.rb).
+class DtChoice
+  attr_reader :labels, :block
+
+  def initialize(runner, labels, block)
+    @runner = runner
+    @labels = labels
+    @block = block
+  end
+
+  def actor = nil
+  def enabled?(i) = i < @labels.length
+  def cancellable? = false
+
+  def choose(i)
+    @runner.chosen(i) if enabled?(i)
+  end
+
+  def cancel; end
 end

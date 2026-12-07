@@ -175,7 +175,7 @@
       "min_height": 240,
       "min_os": "3.4.0",
       "base": "apps/dungeon_tale/",
-      "sha256": "9ead55d0739fc7dc65c1efbb977aab3711635713fb4237a6653b809d695f8639",
+      "sha256": "9ec06e367545f295a1daba8569b22852fb0ed205904ff2e5219ce461832209b7",
       "image": {
         "path": "dungeon_tale.png",
         "size": 17640
@@ -191,7 +191,7 @@
         },
         {
           "path": "dungeon_tale.app.rb",
-          "size": 9515
+          "size": 9861
         },
         {
           "path": "engine/battle.rb",
@@ -202,16 +202,20 @@
           "size": 3071
         },
         {
+          "path": "engine/dsl.rb",
+          "size": 5006
+        },
+        {
           "path": "engine/event.rb",
-          "size": 3876
+          "size": 3951
         },
         {
           "path": "engine/floor.rb",
-          "size": 3906
+          "size": 3973
         },
         {
           "path": "engine/game.rb",
-          "size": 11781
+          "size": 12376
         },
         {
           "path": "engine/layout.rb",
@@ -227,7 +231,7 @@
         },
         {
           "path": "engine/scenario.rb",
-          "size": 3201
+          "size": 3394
         },
         {
           "path": "engine/shop.rb",
@@ -246,12 +250,12 @@
           "size": 6661
         },
         {
-          "path": "scenario/floors/b1.json",
-          "size": 1893
+          "path": "scenario/floors/b1.rb",
+          "size": 1628
         },
         {
-          "path": "scenario/floors/b2.json",
-          "size": 1825
+          "path": "scenario/floors/b2.rb",
+          "size": 2321
         },
         {
           "path": "scenario/gfx/look_stone.png",
@@ -275,7 +279,7 @@
         },
         {
           "path": "scenario/scenario.json",
-          "size": 8057
+          "size": 8097
         }
       ]
     },

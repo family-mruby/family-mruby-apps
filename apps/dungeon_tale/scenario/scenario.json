@@ -1,6 +1,6 @@
 {
   "title": "Dungeon Tale",
-  "floors": ["floors/b1.json", "floors/b2.json"],
+  "floors": ["floors/b1.rb", "floors/b2.rb"],
   "directions": {"ja": ["北", "東", "南", "西"], "en": ["N", "E", "S", "W"]},
   "look": "stone",
   "town": {"name": {"ja": "城下町", "en": "Castle Town"}, "inn": 10, "temple": 30,
@@ -44,6 +44,7 @@
     "stairs_town": {"ja": "地上への階段だ。町へ戻りますか？", "en": "Stairs to the surface. Back to town?"},
     "stairs_down": {"ja": "下り階段がある。下りますか？", "en": "Stairs lead down. Descend?"},
     "stay": {"ja": "今はやめておいた。", "en": "You stay where you are."},
+    "next": {"ja": "次へ", "en": "Next"},
     "back": {"ja": "戻る", "en": "Back"},
     "camp": {"ja": "呪文", "en": "Spell"},
     "party": {"ja": "仲間", "en": "Party"},

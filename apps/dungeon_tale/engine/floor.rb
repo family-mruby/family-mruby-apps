@@ -1,10 +1,11 @@
 # dungeon_tale engine: one floor of the dungeon.
 #
-# A floor is drawn in the scenario as text, two characters per cell:
+# A floor is written in the scenario language (dsl.rb); its map is text,
+# two characters per cell:
 #
 #   +-+-+      '+' a corner
 #   |a  D      '-' '|' a wall, 'D' a door, '#' an iron gate, ' ' open
-#   +-+-+      a letter in a cell: the event of that cell ("events" key)
+#   +-+-+      a letter in a cell: the event of that cell (event :a)
 
 # A gate blocks the way but not the eye; an event may open it.
 #
@@ -23,31 +24,36 @@ class DtFloor
 
   attr_reader :name, :look, :encounters, :width, :height, :start_x, :start_y, :start_dir, :intro
 
-  # "N", "E", "S", "W" -> 0..3 (north when unknown).
-  def self.dir_of(letter)
-    "NESW".index(letter) || 0
+  DIRS = [:north, :east, :south, :west]
+
+  # :north, :east, :south, :west -> 0..3.
+  def self.dir(name)
+    d = DIRS.index(name)
+    raise ArgumentError, "dungeon_tale: no direction #{name.inspect}" unless d
+    d
   end
 
-  # data: the floor file, parsed; name: its name and words: its text
-  # table, both already in the machine's language.
-  def initialize(data, name, words)
-    @name = name
-    @words = words
-    @intro = data["intro"]
-    @look = data["look"]
-    @encounters = data["encounters"]   # {"rate": %, "parties": [battle, ...]}
-    @events = data["events"] || {}
+  # spec: what DtFloorDsl made of the floor's file -- "name", "intro"
+  # (texts in the machine's language), "look", "start" [x, y, dir],
+  # "encounters" {"rate", "parties"}, "map" (rows) and "events" (letter ->
+  # DtEvent).
+  def initialize(spec)
+    @name = spec["name"]
+    @intro = spec["intro"]
+    @look = spec["look"]
+    @encounters = spec["encounters"]
+    @events = spec["events"]
     @event_ids = {}                       # cell index -> event id
-    rows = data["map"]
+    rows = spec["map"]
     @height = (rows.length - 1) / 2
     @width = (rows[0].length - 1) / 2
     @sides = Array.new(@width * @height, 0)
     @seen = Array.new(@width * @height, false)
     parse(rows)
-    start = data["start"]
+    start = spec["start"]
     @start_x = start[0]
     @start_y = start[1]
-    @start_dir = DtFloor.dir_of(start[2])
+    @start_dir = start[2]
   end
 
   def inside?(x, y)
@@ -72,11 +78,6 @@ class DtFloor
     set_one(x + DX[dir], y + DY[dir], (dir + 2) & 3, kind)
   end
 
-  # The floor's own text for key, or nil.
-  def text(key)
-    @words[key]
-  end
-
   # ---- events ----
 
   # The id of the event in cell (x, y), or nil.
@@ -91,7 +92,7 @@ class DtFloor
   # What is drawn in cell (x, y): "up", "down" (stairs) or nil.
   def mark_at(x, y)
     id = event_id_at(x, y)
-    id ? @events[id]["mark"] : nil
+    id ? @events[id].mark : nil
   end
 
   # ---- automap: the cells the party has stood in ----

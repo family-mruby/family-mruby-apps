@@ -1,12 +1,12 @@
 # dungeon_tale engine: the scenario -- its title, floors, words, party,
 # spells (scenario.json), monsters (monsters.json) and items
-# (items.json), all in one directory with its floors (floors/) and
-# pictures (gfx/).
+# (items.json), all in one directory with its floors (floors/*.rb, in the
+# scenario language of dsl.rb) and pictures (gfx/).
 #
 # Every text in these files is {"ja": ..., "en": ...}; only the machine's
 # language is kept after loading.
 class DtScenario
-  attr_reader :title, :look, :town_name, :inn_cost, :temple_cost
+  attr_reader :title, :look, :town_name, :inn_cost, :temple_cost, :lang
 
   # dir: the scenario's directory, ending in "/".
   def initialize(dir, lang)
@@ -83,10 +83,13 @@ class DtScenario
     @floors.length
   end
 
-  # Load floor n (0 = the first). The previous floor is the caller's to drop.
+  # Load floor n (0 = the first): its file, in the scenario language, is
+  # run with a DtFloorDsl. The previous floor is the caller's to drop.
   def load_floor(n)
-    data = read_json(@floors[n])
-    DtFloor.new(data, pick(data["name"]), pick_all(data["text"]))
+    text = ::File.open(@dir + @floors[n], "r") { |f| f.read }
+    dsl = DtFloorDsl.new(@lang)
+    dsl.instance_eval(&eval("proc do\n" + text + "\nend"))
+    DtFloor.new(dsl.spec)
   end
 
   private

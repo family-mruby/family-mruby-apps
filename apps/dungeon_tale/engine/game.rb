@@ -15,6 +15,8 @@ class DtGame
   CAMP = 3
   OVER = 4       # the party has fallen
   TOWN = 5
+  WAIT = 6       # an event's line, until proceed
+  CHOICE = 7     # an event's choice: the menu
 
   attr_reader :scenario, :floor, :party, :messages, :battle
 
@@ -58,16 +60,19 @@ class DtGame
     return TOWN if @town
     return BATTLE if @battle
     return ASK if @runner.asking?
+    return WAIT if @runner.waiting?
+    return CHOICE if @runner.menu
     return CAMP if @camp
     WALK
   end
 
-  # The menu that is up (a battle's, the camp's, the shop's or the town's),
-  # or nil.
+  # The menu that is up (a battle's, an event's choice, the camp's, the
+  # shop's or the town's), or nil.
   def menu
     return @shop if @shop
     return @town if @town
     return @battle if @battle && !@battle.playing?
+    return @runner.menu if @runner.menu
     @camp
   end
 
@@ -92,6 +97,11 @@ class DtGame
     @runner.answer(yes) if mode == ASK
   end
 
+  # On from an event's line.
+  def proceed
+    @runner.proceed if mode == WAIT
+  end
+
   def turn(by)
     @party.turn(by) if mode == WALK
   end
@@ -106,7 +116,7 @@ class DtGame
     when DtFloor::DOOR then say("door")
     end
     id = @floor.event_id_at(@party.x, @party.y)
-    if id && !@floor.event(id)["bump"]
+    if id && !@floor.event(id).bump
       run_event(id)
     else
       encounter
@@ -140,10 +150,9 @@ class DtGame
 
   # ---- what events and battles do ----
 
-  # Add the text for key to the message lines, keeping the last few.
+  # Add the text for key (scenario.json's "text") to the message lines.
   def say(key)
-    own = @floor ? @floor.text(key) : nil
-    say_text(own || @scenario.text(key))
+    say_text(@scenario.text(key))
   end
 
   # The text for key with args put into its %s / %d.
@@ -190,6 +199,17 @@ class DtGame
     end
   end
 
+  # An item put into the bag (not past its limit).
+  def receive(id)
+    @party.add_item(id) unless @party.bag_full?(id)
+  end
+
+  # Gold gained, or lost (not below none).
+  def add_gold(amount)
+    @party.gold += amount
+    @party.gold = 0 if @party.gold < 0
+  end
+
   # user (nil in camp) uses item id from the bag on target.
   def use_item(user, id, target)
     item = @scenario.item(id)
@@ -223,7 +243,7 @@ class DtGame
     @party.place(@floor.start_x, @floor.start_y, @floor.start_dir)
     arrive
     say("enter")
-    say(@floor.intro) if @floor.intro
+    say_text(@floor.intro) if @floor.intro
   end
 
   # A night at the inn: the living rest, and those with exp enough grow.
@@ -303,7 +323,7 @@ class DtGame
     load_floor(n) if n != @floor_no
     @party.place(x, y, dir)
     arrive
-    say(@floor.intro) if @floor.intro
+    say_text(@floor.intro) if @floor.intro
   end
 
   def warp(x, y, dir)
@@ -435,8 +455,8 @@ class DtGame
   # that side, if it has one.
   def bump(dir)
     id = @floor.event_id_at(@party.x, @party.y)
-    side = id ? @floor.event(id)["bump"] : nil
-    if side && DtFloor.dir_of(side) == dir
+    side = id ? @floor.event(id).bump : nil
+    if side == dir
       run_event(id)
     else
       say("bump")
@@ -451,6 +471,7 @@ class DtGame
   def load_floor(n)
     @seen[@floor_no] = @floor.seen_cells if @floor
     @floor = nil          # let the old floor go before the new one is read
+    GC.start              # its compiled events too, or they pile up (~8KB a load)
     @floor = @scenario.load_floor(n)
     @floor_no = n
     cells = @seen[n]

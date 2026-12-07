@@ -1,0 +1,77 @@
+# 地下２階: the second floor. A stone warden guards the sealed door.
+floor "地下２階", en: "B2F" do
+  look :stone
+  start 0, 0, :east
+  intro "冷たい風が吹き抜けている……", en: "A cold wind blows through..."
+  encounters 12,
+    [[:kobold, 2, 3]],
+    [[:ooze, 1, 2], [:bat, 1, 3]],
+    [[:centipede, 1, 2]],
+    [[:eater, 1, 2], [:kobold, 1, 2]],
+    [[:shade, 1, 2]],
+    [[:bones, 2, 3]]
+
+  map <<~MAP
+    +-+-+-+-+-+-+-+-+
+    |u    |   D     |
+    +-+-+ + +-+ +-+ +
+    |  h  |   |   | |
+    + +-+-+-+ +-+ + +
+    |   |      p| | |
+    + + + +-+-+ + + +
+    | |   |   | |   |
+    + +-+-+ + + +-+D+
+    |     | |   |   |
+    + +-+ + +-+-+ + +
+    |   |   |     | |
+    + + +-+-+ +-+-+ +
+    | |     |   |w  |
+    + +-+-+ +-+ + + +
+    |       |m    | |
+    +-+-+-+-+-+-+-+-+
+  MAP
+
+  event :u, mark: :up do
+    ask :stairs_up do |yes|
+      yes ? go(0, 5, 5, :south) : say(:stay)
+    end
+  end
+
+  # An old adventurer resting by the stairs.
+  event :h do
+    talk "老いた冒険者", en: "Old adventurer" do
+      if flag?(:warden_down)
+        line "番人を倒したのか。見事だ。", en: "You beat the warden. Well done."
+      else
+        line "南の奥に石の番人がおる。", en: "A stone warden waits south."
+        choose "何を聞く？", ["番人のこと", "The warden"], ["何も", "Nothing"],
+               en: "Ask about?" do |i|
+          if i == 0
+            line "二度打ってくる。守りを固めよ。", en: "It strikes twice. Guard well."
+            line "Lv3はほしいところだ。", en: "Be level 3 at least."
+          else
+            line "気をつけてな。", en: "Take care."
+          end
+        end
+      end
+    end
+  end
+
+  event :p do
+    spin
+  end
+
+  event :w do
+    say "めまいがした。景色が変わった気がする。", en: "You feel dizzy. Things look different."
+    warp 0, 1, :east
+  end
+
+  event :m, once: true do
+    say "石像が動き出し、扉の前に立ちはだかった！", en: "A statue stirs and bars the door!"
+    fight [:warden, 1, 1] do
+      say "番人は崩れ、ただの石に戻った。", en: "The warden crumbles back into stone."
+      say "古い封印の扉。この先へはまだ進めない。", en: "An old sealed door. No way on yet."
+      set :warden_down
+    end
+  end
+end
