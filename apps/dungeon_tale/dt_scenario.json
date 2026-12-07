@@ -73,6 +73,8 @@
     "town_stable": {"ja": "馬小屋", "en": "Stable"},
     "town_temple": {"ja": "寺院", "en": "Temple"},
     "town_leave": {"ja": "迷宮へ", "en": "To the maze"},
+    "town_restart": {"ja": "はじめから", "en": "New game"},
+    "restart_ask": {"ja": "記録を消して最初からやり直しますか？", "en": "Erase the journey and start anew?"},
     "slept": {"ja": "宿屋でぐっすり眠った。", "en": "A good night at the inn."},
     "stable_slept": {"ja": "馬小屋のわらで休んだ。魔力だけ戻った。", "en": "A night in the straw. Only power returns."},
     "level_up": {"ja": "%sはLv%dになった！ 最大HP+%d", "en": "%s is now Lv%d! Max HP +%d"},

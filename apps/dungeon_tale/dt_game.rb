@@ -46,6 +46,12 @@ class DtGame
     go_town(data ? "loaded" : "new_game")
   end
 
+  # Throw the saved journey away and start with a fresh party.
+  def new_journey
+    @store.erase if @store
+    start
+  end
+
   def mode
     return OVER if @over
     return TOWN if @town

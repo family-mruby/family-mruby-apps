@@ -25,4 +25,9 @@ class DtSave
     ::File.delete(@path) if ::File.exist?(@path)
     ::File.rename(tmp, @path)
   end
+
+  # Forget the journey.
+  def erase
+    ::File.delete(@path) if ::File.exist?(@path)
+  end
 end

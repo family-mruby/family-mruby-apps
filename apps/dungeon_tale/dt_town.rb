@@ -1,15 +1,17 @@
-# dungeon_tale engine: the town -- the inn, the stable, the temple, and
-# the way back to the maze. The same menu as DtBattle's (see
-# dt_battle.rb). What each place does is the game's (DtGame#stay_inn ...);
-# this only asks.
+# dungeon_tale engine: the town -- the inn, the stable, the temple, the
+# way back to the maze, and starting over. The same menu as DtBattle's
+# (see dt_battle.rb). What each place does is the game's
+# (DtGame#stay_inn ...); this only asks.
 class DtTown
   ASK_PLACE = 0
   ASK_RAISE = 1           # whom the temple raises
+  ASK_RESTART = 2         # really throw the journey away?
 
   INN = 0
   STABLE = 1
   TEMPLE = 2
   LEAVE = 3
+  RESTART = 4
 
   attr_reader :labels
 
@@ -26,13 +28,18 @@ class DtTown
   end
 
   def cancellable?
-    @ask == ASK_RAISE
+    @ask != ASK_PLACE
   end
 
   def choose(i)
     return unless i < @labels.length && @enabled[i]
-    if @ask == ASK_RAISE
+    case @ask
+    when ASK_RAISE
       @game.raise_member(@dead[i])
+      return ask(ASK_PLACE)
+    when ASK_RESTART
+      return @game.new_journey if i == 0
+      @game.say("stay")
       return ask(ASK_PLACE)
     end
     case i
@@ -40,6 +47,9 @@ class DtTown
     when STABLE then @game.stay_stable
     when TEMPLE then return temple
     when LEAVE then return @game.leave_town
+    when RESTART
+      @game.say("restart_ask")
+      return ask(ASK_RESTART)
     end
     ask(ASK_PLACE)        # the inn's price may now be out of reach
   end
@@ -61,16 +71,20 @@ class DtTown
     @labels = []
     @enabled = []
     gold = @game.party.gold
-    if what == ASK_PLACE
+    case what
+    when ASK_PLACE
       @labels << format(@sc.text("town_inn"), @sc.inn_cost) << @sc.text("town_stable") <<
-        @sc.text("town_temple") << @sc.text("town_leave")
-      @enabled << (gold >= @sc.inn_cost) << true << true << true
-    else
+        @sc.text("town_temple") << @sc.text("town_leave") << @sc.text("town_restart")
+      @enabled << (gold >= @sc.inn_cost) << true << true << true << true
+    when ASK_RAISE
       @dead.each do |m|
         cost = @game.raise_cost(m)
         @labels << format(@sc.text("raise_label"), m.name, cost)
         @enabled << (gold >= cost)
       end
+    when ASK_RESTART
+      @labels << @sc.text("yes") << @sc.text("no")
+      @enabled << true << true
     end
   end
 end
