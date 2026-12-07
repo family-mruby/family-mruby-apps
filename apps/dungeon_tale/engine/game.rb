@@ -524,8 +524,8 @@ class DtGame
   # Read floor n, keeping the automap of the one being left.
   def load_floor(n)
     @seen[@floor_no] = @floor.seen_cells if @floor
-    @floor = nil          # let the old floor go before the new one is read
-    GC.start              # its compiled events too, or they pile up (~8KB a load)
+    @floor = nil          # let the old floor go before the new one is made
+    GC.start
     @floor = @scenario.load_floor(n)
     @floor_no = n
     cells = @seen[n]

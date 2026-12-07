@@ -137,7 +137,11 @@ arguments; what differs between places goes in the event around it.
 
 ## Memory
 
-A floor's file is compiled when the party enters it and let go when it
-leaves; only the current floor is in memory. Keep floors in their own
-files rather than one large one. `common.rb` stays in memory the whole
-game: keep there only what several floors play.
+A floor's file is compiled the first time the party enters it, and the
+compiled code is kept for the rest of the game (the device's `eval` never
+gives back what it compiled, so compiling on every visit would use up the
+memory). The floor made from it -- map, events -- exists only while the
+party is there. So every floor visited costs its compiled size once:
+about 11KB for B2's 2.3KB file. Keep floors short; put what several
+floors say in a scene of `common.rb` (compiled once at start) rather than
+writing it out on each.
