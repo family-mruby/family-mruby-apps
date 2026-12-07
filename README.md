@@ -53,20 +53,22 @@ claude
 ### Letting the tools run without asking
 
 Claude Code asks before each tool and command it has not been allowed. To
-let the `fmrb-apps` tools, `rake`, the dev CLI and read-only commands run
-without asking (handy from a phone), add this to your own settings -- this
-checkout's `.claude/settings.local.json` (not committed), or
-`~/.claude/settings.json` for every project. Nothing is allowed just by
-cloning the repository.
+let file edits, the `fmrb-apps` tools, `rake`, Ruby, a few file commands and
+read-only commands run without asking (handy from a phone), add this to your
+own settings -- this checkout's `.claude/settings.local.json` (not
+committed), or `~/.claude/settings.json` for every project. Nothing is
+allowed just by cloning the repository.
 
 ```json
 {
   "enabledMcpjsonServers": ["fmrb-apps"],
   "permissions": {
+    "defaultMode": "acceptEdits",
     "allow": [
       "mcp__fmrb-apps__*",
+      "Bash(cp *)", "Bash(mkdir *)", "Bash(sed -i *)",
       "Bash(rake:*)",
-      "Bash(ruby tools/fmrb_dev.rb:*)",
+      "Bash(ruby *)",
       "Bash(ls:*)", "Bash(cat:*)", "Bash(head:*)", "Bash(tail:*)",
       "Bash(grep:*)", "Bash(sed -n:*)",
       "Bash(git status:*)", "Bash(git diff:*)", "Bash(git log:*)"
@@ -74,6 +76,11 @@ cloning the repository.
   }
 }
 ```
+
+`Bash(ruby *)` lets Claude run any Ruby script it writes (it checks an app's
+logic that way), and `cp`, `mkdir` and `sed -i` change files anywhere your
+user can. Leave those lines out if you would rather be asked; then add
+`"Bash(ruby tools/fmrb_dev.rb:*)"` so the dev CLI still runs without asking.
 
 ### From your phone
 
