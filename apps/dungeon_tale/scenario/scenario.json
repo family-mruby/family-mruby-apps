@@ -1,6 +1,6 @@
 {
   "title": "Dungeon Tale",
-  "floors": ["dt_floor1.json", "dt_floor2.json"],
+  "floors": ["floors/b1.json", "floors/b2.json"],
   "directions": {"ja": ["北", "東", "南", "西"], "en": ["N", "E", "S", "W"]},
   "look": "stone",
   "town": {"name": {"ja": "城下町", "en": "Castle Town"}, "inn": 10, "temple": 30,

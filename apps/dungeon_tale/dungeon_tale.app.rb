@@ -1,22 +1,12 @@
 # dungeon_tale: a first-person dungeon crawl.
 #
 # This file is the app: the screen layout and the input. The engine is in
-# the dt_*.rb files next to it, and the scenario (words, floors, events,
-# monsters) in the dt_*.json files.
+# engine/, and the scenario (words, floors, events, monsters, pictures) in
+# scenario/.
 DT_ROOT = "/app/usr/dungeon_tale/"
-require DT_ROOT + "dt_layout"
-require DT_ROOT + "dt_floor"
-require DT_ROOT + "dt_party"
-require DT_ROOT + "dt_battle"
-require DT_ROOT + "dt_camp"
-require DT_ROOT + "dt_town"
-require DT_ROOT + "dt_shop"
-require DT_ROOT + "dt_save"
-require DT_ROOT + "dt_event"
-require DT_ROOT + "dt_game"
-require DT_ROOT + "dt_scenario"
-require DT_ROOT + "dt_view"
-require DT_ROOT + "dt_ui"
+%w[layout floor party battle camp town shop save event game scenario view ui].each do |name|
+  require DT_ROOT + "engine/" + name
+end
 
 class DungeonTaleApp < FmrbApp
   # Layout (426x240, fullscreen).
@@ -57,14 +47,14 @@ class DungeonTaleApp < FmrbApp
 
   def on_create
     @gfx.set_font(:ja, 12)
-    sc = DtScenario.new(DT_ROOT, FmrbApp.language)
+    sc = DtScenario.new(DT_ROOT + "scenario/", FmrbApp.language)
     @game = DtGame.new(sc, DtSave.new("/home/" + app_handle_name + ".save.json"))
     @view = DtView.new(@gfx, VIEW_X, VIEW_Y, DtLayout.new(VIEW_W, VIEW_H))
     @town = SpriteImage.new(@gfx, width: VIEW_W, height: VIEW_H)
-    @town.load_bmp(DT_ROOT + "dt_town.png")
+    @town.load_bmp(sc.gfx("town.png"))
     @look = nil
     @foes = DtFoeView.new(@gfx, VIEW_X, VIEW_Y, VIEW_W, VIEW_H,
-                          DT_ROOT + "dt_monsters.png", sc.sprite_count)
+                          sc.gfx("monsters.png"), sc.sprite_count)
     map_x = PANEL_X + (PANEL_W - MAP_CELLS * MAP_CELL) / 2
     @minimap = DtMinimap.new(@gfx, map_x, PANEL_Y, MAP_CELLS, MAP_CELL)
     tags = {"poison" => sc.text("st_tag_poison"), "sleep" => sc.text("st_tag_sleep")}
@@ -226,7 +216,7 @@ class DungeonTaleApp < FmrbApp
     party = @game.party
     if @game.look != @look
       @look = @game.look
-      @view.use_look(DT_ROOT + "dt_look_" + @look + ".png")
+      @view.use_look(@game.scenario.gfx("look_" + @look + ".png"))
     end
     @view.draw(@game.floor, party.x, party.y, party.dir)
     @foes.draw(@game.battle.groups) if @game.battle

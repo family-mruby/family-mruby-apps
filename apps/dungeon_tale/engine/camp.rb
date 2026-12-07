@@ -1,5 +1,5 @@
 # dungeon_tale engine: the camp -- healing and curing between battles,
-# with spells or items. The same menu as DtBattle's (see dt_battle.rb): who casts (or the
+# with spells or items. The same menu as DtBattle's (see battle.rb): who casts (or the
 # bag), which spell (or item), on whom. Cancelling at the first question
 # leaves the camp.
 class DtCamp

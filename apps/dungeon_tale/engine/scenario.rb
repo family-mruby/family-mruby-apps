@@ -1,16 +1,18 @@
 # dungeon_tale engine: the scenario -- its title, floors, words, party,
-# spells (dt_scenario.json), monsters (dt_monsters.json) and items
-# (dt_items.json).
+# spells (scenario.json), monsters (monsters.json) and items
+# (items.json), all in one directory with its floors (floors/) and
+# pictures (gfx/).
 #
 # Every text in these files is {"ja": ..., "en": ...}; only the machine's
 # language is kept after loading.
 class DtScenario
   attr_reader :title, :look, :town_name, :inn_cost, :temple_cost
 
+  # dir: the scenario's directory, ending in "/".
   def initialize(dir, lang)
     @dir = dir
     @lang = lang
-    data = read_json("dt_scenario.json")
+    data = read_json("scenario.json")
     @title = pick(data["title"])
     @levels = data["levels"]              # exp to reach level 2, 3, ...
     town = data["town"]
@@ -25,8 +27,13 @@ class DtScenario
     @jobs = data["jobs"]
     @party = data["party"]
     @spells = named(data["spells"])
-    @monsters = named(read_json("dt_monsters.json"))
-    @items = named(read_json("dt_items.json"))
+    @monsters = named(read_json("monsters.json"))
+    @items = named(read_json("items.json"))
+  end
+
+  # The path of a picture in gfx/.
+  def gfx(name)
+    @dir + "gfx/" + name
   end
 
   def spell(id) = @spells[id]

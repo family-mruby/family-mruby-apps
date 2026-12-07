@@ -1,5 +1,5 @@
 # dungeon_tale engine: the shop in town. The same menu as DtBattle's (see
-# dt_battle.rb): which sort (weapons, armour, tools), which item, and for
+# battle.rb): which sort (weapons, armour, tools), which item, and for
 # something worn, who wears it. Buying is the game's (DtGame#buy_gear,
 # #buy_tool); this only asks. Cancelling at the first question leaves.
 class DtShop

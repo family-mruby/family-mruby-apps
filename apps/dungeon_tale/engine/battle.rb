@@ -1,6 +1,6 @@
 # dungeon_tale engine: battles.
 #
-# A battle is a few groups of monsters (from dt_monsters.json). Each round
+# A battle is a few groups of monsters (from monsters.json). Each round
 # every member is given an order through a menu -- fight, a spell, guard,
 # run, or an item from the bag -- then everyone acts, quickest first, one action per step() so
 # the app can show them one by one.

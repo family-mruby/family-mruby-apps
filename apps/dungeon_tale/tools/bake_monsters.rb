@@ -2,9 +2,9 @@
 #
 #   ruby apps/dungeon_tale/tools/bake_monsters.rb
 #
-# Reads apps/dungeon_tale/dt_monsters.json; for each monster, takes
+# Reads apps/dungeon_tale/scenario/monsters.json; for each monster, takes
 # art/monsters/<id>.png (SIZE x SIZE) and puts it at x = sprite * SIZE in
-# apps/dungeon_tale/dt_monsters.png, in the screen's colours (rgb332.rb).
+# apps/dungeon_tale/scenario/gfx/monsters.png, in the screen's colours (rgb332.rb).
 # Runs on the PC only (chunky_png).
 require "json"
 require_relative "rgb332"
@@ -12,7 +12,7 @@ require_relative "rgb332"
 APP = File.expand_path("..", __dir__)
 SIZE = 32
 
-monsters = JSON.parse(File.read(File.join(APP, "dt_monsters.json")))
+monsters = JSON.parse(File.read(File.join(APP, "scenario", "monsters.json")))
 count = monsters.values.map { |m| m["sprite"] }.max + 1
 out = ChunkyPNG::Image.new(SIZE * count, SIZE, ChunkyPNG::Color::TRANSPARENT)
 
@@ -31,6 +31,6 @@ monsters.each do |id, m|
   end
 end
 
-path = File.join(APP, "dt_monsters.png")
+path = File.join(APP, "scenario", "gfx", "monsters.png")
 out.save(path, :best_compression)
 puts "wrote #{path} (#{out.width}x#{out.height}, #{File.size(path)} bytes)"

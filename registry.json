@@ -173,8 +173,9 @@
       ],
       "min_width": 426,
       "min_height": 240,
+      "min_os": "3.4.0",
       "base": "apps/dungeon_tale/",
-      "sha256": "5f8b28553db0e233dd924ca6618a2816cd0b2d76d59442c098ec2df4ca6404f2",
+      "sha256": "9ead55d0739fc7dc65c1efbb977aab3711635713fb4237a6653b809d695f8639",
       "image": {
         "path": "dungeon_tale.png",
         "size": 17640
@@ -186,95 +187,95 @@
       "files": [
         {
           "path": "dungeon_tale.app.toml",
-          "size": 973
+          "size": 679
         },
         {
           "path": "dungeon_tale.app.rb",
-          "size": 9764
+          "size": 9515
         },
         {
-          "path": "dt_layout.rb",
-          "size": 3552
+          "path": "engine/battle.rb",
+          "size": 10946
         },
         {
-          "path": "dt_look_stone.png",
-          "size": 64956
+          "path": "engine/camp.rb",
+          "size": 3071
         },
         {
-          "path": "dt_monsters.png",
-          "size": 4378
-        },
-        {
-          "path": "dt_monsters.json",
-          "size": 1716
-        },
-        {
-          "path": "dt_floor.rb",
-          "size": 3906
-        },
-        {
-          "path": "dt_party.rb",
-          "size": 5647
-        },
-        {
-          "path": "dt_battle.rb",
-          "size": 10949
-        },
-        {
-          "path": "dt_camp.rb",
-          "size": 3074
-        },
-        {
-          "path": "dt_town.rb",
-          "size": 2393
-        },
-        {
-          "path": "dt_shop.rb",
-          "size": 2055
-        },
-        {
-          "path": "dt_items.json",
-          "size": 1616
-        },
-        {
-          "path": "dt_save.rb",
-          "size": 947
-        },
-        {
-          "path": "dt_town.png",
-          "size": 5330
-        },
-        {
-          "path": "dt_ui.rb",
-          "size": 4210
-        },
-        {
-          "path": "dt_event.rb",
+          "path": "engine/event.rb",
           "size": 3876
         },
         {
-          "path": "dt_game.rb",
+          "path": "engine/floor.rb",
+          "size": 3906
+        },
+        {
+          "path": "engine/game.rb",
           "size": 11781
         },
         {
-          "path": "dt_scenario.rb",
-          "size": 3016
+          "path": "engine/layout.rb",
+          "size": 3552
         },
         {
-          "path": "dt_view.rb",
+          "path": "engine/party.rb",
+          "size": 5644
+        },
+        {
+          "path": "engine/save.rb",
+          "size": 947
+        },
+        {
+          "path": "engine/scenario.rb",
+          "size": 3201
+        },
+        {
+          "path": "engine/shop.rb",
+          "size": 2052
+        },
+        {
+          "path": "engine/town.rb",
+          "size": 2390
+        },
+        {
+          "path": "engine/ui.rb",
+          "size": 4207
+        },
+        {
+          "path": "engine/view.rb",
           "size": 6661
         },
         {
-          "path": "dt_scenario.json",
-          "size": 8057
-        },
-        {
-          "path": "dt_floor1.json",
+          "path": "scenario/floors/b1.json",
           "size": 1893
         },
         {
-          "path": "dt_floor2.json",
+          "path": "scenario/floors/b2.json",
           "size": 1825
+        },
+        {
+          "path": "scenario/gfx/look_stone.png",
+          "size": 64956
+        },
+        {
+          "path": "scenario/gfx/monsters.png",
+          "size": 4378
+        },
+        {
+          "path": "scenario/gfx/town.png",
+          "size": 5330
+        },
+        {
+          "path": "scenario/items.json",
+          "size": 1616
+        },
+        {
+          "path": "scenario/monsters.json",
+          "size": 1716
+        },
+        {
+          "path": "scenario/scenario.json",
+          "size": 8057
         }
       ]
     },

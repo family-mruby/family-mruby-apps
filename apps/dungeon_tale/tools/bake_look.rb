@@ -3,7 +3,7 @@
 #   ruby apps/dungeon_tale/tools/bake_look.rb stone
 #
 # Reads apps/dungeon_tale/art/<look>/look.json and its textures; writes
-# apps/dungeon_tale/dt_look_<look>.png, laid out as DtLayout says. Runs on
+# apps/dungeon_tale/scenario/gfx/look_<look>.png, laid out as DtLayout says. Runs on
 # the PC only (chunky_png); the app is never given this file.
 #
 # Every pixel is darkened with its distance (fog) and rounded to RGB332,
@@ -14,7 +14,7 @@ require "json"
 require "chunky_png"
 
 APP = File.expand_path("..", __dir__)
-load File.join(APP, "dt_layout.rb")
+load File.join(APP, "engine", "layout.rb")
 
 # One texture, sampled by (u, v) in cells; it repeats `repeat` times a cell.
 class Texture
@@ -164,6 +164,6 @@ end
 look = ARGV[0] or abort "usage: bake_look.rb <look>"
 dir = File.join(APP, "art", look)
 abort "no #{dir}/look.json" unless File.exist?(File.join(dir, "look.json"))
-out = File.join(APP, "dt_look_#{look}.png")
+out = File.join(APP, "scenario", "gfx", "look_#{look}.png")
 Baker.new(dir).bake(out)
 puts "wrote #{out} (#{DtLayout::ATLAS_W}x#{DtLayout.new.atlas_height}, #{File.size(out)} bytes)"

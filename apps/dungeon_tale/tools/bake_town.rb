@@ -4,7 +4,7 @@
 #
 # Reads apps/dungeon_tale/art/town/town.json: a map of letters, each a
 # stack of tiles (art/town/<name>.png, bottom first), laid at (x, y) on a
-# width x height picture. Writes apps/dungeon_tale/dt_town.png in the
+# width x height picture. Writes apps/dungeon_tale/scenario/gfx/town.png in the
 # screen's colours (rgb332.rb). Runs on the PC only (chunky_png).
 require "json"
 require_relative "rgb332"
@@ -35,6 +35,6 @@ spec["map"].each_with_index do |row, ty|
   end
 end
 
-path = File.join(APP, "dt_town.png")
+path = File.join(APP, "scenario", "gfx", "town.png")
 out.save(path, :best_compression)
 puts "wrote #{path} (#{out.width}x#{out.height}, #{File.size(path)} bytes)"

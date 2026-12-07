@@ -46,7 +46,7 @@ class DtPartyPanel
 end
 
 # Up to six buttons, two columns by three rows, for a menu (see
-# dt_battle.rb): its labels in order, then "back" in the last slot when
+# battle.rb): its labels in order, then "back" in the last slot when
 # the menu can be cancelled (such a menu has five labels at most).
 # Slots are numbered left to right, top down.
 class DtMenuPad

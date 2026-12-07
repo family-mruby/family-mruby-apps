@@ -22,12 +22,12 @@ note is a courtesy.
 | door.png | dc-dngn/dngn_closed_door.png |
 | gate.png | dc-dngn/vaults/grate.png |
 
-`dt_look_stone.png` (next to the app) is made from these by
+`scenario/gfx/look_stone.png` is made from these by
 `tools/bake_look.rb stone`.
 
 ## monsters/
 
-Renamed to the monster ids of `dt_monsters.json`; the names in the game
+Renamed to the monster ids of `scenario/monsters.json`; the names in the game
 are our own.
 
 | file | original |
@@ -44,7 +44,7 @@ are our own.
 | shade.png | dc-mon/undead/wraith.png |
 | warden.png | dc-mon/nonliving/gargoyle.png |
 
-`dt_monsters.png` is made from these by `tools/bake_monsters.rb`.
+`scenario/gfx/monsters.png` is made from these by `tools/bake_monsters.rb`.
 
 ## town/
 
@@ -60,4 +60,4 @@ are our own.
 | altar.png | dc-dngn/altars/dngn_altar_shining_one.png |
 | stairs.png | dc-dngn/gateways/stone_stairs_down.png |
 
-`dt_town.png` is laid out by `town.json` and made by `tools/bake_town.rb`.
+`scenario/gfx/town.png` is laid out by `town.json` and made by `tools/bake_town.rb`.

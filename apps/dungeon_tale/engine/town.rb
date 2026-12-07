@@ -1,6 +1,6 @@
 # dungeon_tale engine: the town -- the inn, the stable, the temple, the
 # shop (DtShop), the way back to the maze, and starting over. The same menu as DtBattle's
-# (see dt_battle.rb). What each place does is the game's
+# (see battle.rb). What each place does is the game's
 # (DtGame#stay_inn ...); this only asks.
 class DtTown
   ASK_PLACE = 0

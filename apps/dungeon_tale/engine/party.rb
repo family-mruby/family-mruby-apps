@@ -55,7 +55,7 @@ class DtMember
     @spells.reject { |id| known.include?(id) }
   end
 
-  # Can this member's job use item (an entry of dt_items.json)?
+  # Can this member's job use item (an entry of items.json)?
   def can_equip?(item)
     item["jobs"].include?(@job_id)
   end
