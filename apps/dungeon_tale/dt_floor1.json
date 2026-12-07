@@ -1,0 +1,56 @@
+{
+  "name": {"ja": "地下１階", "en": "B1F"},
+  "look": "stone",
+  "start": [0, 0, "S"],
+  "encounters": {"rate": 10, "parties": [
+    [["rat", 2, 4]],
+    [["bat", 1, 3]],
+    [["cap", 1, 2], ["rat", 1, 2]],
+    [["goblin", 1, 3]],
+    [["bones", 1, 2]]
+  ]},
+  "map": [
+    "+-+-+-+-+-+-+-+-+-+-+",
+    "|u    |       D     |",
+    "+ +-+ + +-+-+-+ +-+ +",
+    "| | |   |     | |k| |",
+    "+ + +-+-+ +-+ + + + +",
+    "|   |     | |   |   |",
+    "+-+ + +-+-+ +-+-+-+D+",
+    "|   | |         |   |",
+    "+ +-+ + +-+-+-+ + +-+",
+    "|     Ds|     | |   |",
+    "+-+-+-+ + +-+ + +-+ +",
+    "|       | |d|   |   |",
+    "+ +-+-+-+ + +-+-+ + +",
+    "| |     |g# |     | |",
+    "+ + +-+ +-+-+ +-+-+ +",
+    "| | | |       |     |",
+    "+ + + +-+-+D+-+ +-+-+",
+    "|   |   |     |     |",
+    "+-+ +-+ + +-+ +-+-+ +",
+    "|       D   |       |",
+    "+-+-+-+-+-+-+-+-+-+-+"
+  ],
+  "events": {
+    "u": {"mark": "up", "do": [
+      {"ask": "stairs_town", "yes": [{"town": true}], "no": [{"msg": "stay"}]}
+    ]},
+    "s": {"do": [{"msg": "sign"}]},
+    "k": {"once": true, "do": [{"msg": "found_key"}, {"set": "rusty_key"}]},
+    "g": {"bump": "E", "do": [
+      {"if": "rusty_key",
+       "then": [{"msg": "gate_unlock"}, {"open": [4, 6, "E"]}],
+       "else": [{"msg": "gate_locked"}]}
+    ]},
+    "d": {"mark": "down", "do": [
+      {"ask": "stairs_down", "yes": [{"floor": [1, 0, 0, "E"]}], "no": [{"msg": "stay"}]}
+    ]}
+  },
+  "text": {
+    "sign": {"ja": "石碑「鍵は北東の行き止まりに眠る」", "en": "A stone reads: the key sleeps in the north-east."},
+    "found_key": {"ja": "錆びた鍵を見つけた！", "en": "You found a rusty key!"},
+    "gate_locked": {"ja": "鉄格子に鍵がかかっている。", "en": "An iron gate is locked."},
+    "gate_unlock": {"ja": "錆びた鍵で鉄格子が開いた。", "en": "The rusty key opens the gate."}
+  }
+}

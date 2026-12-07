@@ -1,0 +1,10 @@
+{
+  "fog": 0.45,
+  "textures": {
+    "wall": {"file": "wall.png", "repeat": 2},
+    "door": {"file": "door.png", "repeat": 1},
+    "gate": {"file": "gate.png", "repeat": 2},
+    "floor": {"file": "floor.png", "repeat": 1},
+    "ceiling": {"file": "ceiling.png", "repeat": 1}
+  }
+}

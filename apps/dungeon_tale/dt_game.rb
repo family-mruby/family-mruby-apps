@@ -1,0 +1,390 @@
+# dungeon_tale engine: the game's state and rules, apart from the screen.
+#
+# The app asks it to walk, turn, answer and choose, and draws what it
+# holds: the floor, the party, the message lines, and the question or the
+# menu (a battle's, the camp's or the town's) that is up. mode says which.
+#
+# The journey is saved (DtSave) whenever the party is in town: on coming
+# back, and after each rest. A fallen party starts again from that save.
+class DtGame
+  MAX_MESSAGES = 4
+
+  WALK = 0
+  ASK = 1        # a yes / no question
+  BATTLE = 2
+  CAMP = 3
+  OVER = 4       # the party has fallen
+  TOWN = 5
+
+  attr_reader :scenario, :floor, :party, :messages, :battle
+
+  # store: a DtSave, or nil to keep nothing.
+  def initialize(scenario, store)
+    @scenario = scenario
+    @store = store
+    @runner = DtEventRunner.new(self)
+    @messages = []
+  end
+
+  # Start in town: the saved journey, or a fresh party.
+  def start
+    @party = @scenario.new_party
+    @flags = {}
+    @seen = {}            # floor number -> its automap, kept between visits
+    @opened = {}          # floor number -> [x, y, dir, ...] sides opened
+    @floor = nil
+    @floor_no = nil
+    @battle = nil
+    @camp = nil
+    @town = nil
+    @event_battle = false
+    @over = false
+    @runner.reset
+    @messages.clear
+    data = @store ? @store.read : nil
+    restore(data) if data
+    go_town(data ? "loaded" : "new_game")
+  end
+
+  def mode
+    return OVER if @over
+    return TOWN if @town
+    return BATTLE if @battle
+    return ASK if @runner.asking?
+    return CAMP if @camp
+    WALK
+  end
+
+  # The menu that is up (a battle's, the camp's or the town's), or nil.
+  def menu
+    return @town if @town
+    return @battle if @battle && !@battle.playing?
+    @camp
+  end
+
+  # The name of where the party is.
+  def place_name
+    @town ? @scenario.town_name : @floor.name
+  end
+
+  # Is something being shown that needs tick() to go on?
+  def busy?
+    !@battle.nil? && @battle.playing?
+  end
+
+  # The look the view draws the current floor in.
+  def look
+    @floor.look || @scenario.look
+  end
+
+  # ---- what the player does ----
+
+  def answer(yes)
+    @runner.answer(yes) if mode == ASK
+  end
+
+  def turn(by)
+    @party.turn(by) if mode == WALK
+  end
+
+  # rel 0 = forward, 2 = backward.
+  def walk(rel)
+    return unless mode == WALK
+    @from_x = @party.x
+    @from_y = @party.y
+    case @party.step(@floor, rel)
+    when nil then return bump((@party.dir + rel) & 3)
+    when DtFloor::DOOR then say("door")
+    end
+    id = @floor.event_id_at(@party.x, @party.y)
+    if id && !@floor.event(id)["bump"]
+      run_event(id)
+    else
+      encounter
+    end
+  end
+
+  def choose(i)
+    m = menu
+    return unless m
+    m.choose(i)
+    after_menu
+  end
+
+  def cancel
+    m = menu
+    return unless m
+    m.cancel
+    after_menu
+  end
+
+  def open_camp
+    @camp = DtCamp.new(self) if mode == WALK
+  end
+
+  # Show the battle's next action.
+  def tick
+    return unless busy?
+    @battle.step
+    end_battle if @battle.over?
+  end
+
+  # ---- what events and battles do ----
+
+  # Add the text for key to the message lines, keeping the last few.
+  def say(key)
+    own = @floor ? @floor.text(key) : nil
+    say_text(own || @scenario.text(key))
+  end
+
+  # The text for key with args put into its %s / %d.
+  def line(key, *args)
+    say_text(format(@scenario.text(key), *args))
+  end
+
+  def say_text(text)
+    @messages.shift if @messages.length >= MAX_MESSAGES
+    @messages << text
+  end
+
+  # A number in [lo, hi].
+  def roll(range)
+    range[0] + rand(range[1] - range[0] + 1)
+  end
+
+  # A healing spell on member, or on every living member for a spell
+  # whose target is "party".
+  def heal(member, spell)
+    if spell["target"] == "party"
+      @party.members.each { |m| line("healed", m.name, m.heal(roll(spell["power"]))) if m.alive? }
+      return
+    end
+    return line("no_effect") unless member.alive?
+    line("healed", member.name, member.heal(roll(spell["power"])))
+  end
+
+  # ---- the town ----
+
+  # Into town (saying the text for key, if any), and save.
+  def go_town(key = "town_back")
+    @seen[@floor_no] = @floor.seen_cells if @floor
+    @floor = nil
+    @floor_no = nil
+    @camp = nil
+    @town = DtTown.new(self)
+    say(key) if key
+    save
+  end
+
+  def leave_town
+    @town = nil
+    load_floor(0)
+    @party.place(@floor.start_x, @floor.start_y, @floor.start_dir)
+    arrive
+    say("enter")
+    say(@floor.intro) if @floor.intro
+  end
+
+  # A night at the inn: the living rest, and those with exp enough grow.
+  def stay_inn
+    return if @party.gold < @scenario.inn_cost
+    @party.gold -= @scenario.inn_cost
+    say("slept")
+    grow_all              # first, so the rest fills the new maximum
+    @party.members.each { |m| m.rest if m.alive? }
+    save
+  end
+
+  # A night in the stable: free, but only power (MP) comes back.
+  def stay_stable
+    say("stable_slept")
+    grow_all
+    @party.members.each { |m| m.mp = m.max_mp if m.alive? }
+    save
+  end
+
+  def raise_cost(member)
+    @scenario.temple_cost * member.level
+  end
+
+  def raise_member(member)
+    cost = raise_cost(member)
+    return if member.alive? || @party.gold < cost
+    @party.gold -= cost
+    member.rest
+    line("raised", member.name)
+    save
+  end
+
+  def flag?(name)
+    @flags[name] == true
+  end
+
+  def set_flag(name, on)
+    if on
+      @flags[name] = true
+    else
+      @flags.delete(name)
+    end
+  end
+
+  def go_floor(n, x, y, dir)
+    load_floor(n) if n != @floor_no
+    @party.place(x, y, dir)
+    arrive
+    say(@floor.intro) if @floor.intro
+  end
+
+  def warp(x, y, dir)
+    @party.place(x, y, dir || @party.dir)
+    arrive
+  end
+
+  def spin
+    @party.turn(1 + rand(3))
+  end
+
+  def step_back
+    @party.place(@from_x, @from_y, @party.dir) if @from_x
+  end
+
+  # Open a side of this floor, and remember it for later visits.
+  def open_side(x, y, dir)
+    @floor.set_side(x, y, dir, DtFloor::OPEN)
+    list = (@opened[@floor_no] ||= [])
+    list << x << y << dir
+  end
+
+  # spec: [[monster id, fewest, most], ...]. An event's battle holds the
+  # event until it ends.
+  def start_battle(spec, can_run, from_event)
+    @camp = nil
+    @event_battle = from_event
+    @battle = DtBattle.new(self, spec, can_run)
+  end
+
+  private
+
+  # Every living member with exp enough goes up, a level at a time; one
+  # line each (and one for each spell learnt), so they fit the messages.
+  def grow_all
+    @party.members.each do |m|
+      next unless m.alive?
+      level = m.level
+      hp = m.max_hp
+      learnt = []
+      while (need = @scenario.exp_to_grow(m.level)) && m.exp >= need
+        learnt.concat(m.grow)
+      end
+      next if m.level == level
+      line("level_up", m.name, m.level, m.max_hp - hp)
+      learnt.each { |id| line("learned", m.name, @scenario.spell(id)["name"]) }
+    end
+  end
+
+  def save
+    @store.write(save_data) if @store
+  end
+
+  # The journey as plain data. An automap is a string of "0" and "1".
+  def save_data
+    seen = {}
+    @seen.each do |n, cells|
+      s = ""
+      cells.each { |c| s << (c ? "1" : "0") }
+      seen[n.to_s] = s
+    end
+    opened = {}
+    @opened.each { |n, list| opened[n.to_s] = list }
+    { "version" => 1, "gold" => @party.gold, "members" => @party.members.map { |m| m.to_save },
+      "flags" => @flags, "seen" => seen, "opened" => opened }
+  end
+
+  def restore(data)
+    @party.gold = data["gold"]
+    saved = data["members"]
+    @party.members.each_with_index { |m, i| m.restore(saved[i]) if saved[i] }
+    @flags = data["flags"] || {}
+    (data["seen"] || {}).each do |n, s|
+      cells = Array.new(s.length, false)
+      i = 0
+      while i < s.length
+        cells[i] = s[i] == "1"
+        i += 1
+      end
+      @seen[n.to_i] = cells
+    end
+    (data["opened"] || {}).each { |n, list| @opened[n.to_i] = list }
+  end
+
+  # A random battle, by the floor's "encounters".
+  def encounter
+    enc = @floor.encounters
+    return unless enc && rand(100) < enc["rate"]
+    table = enc["parties"]
+    start_battle(table[rand(table.length)], true, false)
+  end
+
+  # Fleeing from the battle closes its menu; the camp closes itself.
+  def after_menu
+    @camp = nil if @camp && @camp.closed?
+    end_battle if @battle && @battle.over?
+  end
+
+  def end_battle
+    b = @battle
+    @battle = nil
+    b.finish
+    if b.state == DtBattle::LOST
+      @over = true
+      @runner.reset
+      return
+    end
+    return unless @event_battle
+    @event_battle = false
+    if b.won?
+      @runner.resume
+    else
+      @runner.reset
+      step_back
+    end
+  end
+
+  # The way dir from the party's cell is shut: its cell's bump event for
+  # that side, if it has one.
+  def bump(dir)
+    id = @floor.event_id_at(@party.x, @party.y)
+    side = id ? @floor.event(id)["bump"] : nil
+    if side && DtFloor.dir_of(side) == dir
+      run_event(id)
+    else
+      say("bump")
+    end
+  end
+
+  def run_event(id)
+    @runner.start(@floor.event(id), "#{@floor_no}:#{id}")
+  end
+
+  # Read floor n, keeping the automap of the one being left.
+  def load_floor(n)
+    @seen[@floor_no] = @floor.seen_cells if @floor
+    @floor = nil          # let the old floor go before the new one is read
+    @floor = @scenario.load_floor(n)
+    @floor_no = n
+    cells = @seen[n]
+    @floor.restore_seen(cells) if cells
+    list = @opened[n]
+    if list
+      i = 0
+      while i < list.length
+        @floor.set_side(list[i], list[i + 1], list[i + 2], DtFloor::OPEN)
+        i += 3
+      end
+    end
+  end
+
+  def arrive
+    @floor.mark_seen(@party.x, @party.y)
+  end
+end

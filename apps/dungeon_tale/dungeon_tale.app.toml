@@ -1,0 +1,18 @@
+# Keys the device itself reads.
+app_screen_name = "Dungeon Tale"
+app_screen_name_ja = "Dungeon Tale"
+default_window_mode = "fullscreen"
+large_memory = 1
+
+# Keys the store reads.
+app_id = "dungeon_tale"
+app_version = "0.1.0"
+app_author = "kishima"
+app_description = "A first-person dungeon crawl through a maze of stone and doors"
+app_description_ja = "石の壁と扉の迷宮を一人称で探索するダンジョン RPG"
+app_category = "game"
+app_env = ["modern"]
+app_min_width = 426
+app_min_height = 240
+app_license = "MIT"
+app_files = ["dt_layout.rb", "dt_look_stone.png", "dt_monsters.png", "dt_monsters.json", "dt_floor.rb", "dt_party.rb", "dt_battle.rb", "dt_camp.rb", "dt_town.rb", "dt_save.rb", "dt_town.png", "dt_ui.rb", "dt_event.rb", "dt_game.rb", "dt_scenario.rb", "dt_view.rb", "dt_scenario.json", "dt_floor1.json", "dt_floor2.json"]

@@ -1,0 +1,94 @@
+# dungeon_tale engine: the scenario -- its title, floors, words, party,
+# spells (dt_scenario.json) and monsters (dt_monsters.json).
+#
+# Every text in these files is {"ja": ..., "en": ...}; only the machine's
+# language is kept after loading.
+class DtScenario
+  attr_reader :title, :look, :town_name, :inn_cost, :temple_cost
+
+  def initialize(dir, lang)
+    @dir = dir
+    @lang = lang
+    data = read_json("dt_scenario.json")
+    @title = pick(data["title"])
+    @levels = data["levels"]              # exp to reach level 2, 3, ...
+    town = data["town"]
+    @town_name = pick(town["name"])
+    @inn_cost = town["inn"]               # gold a night, for the party
+    @temple_cost = town["temple"]         # gold to raise one, per level
+    @look = data["look"] || "stone"       # floors may name their own
+    @floors = data["floors"]
+    @words = pick_all(data["text"])
+    @dirs = pick(data["directions"])
+    @jobs = data["jobs"]
+    @party = data["party"]
+    @spells = named(data["spells"])
+    @monsters = named(read_json("dt_monsters.json"))
+  end
+
+  def spell(id) = @spells[id]
+  def monster(id) = @monsters[id]
+
+  # The exp a member of this level needs for the next, or nil at the top.
+  def exp_to_grow(level)
+    @levels[level - 1]
+  end
+
+  # How many pictures the monsters' strip holds.
+  def sprite_count
+    n = 0
+    @monsters.each_value { |m| n = m["sprite"] + 1 if m["sprite"] >= n }
+    n
+  end
+
+  # The party a new game starts with.
+  def new_party
+    members = @party.map do |m|
+      job = @jobs[m["job"]]
+      DtMember.new(m, pick(m["name"]), pick(job["name"]), job)
+    end
+    DtParty.new(members)
+  end
+
+  # The text for key, or the key itself when the scenario lacks it.
+  def text(key)
+    @words[key] || key
+  end
+
+  def direction(dir)
+    @dirs[dir]
+  end
+
+  def floor_count
+    @floors.length
+  end
+
+  # Load floor n (0 = the first). The previous floor is the caller's to drop.
+  def load_floor(n)
+    data = read_json(@floors[n])
+    DtFloor.new(data, pick(data["name"]), pick_all(data["text"]))
+  end
+
+  private
+
+  def read_json(name)
+    ::JSON.parse(::File.open(@dir + name, "r") { |f| f.read })
+  end
+
+  def pick(val)
+    val.is_a?(Hash) ? (val[@lang] || val["en"]) : val
+  end
+
+  # {id => {"name": {"ja": .., "en": ..}, ...}}: each name in our language.
+  def named(table)
+    table.each_value { |entry| entry["name"] = pick(entry["name"]) }
+    table
+  end
+
+  # A text table {key => {"ja": .., "en": ..}} -> {key => text}.
+  def pick_all(table)
+    words = {}
+    table.each { |key, val| words[key] = pick(val) } if table
+    words
+  end
+end

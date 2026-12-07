@@ -1,0 +1,53 @@
+{
+  "name": {"ja": "地下２階", "en": "B2F"},
+  "intro": "intro",
+  "look": "stone",
+  "start": [0, 0, "E"],
+  "encounters": {"rate": 12, "parties": [
+    [["kobold", 2, 3]],
+    [["ooze", 1, 2], ["bat", 1, 3]],
+    [["centipede", 1, 2]],
+    [["eater", 1, 2], ["kobold", 1, 2]],
+    [["shade", 1, 2]],
+    [["bones", 2, 3]]
+  ]},
+  "map": [
+    "+-+-+-+-+-+-+-+-+",
+    "|u    |   D     |",
+    "+-+-+ + +-+ +-+ +",
+    "|     |   |   | |",
+    "+ +-+-+-+ +-+ + +",
+    "|   |      p| | |",
+    "+ + + +-+-+ + + +",
+    "| |   |   | |   |",
+    "+ +-+-+ + + +-+D+",
+    "|     | |   |   |",
+    "+ +-+ + +-+-+ + +",
+    "|   |   |     | |",
+    "+ + +-+-+ +-+-+ +",
+    "| |     |   |w  |",
+    "+ +-+-+ +-+ + + +",
+    "|       |m    | |",
+    "+-+-+-+-+-+-+-+-+"
+  ],
+  "events": {
+    "u": {"mark": "up", "do": [
+      {"ask": "stairs_up", "yes": [{"floor": [0, 5, 5, "S"]}], "no": [{"msg": "stay"}]}
+    ]},
+    "p": {"do": [{"spin": true}]},
+    "w": {"do": [{"msg": "dizzy"}, {"warp": [0, 1, "E"]}]},
+    "m": {"once": true, "do": [
+      {"msg": "warden"},
+      {"fight": [["warden", 1, 1]], "run": true},
+      {"msg": "warden_gone"},
+      {"msg": "sealed"}
+    ]}
+  },
+  "text": {
+    "intro": {"ja": "冷たい風が吹き抜けている……", "en": "A cold wind blows through..."},
+    "dizzy": {"ja": "めまいがした。景色が変わった気がする。", "en": "You feel dizzy. The place looks different."},
+    "warden": {"ja": "石像が動き出し、扉の前に立ちはだかった！", "en": "A statue stirs and bars the door!"},
+    "warden_gone": {"ja": "番人は崩れ、ただの石に戻った。", "en": "The warden crumbles back into stone."},
+    "sealed": {"ja": "古い封印の扉。この先へはまだ進めない。", "en": "An old sealed door. You cannot go on yet."}
+  }
+}
