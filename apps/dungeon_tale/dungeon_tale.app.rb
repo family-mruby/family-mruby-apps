@@ -22,9 +22,8 @@ class DungeonTaleApp < FmrbApp
   PANEL_Y = 38                            # below the floor's name
   MAP_CELLS = 9
   MAP_CELL = 14
-  PAD_Y = 172
+  PAD_Y = 172                             # the menu, the question, the keys
   PAD_H = 240 - PAD_Y - 2
-  BTN_W = 48
   BTN_H = 30
   BTN_GAP = 4
   ASK_W = 74
@@ -36,15 +35,12 @@ class DungeonTaleApp < FmrbApp
   C_TEXT = 0xFF
   C_DIM = 0x92
   C_BOX = 0x49
-  C_PAD = 0x25
-  C_ICON = 0xFF
   C_YES = 0x2D
   C_NO = 0x49
 
-  # The walking pad: id, column, row. :camp and :search have words. The
-  # panel above it (map or party) switches when touched.
-  PAD = [[:left, 0, 0], [:forward, 1, 0], [:right, 2, 0],
-         [:camp, 0, 1], [:back, 1, 1], [:search, 2, 1]]
+  # Played with the keyboard alone, as the old dungeon games were. While
+  # walking, the keys are listed where a menu would be.
+  HELP = ["help_walk", "help_turn", "help_act", "help_panel"]
 
   def on_create
     @gfx.set_font(:ja, 12)
@@ -65,14 +61,8 @@ class DungeonTaleApp < FmrbApp
     @menu_labels = nil                    # the menu the cursor belongs to
     @next_step = 0
     @cursor = 0
-    @pad_hits = FmrbUI::HitAreas.new
-    PAD.each { |id, col, row| @pad_hits.add(id, pad_x(col), pad_y(row), BTN_W, BTN_H) }
-    @pad_hits.add(:panel, PANEL_X, PANEL_Y, PANEL_W, PAD_Y - PANEL_Y - BTN_GAP)
-    @ask_hits = FmrbUI::HitAreas.new
-    @ask_hits.add(:yes, ask_x(0), PAD_Y, ASK_W, BTN_H)
-    @ask_hits.add(:no, ask_x(1), PAD_Y, ASK_W, BTN_H)
     @words = {}
-    ["yes", "no", "next", "back", "camp", "search", "over"].each { |k| @words[k] = sc.text(k) }
+    (["yes", "no", "next", "back", "over"] + HELP).each { |k| @words[k] = sc.text(k) }
     @game.start
     clear_user_area(FmrbGfx::BLACK)
     draw_all
@@ -91,10 +81,7 @@ class DungeonTaleApp < FmrbApp
   end
 
   def on_event(ev)
-    case ev[:type]
-    when :key_down then key(ev[:scancode])
-    when :mouse_up then touch(ev[:x], ev[:y]) if ev[:button] == 1
-    end
+    key(ev[:scancode]) if ev[:type] == :key_down
   end
 
   private
@@ -143,19 +130,6 @@ class DungeonTaleApp < FmrbApp
     else
       n = code - FmrbConst::KEY_1
       pick(n) if n >= 0 && n < DtMenuPad::SLOTS
-    end
-  end
-
-  def touch(x, y)
-    return if @game.busy?
-    case @game.mode
-    when DtGame::OVER then restart
-    when DtGame::WAIT then act(:next)      # anywhere
-    when DtGame::ASK then act(@ask_hits.id_at(x, y))
-    when DtGame::WALK then act(@pad_hits.id_at(x, y))
-    else
-      slot = @menu_pad.slot_at(x, y)
-      pick(slot) if slot
     end
   end
 
@@ -210,7 +184,7 @@ class DungeonTaleApp < FmrbApp
     # One pixel more around: the menu's cursor is drawn just outside a button.
     @gfx.fill_rect(PANEL_X - 1, PAD_Y - 1, PANEL_W + 2, 241 - PAD_Y, FmrbGfx::BLACK)
     case mode
-    when DtGame::WALK then draw_pad
+    when DtGame::WALK then draw_keys
     when DtGame::ASK then draw_ask
     when DtGame::WAIT
       @gfx.draw_button(ask_x(1), PAD_Y, ASK_W, BTN_H, @words["next"], C_YES, C_TEXT)
@@ -284,40 +258,20 @@ class DungeonTaleApp < FmrbApp
     @gfx.draw_text(PANEL_X + PANEL_W - 4 - @gfx.text_width(gold), VIEW_Y + 16, gold, C_DIM)
   end
 
-  def draw_pad
-    PAD.each do |id, col, row|
-      x = pad_x(col)
-      y = pad_y(row)
-      case id
-      when :camp, :search then @gfx.draw_button(x, y, BTN_W, BTN_H, @words[id.to_s], C_BOX, C_TEXT)
-      else
-        @gfx.fill_round_rect(x, y, BTN_W, BTN_H, 4, C_PAD)
-        draw_icon(id, x + BTN_W / 2, y + BTN_H / 2)
-      end
+  # The walking keys, one line each: "keys|what they do".
+  def draw_keys
+    @gfx.draw_rect(PANEL_X, PAD_Y, PANEL_W, PAD_H, C_BOX)
+    HELP.each_with_index do |k, i|
+      keys, what = @words[k].split("|")
+      y = PAD_Y + 5 + i * LINE_H
+      @gfx.draw_text(PANEL_X + 8, y, keys, C_TEXT)
+      @gfx.draw_text(PANEL_X + 44, y, what, C_DIM)
     end
   end
 
   def draw_ask
     @gfx.draw_button(ask_x(0), PAD_Y, ASK_W, BTN_H, @words["yes"], C_YES, C_TEXT)
     @gfx.draw_button(ask_x(1), PAD_Y, ASK_W, BTN_H, @words["no"], C_NO, C_TEXT)
-  end
-
-  # An arrow for each pad button, centred on (cx, cy).
-  def draw_icon(id, cx, cy)
-    case id
-    when :forward then @gfx.fill_triangle(cx, cy - 8, cx - 8, cy + 6, cx + 8, cy + 6, C_ICON)
-    when :back then @gfx.fill_triangle(cx, cy + 8, cx - 8, cy - 6, cx + 8, cy - 6, C_ICON)
-    when :left then @gfx.fill_triangle(cx - 9, cy, cx + 5, cy - 8, cx + 5, cy + 8, C_ICON)
-    when :right then @gfx.fill_triangle(cx + 9, cy, cx - 5, cy - 8, cx - 5, cy + 8, C_ICON)
-    end
-  end
-
-  def pad_x(col)
-    PANEL_X + (PANEL_W - 3 * BTN_W - 2 * BTN_GAP) / 2 + col * (BTN_W + BTN_GAP)
-  end
-
-  def pad_y(row)
-    PAD_Y + row * (BTN_H + BTN_GAP)
   end
 
   def ask_x(col)

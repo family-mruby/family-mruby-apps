@@ -85,18 +85,6 @@ class DtMenuPad
     @gfx.draw_rect(slot_x(cursor) - 1, slot_y(cursor) - 1, @bw + 2, @bh + 2, C_CURSOR)
   end
 
-  # The slot at screen point (px, py), or nil.
-  def slot_at(px, py)
-    i = 0
-    while i < SLOTS
-      x = slot_x(i)
-      y = slot_y(i)
-      return i if px >= x && px < x + @bw && py >= y && py < y + @bh
-      i += 1
-    end
-    nil
-  end
-
   private
 
   def button(i, label, fill, fg)
