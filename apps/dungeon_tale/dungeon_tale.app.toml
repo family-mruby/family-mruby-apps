@@ -3,6 +3,11 @@ app_screen_name = "Dungeon Tale"
 app_screen_name_ja = "Dungeon Tale"
 default_window_mode = "fullscreen"
 large_memory = 1
+# The floors are compiled (eval) when the party enters them, from a key
+# press. mruby's compiler recurses on the task's C stack: on a P4-Nano that
+# peaked at about 21.6 KB for b2.rb, past the default 16 KB (the board
+# rebooted). 32 KB leaves room for deeper floors.
+task_stack_kb = 32
 
 # Keys the store reads.
 app_id = "dungeon_tale"

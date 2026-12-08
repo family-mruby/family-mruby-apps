@@ -112,7 +112,7 @@ class DtScenario
   end
 
   def read_json(name)
-    ::JSON.parse(::File.open(@dir + name, "r") { |f| f.read })
+    DtJson.parse(::File.open(@dir + name, "r") { |f| f.read })
   end
 
   def pick(val)

@@ -12,7 +12,7 @@ class DtSave
   def read
     return nil unless ::File.exist?(@path)
     text = ::File.open(@path, "r") { |f| f.read }
-    data = ::JSON.parse(text)
+    data = DtJson.parse(text)     # engine/json.rb: the board's JSON.parse is slow
     data.is_a?(Hash) ? data : nil
   rescue StandardError
     puts "dungeon_tale: save unreadable, starting anew"

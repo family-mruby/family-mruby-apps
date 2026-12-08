@@ -4,7 +4,7 @@
 # engine/, and the scenario (words, floors, events, monsters, pictures) in
 # scenario/.
 DT_ROOT = "/app/usr/dungeon_tale/"
-%w[layout floor party battle camp town shop save dsl event game scenario view ui].each do |name|
+%w[json layout floor party battle camp town shop save dsl event game scenario view ui].each do |name|
   require DT_ROOT + "engine/" + name
 end
 

@@ -175,7 +175,7 @@
       "min_height": 240,
       "min_os": "3.4.0",
       "base": "apps/dungeon_tale/",
-      "sha256": "9ec06e367545f295a1daba8569b22852fb0ed205904ff2e5219ce461832209b7",
+      "sha256": "c1a5bae120c7dffdf4494d9564f7883c2eecfe2a0fcf497e485802f9bbc68dbd",
       "image": {
         "path": "dungeon_tale.png",
         "size": 17640
@@ -187,35 +187,39 @@
       "files": [
         {
           "path": "dungeon_tale.app.toml",
-          "size": 679
+          "size": 967
         },
         {
           "path": "dungeon_tale.app.rb",
-          "size": 9861
+          "size": 8729
         },
         {
           "path": "engine/battle.rb",
-          "size": 10946
+          "size": 10965
         },
         {
           "path": "engine/camp.rb",
-          "size": 3071
+          "size": 3088
         },
         {
           "path": "engine/dsl.rb",
-          "size": 5006
+          "size": 6389
         },
         {
           "path": "engine/event.rb",
-          "size": 3951
+          "size": 4065
         },
         {
           "path": "engine/floor.rb",
-          "size": 3973
+          "size": 5218
         },
         {
           "path": "engine/game.rb",
-          "size": 12376
+          "size": 13898
+        },
+        {
+          "path": "engine/json.rb",
+          "size": 4990
         },
         {
           "path": "engine/layout.rb",
@@ -227,11 +231,11 @@
         },
         {
           "path": "engine/save.rb",
-          "size": 947
+          "size": 1000
         },
         {
           "path": "engine/scenario.rb",
-          "size": 3394
+          "size": 3946
         },
         {
           "path": "engine/shop.rb",
@@ -243,19 +247,23 @@
         },
         {
           "path": "engine/ui.rb",
-          "size": 4207
+          "size": 3963
         },
         {
           "path": "engine/view.rb",
           "size": 6661
         },
         {
+          "path": "scenario/common.rb",
+          "size": 628
+        },
+        {
           "path": "scenario/floors/b1.rb",
-          "size": 1628
+          "size": 1860
         },
         {
           "path": "scenario/floors/b2.rb",
-          "size": 2321
+          "size": 2718
         },
         {
           "path": "scenario/gfx/look_stone.png",
@@ -279,7 +287,7 @@
         },
         {
           "path": "scenario/scenario.json",
-          "size": 8097
+          "size": 8609
         }
       ]
     },

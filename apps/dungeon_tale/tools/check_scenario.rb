@@ -15,7 +15,7 @@
 require "json"
 
 APP = File.expand_path("..", __dir__)
-%w[layout floor party battle camp town shop save dsl event game scenario].each do |f|
+%w[json layout floor party battle camp town shop save dsl event game scenario].each do |f|
   load File.join(APP, "engine", "#{f}.rb")
 end
 
