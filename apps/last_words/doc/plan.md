@@ -36,6 +36,11 @@
 - 音: APU を直接鳴らす。BGM はパルス 2（旋律）と三角波（ベース）の 32 歩のシーケンサで、深い階ほど速くなる。効果音はパルス 1 とノイズ。死んだときは葬送の短い曲
 - 保存: `app_settings` に gen / best / hist / genes / instinct / creed / age / clean / purse（カンマ区切りの文字列）
 
+## PC で試す道具 (doc/tools)
+- `ruby apps/last_words/doc/tools/test_last_words.rb [seed]`: 1 つの家系を 30 世代流し、ルールが壊れていないか確かめる（家訓・本能の数、遺伝子の範囲、保存して読み戻すこと）。最後に `ok`
+- `ruby apps/last_words/doc/tools/measure_wills.rb`: 家訓ごとの効き目と、家系の伸び方（pick / rand）を測る。1 分ほどかかる
+- ルールを変えたら両方を流して、notes.md に数字を残す
+
 ## 操作
 - Space: 早送り　M: 消音　1〜3 またはクリック: 遺言を選ぶ　Esc: 閉じる
 
