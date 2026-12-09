@@ -259,12 +259,20 @@ The device's Ruby is small. The PC's Ruby will run things it will not.
   more than a few dozen items use `while` with an index, not `each` /
   `times` / `map`. `Array#include?` is slow too: use `index` or plain
   comparisons in hot paths.
-- Missing in 3.2.0 (each raises NoMethodError / NameError, measured in the
-  runtime): `Regexp` (no `=~`, no pattern in `gsub`), `Struct`,
-  `File.binread`, `defined?`; `Array#sort_by`, `min_by`, `max_by`, `sum`,
-  `shuffle`, `sample`, `each_slice`, `zip`, `tally`, `count { }`;
-  `Hash#fetch`, `Hash#sort_by`; `Integer#clamp`. Write the loop yourself,
-  pick a random element with `a[rand(a.length)]`.
+- From Family mruby 3.5.0 the device has mruby's own extension gems:
+  `Array`/`Enumerable` `sort_by`, `min_by`, `max_by`, `sum`, `each_slice`,
+  `each_cons`, `zip`, `tally`, `group_by`, `count { }`; `shuffle`, `sample`
+  and `Random`; `Hash#fetch`, `dig`, `slice`, `transform_values`;
+  `Integer#even?`, `odd?`, `digits`; `clamp`; `tap`, `then`,
+  `instance_exec`; `Struct`, `Data.define`; `catch` / `throw`; `Fiber`,
+  `Enumerator` (`each` without a block, `next`) and `lazy`. `eval` and
+  `instance_eval` take a string, and an error in it names the file and line
+  you pass. An app that uses any of these needs `app_min_os = "3.5.0"`;
+  before 3.5.0 they raise NoMethodError / NameError.
+- `rand` with no argument returns a Float in 0...1, as in CRuby; `rand(n)`
+  returns an Integer. `Hash#merge!` needs at least one argument.
+- Still missing: `Regexp` (no `=~`, no pattern in `gsub`). `File.binread` and
+  `defined?` were missing in 3.2.0; check them in a scratch app before use.
 - There, though easy to doubt: `Array#pack`, `String#unpack`, `gsub` /
   `sub` with a String pattern, `format`, `inject` / `reduce`, `sort { }`,
   `find`, `any?`, `flatten`, `rjust`, `divmod`, `Array.new(n) { }`.

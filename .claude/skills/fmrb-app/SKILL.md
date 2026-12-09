@@ -256,9 +256,10 @@ the PC's Ruby has do not (app-guide.md, "picoruby traps").
 | time, delays | `machine.rbs`, `time.rbs` |
 | translations, logging, TOML, colour names | `fmrb_misc.rbs` |
 | tiles, pictures, raycasting, p5-style drawing | `fmrb_tile.rbs`, `fmrb_picture.rbs`, `fmrb_raycast.rbs`, `fmrb_p5.rbs` |
-| JSON, MessagePack, random numbers, FFT | `json.rbs`, `message_pack.rbs`, `rng.rbs`, `fmrb_fft.rbs` |
+| JSON, MessagePack, random numbers, FFT | `json.rbs`, `message_pack.rbs`, `rng.rbs`, `random.rbs`, `fmrb_fft.rbs` |
 | network, Asterism (other devices) | `fmrb_net.rbs`, `fmrb_asterism.rbs`, `fmrb_table_client.rbs` |
 | core classes as the device has them | `string.rbs`, `array.rbs`, `hash.rbs`, `integer.rbs`, `float.rbs`, `kernel.rbs`, ... |
+| Struct, Data, Fiber, Enumerator, Comparable, Random (3.5.0 and later) | `struct.rbs`, `data.rbs`, `fiber.rbs`, `enumerator.rbs`, `comparable.rbs`, `random.rbs` |
 
 `fmrb_system.rbs` (Wi-Fi, power, volume) is for the desktop and the
 settings app; an ordinary app does not change the machine's settings. Pins
