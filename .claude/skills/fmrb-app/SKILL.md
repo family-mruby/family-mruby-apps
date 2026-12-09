@@ -53,6 +53,34 @@ API you use against the signatures (below) -- do not guess method names.
 Tell the user what you saw on the screen (and show the screenshot) rather
 than only that it "should work".
 
+## Larger apps: a plan and notes in the app's doc/
+
+A session forgets what the last one knew. An app built in steps over
+several sessions (a game with data files, scenes, saves), or any app whose
+author asks for it, keeps two files in `apps/<id>/doc/`; a small app made in
+one go needs none. Write them in the language you talk to the user in.
+They are not in `app_files`, so the store does not install them.
+
+- `doc/plan.md` -- what the app is for; how it is made (which file does
+  what, the shapes of its data files, its screens); the decisions taken,
+  each with its date; the steps, each with its state (planned, in progress,
+  done).
+- `doc/notes.md` -- step by step: what was done, what was measured (the VM
+  pool peak from `app_ps`, file sizes), and the traps met and how they were
+  got round, so the next session does not meet them again.
+
+How to work with them:
+
+1. At the start of a session, read `doc/plan.md` (and the latest part of
+   `doc/notes.md`) before touching code.
+2. Before a step, write what it will do into the steps of `doc/plan.md`.
+3. When a choice is the user's (how the app behaves, what it shows), ask
+   with the choices laid out, then write the answer and the date under the
+   decisions.
+4. When the step is checked on the screen, add its record to `doc/notes.md`
+   and move what was settled into `doc/plan.md`: the plan says how the app
+   is now, the notes say how it got there.
+
 ## Reading app_run's answer
 
 - `running: false` -- the app ended. The reason is in `errors`.
@@ -228,9 +256,10 @@ the PC's Ruby has do not (app-guide.md, "picoruby traps").
 | time, delays | `machine.rbs`, `time.rbs` |
 | translations, logging, TOML, colour names | `fmrb_misc.rbs` |
 | tiles, pictures, raycasting, p5-style drawing | `fmrb_tile.rbs`, `fmrb_picture.rbs`, `fmrb_raycast.rbs`, `fmrb_p5.rbs` |
-| JSON, MessagePack, random numbers, FFT | `json.rbs`, `message_pack.rbs`, `rng.rbs`, `fmrb_fft.rbs` |
+| JSON, MessagePack, random numbers, FFT | `json.rbs`, `message_pack.rbs`, `rng.rbs`, `random.rbs`, `fmrb_fft.rbs` |
 | network, Asterism (other devices) | `fmrb_net.rbs`, `fmrb_asterism.rbs`, `fmrb_table_client.rbs` |
 | core classes as the device has them | `string.rbs`, `array.rbs`, `hash.rbs`, `integer.rbs`, `float.rbs`, `kernel.rbs`, ... |
+| Struct, Data, Fiber, Enumerator, Comparable, Random (3.5.0 and later) | `struct.rbs`, `data.rbs`, `fiber.rbs`, `enumerator.rbs`, `comparable.rbs`, `random.rbs` |
 
 `fmrb_system.rbs` (Wi-Fi, power, volume) is for the desktop and the
 settings app; an ordinary app does not change the machine's settings. Pins

@@ -58,6 +58,48 @@ module Manifest
        .sort
   end
 
+  # The files the store installs, in the order the registry lists them: the
+  # manifest, the script, app_files (a "dir/" entry expanded), and a stamp
+  # pack's stamps. registry.rb, validate.rb and device_push all take the list
+  # from here, so the three cannot disagree about what an app is made of.
+  def self.install_files(m)
+    names = []
+    names << File.basename(m[:toml_path]) if m[:toml_path]
+    names << File.basename(m[:script_path]) if m[:script_path]
+    listed = m["app_files"]
+    names.concat(expand_files(m[:dir], listed)) if listed.is_a?(Array)
+    names.concat(stamp_files(m)) if m["stamp_pack"] == true
+    names.uniq
+  end
+
+  # app_files with every "dir/" entry (a trailing slash) replaced by the
+  # files under that directory: all levels, in name order, leaving out any
+  # name that starts with a dot. A "dir/" that is not a directory stays as
+  # it is written, for validate to complain about.
+  def self.expand_files(dir, listed)
+    listed.flat_map do |f|
+      next [f] unless f.is_a?(String) && f.end_with?("/")
+      full = File.join(dir, f)
+      File.directory?(full) ? walk(dir, f) : [f]
+    end
+  end
+
+  # The files under rel (which ends in "/"), relative to dir.
+  def self.walk(dir, rel)
+    Dir.children(File.join(dir, rel)).sort.flat_map do |n|
+      next [] if n.start_with?(".")
+      path = "#{rel}#{n}"
+      full = File.join(dir, path)
+      if File.directory?(full)
+        walk(dir, "#{path}/")
+      elsif File.file?(full)
+        [path]
+      else
+        []
+      end
+    end
+  end
+
   # The fenced comment block at the top of a .rb, with the leading "# "
   # stripped, exactly as the device assembles it before handing it to its TOML
   # parser. Raises when the fence is not there or does not close.
