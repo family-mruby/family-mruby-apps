@@ -253,13 +253,17 @@ class LwGame
   end
 
   # ---- looking around -----------------------------------------------------
+  # (what runs every step uses while: a block costs memory and time here)
 
   def reveal
-    (@hy - VIEW..@hy + VIEW).each do |y|
-      next if y < 0 || y >= H
-      (@hx - VIEW..@hx + VIEW).each do |x|
-        @seen[y * W + x] = true if x >= 0 && x < W
+    y = @hy - VIEW
+    while y <= @hy + VIEW
+      x = @hx - VIEW
+      while x <= @hx + VIEW
+        @seen[y * W + x] = true if x >= 0 && x < W && y >= 0 && y < H
+        x += 1
       end
+      y += 1
     end
   end
 
@@ -275,7 +279,13 @@ class LwGame
   def mon_at(c)
     x = c % W
     y = c / W
-    @mons.find { |m| m.x == x && m.y == y }
+    i = 0
+    while i < @mons.size
+      m = @mons[i]
+      return m if m.x == x && m.y == y
+      i += 1
+    end
+    nil
   end
 
   # breadth-first from (sx, sy) over open cells (only seen ones when
@@ -307,10 +317,12 @@ class LwGame
 
   # after bfs from the adventurer: the nearest cell of a kind, or nil
   def find(kind, limit)
-    (1...@qlen).each do |i|
+    i = 1
+    while i < @qlen
       c = @queue[i]
       return nil if @dist[c] > limit
       return c if goal?(kind, c)
+      i += 1
     end
     nil
   end
@@ -334,7 +346,13 @@ class LwGame
     case kind
     when :stairs then @map[c] == STAIRS
     when :item then @item[c] != 0
-    else DI.any? { |o| !@seen[c + o] }   # the edge of what is known
+    else                           # the edge of what is known
+      d = 0
+      while d < 4
+        return true unless @seen[c + DI[d]]
+        d += 1
+      end
+      false
     end
   end
 
@@ -430,11 +448,24 @@ class LwGame
 
   # the weakest one next to the adventurer
   def adjacent_monster
-    @mons.select { |m| dist(m) == 1 }.min_by { |m| m.hp }
+    best = nil
+    i = 0
+    while i < @mons.size
+      m = @mons[i]
+      best = m if dist(m) == 1 && (best == nil || m.hp < best.hp)
+      i += 1
+    end
+    best
   end
 
   def monster_in_view
-    @mons.find { |m| visible?(m.x, m.y) }
+    i = 0
+    while i < @mons.size
+      m = @mons[i]
+      return m if visible?(m.x, m.y)
+      i += 1
+    end
+    nil
   end
 
   # one step away from m: toward the stairs when they are known and that
@@ -516,7 +547,10 @@ class LwGame
   end
 
   def monsters_turn
-    @mons.each do |m|
+    i = 0
+    while i < @mons.size
+      m = @mons[i]
+      i += 1
       k = MONS[m.kind]
       next if k.moves == SLOW && @turn % 2 == 1
       dx = @hx - m.x
@@ -854,8 +888,13 @@ class LastWordsApp < FmrbApp
     20
   end
 
+  # every step: while, not blocks (so in the drawing below too)
   def handle_events
-    @game.take_events.each do |kind, text|
+    evs = @game.take_events
+    i = 0
+    while i < evs.size
+      kind, text = evs[i]
+      i += 1
       say(text) if text
       case kind
       when :hit then sfx([880, 25, 660, 25]); noise(30)
@@ -1023,18 +1062,28 @@ class LastWordsApp < FmrbApp
 
   def draw_map
     @mon_at.fill(-1)
-    @game.mons.each { |m| @mon_at[m.y * LwGame::W + m.x] = m.kind }
-    @drawn.each_index do |i|
+    mons = @game.mons
+    i = 0
+    while i < mons.size
+      m = mons[i]
+      @mon_at[m.y * LwGame::W + m.x] = m.kind
+      i += 1
+    end
+    n = @drawn.size
+    i = 0
+    while i < n
       t = tile_for(i)
-      next if t == @drawn[i]
-      @drawn[i] = t
-      x = MX + (i % LwGame::W) * TS
-      y = MY + (i / LwGame::W) * TS
-      if t == 0
-        @gfx.fill_rect(x, y, TS, TS, 0x00)
-      else
-        @gfx.draw_picture("lw#{t}", x, y, scale: 2)
+      if t != @drawn[i]
+        @drawn[i] = t
+        x = MX + (i % LwGame::W) * TS
+        y = MY + (i / LwGame::W) * TS
+        if t == 0
+          @gfx.fill_rect(x, y, TS, TS, 0x00)
+        else
+          @gfx.draw_picture("lw#{t}", x, y, scale: 2)
+        end
       end
+      i += 1
     end
   end
 
@@ -1051,10 +1100,17 @@ class LastWordsApp < FmrbApp
     g.draw_text(PX, 50, "攻#{gm.atk} 薬#{gm.potions} 金#{gm.gold}", 0xFF)
     draw_genes(PX, 66)
     # the rules: kept ones with their age (three dots fill, then blood)
-    ins = gm.instincts.map { |w| LwGame::WILLS[w].mark }.join
+    ins = String.new
+    list = gm.instincts
+    i = 0
+    while i < list.size
+      ins << LwGame::WILLS[list[i]].mark
+      i += 1
+    end
     g.draw_text(PX, 82, "家訓", 0x92)
     g.draw_text(PX + 30, 82, ins == "" ? "本能 なし" : "本能 #{ins}", 0x6E)
-    LwGame::CREED_MAX.times do |i|
+    i = 0
+    while i < LwGame::CREED_MAX
       w = gm.creed[i]
       y = 96 + i * 14
       if w
@@ -1065,6 +1121,7 @@ class LastWordsApp < FmrbApp
       else
         g.draw_text(PX, y, "・…", 0x49)
       end
+      i += 1
     end
     g.draw_text(PX, 140, "最深#{@best}階 家財#{gm.purse}", 0x92)
     draw_history(PX, 180)
@@ -1077,28 +1134,38 @@ class LastWordsApp < FmrbApp
   # four genes as a letter and five pips
   def draw_genes(x0, y)
     g = @gfx
-    @game.genes.each_with_index do |v, i|
+    genes = @game.genes
+    i = 0
+    while i < genes.size
       x = x0 + i * 35
       g.draw_text(x, y, LwGame::GENES[i][0], 0xB6)
-      LwGame::GENE_MAX.times do |k|
-        g.fill_rect(x + 13 + k * 4, y + 3, 3, 8, k < v ? GENE_COLOR[i] : 0x24)
+      k = 0
+      while k < LwGame::GENE_MAX
+        g.fill_rect(x + 13 + k * 4, y + 3, 3, 8, k < genes[i] ? GENE_COLOR[i] : 0x24)
+        k += 1
       end
+      i += 1
     end
   end
 
   # lives kept so far, out of three; grey when someone defied it
   def draw_age(x, y, age, clean)
-    LwGame::ENGRAVE_AGE.times do |k|
+    k = 0
+    while k < LwGame::ENGRAVE_AGE
       c = k < age ? (clean ? 0xFC : 0x6D) : 0x24
       @gfx.fill_rect(x + k * 4, y, 3, 4, c)
+      k += 1
     end
   end
 
   # one bar per generation: how deep they went
   def draw_history(x0, base)
-    @hist.each_with_index do |depth, i|
-      h = [depth * 3, 24].min
+    i = 0
+    while i < @hist.size
+      depth = @hist[i]
+      h = depth * 3 > 24 ? 24 : depth * 3
       @gfx.fill_rect(x0 + i * 5, base - h, 4, h, depth == @best ? 0xFC : 0x6D)
+      i += 1
     end
   end
 
@@ -1112,11 +1179,14 @@ class LastWordsApp < FmrbApp
     g = @gfx
     g.fill_rect(0, LOG_Y, 426, 240 - LOG_Y, 0x00)
     g.draw_line(MX, LOG_Y - 1, 422, LOG_Y - 1, 0x24)
-    @log.each_with_index do |t, i|
+    i = 0
+    while i < @log.size
+      t = @log[i]
       c = i == @log.size - 1 ? 0xFF : 0x92
       c = 0xFC if t.start_with?("〔家訓")
       c = 0xE0 if t.start_with?("〔背")
       g.draw_text(MX, LOG_Y + 2 + i * 13, t, c)
+      i += 1
     end
   end
 
