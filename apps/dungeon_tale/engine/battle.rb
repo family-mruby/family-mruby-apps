@@ -47,24 +47,8 @@ class DtFoeGroup
   def name = @kind["name"]
   def sprite = @kind["sprite"]
 
-  def living
-    n = 0
-    i = 0
-    while i < @foes.length
-      n += 1 if @foes[i].alive?
-      i += 1
-    end
-    n
-  end
-
-  def first_alive
-    i = 0
-    while i < @foes.length
-      return @foes[i] if @foes[i].alive?
-      i += 1
-    end
-    nil
-  end
+  def living = @foes.count { |f| f.alive? }
+  def first_alive = @foes.find { |f| f.alive? }
 end
 
 class DtBattle
@@ -104,7 +88,6 @@ class DtBattle
       @groups << group
       @game.line("encounter", group.name, n)
     end
-    @orders = Array.new(@members.length)
     @queue = []
     @qi = 0
     begin_round
@@ -122,13 +105,10 @@ class DtBattle
 
   # The members' state after the battle: sleepers wake; poison stays.
   def finish
-    i = 0
-    while i < @members.length
-      m = @members[i]
+    @members.each do |m|
       m.ward = 0
       m.guarding = false
       m.status = nil if m.status == "sleep"
-      i += 1
     end
   end
 
@@ -176,9 +156,8 @@ class DtBattle
   def step
     return unless @state == PLAY
     while @qi < @queue.length
-      who = @queue[@qi]
-      order = @queue[@qi + 1]
-      @qi += 3
+      who, order = @queue[@qi]
+      @qi += 1
       next unless order ? who.can_act? : who.alive?   # fell asleep: no turn
       order ? member_acts(who, order) : foe_acts(who)
       check_end
@@ -253,12 +232,8 @@ class DtBattle
   end
 
   def begin_round
-    i = 0
-    while i < @members.length
-      @orders[i] = nil
-      @members[i].guarding = false
-      i += 1
-    end
+    @orders = Array.new(@members.length)
+    @members.each { |m| m.guarding = false }
     @actor = next_actor(-1)
     return play unless @actor            # all asleep: the monsters act
     @state = CHOOSE
@@ -267,10 +242,7 @@ class DtBattle
 
   # After everyone has acted: poison bites, and sleepers may wake.
   def end_round
-    i = 0
-    while i < @members.length
-      m = @members[i]
-      i += 1
+    @members.each do |m|
       if m.status == "poison" && m.alive?
         dmg = m.max_hp / 8
         hurt(m, dmg < 1 ? 1 : dmg, "poison_hurt")
@@ -299,25 +271,23 @@ class DtBattle
     nil
   end
 
-  # Everyone acts this round, quickest first. The queue is flat:
-  # who, order (nil for a monster), initiative.
+  # Everyone acts this round, quickest first: the queue holds
+  # [who, order (nil for a monster), initiative].
   def play
-    entries = []
+    @queue = []
     @members.each_with_index do |m, i|
       o = @orders[i]
       next unless o
       if o[0] == :guard
         m.guarding = true
       else
-        entries << [m, o, initiative(m)]
+        @queue << [m, o, initiative(m)]
       end
     end
     @groups.each do |g|
-      g.foes.each { |f| entries << [f, nil, initiative(f)] if f.alive? }
+      g.foes.each { |f| @queue << [f, nil, initiative(f)] if f.alive? }
     end
-    entries = entries.sort { |a, b| b[2] <=> a[2] }
-    @queue = []
-    entries.each { |e| @queue << e[0] << e[1] << e[2] }
+    @queue = @queue.sort_by { |e| -e[2] }
     @qi = 0
     @state = PLAY
   end
@@ -327,13 +297,14 @@ class DtBattle
   end
 
   def run
-    chance = 50 + (average_speed(@members) - average_foe_speed) * 5
-    if rand(100) < limit(chance, 10, 95)
+    foes = @groups.flat_map { |g| g.foes }
+    chance = 50 + (average_speed(@members) - average_speed(foes)) * 5
+    if rand(100) < chance.clamp(10, 95)
       @game.line("run_ok")
       @state = FLED
     else
       @game.line("run_fail")
-      @orders.each_index { |i| @orders[i] = nil }
+      @orders = Array.new(@members.length)
       play
     end
   end
@@ -386,13 +357,12 @@ class DtBattle
       all << m
       front << m if @game.party.front?(i)
     end
-    pool = !front.empty? && rand(4) != 0 ? front : all
-    pool[rand(pool.length)]
+    (!front.empty? && rand(4) != 0 ? front : all).sample
   end
 
   def attack(a, d)
     @game.line("attack", a.name)
-    if rand(100) >= limit(70 + (a.speed - d.speed) * 3, 30, 95)
+    if rand(100) >= (70 + (a.speed - d.speed) * 3).clamp(30, 95)
       return @game.line("miss", d.name)
     end
     dmg = a.power / 2 + rand(a.power / 2 + 1) - d.defense / 2
@@ -437,12 +407,8 @@ class DtBattle
   end
 
   def win
-    exp = 0
-    gold = 0
-    @groups.each do |g|
-      exp += g.kind["exp"] * g.foes.length
-      gold += g.kind["gold"] * g.foes.length
-    end
+    exp = @groups.sum { |g| g.kind["exp"] * g.foes.length }
+    gold = @groups.sum { |g| g.kind["gold"] * g.foes.length }
     living = @members.select { |m| m.alive? }
     share = exp / living.length
     living.each { |m| m.exp += share }
@@ -452,31 +418,9 @@ class DtBattle
     @state = WON
   end
 
+  # Of the living in list (members or monsters).
   def average_speed(list)
-    sum = 0
-    n = 0
-    list.each do |m|
-      next unless m.alive?
-      sum += m.speed
-      n += 1
-    end
-    n == 0 ? 0 : sum / n
-  end
-
-  def average_foe_speed
-    sum = 0
-    n = 0
-    @groups.each do |g|
-      g.foes.each do |f|
-        next unless f.alive?
-        sum += f.speed
-        n += 1
-      end
-    end
-    n == 0 ? 0 : sum / n
-  end
-
-  def limit(v, lo, hi)
-    v < lo ? lo : (v > hi ? hi : v)
+    living = list.select { |w| w.alive? }
+    living.empty? ? 0 : living.sum { |w| w.speed } / living.length
   end
 end

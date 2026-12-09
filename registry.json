@@ -173,9 +173,9 @@
       ],
       "min_width": 426,
       "min_height": 240,
-      "min_os": "3.4.0",
+      "min_os": "3.5.0",
       "base": "apps/dungeon_tale/",
-      "sha256": "c1a5bae120c7dffdf4494d9564f7883c2eecfe2a0fcf497e485802f9bbc68dbd",
+      "sha256": "13bf77a0a674b1c21909c70185f8596f1596e9e1460cd367855d6fbfdd4aea9e",
       "image": {
         "path": "dungeon_tale.png",
         "size": 17640
@@ -195,7 +195,7 @@
         },
         {
           "path": "engine/battle.rb",
-          "size": 10965
+          "size": 10249
         },
         {
           "path": "engine/camp.rb",
@@ -203,11 +203,11 @@
         },
         {
           "path": "engine/dsl.rb",
-          "size": 6389
+          "size": 6088
         },
         {
           "path": "engine/event.rb",
-          "size": 4065
+          "size": 2987
         },
         {
           "path": "engine/floor.rb",
@@ -215,7 +215,7 @@
         },
         {
           "path": "engine/game.rb",
-          "size": 13898
+          "size": 13798
         },
         {
           "path": "engine/json.rb",
@@ -255,15 +255,15 @@
         },
         {
           "path": "scenario/common.rb",
-          "size": 628
+          "size": 565
         },
         {
           "path": "scenario/floors/b1.rb",
-          "size": 1860
+          "size": 1859
         },
         {
           "path": "scenario/floors/b2.rb",
-          "size": 2718
+          "size": 2729
         },
         {
           "path": "scenario/gfx/look_stone.png",

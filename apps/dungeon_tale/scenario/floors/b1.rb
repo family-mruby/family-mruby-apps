@@ -34,8 +34,10 @@ floor "地下１階", en: "B1F" do
   MAP
 
   event :u, mark: :up do
-    ask :stairs_town do |yes|
-      yes ? town : say(:stay)
+    if ask :stairs_town
+      town
+    else
+      say :stay
     end
   end
 
@@ -69,8 +71,10 @@ floor "地下１階", en: "B1F" do
   end
 
   event :d, mark: :down do
-    ask :stairs_down do |yes|
-      yes ? go(1, 0, 0, :east) : say(:stay)
+    if ask :stairs_down
+      go 1, 0, 0, :east
+    else
+      say :stay
     end
   end
 end

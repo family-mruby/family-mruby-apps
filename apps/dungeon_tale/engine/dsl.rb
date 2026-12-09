@@ -18,10 +18,10 @@
 # String (with en: for English) or a Symbol, a key of scenario.json's
 # "text".
 #
-# The block runs at once, and what it says and does is queued, then played
-# in order. Whatever waits for the player -- ask, choose, a talk's lines,
-# fight -- takes what follows its answer as a block, run when the answer
-# comes. So `if flag?(...)` reads the state as the block starts.
+# The block runs from the top down and does each thing as it comes to it.
+# What needs the player waits for them (DtEventRunner runs the block in a
+# Fiber): `if ask "..."`, `i = choose ...`, a talk's `line`, and `fight`,
+# after which the block goes on only if the battle was won.
 
 # Text in the machine's language.
 module DtText
@@ -118,56 +118,46 @@ class DtFloorDsl < DtSceneBook
   end
 end
 
-# What an event's block runs with. Words and deeds are queued as steps
-# (small Arrays) for DtEventRunner; questions about the game are answered
-# at once.
+# What an event's block runs with. Words and the waits go to the runner
+# (DtEventRunner, or the scenario checker's stand-in); deeds and questions
+# go to the game.
 class DtScript
-  attr_accessor :speaker
-
-  def initialize(game, lang)
+  def initialize(game, runner, lang)
     @game = game
+    @runner = runner
     @lang = lang
-    @steps = nil
-    @speaker = nil
-  end
-
-  # Where the steps go from now on.
-  def into(steps)
-    @steps = steps
   end
 
   # ---- words ----
 
   def say(text, en: nil)
-    step(:say, words(text, en))
+    @runner.say(words(text, en))
   end
 
-  # Lines said by someone, one at a time, each waiting for the player.
+  # Someone speaks: their name, then the block's lines, each waiting for
+  # the player.
   def talk(name, en: nil)
-    outer = @speaker
-    @speaker = DtText.pick(@lang, name, en)
-    step(:say, "【#{@speaker}】")
+    @runner.say("【#{DtText.pick(@lang, name, en)}】")
     yield
-    @speaker = outer
   end
 
   def line(text, en: nil)
-    step(:line, "「#{words(text, en)}」")
+    @runner.line("「#{words(text, en)}」")
   end
 
-  # A yes / no question; the block gets true or false.
-  def ask(text, en: nil, &block)
-    step(:ask, words(text, en), block, @speaker)
+  # A yes / no question: true or false.
+  def ask(text, en: nil)
+    @runner.ask(words(text, en))
   end
 
-  # A choice of up to six; each option a String or [ja, en]. The block
-  # gets the index chosen.
-  def choose(text, *options, en: nil, &block)
+  # A choice of up to six, each option a String or [ja, en]: the index
+  # chosen.
+  def choose(text, *options, en: nil)
     labels = options.map { |o| o.is_a?(Array) ? DtText.pick(@lang, o[0], o[1]) : o }
-    step(:choose, words(text, en), labels, block, @speaker)
+    @runner.choose(words(text, en), labels)
   end
 
-  # ---- the state, read now ----
+  # ---- the state ----
 
   def flag?(name) = @game.flag?(name.to_s)
   def count(name) = @game.count(name.to_s)
@@ -179,27 +169,26 @@ class DtScript
     @game.party.members.any? { |m| m.alive? && m.level >= level }
   end
 
-  # ---- deeds, queued ----
+  # ---- deeds ----
 
-  def set(name) = step(:set, name.to_s)
-  def clear(name) = step(:clear, name.to_s)     # a flag, or a count back to 0
-  def add(name, by = 1) = step(:add, name.to_s, by)
-  def give(item) = step(:give, item.to_s)
-  def take(item) = step(:take, item.to_s)
-  def gold(amount) = step(:gold, amount)
-  def go(floor, x, y, dir) = step(:go, floor, x, y, DtFloor.dir(dir))
-  def warp(x, y, dir = nil) = step(:warp, x, y, dir ? DtFloor.dir(dir) : nil)
-  def recover = step(:recover)                 # the living: full HP, MP, well
-  def spin = step(:spin)
-  def back = step(:back)
-  def town = step(:town)
-  def open_side(x, y, dir) = step(:open, x, y, DtFloor.dir(dir))
+  def set(name) = @game.set_flag(name.to_s, true)
+  def clear(name) = @game.set_flag(name.to_s, false)   # a flag, or a count back to 0
+  def add(name, by = 1) = @game.add_count(name.to_s, by)
+  def give(item) = @game.receive(item.to_s)
+  def take(item) = @game.lose_item(item.to_s)
+  def gold(amount) = @game.add_gold(amount)
+  def go(floor, x, y, dir) = @game.go_floor(floor, x, y, DtFloor.dir(dir))
+  def warp(x, y, dir = nil) = @game.warp(x, y, dir ? DtFloor.dir(dir) : nil)
+  def recover = @game.recover                    # the living: full HP, MP, well
+  def spin = @game.spin
+  def back = @game.step_back
+  def town = @game.go_town
+  def open_side(x, y, dir) = @game.open_side(x, y, DtFloor.dir(dir))
 
-  # A battle: groups [monster, fewest, most]. The block, if any, runs only
-  # when it is won; fleeing ends the event. run: false forbids fleeing.
-  def fight(*groups, run: true, &block)
-    spec = groups.map { |g| [g[0].to_s, g[1], g[2]] }
-    step(:fight, spec, run, block, @speaker)
+  # A battle: groups [monster, fewest, most]. Returns when it is won;
+  # losing or fleeing ends the event. run: false forbids fleeing.
+  def fight(*groups, run: true)
+    @runner.fight(groups.map { |g| [g[0].to_s, g[1], g[2]] }, run)
   end
 
   # A scene (the floor's, or scenario/common.rb's), run here as if its
@@ -212,11 +201,6 @@ class DtScript
   end
 
   private
-
-  def step(*s)
-    @steps << s
-    nil
-  end
 
   def words(text, en)
     text.is_a?(Symbol) ? @game.scenario.text(text.to_s) : DtText.pick(@lang, text, en)

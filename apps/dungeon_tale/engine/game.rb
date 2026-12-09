@@ -225,6 +225,15 @@ class DtGame
     @party.add_item(id) unless @party.bag_full?(id)
   end
 
+  def lose_item(id)
+    @party.take_item(id)
+  end
+
+  # The living get back all HP and MP, and are well.
+  def recover
+    @party.members.each { |m| m.rest if m.alive? }
+  end
+
   # Gold gained, or lost (not below none).
   def add_gold(amount)
     @party.gold += amount
@@ -417,11 +426,7 @@ class DtGame
   # The journey as plain data. An automap is a string of "0" and "1".
   def save_data
     seen = {}
-    @seen.each do |n, cells|
-      s = ""
-      cells.each { |c| s << (c ? "1" : "0") }
-      seen[n.to_s] = s
-    end
+    @seen.each { |n, cells| seen[n.to_s] = cells.map { |c| c ? "1" : "0" }.join }
     opened = {}
     @opened.each { |n, list| opened[n.to_s] = list }
     { "version" => 1, "gold" => @party.gold, "members" => @party.members.map { |m| m.to_save },
@@ -441,15 +446,7 @@ class DtGame
     end
     @flags = data["flags"] || {}
     @counts = data["counts"] || {}
-    (data["seen"] || {}).each do |n, s|
-      cells = Array.new(s.length, false)
-      i = 0
-      while i < s.length
-        cells[i] = s[i] == "1"
-        i += 1
-      end
-      @seen[n.to_i] = cells
-    end
+    (data["seen"] || {}).each { |n, s| @seen[n.to_i] = s.each_char.map { |c| c == "1" } }
     (data["opened"] || {}).each { |n, list| @opened[n.to_i] = list }
   end
 
@@ -457,8 +454,7 @@ class DtGame
   def encounter
     enc = @floor.encounters
     return unless enc && rand(100) < enc["rate"]
-    table = enc["parties"]
-    start_battle(table[rand(table.length)], true, false)
+    start_battle(enc["parties"].sample, true, false)
   end
 
   # Fleeing from the battle closes its menu; the camp closes itself.
@@ -483,7 +479,7 @@ class DtGame
     return unless @event_battle
     @event_battle = false
     if b.won?
-      @runner.resume
+      @runner.won
     else
       @runner.reset
       step_back
@@ -530,14 +526,7 @@ class DtGame
     @floor_no = n
     cells = @seen[n]
     @floor.restore_seen(cells) if cells
-    list = @opened[n]
-    if list
-      i = 0
-      while i < list.length
-        @floor.set_side(list[i], list[i + 1], list[i + 2], DtFloor::OPEN)
-        i += 3
-      end
-    end
+    (@opened[n] || []).each_slice(3) { |x, y, dir| @floor.set_side(x, y, dir, DtFloor::OPEN) }
   end
 
   def arrive

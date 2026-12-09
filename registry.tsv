@@ -25,15 +25,15 @@ F	scenes_widget.rb	5962
 F	scenes_picture.rb	5605
 F	scenes_more.rb	5410
 F	main.rb	3778
-A	dungeon_tale	0.1.0	Dungeon Tale	Dungeon Tale	A first-person dungeon RPG: lead a party of four through a stone maze, fight monsters, and grow stronger in town	4人のパーティで石の迷宮を一人称で探索し、魔物と戦い、町で鍛えるダンジョン RPG	game	kishima	modern	426	240			c1a5bae120c7dffdf4494d9564f7883c2eecfe2a0fcf497e485802f9bbc68dbd	apps/dungeon_tale/	dungeon_tale.thumb.png	1222		3.4.0
+A	dungeon_tale	0.1.0	Dungeon Tale	Dungeon Tale	A first-person dungeon RPG: lead a party of four through a stone maze, fight monsters, and grow stronger in town	4人のパーティで石の迷宮を一人称で探索し、魔物と戦い、町で鍛えるダンジョン RPG	game	kishima	modern	426	240			13bf77a0a674b1c21909c70185f8596f1596e9e1460cd367855d6fbfdd4aea9e	apps/dungeon_tale/	dungeon_tale.thumb.png	1222		3.5.0
 F	dungeon_tale.app.toml	967
 F	dungeon_tale.app.rb	8729
-F	engine/battle.rb	10965
+F	engine/battle.rb	10249
 F	engine/camp.rb	3088
-F	engine/dsl.rb	6389
-F	engine/event.rb	4065
+F	engine/dsl.rb	6088
+F	engine/event.rb	2987
 F	engine/floor.rb	5218
-F	engine/game.rb	13898
+F	engine/game.rb	13798
 F	engine/json.rb	4990
 F	engine/layout.rb	3552
 F	engine/party.rb	5644
@@ -43,9 +43,9 @@ F	engine/shop.rb	2052
 F	engine/town.rb	2390
 F	engine/ui.rb	3963
 F	engine/view.rb	6661
-F	scenario/common.rb	628
-F	scenario/floors/b1.rb	1860
-F	scenario/floors/b2.rb	2718
+F	scenario/common.rb	565
+F	scenario/floors/b1.rb	1859
+F	scenario/floors/b2.rb	2729
 F	scenario/gfx/look_stone.png	64956
 F	scenario/gfx/monsters.png	4378
 F	scenario/gfx/town.png	5330

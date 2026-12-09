@@ -80,8 +80,8 @@ Symbol naming a text of `scenario.json` (`:stay`, `:stairs_down`, ...).
 |---|---|
 | `say "..."` | a line in the messages |
 | `talk "名前" do ... end` | someone speaks: inside, `line "..."` shows one line and waits for 次へ |
-| `ask "..." do \|yes\| ... end` | a yes / no question |
-| `choose "...", "A", ["B", "B en"] do \|i\| ... end` | a choice of up to six |
+| `if ask "..."` | a yes / no question: true or false |
+| `i = choose "...", "A", ["B", "B en"]` | a choice of up to six: the index chosen (0 first) |
 
 | questions (answered at once) | |
 |---|---|
@@ -99,7 +99,7 @@ Symbol naming a text of `scenario.json` (`:stay`, `:stairs_down`, ...).
 | `play :spring` | a scene (below), as if written here |
 | `give :item` / `take :item` | the bag (ids of `items.json`) |
 | `gold 100` / `gold(-50)` | gold, never below none |
-| `fight [:warden, 1, 1], run: false do ... end` | a battle; the block runs only if it is won (fleeing ends the event) |
+| `fight [:warden, 1, 1], run: false` | a battle; what follows runs only if it is won (losing or fleeing ends the event) |
 | `go 1, 0, 0, :east` | to floor 1 (0 is the first), cell and facing |
 | `warp 0, 1, :east` | elsewhere on this floor (facing optional) |
 | `open_side 4, 6, :east` | that side becomes open, for good |
@@ -107,14 +107,22 @@ Symbol naming a text of `scenario.json` (`:stay`, `:stairs_down`, ...).
 
 ### When things happen
 
-The block runs at once and queues what it says and does; then the queue is
-played in order. Anything that waits for the player -- `ask`, `choose`,
-`fight`, a talk's `line` -- takes what follows its answer as a block, run
-when the answer comes.
+The block runs from the top down, and each line does its work as it is
+reached: after `set :x`, `flag?(:x)` is true. Whatever needs the player
+-- `ask`, `choose`, `fight`, a talk's `line` -- waits there for them, and
+the block goes on with the answer:
 
-So a question like `flag?` is answered as its block starts: after
-`set :x`, `flag?(:x)` in the same block still says false. Put what depends
-on a deed in the next block, or test the state you already know.
+```ruby
+event :m, once: true do
+  say "石像が動き出した！"
+  fight [:warden, 1, 1]            # fleeing ends the event here
+  say "番人は崩れた。"
+  set :warden_down
+end
+```
+
+When more lines are said than the message box holds (4), it waits for
+次へ before showing the rest, so nothing scrolls away unread.
 
 ## Scenes
 
@@ -126,7 +134,8 @@ scene :spring do
   if count(:spring) >= 3
     say "泉は涸れていた。", en: "The spring has run dry."
   else
-    ask "澄んだ泉がある。水を飲みますか？" do |yes| ... end
+  elsif ask "澄んだ泉がある。水を飲みますか？"
+    ...
   end
 end
 ```
@@ -137,11 +146,11 @@ arguments; what differs between places goes in the event around it.
 
 ## Memory
 
-A floor's file is compiled the first time the party enters it, and the
-compiled code is kept for the rest of the game (the device's `eval` never
-gives back what it compiled, so compiling on every visit would use up the
-memory). The floor made from it -- map, events -- exists only while the
-party is there. So every floor visited costs its compiled size once:
-about 11KB for B2's 2.3KB file. Keep floors short; put what several
-floors say in a scene of `common.rb` (compiled once at start) rather than
-writing it out on each.
+A floor's file is compiled each time the party enters it, and the floor
+made from it -- map, events, code -- exists only while the party is there
+(about 11KB for B2's 2.3KB file). `common.rb` is compiled once at start
+and kept for the whole game, so keep it short.
+
+The compiler runs on the device's C stack, deeper the more blocks and
+`if`s are nested: B2 used about 22KB of the app's 32KB. Keep events
+shallow; split a long one into scenes.

@@ -35,8 +35,10 @@ floor "地下２階", en: "B2F" do
   zone :quiet, 4, 6, 2, 1          # the way into the warden's hall
 
   event :u, mark: :up do
-    ask :stairs_up do |yes|
-      yes ? go(0, 5, 5, :south) : say(:stay)
+    if ask :stairs_up
+      go 0, 5, 5, :south
+    else
+      say :stay
     end
   end
 
@@ -47,14 +49,13 @@ floor "地下２階", en: "B2F" do
         line "番人を倒したのか。見事だ。", en: "You beat the warden. Well done."
       else
         line "南の奥に石の番人がおる。", en: "A stone warden waits south."
-        choose "何を聞く？", ["番人のこと", "The warden"], ["何も", "Nothing"],
-               en: "Ask about?" do |i|
-          if i == 0
-            line "二度打ってくる。守りを固めよ。", en: "It strikes twice. Guard well."
-            line "Lv3はほしいところだ。", en: "Be level 3 at least."
-          else
-            line "気をつけてな。", en: "Take care."
-          end
+        topic = choose "何を聞く？", ["番人のこと", "The warden"], ["何も", "Nothing"],
+                       en: "Ask about?"
+        if topic == 0
+          line "二度打ってくる。守りを固めよ。", en: "It strikes twice. Guard well."
+          line "Lv3はほしいところだ。", en: "Be level 3 at least."
+        else
+          line "気をつけてな。", en: "Take care."
         end
       end
     end
@@ -81,10 +82,9 @@ floor "地下２階", en: "B2F" do
 
   event :m, once: true do
     say "石像が動き出し、扉の前に立ちはだかった！", en: "A statue stirs and bars the door!"
-    fight [:warden, 1, 1] do
-      say "番人は崩れ、ただの石に戻った。", en: "The warden crumbles back into stone."
-      say "古い封印の扉。この先へはまだ進めない。", en: "An old sealed door. No way on yet."
-      set :warden_down
-    end
+    fight [:warden, 1, 1]           # fleeing ends the event here
+    say "番人は崩れ、ただの石に戻った。", en: "The warden crumbles back into stone."
+    say "古い封印の扉。この先へはまだ進めない。", en: "An old sealed door. No way on yet."
+    set :warden_down
   end
 end

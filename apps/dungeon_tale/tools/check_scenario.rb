@@ -2,9 +2,9 @@
 #
 #   ruby apps/dungeon_tale/tools/check_scenario.rb [ja|en]
 #
-# Loads the scenario and every floor as the device would, then walks every
-# event down every branch (each answer, each choice, a won battle), once
-# with no flags and once with every flag set, and reports:
+# Loads the scenario and every floor as the device would, then runs every
+# event down every branch (each answer, each choice; a battle is won),
+# once with no flags and once with every flag set, and reports:
 #
 #   - maps whose rows differ in length, or have a stray character
 #   - letters in the map with no event, events with no letter
@@ -27,27 +27,103 @@ def width(text)
   text.each_char.sum { |c| c.ord < 128 ? 6 : 12 }
 end
 
-# A game that answers the script's questions one way, and lets deeds pass.
+# A game that answers the script's questions one way, and checks its deeds
+# instead of doing them.
 class FakeGame
   attr_reader :scenario, :party
 
-  def initialize(scenario, floor, yes)
-    @scenario = scenario
+  def initialize(checker, where, floor, yes)
+    @checker = checker
+    @where = where
+    @scenario = checker.scenario
     @floor = floor
     @yes = yes
-    @party = scenario.new_party
+    @party = @scenario.new_party
     @party.gold = yes ? 99_999 : 0
-    scenario.shop_items("tool").each { |id| @party.add_item(id) } if yes
+    @scenario.shop_items("tool").each { |id| @party.add_item(id) } if yes
   end
 
   def flag?(_name) = @yes
   def count(_name) = @yes ? 99 : 0
   def scene(name) = @floor.scene(name) || @scenario.scene(name)
+
+  def receive(id) = item(id)
+  def lose_item(id) = item(id)
+  def warp(x, y, _dir) = @checker.inside(@where, @floor, x, y, "warp")
+  def open_side(x, y, _dir) = @checker.inside(@where, @floor, x, y, "open_side")
+  def go_floor(n, x, y, _dir) = @checker.go(@where, n, x, y)
+
+  def set_flag(*) = nil
+  def add_count(*) = nil
+  def add_gold(*) = nil
+  def recover = nil
+  def spin = nil
+  def step_back = nil
+  def go_town = nil
+
+  private
+
+  def item(id)
+    @checker.problem(@where, "no item #{id.inspect}") unless @scenario.item(id)
+  end
+end
+
+# The runner's stand-in: checks what is said and asked, and answers each
+# wait from a list (0 = yes / the first option), noting how many answers
+# each had, so that Checker can run the event again down the next branch.
+class PathRunner
+  MAX_WAITS = 40
+
+  attr_reader :taken      # [[answer, how many there were], ...]
+
+  def initialize(checker, where, answers)
+    @checker = checker
+    @where = where
+    @answers = answers
+    @taken = []
+  end
+
+  def say(text) = @checker.text(@where, text)
+
+  def line(text)
+    say(text)
+    pick(1)
+  end
+
+  def ask(text)
+    say(text)
+    pick(2) == 0
+  end
+
+  def choose(text, labels)
+    say(text)
+    @checker.problem(@where, "a choice of #{labels.length} (six at most)") if labels.length > 6
+    labels.each do |label|
+      @checker.problem(@where, "choice #{label.inspect} is wider than its button") if width(label) > LABEL_W
+    end
+    pick(labels.length)
+  end
+
+  def fight(spec, _can_run)
+    spec.each { |g| @checker.monster(@where, g[0]) }
+    pick(1)               # won; losing or fleeing just ends the event
+  end
+
+  private
+
+  def pick(n)
+    raise "branches too deep (#{MAX_WAITS} waits)" if @taken.length >= MAX_WAITS
+    a = @answers[@taken.length] || 0
+    @taken << [a, n]
+    a
+  end
 end
 
 class Checker
+  attr_reader :scenario
+
   def initialize(lang)
-    @sc = DtScenario.new(File.join(APP, "scenario") + "/", lang)
+    @sc = @scenario = DtScenario.new(File.join(APP, "scenario") + "/", lang)
     @lang = lang
     @problems = []
     @floors = []
@@ -65,12 +141,31 @@ class Checker
     @problems.empty?
   end
 
-  private
+  # ---- for FakeGame and PathRunner ----
 
   def problem(where, what)
     line = "#{where}: #{what}"
     @problems << line unless @problems.include?(line)
   end
+
+  def text(where, t)
+    problem(where, "too wide for the messages (#{width(t)}px): #{t}") if width(t) > MSG_W
+  end
+
+  def monster(where, id)
+    problem(where, "no monster #{id.inspect}") unless @sc.monster(id)
+  end
+
+  def inside(where, floor, x, y, what)
+    problem(where, "#{what} (#{x},#{y}) is off the map") unless floor.inside?(x, y)
+  end
+
+  def go(where, n, x, y)
+    return problem(where, "no floor #{n}") if n >= @sc.floor_count
+    inside(where, @floors[n], x, y, "go") if @floors[n]
+  end
+
+  private
 
   def load_floor(n)
     @sc.load_floor(n)
@@ -120,68 +215,21 @@ class Checker
     (events.keys - used.keys).each { |id| problem(where, "event :#{id} is not on the map") }
   end
 
-  # Every branch of an event.
+  # Every branch of an event: run it again and again, each time taking the
+  # next answer at the last wait that has one left (like an odometer).
   def walk(where, floor, ev, yes)
-    game = FakeGame.new(@sc, floor, yes)
-    script = DtScript.new(game, @lang)
-    steps = []
-    script.into(steps)
-    script.instance_eval(&ev.block)
-    steps_of(where, floor, script, steps, 0)
+    answers = []
+    loop do
+      runner = PathRunner.new(self, where, answers)
+      DtScript.new(FakeGame.new(self, where, floor, yes), runner, @lang).instance_eval(&ev.block)
+      taken = runner.taken
+      i = taken.length - 1
+      i -= 1 while i >= 0 && taken[i][0] + 1 >= taken[i][1]
+      break if i < 0
+      answers = taken[0...i].map { |t| t[0] } + [taken[i][0] + 1]
+    end
   rescue StandardError => e
     problem(where, "raises #{e.class}: #{e.message}")
-  end
-
-  def steps_of(where, floor, script, steps, depth)
-    return problem(where, "branches too deep") if depth > 20
-    steps.each do |s|
-      case s[0]
-      when :say, :line then text(where, s[1])
-      when :ask
-        text(where, s[1])
-        [true, false].each { |a| branch(where, floor, script, s[2], a, depth) }
-      when :choose
-        text(where, s[1])
-        problem(where, "a choice of #{s[2].length} (six at most)") if s[2].length > 6
-        s[2].each_with_index do |label, i|
-          problem(where, "choice #{label.inspect} is wider than its button") if width(label) > LABEL_W
-          branch(where, floor, script, s[3], i, depth)
-        end
-      when :fight
-        s[1].each { |g| monster(where, g[0]) }
-        branch(where, floor, script, s[3], nil, depth) if s[3]
-      when :give, :take then problem(where, "no item #{s[1].inspect}") unless @sc.item(s[1])
-      when :go
-        target = @floors[s[1]]
-        if s[1] >= @sc.floor_count
-          problem(where, "no floor #{s[1]}")
-        elsif target
-          inside(where, target, s[2], s[3], "go")
-        end
-      when :warp then inside(where, floor, s[1], s[2], "warp")
-      when :open then inside(where, floor, s[1], s[2], "open_side")
-      end
-    end
-  end
-
-  def branch(where, floor, script, block, value, depth)
-    return unless block
-    steps = []
-    script.into(steps)
-    block.call(value)
-    steps_of(where, floor, script, steps, depth + 1)
-  end
-
-  def text(where, t)
-    problem(where, "too wide for the messages (#{width(t)}px): #{t}") if width(t) > MSG_W
-  end
-
-  def monster(where, id)
-    problem(where, "no monster #{id.inspect}") unless @sc.monster(id)
-  end
-
-  def inside(where, floor, x, y, what)
-    problem(where, "#{what} (#{x},#{y}) is off the map") unless floor.inside?(x, y)
   end
 
   public

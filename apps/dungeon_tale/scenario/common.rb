@@ -5,15 +5,11 @@
 scene :spring do
   if count(:spring) >= 3
     say "泉は涸れていた。", en: "The spring has run dry."
+  elsif ask "澄んだ泉がある。水を飲みますか？", en: "A clear spring. Drink from it?"
+    say "冷たい水で力がよみがえった。", en: "The cold water restores you."
+    recover
+    add :spring
   else
-    ask "澄んだ泉がある。水を飲みますか？", en: "A clear spring. Drink from it?" do |yes|
-      if yes
-        say "冷たい水で力がよみがえった。", en: "The cold water restores you."
-        recover
-        add :spring
-      else
-        say :stay
-      end
-    end
+    say :stay
   end
 end

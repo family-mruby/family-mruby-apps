@@ -329,6 +329,37 @@
   - `device_run launch` した直後のアプリにも、`device_input` のキーは届く（クリックでのフォーカスは要らない）
   - 長く止まったアプリ自体はリブートさせない（20 秒の JSON.parse は on_event の中でも終わった）
 
+## 第7f段: Fiber で書き直す（2026-12-09、Family mruby 3.5.0）
+
+- 3.5.0 で端末の Ruby に Fiber、Struct / Data、instance_exec、catch / throw、`sort_by`・`sum`・`sample`・
+  `clamp`・`each_slice` などが入った（スキルの app-guide.md）。休止（2026-12-08）を解いて再開した
+- `doc/fiber.md` の確かめることはランタイムで全部通った。Fiber の中で eval → GC.start → 新しいコードの中で yield も通る
+- **event.rb**: 手順の列（`@lists` / `@pos`）と待ちの理由ごとの状態（`@asking`・`@menu`・`@waiting`・`@won`）をやめ、
+  イベントのブロックを Fiber で走らせる。待つ所では `@wait` に何を待つかを置いて `Fiber.yield`、
+  答え（`answer`・`proceed`・`chosen`・`won`）が `resume` で値を返す。逃走・全滅は Fiber を捨てるだけ（イベントはそこで終わる）。
+  173 行 → 134 行
+- **dsl.rb**: DtScript は言葉と待ちを runner に、行いと問いを game にそのまま渡す。`step` と `speaker` はなくなった
+  （`speaker` は手順を再生するときに自分を戻すためだけにあった）。game に `lose_item` と `recover` を足した
+- 書き方の変化: `ask ... do |yes|` → `if ask ...`、`choose ... do |i|` → `i = choose ...`、
+  `fight ... do ... end` → `fight ...` の後に続けて書く。罠だった「`set` の直後の `flag?` は false」はなくなった
+- 未解決だった「長い `say` の連続が流れて読めない」も直した: 1つのイベントで読まれていない文が4行たまると、
+  次の `say` の前に「次へ」を待つ（runner の `@said`）
+- **点検ツール**: 手順を調べるのをやめ、イベントを何度も走らせて分岐をすべて通る（答えの列を走行距離計のように
+  1つずつ進める）。runner の代わりの PathRunner が答えを返し、FakeGame が行い（行き先、道具など）を調べる。
+  2つめの選択肢の中と、戦闘の後に問題を仕込んで、見つけることを確かめた
+- **3.5.0 のメソッドで整理**: battle.rb（`count`・`find`・`sum`・`sample`・`clamp`・`sort_by`。
+  行動の列を3つずつの平らな配列から `[誰, 命令, 素早さ]` の配列に）、game.rb（自動地図の文字列化、
+  開けた辺の復元に `each_slice(3)`、遭遇に `sample`）。描画など毎フレーム回る所の `while` はそのまま
+- PC のテスト: test_events の「条件はブロックの始めに読まれる」を「その時点で読まれる」に直し、
+  4行たまったら待つこと、逃げたらイベントが終わり once も付かないこと、勝ったら続きが走り once が付くことを足した
+- **罠**: 端末の Ruby の `Array#fill(nil)` は ArgumentError（「given 0, expected 1..3」）。`fill(0)` は通る。
+  PC（CRuby）のテストでは見つからず、ランタイムで最初の戦闘を始めたところで落ちた。`Array.new(n)` に替えた。
+  使った 3.5.0 のメソッドは probe で1つずつ確かめた（`count{}`・`find`・`sum`・`sample`・`clamp`・`sort_by`・
+  `flat_map`・`each_slice` で分けて受ける・`each_char.map`・`map.join`）
+- ランタイムで: 町 → 地下1階、階段で「町へ戻りますか？」→「いいえ」で「今はやめておいた。」と出て、また歩けた。
+  (0,1)〜(0,2) を往復して大コウモリ3匹と戦い、決着して迷宮に戻った。階段で「はい」で町へ戻った
+- `app_min_os = "3.5.0"`。実機は基板が 3.5.0 になってから
+
 ## 測った値のまとめ
 
 | 時点 | mem_used | peak（コンパイル時） |
@@ -355,11 +386,8 @@ game.rb 12376、battle.rb 10946、dungeon_tale.app.rb 9861、scenario.json 8097�
 - ランタイムのセーブ（`.work/user/home/dungeon_tale.save.json`）はテストで何度も書き換えた。
   今は Lv1 のパーティでガルドが毒、オルンが眠り（普通の遊び方では、町で眠ったままにはならない）
 - 英語版は画面で見ていない（点検ツールで幅だけ確かめた）
-- 長い `say` の連続は「次へ」を待たないので、4行を超えると流れて読めない（番人を倒した後など）。
-  `talk` の中の `line` だけが待つ
 - 袋の道具が6種類以上になると、戦闘とキャンプの道具メニュー（戻れるので5つまで）に入りきらない。
   店の品目も1種類5つまで。増やすならページ送りが要る
-- 条件はブロックの開始時に判定される（`set` の直後の `flag?` は false）。SCENARIO.md に書いたが、書く人が間違えやすい
 - 番人の勝率が Lv2 より Lv3 の方が低い理由は追っていない
 - 端末の `eval` がコンパイルしたものを解放しないのは、ランタイム（picoruby）側の性質と思われる。
   アプリでは避けたが、ランタイムの側で直すべきかは Family mruby の開発で判断すること。

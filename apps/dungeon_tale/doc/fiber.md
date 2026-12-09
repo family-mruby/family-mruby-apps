@@ -3,6 +3,7 @@
 Dungeon Tale のイベント（会話・質問・選択肢・戦闘）を、プレイヤーの入力を待ちながら上から順に走らせたい。
 Family mruby 3.4.0 には `Fiber` が無い（ランタイムで `Object.const_defined?(:Fiber)` が false、使うと NameError）。
 本体に Fiber（mruby-fiber）を入れる作業は本体のセッションで行う。それまでゲームの開発は休止する。
+→ 3.5.0（2026-12-09）で入った。
 
 ## ゲームでの使い方
 
@@ -34,7 +35,11 @@ mruby の Fiber は C の関数をまたいで yield できない。次のそれ
 6. `proc.call` の中
 7. `on_create` で作った Fiber を、`on_event` の中から `resume` する（`on_event` は C の `_spin` から呼ばれる）
 
-あわせて実機で測ること:
+**結果（2026-12-09、Family mruby 3.5.0 のランタイム）: 1〜7 すべて戻れた。** さらに、Fiber の中で
+`eval` → `GC.start` → 新しいコードの中で `Fiber.yield` も通った（階段で別の階へ行くイベントがこの形になる）。
+これで 7f を行った。実機（P4-Nano）ではまだ試していない。
+
+あわせて実機で測ること（まだ）:
 
 - Fiber 1つが使う VM のメモリ（`FmrbApp.ps` の `mem_used` の差）。イベント1つにつき Fiber 1つを作って捨てる
 - `on_event` の中で resume したときの C スタック（`stack_water`）。アプリは `task_stack_kb = 32`
