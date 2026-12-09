@@ -29,7 +29,7 @@ base = avg_depth({})
 printf("%-14s %.2f\n", "(none)", base)
 LwGame::WILLS.each_with_index do |w, i|
   d = avg_depth({ "instinct" => [i] })
-  printf("%-14s %.2f (%+.2f)\n", w[0], d, d - base)
+  printf("%-14s %.2f (%+.2f)\n", w.rule, d, d - base)
 end
 
 [["pick", 0], ["rand", nil]].each do |name, pick|

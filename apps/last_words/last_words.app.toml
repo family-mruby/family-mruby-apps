@@ -3,6 +3,7 @@ app_screen_name = "Last Words"
 app_screen_name_ja = "遺言の迷宮"
 default_window_mode = "fullscreen"
 single_instance = true
+app_min_os = "3.5.0"
 
 # What the store reads
 app_id = "last_words"

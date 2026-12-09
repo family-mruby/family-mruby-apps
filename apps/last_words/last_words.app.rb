@@ -34,15 +34,28 @@ class LwGame
   POTION = 1
   GOLD = 2
 
-  # monsters: name, hp, attack, first depth, moves (0 walks, 1 flutters, 2 slow)
+  # a kind of monster: from which depth it comes, how it moves
+  Kind = Data.define(:name, :hp, :atk, :depth, :moves)
+  WALKS = 0
+  FLUTTERS = 1                   # half its moves are random
+  SLOW = 2                       # moves every other turn
   MONS = [
-    ["ネズミ", 3, 1, 1, 0],
-    ["コウモリ", 2, 1, 1, 1],
-    ["スライム", 6, 1, 2, 2],
-    ["ゴブリン", 6, 2, 3, 0],
-    ["ガイコツ", 9, 2, 4, 0],
-    ["オーガ", 15, 4, 6, 2]
+    Kind.new("ネズミ", 3, 1, 1, WALKS),
+    Kind.new("コウモリ", 2, 1, 1, FLUTTERS),
+    Kind.new("スライム", 6, 1, 2, SLOW),
+    Kind.new("ゴブリン", 6, 2, 3, WALKS),
+    Kind.new("ガイコツ", 9, 2, 4, WALKS),
+    Kind.new("オーガ", 15, 4, 6, SLOW)
   ]
+  BAT = 1
+  SLIME = 2
+  GOBLIN = 3
+  OGRE = 5
+
+  # a monster on the floor (deeper ones are harder); lost: turns it has
+  # lost sight of the adventurer. Two never share a cell, so == (which
+  # compares the values) tells them apart.
+  Mon = Struct.new(:kind, :x, :y, :hp, :atk, :lost)
 
   # genes
   STR = 0
@@ -52,7 +65,9 @@ class LwGame
   GENES = ["腕力", "体力", "慎重さ", "好奇心"]
   GENE_MAX = 5
 
-  # the rules a family can keep: rule, dying words, what it does, one letter
+  # a rule a family can keep: the rule, the dying words that leave it,
+  # what it does, one letter for the panel
+  Will = Data.define(:rule, :words, :effect, :mark)
   STRONG = 0
   TOUGH = 1
   STOCK = 2
@@ -62,14 +77,14 @@ class LwGame
   WAIT = 6
   GREEDY = 7
   WILLS = [
-    ["腕を鍛えよ", "もっと 強ければ…", "攻撃+1 (血になれば腕力+1)", "腕"],
-    ["身体を厚くせよ", "この身が 頑丈なら…", "最大HP+4 (血になれば体力+1)", "体"],
-    ["薬を携えて出よ", "薬が…足りない…", "薬を1つ多く持って出る", "携"],
-    ["薬を惜しむな", "薬を…惜しむな…", "HPが半分で薬を飲む", "薬"],
-    ["弱ったら退け", "退く 勇気を…", "HPが4割で退く (敵が見失う)", "退"],
-    ["静かな所で休め", "少し 休めば…", "敵がいなければ休んで回復", "休"],
-    ["先手を取れ", "先に 斬って いれば…", "敵を待ち受けて先に斬る", "先"],
-    ["宝を見逃すな", "あの 宝さえ あれば…", "宝を全部拾ってから降りる", "宝"]
+    Will.new("腕を鍛えよ", "もっと 強ければ…", "攻撃+1 (血になれば腕力+1)", "腕"),
+    Will.new("身体を厚くせよ", "この身が 頑丈なら…", "最大HP+4 (血になれば体力+1)", "体"),
+    Will.new("薬を携えて出よ", "薬が…足りない…", "薬を1つ多く持って出る", "携"),
+    Will.new("薬を惜しむな", "薬を…惜しむな…", "HPが半分で薬を飲む", "薬"),
+    Will.new("弱ったら退け", "退く 勇気を…", "HPが4割で退く (敵が見失う)", "退"),
+    Will.new("静かな所で休め", "少し 休めば…", "敵がいなければ休んで回復", "休"),
+    Will.new("先手を取れ", "先に 斬って いれば…", "敵を待ち受けて先に斬る", "先"),
+    Will.new("宝を見逃すな", "あの 宝さえ あれば…", "宝を全部拾ってから降りる", "宝")
   ]
   CREED_MAX = 3
   INSTINCT_MAX = 4               # the blood holds this many; the oldest fades
@@ -86,21 +101,12 @@ class LwGame
     n = W * H
     @genes = fam["genes"] || [3, 3, 3, 3]
     @inst_list = fam["instinct"] || []   # oldest first
-    @instinct = Array.new(WILLS.size, false)
-    i = 0
-    while i < @inst_list.size
-      @instinct[@inst_list[i]] = true
-      i += 1
-    end
+    @instinct = Array.new(WILLS.size) { |w| @inst_list.include?(w) }
     @creed = fam["creed"] || []
-    @creed_age = fam["age"] || []
-    @creed_clean = fam["clean"] || []
-    while @creed_age.size < @creed.size
-      @creed_age << 0
-    end
-    while @creed_clean.size < @creed.size
-      @creed_clean << true
-    end
+    age = fam["age"] || []
+    clean = fam["clean"] || []
+    @creed_age = Array.new(@creed.size) { |i| age[i] || 0 }
+    @creed_clean = Array.new(@creed.size) { |i| clean[i] != false }
     @purse = fam["purse"] || 0
     @dist = Array.new(n, -1)
     @prev = Array.new(n, 0)
@@ -115,7 +121,7 @@ class LwGame
   end
 
   def has?(w)
-    @instinct[w] || @creed.index(w) != nil
+    @instinct[w] || @creed.include?(w)
   end
 
   # the instincts, oldest first
@@ -134,7 +140,7 @@ class LwGame
     end
     unless @disobeyed[w]
       @disobeyed[w] = true
-      ev(:defy, "〔背いた〕家訓「#{WILLS[w][0]}」")
+      ev(:defy, "〔背いた〕家訓「#{WILLS[w].rule}」")
     end
     false
   end
@@ -152,13 +158,9 @@ class LwGame
       @potions += 1
     end
     # whether this one will heed each rule: caution makes a dutiful child
-    @obey = Array.new(WILLS.size, true)
+    # (the rules before DRINK only add to the start, so all heed them)
+    @obey = Array.new(WILLS.size) { |w| w < DRINK || rand(100) < 40 + g[CAU] * 12 }
     @disobeyed = Array.new(WILLS.size, false)
-    w = DRINK
-    while w < WILLS.size
-      @obey[w] = rand(100) < 40 + g[CAU] * 12
-      w += 1
-    end
     @heeded = 0
     @used = nil
     @resting = false
@@ -191,12 +193,7 @@ class LwGame
     @map[@queue[@qlen - 1]] = STAIRS   # the farthest cell
     put_items(POTION, rand(2) + (has?(GREEDY) ? 1 : 0))
     put_items(GOLD, 2 + rand(3))
-    m = 2 + @depth
-    m = 8 if m > 8
-    while m > 0
-      put_monster
-      m -= 1
-    end
+    [2 + @depth, 8].min.times { put_monster }
     reveal
   end
 
@@ -238,46 +235,31 @@ class LwGame
   end
 
   def put_items(kind, k)
-    while k > 0
-      @item[random_floor] = kind
-      k -= 1
-    end
+    k.times { @item[random_floor] = kind }
   end
 
   def put_monster
-    choices = []
-    i = 0
-    while i < MONS.size
-      choices << i if MONS[i][3] <= @depth
-      i += 1
-    end
+    choices = (0...MONS.size).select { |t| MONS[t].depth <= @depth }
     # the newer kinds of the depth come more often
     t = choices[rand(choices.size)]
-    t2 = choices[rand(choices.size)]
-    t = t2 if t2 > t
+    t = [t, choices[rand(choices.size)]].max
     c = 0
-    tries = 0
-    while tries < 30
+    30.times do
       c = random_floor
       break if (c % W - @hx).abs + (c / W - @hy).abs >= 4
-      tries += 1
     end
-    # [kind, x, y, hp, attack, turns it has lost the adventurer]:
-    # deeper ones are harder
-    @mons << [t, c % W, c / W, MONS[t][1] + @depth, MONS[t][2] + @depth / 3, 0]
+    k = MONS[t]
+    @mons << Mon.new(t, c % W, c / W, k.hp + @depth, k.atk + @depth / 3, 0)
   end
 
   # ---- looking around -----------------------------------------------------
 
   def reveal
-    y = @hy - VIEW
-    while y <= @hy + VIEW
-      x = @hx - VIEW
-      while x <= @hx + VIEW
-        @seen[y * W + x] = true if x >= 0 && x < W && y >= 0 && y < H
-        x += 1
+    (@hy - VIEW..@hy + VIEW).each do |y|
+      next if y < 0 || y >= H
+      (@hx - VIEW..@hx + VIEW).each do |x|
+        @seen[y * W + x] = true if x >= 0 && x < W
       end
-      y += 1
     end
   end
 
@@ -285,27 +267,21 @@ class LwGame
     (x - @hx).abs <= VIEW && (y - @hy).abs <= VIEW
   end
 
+  # steps from the adventurer to m, walls aside
+  def dist(m)
+    (m.x - @hx).abs + (m.y - @hy).abs
+  end
+
   def mon_at(c)
     x = c % W
     y = c / W
-    i = 0
-    while i < @mons.size
-      m = @mons[i]
-      return m if m[1] == x && m[2] == y
-      i += 1
-    end
-    nil
+    @mons.find { |m| m.x == x && m.y == y }
   end
 
   # breadth-first from (sx, sy) over open cells (only seen ones when
   # known_only); @queue[0...@qlen] holds them nearest first
   def bfs(sx, sy, known_only)
-    n = W * H
-    i = 0
-    while i < n
-      @dist[i] = -1
-      i += 1
-    end
+    @dist.fill(-1)
     s = sy * W + sx
     @dist[s] = 0
     @queue[0] = s
@@ -331,23 +307,25 @@ class LwGame
 
   # after bfs from the adventurer: the nearest cell of a kind, or nil
   def find(kind, limit)
-    i = 1
-    while i < @qlen
+    (1...@qlen).each do |i|
       c = @queue[i]
       return nil if @dist[c] > limit
       return c if goal?(kind, c)
-      i += 1
     end
     nil
+  end
+
+  # after bfs: the cell next to the adventurer on the way to c
+  def first_step(c)
+    start = @hy * W + @hx
+    c = @prev[c] while @prev[c] != start
+    c
   end
 
   def go_to(kind, limit)
     c = find(kind, limit)
     return false unless c
-    start = @hy * W + @hx
-    while @prev[c] != start
-      c = @prev[c]
-    end
+    c = first_step(c)
     step_to(c % W, c / W)
     true
   end
@@ -356,21 +334,14 @@ class LwGame
     case kind
     when :stairs then @map[c] == STAIRS
     when :item then @item[c] != 0
-    else
-      d = 0
-      while d < 4
-        return true unless @seen[c + DI[d]]
-        d += 1
-      end
-      false
+    else DI.any? { |o| !@seen[c + o] }   # the edge of what is known
     end
   end
 
   # ---- a turn -------------------------------------------------------------
 
   def take_events
-    e = @events
-    @events = []
+    e, @events = @events, []
     e
   end
 
@@ -381,15 +352,12 @@ class LwGame
     hero_turn
     return if @dead
     monsters_turn
-    if @turn % 10 == 0 && @hp < @maxhp
-      @hp += 1
-    end
+    @hp += 1 if @turn % 10 == 0 && @hp < @maxhp
   end
 
   def drink(text)
     @potions -= 1
-    @hp += 6 + @maxhp / 2
-    @hp = @maxhp if @hp > @maxhp
+    @hp = [@hp + 6 + @maxhp / 2, @maxhp].min
     ev(:potion, text)
   end
 
@@ -433,8 +401,7 @@ class LwGame
       attack(adj)
       return
     end
-    if near && @waited < 2 && (near[1] - @hx).abs + (near[2] - @hy).abs == 2 &&
-       has?(WAIT) && heed(WAIT)
+    if near && @waited < 2 && dist(near) == 2 && has?(WAIT) && heed(WAIT)
       ev(:wait, "〔家訓〕敵を待ち受ける") if @waited == 0
       @waited += 1
       return
@@ -461,68 +428,43 @@ class LwGame
     go_to(:stairs, 99)
   end
 
+  # the weakest one next to the adventurer
   def adjacent_monster
-    best = nil
-    i = 0
-    while i < @mons.size
-      m = @mons[i]
-      if (m[1] - @hx).abs + (m[2] - @hy).abs == 1
-        best = m if best == nil || m[3] < best[3]
-      end
-      i += 1
-    end
-    best
+    @mons.select { |m| dist(m) == 1 }.min_by { |m| m.hp }
   end
 
   def monster_in_view
-    i = 0
-    while i < @mons.size
-      m = @mons[i]
-      return m if visible?(m[1], m[2])
-      i += 1
-    end
-    nil
+    @mons.find { |m| visible?(m.x, m.y) }
   end
 
   # one step away from m: toward the stairs when they are known and that
   # way does not lead into it, else any step that opens the gap
   def run(m)
-    d = @depth
     bfs(@hx, @hy, true)
     c = find(:stairs, 99)
     if c
-      start = @hy * W + @hx
-      while @prev[c] != start
-        c = @prev[c]
-      end
-      if mon_at(c) == nil
+      c = first_step(c)
+      unless mon_at(c)
         step_to(c % W, c / W)
         return
       end
     end
-    now = (m[1] - @hx).abs + (m[2] - @hy).abs
-    k = 0
-    while k < 4
+    now = dist(m)
+    4.times do |k|
       x = @hx + DX[k]
       y = @hy + DY[k]
       c = y * W + x
-      if @map[c] != WALL && mon_at(c) == nil && (m[1] - x).abs + (m[2] - y).abs > now
+      if @map[c] != WALL && !mon_at(c) && (m.x - x).abs + (m.y - y).abs > now
         step_to(x, y)
         return
       end
-      k += 1
     end
   end
 
   # the monsters next to the one who backed off lose sight of them for a
   # while (they wander instead of chasing)
   def lose_track
-    i = 0
-    while i < @mons.size
-      m = @mons[i]
-      m[5] = 4 if (m[1] - @hx).abs + (m[2] - @hy).abs <= 2
-      i += 1
-    end
+    @mons.each { |m| m.lost = 4 if dist(m) <= 2 }
   end
 
   def step_to(x, y)
@@ -547,23 +489,22 @@ class LwGame
     end
     if @map[c] == STAIRS
       @depth += 1
-      @hp += 3
-      @hp = @maxhp if @hp > @maxhp
+      @hp = [@hp + 3, @maxhp].min
       ev(:stairs, "地下#{@depth}階へ降りた")
       new_floor
     end
   end
 
   def attack(m)
-    m[3] -= @atk + rand(2)
-    if m[3] > 0
+    m.hp -= @atk + rand(2)
+    if m.hp > 0
       ev(:hit, nil)
       return
     end
     @mons.delete(m)
-    info = MONS[m[0]]
-    ev(:kill, "#{info[0]}を倒した")
-    @xp += info[1]
+    k = MONS[m.kind]
+    ev(:kill, "#{k.name}を倒した")
+    @xp += k.hp
     if @xp >= @lvl * 12
       @xp -= @lvl * 12
       @lvl += 1
@@ -575,33 +516,31 @@ class LwGame
   end
 
   def monsters_turn
-    i = 0
-    while i < @mons.size
-      m = @mons[i]
-      i += 1
-      info = MONS[m[0]]
-      next if info[4] == 2 && @turn % 2 == 1
-      dx = @hx - m[1]
-      dy = @hy - m[2]
-      if m[5] > 0
-        m[5] -= 1
+    @mons.each do |m|
+      k = MONS[m.kind]
+      next if k.moves == SLOW && @turn % 2 == 1
+      dx = @hx - m.x
+      dy = @hy - m.y
+      if m.lost > 0
+        m.lost -= 1
         d = rand(4)
         mon_move(m, DX[d], DY[d])
         next
       end
       if dx.abs + dy.abs == 1
-        @hp -= m[4] + rand(2)
+        @hp -= m.atk + rand(2)
         ev(:hurt, nil)
         if @hp <= 0
           @hp = 0
           @dead = true
-          @killer = info[0]
-          ev(:die, "#{info[0]}に倒された")
+          @killer = k.name
+          ev(:die, "#{k.name}に倒された")
           return
         end
         next
       end
-      if dx.abs <= 5 && dy.abs <= 5 && !(info[4] == 1 && rand(2) == 0)
+      # chase when near, along the longer way first
+      if dx.abs <= 5 && dy.abs <= 5 && !(k.moves == FLUTTERS && rand(2) == 0)
         if dx.abs >= dy.abs
           moved = mon_move(m, dx <=> 0, 0) || mon_move(m, 0, dy <=> 0)
         else
@@ -610,18 +549,18 @@ class LwGame
         next if moved
       end
       d = rand(4)
-      mon_move(m, DX[d], DY[d]) if rand(3) == 0 || info[4] == 1
+      mon_move(m, DX[d], DY[d]) if rand(3) == 0 || k.moves == FLUTTERS
     end
   end
 
   def mon_move(m, dx, dy)
     return false if dx == 0 && dy == 0
-    x = m[1] + dx
-    y = m[2] + dy
+    x = m.x + dx
+    y = m.y + dy
     c = y * W + x
     return false if @map[c] == WALL || (x == @hx && y == @hy) || mon_at(c)
-    m[1] = x
-    m[2] = y
+    m.x = x
+    m.y = y
     true
   end
 
@@ -634,11 +573,8 @@ class LwGame
 
   # a line on how they fell
   def death_note
-    i = 0
-    while i < WILLS.size
-      return "家訓「#{WILLS[i][0]}」に背いた" if @disobeyed[i]
-      i += 1
-    end
+    w = @disobeyed.index(true)
+    return "家訓「#{WILLS[w].rule}」に背いた" if w
     return "薬を#{@potions}つ残したまま" if @potions > 0
     "薬は尽きていた"
   end
@@ -650,39 +586,34 @@ class LwGame
     want = []
     want << DRINK if @potions > 0
     want << STOCK if @potions == 0
-    want << FLEE if @killer == MONS[2][0] || @killer == MONS[5][0] || @hp == 0
-    want << WAIT if @killer == MONS[1][0] || @killer == MONS[3][0]
+    want << FLEE if @killer == MONS[SLIME].name || @killer == MONS[OGRE].name || @hp == 0
+    want << WAIT if @killer == MONS[BAT].name || @killer == MONS[GOBLIN].name
     want << (@genes[STR] <= @genes[VIT] ? STRONG : TOUGH)
     want << GREEDY if @gold < 10
     want << REST
     out = []
-    i = 0
-    while i < want.size && out.size < 3
-      w = want[i]
-      out << w if !has?(w) && out.index(w) == nil
-      i += 1
-    end
+    want.each { |w| out << w if out.size < 3 && new_words?(w, out) }
     tries = 0
     while out.size < 3 && tries < 50
       w = rand(WILLS.size)
-      out << w if !has?(w) && out.index(w) == nil
+      out << w if new_words?(w, out)
       tries += 1
     end
-    while out.size < 3
-      out << nil
-    end
+    out << nil while out.size < 3
     out
+  end
+
+  def new_words?(w, out)
+    !has?(w) && !out.include?(w)
   end
 
   # after a death: rules age, the faithful ones go into the blood, the
   # chosen words join, genes drift. Returns lines to tell.
   def inherit(w)
     msgs = []
-    i = 0
-    while i < @creed.size
+    @creed.each_with_index do |r, i|
       @creed_age[i] += 1
-      @creed_clean[i] = false if @disobeyed[@creed[i]]
-      i += 1
+      @creed_clean[i] = false if @disobeyed[r]
     end
     i = 0
     while i < @creed.size
@@ -704,7 +635,7 @@ class LwGame
       old = @creed.shift
       @creed_age.shift
       @creed_clean.shift
-      msgs << "「#{WILLS[old][0]}」は忘れられた"
+      msgs << "「#{WILLS[old].rule}」は忘れられた"
     end
     @purse += @gold
     mutate(msgs)
@@ -715,31 +646,27 @@ class LwGame
     gene = w == STRONG ? STR : (w == TOUGH ? VIT : -1)
     if gene >= 0 && @genes[gene] < GENE_MAX
       @genes[gene] += 1
-      msgs << "「#{WILLS[w][0]}」が血になった (#{GENES[gene]}+1)"
+      msgs << "「#{WILLS[w].rule}」が血になった (#{GENES[gene]}+1)"
     else
       @instinct[w] = true
       @inst_list << w
-      msgs << "「#{WILLS[w][0]}」が本能になった"
+      msgs << "「#{WILLS[w].rule}」が本能になった"
       if @inst_list.size > INSTINCT_MAX
         old = @inst_list.shift
         @instinct[old] = false
-        msgs << "本能「#{WILLS[old][0]}」が薄れた"
+        msgs << "本能「#{WILLS[old].rule}」が薄れた"
       end
     end
   end
 
   def mutate(msgs)
-    i = 0
-    while i < GENES.size
-      if rand(4) == 0
-        d = rand(2) == 0 ? 1 : -1
-        v = @genes[i] + d
-        if v >= 1 && v <= GENE_MAX
-          @genes[i] = v
-          msgs << "突然変異 #{GENES[i]}#{d > 0 ? '+1' : '-1'}"
-        end
-      end
-      i += 1
+    GENES.each_with_index do |name, i|
+      next unless rand(4) == 0
+      d = rand(2) == 0 ? 1 : -1
+      v = @genes[i] + d
+      next if v < 1 || v > GENE_MAX
+      @genes[i] = v
+      msgs << "突然変異 #{name}#{d > 0 ? '+1' : '-1'}"
     end
   end
 end
@@ -864,42 +791,24 @@ class LastWordsApp < FmrbApp
     fam["instinct"] = int_list(s["instinct"])
     fam["creed"] = int_list(s["creed"])
     fam["age"] = int_list(s["age"])
-    clean = int_list(s["clean"])
-    i = 0
-    while i < clean.size
-      clean[i] = clean[i] == 1
-      i += 1
-    end
-    fam["clean"] = clean
+    fam["clean"] = int_list(s["clean"]).map { |v| v == 1 }
     fam["purse"] = (s["purse"] || 0).to_i
     fam
   end
 
   def save_family
     d = @game.to_data
-    clean = []
-    i = 0
-    while i < d["clean"].size
-      clean << (d["clean"][i] ? 1 : 0)
-      i += 1
-    end
     save_app_settings({ "gen" => @gen, "best" => @best, "hist" => @hist.join(","),
                         "genes" => d["genes"].join(","),
                         "instinct" => d["instinct"].join(","),
                         "creed" => d["creed"].join(","), "age" => d["age"].join(","),
-                        "clean" => clean.join(","), "purse" => d["purse"] })
+                        "clean" => d["clean"].map { |c| c ? 1 : 0 }.join(","),
+                        "purse" => d["purse"] })
   end
 
+  # "3,1,4" (or nil) to [3, 1, 4]
   def int_list(str)
-    out = []
-    return out if str == nil || str == ""
-    parts = str.to_s.split(",")
-    i = 0
-    while i < parts.size
-      out << parts[i].to_i
-      i += 1
-    end
-    out
+    str.to_s.split(",").map { |v| v.to_i }
   end
 
   def hero_name
@@ -946,11 +855,7 @@ class LastWordsApp < FmrbApp
   end
 
   def handle_events
-    evs = @game.take_events
-    i = 0
-    while i < evs.size
-      kind = evs[i][0]
-      text = evs[i][1]
+    @game.take_events.each do |kind, text|
       say(text) if text
       case kind
       when :hit then sfx([880, 25, 660, 25]); noise(30)
@@ -968,7 +873,6 @@ class LastWordsApp < FmrbApp
         @drawn = Array.new(LwGame::W * LwGame::H, -1)
         @bgm_ms = bgm_tempo
       end
-      i += 1
     end
   end
 
@@ -995,13 +899,9 @@ class LastWordsApp < FmrbApp
         choose(n) if n >= 0 && n <= 2
       end
     when :mouse_up
-      return unless @state == :choose
-      i = 0
-      while i < 3
-        y = choice_y(i)
-        choose(i) if ev[:y] >= y - 2 && ev[:y] < y + 24 && ev[:x] >= 16 && ev[:x] < 274
-        i += 1
-      end
+      return unless @state == :choose && ev[:x] >= 16 && ev[:x] < 274
+      i = (0...3).find { |k| ev[:y] >= choice_y(k) - 2 && ev[:y] < choice_y(k) + 24 }
+      choose(i) if i
     end
   end
 
@@ -1036,18 +936,15 @@ class LastWordsApp < FmrbApp
     g.draw_text(24, 58, "最期の言葉は… (1〜3)", 0xB6)
     n = "家訓が#{gm.heeded}回働いた"
     g.draw_text(266 - g.text_width(n), 58, n, 0x92)
-    i = 0
-    while i < 3
-      w = @choices[i]
+    @choices.each_with_index do |w, i|
       y = choice_y(i)
       g.draw_text(24, y, "#{i + 1}", 0xFC)
       if w
-        g.draw_text(36, y, "「#{LwGame::WILLS[w][1]}」", 0xFF)
-        g.draw_text(48, y + 12, "→ #{LwGame::WILLS[w][2]}", 0x6E)
+        g.draw_text(36, y, "「#{LwGame::WILLS[w].words}」", 0xFF)
+        g.draw_text(48, y + 12, "→ #{LwGame::WILLS[w].effect}", 0x6E)
       else
         g.draw_text(36, y, "「……」 (何も残さない)", 0x92)
       end
-      i += 1
     end
   end
 
@@ -1063,12 +960,8 @@ class LastWordsApp < FmrbApp
     msgs = @game.inherit(w)
     @gen += 1
     save_family
-    say("家訓に「#{LwGame::WILLS[w][0]}」が加わった") if w
-    k = 0
-    while k < msgs.size
-      say(msgs[k])
-      k += 1
-    end
+    say("家訓に「#{LwGame::WILLS[w].rule}」が加わった") if w
+    msgs.each { |m| say(m) }
     @game.new_life
     begin_life
     @state = :play
@@ -1081,40 +974,24 @@ class LastWordsApp < FmrbApp
   # ---- drawing -------------------------------------------------------------
 
   def make_tiles
-    t = 1
-    while t < ART.size
-      put_tile(t, 0)
-      t += 1
-    end
+    (1...ART.size).each { |t| put_tile(t, 0) }
   end
 
   def put_tile(t, hair)
-    rows = ART[t]
     px = "\x01" * 64
-    y = 0
-    while y < 8
-      row = rows[y]
-      x = 0
-      while x < 8
+    ART[t].each_with_index do |row, y|
+      8.times do |x|
         ch = row[x]
         px.setbyte(y * 8 + x, ch == "h" ? hair : PAL[ch])
-        x += 1
       end
-      y += 1
     end
     @gfx.put_picture("lw#{t}", 8, 8, px)
   end
 
-  # the hero's hair shows the family's strongest gene
+  # the hero's hair shows the family's strongest gene (the first of equals)
   def make_hero
     genes = @game.genes
-    best = 0
-    i = 1
-    while i < genes.size
-      best = i if genes[i] > genes[best]
-      i += 1
-    end
-    put_tile(4, HAIR[best])
+    put_tile(4, HAIR[genes.index(genes.max)])
     @drawn = Array.new(LwGame::W * LwGame::H, -1)
   end
 
@@ -1145,33 +1022,19 @@ class LastWordsApp < FmrbApp
   end
 
   def draw_map
-    n = LwGame::W * LwGame::H
-    i = 0
-    while i < n
-      @mon_at[i] = -1
-      i += 1
-    end
-    mons = @game.mons
-    i = 0
-    while i < mons.size
-      m = mons[i]
-      @mon_at[m[2] * LwGame::W + m[1]] = m[0]
-      i += 1
-    end
-    i = 0
-    while i < n
+    @mon_at.fill(-1)
+    @game.mons.each { |m| @mon_at[m.y * LwGame::W + m.x] = m.kind }
+    @drawn.each_index do |i|
       t = tile_for(i)
-      if t != @drawn[i]
-        @drawn[i] = t
-        x = MX + (i % LwGame::W) * TS
-        y = MY + (i / LwGame::W) * TS
-        if t == 0
-          @gfx.fill_rect(x, y, TS, TS, 0x00)
-        else
-          @gfx.draw_picture("lw#{t}", x, y, scale: 2)
-        end
+      next if t == @drawn[i]
+      @drawn[i] = t
+      x = MX + (i % LwGame::W) * TS
+      y = MY + (i / LwGame::W) * TS
+      if t == 0
+        @gfx.fill_rect(x, y, TS, TS, 0x00)
+      else
+        @gfx.draw_picture("lw#{t}", x, y, scale: 2)
       end
-      i += 1
     end
   end
 
@@ -1188,28 +1051,20 @@ class LastWordsApp < FmrbApp
     g.draw_text(PX, 50, "攻#{gm.atk} 薬#{gm.potions} 金#{gm.gold}", 0xFF)
     draw_genes(PX, 66)
     # the rules: kept ones with their age (three dots fill, then blood)
-    ins = String.new
-    list = gm.instincts
-    i = 0
-    while i < list.size
-      ins << LwGame::WILLS[list[i]][3]
-      i += 1
-    end
+    ins = gm.instincts.map { |w| LwGame::WILLS[w].mark }.join
     g.draw_text(PX, 82, "家訓", 0x92)
     g.draw_text(PX + 30, 82, ins == "" ? "本能 なし" : "本能 #{ins}", 0x6E)
-    i = 0
-    while i < LwGame::CREED_MAX
+    LwGame::CREED_MAX.times do |i|
       w = gm.creed[i]
       y = 96 + i * 14
       if w
         lit = w == @flash_w && now < @flash_until
         c = lit ? 0xFC : (gm.disobeyed[w] ? 0xE0 : 0xFF)
-        g.draw_text(PX, y, "・#{LwGame::WILLS[w][0]}", c)
+        g.draw_text(PX, y, "・#{LwGame::WILLS[w].rule}", c)
         draw_age(PX + 124, y + 4, gm.creed_age[i], gm.creed_clean[i])
       else
         g.draw_text(PX, y, "・…", 0x49)
       end
-      i += 1
     end
     g.draw_text(PX, 140, "最深#{@best}階 家財#{gm.purse}", 0x92)
     draw_history(PX, 180)
@@ -1222,41 +1077,28 @@ class LastWordsApp < FmrbApp
   # four genes as a letter and five pips
   def draw_genes(x0, y)
     g = @gfx
-    genes = @game.genes
-    i = 0
-    while i < 4
+    @game.genes.each_with_index do |v, i|
       x = x0 + i * 35
       g.draw_text(x, y, LwGame::GENES[i][0], 0xB6)
-      k = 0
-      while k < LwGame::GENE_MAX
-        c = k < genes[i] ? GENE_COLOR[i] : 0x24
-        g.fill_rect(x + 13 + k * 4, y + 3, 3, 8, c)
-        k += 1
+      LwGame::GENE_MAX.times do |k|
+        g.fill_rect(x + 13 + k * 4, y + 3, 3, 8, k < v ? GENE_COLOR[i] : 0x24)
       end
-      i += 1
     end
   end
 
   # lives kept so far, out of three; grey when someone defied it
   def draw_age(x, y, age, clean)
-    k = 0
-    while k < LwGame::ENGRAVE_AGE
+    LwGame::ENGRAVE_AGE.times do |k|
       c = k < age ? (clean ? 0xFC : 0x6D) : 0x24
       @gfx.fill_rect(x + k * 4, y, 3, 4, c)
-      k += 1
     end
   end
 
   # one bar per generation: how deep they went
   def draw_history(x0, base)
-    g = @gfx
-    i = 0
-    while i < @hist.size
-      h = @hist[i] * 3
-      h = 24 if h > 24
-      c = @hist[i] == @best ? 0xFC : 0x6D
-      g.fill_rect(x0 + i * 5, base - h, 4, h, c)
-      i += 1
+    @hist.each_with_index do |depth, i|
+      h = [depth * 3, 24].min
+      @gfx.fill_rect(x0 + i * 5, base - h, 4, h, depth == @best ? 0xFC : 0x6D)
     end
   end
 
@@ -1270,50 +1112,35 @@ class LastWordsApp < FmrbApp
     g = @gfx
     g.fill_rect(0, LOG_Y, 426, 240 - LOG_Y, 0x00)
     g.draw_line(MX, LOG_Y - 1, 422, LOG_Y - 1, 0x24)
-    i = 0
-    while i < @log.size
-      t = @log[i]
+    @log.each_with_index do |t, i|
       c = i == @log.size - 1 ? 0xFF : 0x92
       c = 0xFC if t.start_with?("〔家訓")
       c = 0xE0 if t.start_with?("〔背")
       g.draw_text(MX, LOG_Y + 2 + i * 13, t, c)
-      i += 1
     end
   end
 
   # ---- sound ---------------------------------------------------------------
 
+  # a step: -1 holds the note, 0 rests, else the frequency
   def parse_tune(str)
-    out = []
-    parts = str.split(" ")
-    i = 0
-    while i < parts.size
-      tok = parts[i]
-      i += 1
-      next if tok == ""
-      if tok == "-"
-        out << -1
-      elsif tok == "."
-        out << 0
-      else
-        semi = NOTE_INDEX[tok[0]]
-        sharp = tok[1] == "#"
-        semi += 1 if sharp
-        octave = tok[sharp ? 2 : 1].to_i
-        f = FREQ4[semi % 12]
-        f *= 2 if semi >= 12
-        while octave > 4
-          f *= 2
-          octave -= 1
-        end
-        while octave < 4
-          f /= 2
-          octave += 1
-        end
-        out << f
+    str.split.map do |tok|
+      case tok
+      when "-" then -1
+      when "." then 0
+      else note_freq(tok)
       end
     end
-    out
+  end
+
+  # "a4", "g#4", "c5" to Hz (FREQ4 is the octave from middle C)
+  def note_freq(tok)
+    sharp = tok[1] == "#"
+    semi = NOTE_INDEX[tok[0]] + (sharp ? 1 : 0)
+    octave = tok[sharp ? 2 : 1].to_i
+    f = FREQ4[semi % 12]
+    f *= 2 if semi >= 12
+    octave >= 4 ? f << (octave - 4) : f >> (4 - octave)
   end
 
   def bgm_tempo
@@ -1389,9 +1216,7 @@ class LastWordsApp < FmrbApp
   end
 
   def sound_off
-    @audio.note_off(FmrbAudio::CH_PULSE1)
-    @audio.note_off(FmrbAudio::CH_PULSE2)
-    @audio.note_off(FmrbAudio::CH_TRIANGLE)
-    @audio.note_off(FmrbAudio::CH_NOISE)
+    [FmrbAudio::CH_PULSE1, FmrbAudio::CH_PULSE2, FmrbAudio::CH_TRIANGLE,
+     FmrbAudio::CH_NOISE].each { |ch| @audio.note_off(ch) }
   end
 end
