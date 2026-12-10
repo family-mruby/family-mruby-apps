@@ -1,16 +1,23 @@
-# Bakes gfx/tiles.png, the terrain tiles of Nova Front, on the PC.
+# Bakes gfx/tiles.png, every picture of Nova Front, on the PC.
 #
 #   ruby apps/nova_front/tools/bake_tiles.rb
 #
-# Every tile is drawn here by code (no outside picture), 16x16, with the
-# colours rounded to the screen's RGB332. The sheet is 16 tiles wide:
+# Everything is drawn here by code or as character art (no outside picture),
+# 16x16, the colours rounded to the screen's RGB332. The world: the surface
+# of an alien moon -- mauve regolith, craters, crystal groves, basalt peaks,
+# lit metal roadways, lava flows, glass-domed cities.
 #
-#   row 0: plain, wasteland, crystal forest, mountain, city x3 (neutral,
-#          red, blue), factory x3, HQ red, HQ blue, cursor, (free)
-#   row 1: road, one tile per neighbour mask (1 up, 2 right, 4 down, 8 left)
-#   row 2: river, the same 16 masks
+# The sheet is 16 tiles wide (tile number = row * 16 + column):
 #
-# data/terrain.json names these tile numbers (row * 16 + column).
+#   row 0: regolith, craters, crystal grove, basalt peak, city x3 (neutral,
+#          red, blue), factory x3, HQ red, HQ blue, cursor, move mark,
+#          attack mark, (free)
+#   row 1: roadway, one tile per neighbour mask (1 up, 2 right, 4 down, 8 left)
+#   row 2: lava flow, the same 16 masks
+#   row 3: units, red (columns 0-7, facing right), blue (8-15, facing left)
+#   row 4: the same units dimmed: they have acted this turn
+#
+# data/terrain.json and data/units.json name these numbers.
 require "chunky_png"
 require_relative "../../dungeon_tale/tools/rgb332"
 
@@ -20,148 +27,434 @@ OUT = File.expand_path("../gfx/tiles.png", __dir__)
 C = ChunkyPNG::Color
 def rgb(hex) = C.from_hex(hex)
 
-GRASS  = rgb("#3a8a4a"); GRASS2 = rgb("#4fa85a"); GRASS3 = rgb("#2e6e3c")
-SAND   = rgb("#a8864a"); SAND2  = rgb("#c4a060"); SAND3  = rgb("#7a5e30")
-SOIL   = rgb("#26304a"); CRYS   = rgb("#5ad8f0"); CRYS2  = rgb("#b080f0"); CRYS3 = rgb("#e8ffff")
-ROCK   = rgb("#929255"); ROCK2  = rgb("#dadaaa"); ROCK3  = rgb("#494955")
-ROAD   = rgb("#6d6d55"); ROAD2  = rgb("#b6b6aa"); ROADL  = rgb("#e0d060")
-WATER  = rgb("#2858c8"); WATER2 = rgb("#5890f0"); BANK   = rgb("#2e6e3c")
-WALL   = rgb("#c8ccd4"); WALL2  = rgb("#8890a0"); WIN    = rgb("#203048"); LIT = rgb("#f0e060")
-OWNER  = [rgb("#d8d8d8"), rgb("#e04040"), rgb("#4070f0")]
-OWNER2 = [rgb("#909090"), rgb("#902020"), rgb("#203890")]
-CURSOR = rgb("#fff040"); CURSOR2 = rgb("#202020")
+# ground
+REG    = rgb("#6d4955"); REG_L = rgb("#926d55"); REG_D = rgb("#492455"); REG_H = rgb("#b69255")
+DEEP   = rgb("#240024")
+# road
+PLATE  = rgb("#242455"); SEAM  = rgb("#494955"); RIM   = rgb("#6d6daa"); LAMP  = rgb("#00dbff")
+# lava
+LAVA   = rgb("#ff6d00"); LAVA_B = rgb("#ffb600"); LAVA_W = rgb("#ffff55"); CRUST = rgb("#922400"); SCORCH = rgb("#240000")
+# owners: neutral, red, blue
+OWN    = [rgb("#b6b6aa"), rgb("#ff4949"), rgb("#4992ff")]
+OWN_D  = [rgb("#6d6d55"), rgb("#922424"), rgb("#2449aa")]
+OWN_L  = [rgb("#dbdbff"), rgb("#ffb6aa"), rgb("#b6dbff")]
+CURSOR = rgb("#ffff00"); CURSOR_D = rgb("#000000")
+
+# Letters of the character art. "." is see-through (or the ground under a
+# building); O / o / L are the owner's colours, filled in per owner.
+ART = {
+  "k" => rgb("#000024"), "w" => rgb("#ffffff"),
+  "c" => rgb("#6ddbff"), "b" => rgb("#2492db"), "C" => rgb("#b6ffff"),
+  "P" => rgb("#ff92ff"), "p" => rgb("#b649db"),
+  "m" => rgb("#9292aa"), "M" => rgb("#494970"), "y" => rgb("#ffdb49"),
+  "g" => rgb("#b6b6aa"), "G" => rgb("#494955"),
+  "f" => rgb("#ff9200"), "F" => rgb("#ffff55"),
+  "H" => rgb("#dbdbff"), "N" => rgb("#6d6daa"), "D" => rgb("#494955"),
+  "s" => REG_D, "e" => rgb("#00ffff")
+}
 
 class Tile
   attr_reader :px
   def initialize(fill = nil) = @px = Array.new(T * T, fill)
+  def get(x, y) = @px[y * T + x]
   def set(x, y, c) = (x.between?(0, T - 1) && y.between?(0, T - 1) && @px[y * T + x] = c)
   def rect(x, y, w, h, c) = h.times { |j| w.times { |i| set(x + i, y + j, c) } }
-  # Specks that look random but are the same on every bake.
   def specks(colour, n, seed)
     r = Random.new(seed)
     n.times { set(r.rand(T), r.rand(T), colour) }
   end
+  # A filled ellipse centred on (cx, cy).
+  def oval(cx, cy, rx, ry, c)
+    (-ry..ry).each do |j|
+      (-rx..rx).each do |i|
+        set(cx + i, cy + j, c) if (i * i).fdiv(rx * rx) + (j * j).fdiv(ry * ry) <= 1.0
+      end
+    end
+  end
+  # Character art over this tile: 16 rows of 16 letters, "." leaves it be.
+  def art(rows, colours)
+    raise "art needs 16 rows, not #{rows.size}" unless rows.size == T
+    rows.each_with_index do |row, y|
+      raise "art row #{y} is #{row.size} wide: #{row}" unless row.size == T
+      row.each_char.with_index do |ch, x|
+        next if ch == "."
+        set(x, y, colours.fetch(ch) { raise "no colour for '#{ch}'" })
+      end
+    end
+    self
+  end
+  def mirror
+    t = Tile.new
+    T.times { |y| T.times { |x| t.set(T - 1 - x, y, get(x, y)) } }
+    t
+  end
 end
 
-def plain
-  t = Tile.new(GRASS)
-  t.specks(GRASS2, 14, 1)
-  t.specks(GRASS3, 8, 2)
+def owner_colours(o) = ART.merge("O" => OWN[o], "o" => OWN_D[o], "L" => OWN_L[o])
+
+# ---- ground ---------------------------------------------------------------
+
+def regolith(seed = 1)
+  t = Tile.new(REG)
+  t.specks(REG_L, 16, seed)
+  t.specks(REG_D, 12, seed + 1)
+  t.specks(REG_H, 3, seed + 2)
   t
 end
 
-def wasteland
-  t = Tile.new(SAND)
-  t.specks(SAND2, 12, 3)
-  t.specks(SAND3, 10, 4)
-  t.rect(3, 11, 3, 1, SAND3)
-  t.rect(10, 4, 2, 1, SAND3)
+def crater(t, cx, cy, r)
+  t.oval(cx, cy, r + 1, r + 1, REG_H)          # the raised, lit rim
+  t.oval(cx, cy, r, r, REG_L)                  # the far wall catches the light
+  t.oval(cx - 1, cy - 1, r - 1, r - 1, DEEP)   # the shadow inside
+end
+
+def craters
+  t = regolith(7)
+  crater(t, 5, 5, 4)
+  crater(t, 12, 11, 3)
+  crater(t, 13, 2, 1)
+  crater(t, 2, 13, 1)
   t
 end
 
-def crystal(t, x, y, h, c)
-  h.times { |j| t.rect(x - j / 3, y - h + j, 1 + (j / 3) * 2, 1, c) }
-  t.set(x, y - h, CRYS3)
+def grove
+  t = Tile.new(REG_D)
+  t.specks(REG, 14, 11)
+  t.specks(ART["e"], 3, 12)
+  t.art([
+    "..........k.....",
+    ".........kCk....",
+    "...k.....kcbk...",
+    "..kwk...kCcbbk..",
+    "..kPpk..kCcbbk..",
+    ".kPPppk.kCcbbk..",
+    ".kPPppk.kCcbbk..",
+    ".kPPppk.kCcbbk..",
+    ".kPPppkkCCcbbk..",
+    ".kPPppk.kCcbbk..",
+    "..kkkk..kkkkk...",
+    "....kwk.........",
+    "...kCbk....kwk..",
+    "...kcbk...kPpk..",
+    "....kk.....kk...",
+    "................"
+  ], ART)
 end
 
-def forest
-  t = Tile.new(SOIL)
-  t.specks(GRASS3, 10, 5)
-  crystal(t, 4, 14, 8, CRYS)
-  crystal(t, 11, 15, 10, CRYS2)
-  crystal(t, 8, 9, 6, CRYS)
-  t
+def peak
+  regolith(21).art([
+    "................",
+    "......kk........",
+    ".....kwHk.......",
+    ".....kwHHk......",
+    "....kHHNNk......",
+    "....kHNNNDk.....",
+    "...kHHNNDDk.kk..",
+    "...kHNNNDDDkHNk.",
+    "..kHHNNNDDDkHNDk",
+    "..kHNNNNDDDDkNDk",
+    ".kHHNNNNDDDDDkDk",
+    ".kHNNNNNDDDDDDDk",
+    "kHHNNNNNDDDDDDDk",
+    ".ssssssssssssss.",
+    "................",
+    "................"
+  ], ART)
 end
 
-def mountain
-  t = plain
-  12.times { |j| t.rect(7 - j * 2 / 3, 2 + j, 2 + (j * 2 / 3) * 2, 1, ROCK) }
-  12.times { |j| t.rect(7 - j * 2 / 3, 2 + j, 1 + j / 3, 1, ROCK2) }
-  6.times { |j| t.rect(12 - j / 2, 8 + j, 1 + j, 1, ROCK3) }
-  t.rect(0, 14, T, 1, ROCK3)
-  t
-end
+# ---- bases ------------------------------------------------------------------
 
 def city(o)
-  t = Tile.new(ROAD)
-  t.rect(1, 6, 6, 9, WALL); t.rect(1, 5, 6, 1, OWNER[o])
-  t.rect(8, 2, 7, 13, WALL2); t.rect(8, 1, 7, 1, OWNER[o])
-  [7, 10, 13].each { |y| [2, 4].each { |x| t.set(x, y, LIT) } }
-  [4, 7, 10].each { |y| [10, 12].each { |x| t.rect(x, y, 1, 2, WIN) } }
-  t.rect(0, 15, T, 1, ROAD2)
-  t
+  regolith(31).art([
+    "................",
+    "..........kk....",
+    "..........kOk...",
+    "......kkk.kmk...",
+    "....kkwwcbkmk...",
+    "...kwwcccbbkmk..",
+    "..kwcccccbbbkmk.",
+    "..kccccccbbbbkmk",
+    ".kccccccbbbbbkmk",
+    ".kbbbbbbbbbbbkmk",
+    "kmmmmmmmmmmmmmmk",
+    "kMyMMyMMyMMyMMMk",
+    "kOOOOOOOOOOOOOOk",
+    "kooooooooooooook",
+    ".kkkkkkkkkkkkkk.",
+    "................"
+  ], owner_colours(o))
 end
 
 def factory(o)
-  t = Tile.new(ROAD)
-  t.rect(1, 7, 14, 8, WALL2)
-  4.times { |i| t.rect(1 + i * 4, 5, 3, 2, WALL); t.set(1 + i * 4, 4, WALL) }
-  t.rect(11, 1, 2, 6, WALL); t.rect(11, 0, 2, 1, OWNER[o])
-  t.rect(5, 10, 6, 5, OWNER2[o]); t.rect(5, 10, 6, 1, OWNER[o])
-  t.rect(0, 15, T, 1, ROAD2)
-  t
+  regolith(41).art([
+    "..fF............",
+    "..Ff............",
+    ".kmMk...........",
+    ".kmMk..kkkkkkkk.",
+    ".kmMk.kmMmMmMmk.",
+    "kkkkkkmMmMmMmMmk",
+    "kmmmmmmmmmmmmmmk",
+    "kMMMMMMMMMMMMMMk",
+    "kMyMMkkkkkkkMyMk",
+    "kMMMkOoOoOoOkMMk",
+    "kMyMkoOoOoOokMyk",
+    "kMMMkOoOoOoOkMMk",
+    "kMMMkoOoOoOokMMk",
+    "kOOOOOOOOOOOOOOk",
+    ".kkkkkkkkkkkkkk.",
+    "................"
+  ], owner_colours(o))
 end
 
 def hq(o)
-  t = Tile.new(ROAD)
-  t.rect(2, 9, 12, 6, WALL2)
-  t.rect(5, 4, 6, 11, WALL)
-  t.rect(7, 7, 2, 3, WIN)
-  t.rect(7, 0, 1, 4, CURSOR2)
-  t.rect(8, 0, 5, 3, OWNER[o]); t.rect(8, 2, 5, 1, OWNER2[o])
-  t.rect(2, 9, 12, 1, OWNER[o])
-  t.rect(0, 15, T, 1, ROAD2)
-  t
+  regolith(51).art([
+    ".......k........",
+    "......kLk.......",
+    "......kOk.......",
+    ".......k........",
+    "......kmk.......",
+    ".....kmMMk......",
+    ".....kyMyk......",
+    "....kmMMMMk.....",
+    "....kyMyMyk.....",
+    "...kmMMMMMMk....",
+    "..kkmyMyMyMMkk..",
+    ".kmmmMMMMMMMMmk.",
+    "kOOOOOOOOOOOOOOk",
+    "kooooooooooooook",
+    ".kkkkkkkkkkkkkk.",
+    "................"
+  ], owner_colours(o))
 end
 
+# ---- marks ------------------------------------------------------------------
+
 def cursor
-  t = Tile.new(nil)
+  t = Tile.new
   [[0, 0, 1, 1], [T - 1, 0, -1, 1], [0, T - 1, 1, -1], [T - 1, T - 1, -1, -1]].each do |x, y, dx, dy|
     4.times do |k|
       t.set(x + dx * k, y, CURSOR); t.set(x, y + dy * k, CURSOR)
-      t.set(x + dx * k, y + dy, CURSOR2) if k > 0
-      t.set(x + dx, y + dy * k, CURSOR2) if k > 0
+      t.set(x + dx * k, y + dy, CURSOR_D) if k > 0
+      t.set(x + dx, y + dy * k, CURSOR_D) if k > 0
     end
   end
   t
 end
 
-# A strip from the centre toward each neighbour in the mask (1 up, 2 right,
-# 4 down, 8 left); a lone piece (mask 0) is a short bit across.
-def strip(base, mask, w, c, edge)
-  t = base
+# A light grid of dots and a thin frame: the ground shows through the rest.
+def mark(colour)
+  t = Tile.new
+  T.times do |y|
+    T.times do |x|
+      frame = x == 0 || y == 0 || x == T - 1 || y == T - 1
+      t.set(x, y, colour) if (frame && (x + y).even?) || (x.odd? && y.odd? && (x + y) % 4 == 2)
+    end
+  end
+  t
+end
+
+# ---- roads and lava -----------------------------------------------------------
+
+# The arms of a strip from the centre toward each neighbour in mask (1 up,
+# 2 right, 4 down, 8 left); a lone piece (mask 0) runs left-right.
+def arms(mask) = mask == 0 ? 10 : mask
+
+def strip(t, mask, w, c)
   lo = (T - w) / 2
   hi = lo + w
-  arms = mask == 0 ? 10 : mask
-  t.rect(lo - 1, lo - 1, w + 2, w + 2, edge)
-  t.rect(lo - 1, 0, w + 2, hi, edge) if arms & 1 != 0
-  t.rect(lo, lo - 1, T - lo, w + 2, edge) if arms & 2 != 0
-  t.rect(lo - 1, lo, w + 2, T - lo, edge) if arms & 4 != 0
-  t.rect(0, lo - 1, hi, w + 2, edge) if arms & 8 != 0
+  a = arms(mask)
   t.rect(lo, lo, w, w, c)
-  t.rect(lo, 0, w, hi, c) if arms & 1 != 0
-  t.rect(lo, lo, T - lo, w, c) if arms & 2 != 0
-  t.rect(lo, lo, w, T - lo, c) if arms & 4 != 0
-  t.rect(0, lo, hi, w, c) if arms & 8 != 0
+  t.rect(lo, 0, w, hi, c) if a & 1 != 0
+  t.rect(lo, lo, T - lo, w, c) if a & 2 != 0
+  t.rect(lo, lo, w, T - lo, c) if a & 4 != 0
+  t.rect(0, lo, hi, w, c) if a & 8 != 0
   t
+end
+
+# Is (x, y) on the strip of width w?
+def on_strip?(mask, w, x, y)
+  lo = (T - w) / 2
+  hi = lo + w
+  a = arms(mask)
+  return true if x.between?(lo, hi - 1) && y.between?(lo, hi - 1)
+  return true if a & 1 != 0 && x.between?(lo, hi - 1) && y < lo
+  return true if a & 4 != 0 && x.between?(lo, hi - 1) && y >= hi
+  return true if a & 2 != 0 && y.between?(lo, hi - 1) && x >= hi
+  return true if a & 8 != 0 && y.between?(lo, hi - 1) && x < lo
+  false
 end
 
 def road(mask)
-  t = strip(plain, mask, 8, ROAD, ROAD2)
-  m = mask == 0 ? 10 : mask
-  # the yellow middle line, along the road
-  (0...T).step(4) { |k| t.rect(k, 7, 2, 1, ROADL) } if m & 10 == 10 && m & 5 == 0
-  (0...T).step(4) { |k| t.rect(7, k, 1, 2, ROADL) } if m & 5 == 5 && m & 10 == 0
+  t = regolith(61 + mask)
+  w = 8
+  strip(t, mask, w + 2, SEAM)                       # the kerb
+  strip(t, mask, w, PLATE)
+  T.times do |y|
+    T.times do |x|
+      next unless on_strip?(mask, w, x, y)
+      t.set(x, y, SEAM) if x % 8 == 0 || y % 8 == 0  # plate seams
+      # lamps on the kerb, every 4 pixels
+      edge = !on_strip?(mask, w, x - 1, y) || !on_strip?(mask, w, x + 1, y) ||
+             !on_strip?(mask, w, x, y - 1) || !on_strip?(mask, w, x, y + 1)
+      t.set(x, y, (x + y) % 4 == 0 ? LAMP : RIM) if edge
+    end
+  end
   t
 end
 
-def river(mask)
-  t = strip(plain, mask, 10, WATER, BANK)
-  [[5, 6], [9, 9], [6, 10]].each { |x, y| t.set(x, y, WATER2); t.set(x + 1, y, WATER2) }
+def lava(mask)
+  t = regolith(81 + mask)
+  w = 10
+  strip(t, mask, w + 2, SCORCH)
+  strip(t, mask, w, LAVA)
+  r = Random.new(91 + mask)
+  T.times do |y|
+    T.times do |x|
+      next unless on_strip?(mask, w, x, y)
+      # bright veins that run diagonally, a few dark crusts, white-hot specks
+      v = (x * 2 + y * 3 + r.rand(2)) % 9
+      t.set(x, y, LAVA_B) if v < 2
+      t.set(x, y, LAVA_W) if v == 0 && r.rand(6) == 0
+      if r.rand(30) == 0 && on_strip?(mask, w, x + 1, y)
+        t.set(x, y, CRUST)
+        t.set(x + 1, y, CRUST)
+      end
+    end
+  end
   t
 end
 
-sheet = ChunkyPNG::Image.new(T * 16, T * 3, C::TRANSPARENT)
+# ---- units ------------------------------------------------------------------
+
+UNITS = {
+  infantry: [
+    "................",
+    "......kkkk......",
+    ".....kLOOOk.....",
+    ".....kOOcccc....",
+    ".....kOOOOk.....",
+    "......kkkk......",
+    ".....koLOOk.....",
+    "....kooOOOkkkkk.",
+    "....koOOOkgggggk",
+    "....kooOOOkkkkk.",
+    ".....koOOOk.....",
+    ".....kOk.kOk....",
+    ".....kOk.kOk....",
+    "....kkkk.kkkk...",
+    "................",
+    "................"
+  ],
+  exo: [
+    "................",
+    ".....kkkkk......",
+    "....kLOOOOk.....",
+    "....kOOcccck....",
+    "..kkkOOOOOkkk...",
+    ".kLOOkoookOOOk..",
+    ".kOOOoOOOoOOOkkk",
+    ".koOOkoookOgggk.",
+    ".kook.kOOOk.kkk.",
+    ".kkk..kOOOk.....",
+    ".....koOOOok....",
+    "....kOOk.kOOk...",
+    "....kook.kook...",
+    "...kkkkk.kkkkk..",
+    "................",
+    "................"
+  ],
+  scout: [
+    "................",
+    "................",
+    "................",
+    "................",
+    ".......kkk......",
+    "......kwccLk....",
+    "..kkkkkOOOOOkk..",
+    ".kLOOOOOOOOOOOk.",
+    "koOOOOOOOOOOOOok",
+    ".kooooooooooook.",
+    "..kkkkkkkkkkkk..",
+    "...e.e.e.e.e....",
+    "..eeeeeeeeeeee..",
+    "................",
+    "................",
+    "................"
+  ],
+  tank: [
+    "................",
+    "................",
+    "................",
+    "......kkkkk.....",
+    ".....kLOOOOkkkkk",
+    ".....kOOOOOkgggg",
+    ".....koOOOOkkkkk",
+    "..kkkkkkkkkkkk..",
+    ".kLOOOOOOOOOOOk.",
+    "kOOOOOOOOOOOOOok",
+    "kooooooooooooook",
+    ".kkkkkkkkkkkkkk.",
+    "..e.e.e.e.e.e...",
+    ".eeeeeeeeeeeeee.",
+    "................",
+    "................"
+  ],
+  railgun: [
+    "................",
+    "................",
+    "................",
+    "................",
+    "................",
+    "......kkkk......",
+    ".....kLOOOkkkkkk",
+    ".....kOOOOkeeeee",
+    ".....koOOOkkkkkk",
+    "...kkkkkkkkkk...",
+    "..kLOOOOOOOOOk..",
+    "..koooooooooook.",
+    ".kGgGgGgGgGgGgk.",
+    ".kgGgGgGgGgGgGk.",
+    "..kkkkkkkkkkkk..",
+    "................"
+  ],
+  carrier: [
+    "................",
+    "................",
+    "................",
+    "................",
+    ".kkkkkkkkkk.....",
+    ".kLOOOOOOOk.....",
+    ".kOOwOOwOOkkkk..",
+    ".kOOOOOOOOkcwk..",
+    ".koOOOOOOOkOOOk.",
+    ".koooooooooooook",
+    "..kkkkkkkkkkkk..",
+    ".kGgGgGgGgGgGgk.",
+    ".kgGgGgGgGgGgGk.",
+    "..kkkkkkkkkkkk..",
+    "................",
+    "................"
+  ]
+}
+
+# A colour pulled toward dark grey: the unit has acted.
+def dim(c)
+  return nil if c.nil?
+  g = (C.r(c) + C.g(c) + C.b(c)) / 3
+  mix = ->(v) { ((v + g * 2) / 3 * 0.8).round }
+  C.rgb(mix.(C.r(c)), mix.(C.g(c)), mix.(C.b(c)))
+end
+
+def unit(art, o, dimmed)
+  t = Tile.new.art(art, owner_colours(o))
+  t = t.mirror if o == 2
+  t.px.map! { |c| dim(c) } if dimmed
+  t
+end
+
+# ---- the sheet ----------------------------------------------------------------
+
+sheet = ChunkyPNG::Image.new(T * 16, T * 5, C::TRANSPARENT)
 put = lambda do |tile, n|
   ox = (n % 16) * T
   oy = (n / 16) * T
@@ -172,11 +465,17 @@ put = lambda do |tile, n|
   end
 end
 
-row0 = [plain, wasteland, forest, mountain,
+row0 = [regolith, craters, grove, peak,
         city(0), city(1), city(2), factory(0), factory(1), factory(2),
-        hq(1), hq(2), cursor]
+        hq(1), hq(2), cursor, mark(rgb("#b6ffff")), mark(rgb("#ff6d6d"))]
 row0.each_with_index { |t, i| put.call(t, i) }
 16.times { |m| put.call(road(m), 16 + m) }
-16.times { |m| put.call(river(m), 32 + m) }
+16.times { |m| put.call(lava(m), 32 + m) }
+UNITS.values.each_with_index do |art, i|
+  put.call(unit(art, 1, false), 48 + i)
+  put.call(unit(art, 2, false), 56 + i)
+  put.call(unit(art, 1, true), 64 + i)
+  put.call(unit(art, 2, true), 72 + i)
+end
 sheet.save(OUT)
 puts "wrote #{OUT} (#{File.size(OUT)} bytes)"

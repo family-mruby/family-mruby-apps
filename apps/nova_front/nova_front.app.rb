@@ -1,34 +1,38 @@
 # Nova Front: a turn-based tactics game on a scrolling map.
 #
-# Step 1: the board and scrolling. A map is read from maps/*.json, the
-# arrow keys move a cursor, the view follows it, and the bar at the bottom
-# tells what lies under the cursor. The rules live in engine/ and draw
-# nothing; this file draws and takes the keys.
+# Step 2: units move. Pick a unit of the army whose turn it is, see where
+# it can go, choose a cell, then "wait" (or step back). Enter on an empty
+# cell ends the turn; the other army then plays on the same keyboard. The
+# rules live in engine/ and draw nothing; this file draws and takes the keys.
 NF_ROOT = "/app/usr/nova_front/"
-%w[json board].each { |n| require NF_ROOT + "engine/" + n }
+%w[json board rules].each { |n| require NF_ROOT + "engine/" + n }
 
 class NovaFrontApp < FmrbApp
   TILE = 16
   SHEET_COLS = 16
   CURSOR_TILE = 12
+  MOVE_MARK = 13
+  UNIT_TILES = [0, 48, 56]   # by owner; +16 for a unit that has acted
   VIEW_COLS = 26
   VIEW_ROWS = 13
-  VIEW_X = 5           # (426 - 26 * 16) / 2
-  VIEW_Y = 0
+  VIEW_X = 5                 # (426 - 26 * 16) / 2
   BAR_Y = VIEW_ROWS * TILE
   BAR_H = 240 - BAR_Y
-  MARGIN = 2           # cells kept between the cursor and the view's edge
-  REPEAT_WAIT = 250    # ms a held key waits before it repeats
-  REPEAT_EVERY = 70    # ms between repeats
+  MARGIN = 2                 # cells kept between the cursor and the view's edge
+  REPEAT_WAIT = 250          # ms a held key waits before it repeats
+  REPEAT_EVERY = 70          # ms between repeats
+  BLINK_MS = 400             # the cursor shows and hides this long each
+  BANNER_MS = 1200           # how long "day N, army's turn" stays
   FRAME_MS = 20
-  BLINK_MS = 400       # the cursor shows and hides this long each
 
   C_TEXT = 0xFF
   C_DIM = 0x92
   C_BAR = 0x25
   C_LINE = 0x6E
   C_STAR = 0xFC
-  C_OWNER = [0xDB, 0xF2, 0x7F]
+  C_BOX = 0x05
+  C_PICK = 0x2B
+  C_OWNER = [0xDB, 0xED, 0x77]
   OWNER_NAME = ["中立", "赤軍", "青軍"]
 
   # The arrow keys, in the order of DX / DY.
@@ -37,44 +41,108 @@ class NovaFrontApp < FmrbApp
 
   def on_create
     @gfx.set_font(:ja, 12)
-    @board = NfBoard.new(read_json("data/terrain.json"), read_json("maps/m01.json"))
-    @tiles = SpriteImage.new(@gfx, width: SHEET_COLS * TILE, height: 3 * TILE,
+    @board = NfBoard.new(read_json("data/terrain.json"), read_json("data/units.json"),
+                         read_json("maps/m01.json"))
+    @rules = NfRules.new(@board)
+    @tiles = SpriteImage.new(@gfx, width: SHEET_COLS * TILE, height: 5 * TILE,
                              transparent_color: 0x01, use_transparent: true)
     @tiles.load_bmp(NF_ROOT + "gfx/tiles.png")
     @cam = NfCamera.new(VIEW_COLS, VIEW_ROWS, @board.w, @board.h)
-    @cx = 4
-    @cy = 2
-    @cam.follow(@cx, @cy, MARGIN)
+    @cx = 0
+    @cy = 0
     @arrow_keys = [FmrbConst::KEY_UP, FmrbConst::KEY_RIGHT, FmrbConst::KEY_DOWN, FmrbConst::KEY_LEFT]
+    @ok_keys = [FmrbConst::KEY_ENTER, FmrbConst::KEY_SPACE, FmrbConst::KEY_Z]
+    @back_keys = [FmrbConst::KEY_ESC, FmrbConst::KEY_X, FmrbConst::KEY_BACKSPACE]
     @held = [false, false, false, false]
     @tapped = [false, false, false, false]
+    @ok_tap = false
+    @back_tap = false
     @repeat_at = 0
     @cursor_on = true
-    @blink_at = Machine.board_millis + BLINK_MS
-    @redraw_all = true
+    @blink_at = 0
+    @sel = nil        # the unit being moved
+    @range = nil      # what @rules.reach(@sel) gave
+    @dest_x = 0       # where @sel stands while the menu asks what to do
+    @dest_y = 0
+    @menu = nil       # the menu's items (Strings), nil when closed
+    @menu_i = 0
+    @state = :browse  # :browse, :move, :act_menu, :turn_menu, :banner
+    begin_turn
   end
 
   def on_destroy
     @tiles.destroy if @tiles
   end
 
-  # Only notes the keys; on_update moves (on_event runs on a smaller stack).
+  # Only notes the keys; on_update acts (on_event runs on a smaller stack).
   def on_event(ev)
     t = ev[:type]
     return unless t == :key_down || t == :key_up
+    down = t == :key_down
     code = ev[:scancode]
     i = 0
     while i < 4
       if @arrow_keys[i] == code
-        @held[i] = t == :key_down
-        @tapped[i] = true if t == :key_down
+        @held[i] = down
+        @tapped[i] = true if down
       end
       i += 1
     end
+    return unless down
+    @ok_tap = true if @ok_keys.include?(code)
+    @back_tap = true if @back_keys.include?(code)
   end
 
   def on_update
     now = Machine.board_millis
+    dir = arrow(now)
+    ok = @ok_tap
+    back = @back_tap
+    @ok_tap = false
+    @back_tap = false
+
+    case @state
+    when :banner
+      if now >= @banner_until
+        @state = :browse
+        redraw
+      end
+    when :browse, :move
+      if dir >= 0
+        move_cursor(DX[dir], DY[dir], now)
+      elsif ok
+        decide
+      elsif back
+        cancel
+      elsif now >= @blink_at
+        @blink_at = now + BLINK_MS
+        @cursor_on = !@cursor_on
+        draw_cell(@cx, @cy)
+        @gfx.present
+      end
+    when :act_menu, :turn_menu
+      if dir == 0 || dir == 2
+        @menu_i = (@menu_i + DY[dir]) % @menu.size
+        draw_menu
+        @gfx.present
+      elsif ok
+        choose(@menu_i)
+      elsif back
+        choose(@menu.size - 1)     # the last item is always "back"
+      end
+    end
+    FRAME_MS     # on_update's answer is how long to sleep before the next call
+  end
+
+  private
+
+  def read_json(name)
+    NfJson.parse(::File.open(NF_ROOT + name, "r") { |f| f.read })
+  end
+
+  # The arrow to act on now, or -1: a fresh press at once, a held key after
+  # REPEAT_WAIT and then every REPEAT_EVERY.
+  def arrow(now)
     dir = -1
     i = 0
     while i < 4
@@ -93,32 +161,12 @@ class NovaFrontApp < FmrbApp
       end
       @repeat_at = now + REPEAT_EVERY if dir >= 0
     end
-    if dir >= 0
-      move_cursor(DX[dir], DY[dir])
-    elsif now >= @blink_at
-      @blink_at = now + BLINK_MS
-      @cursor_on = !@cursor_on
-      draw_cell(@cx, @cy)
-      @gfx.present
-    end
-
-    if @redraw_all
-      @redraw_all = false
-      @gfx.clear(FmrbGfx::BLACK)
-      draw_view
-      draw_bar
-      @gfx.present
-    end
-    FRAME_MS     # on_update's answer is how long to sleep before the next call
+    dir
   end
 
-  private
+  # ---- what the keys do ------------------------------------------------------
 
-  def read_json(name)
-    NfJson.parse(::File.open(NF_ROOT + name, "r") { |f| f.read })
-  end
-
-  def move_cursor(dx, dy)
+  def move_cursor(dx, dy, now)
     nx = @cx + dx
     ny = @cy + dy
     return unless @board.inside?(nx, ny)
@@ -127,7 +175,7 @@ class NovaFrontApp < FmrbApp
     @cx = nx
     @cy = ny
     @cursor_on = true     # shown at once after a move, then blinks again
-    @blink_at = Machine.board_millis + BLINK_MS
+    @blink_at = now + BLINK_MS
     if @cam.follow(@cx, @cy, MARGIN)
       draw_view
     else
@@ -138,58 +186,196 @@ class NovaFrontApp < FmrbApp
     @gfx.present
   end
 
-  # Every cell the view shows, then the cursor.
+  def decide
+    if @state == :browse
+      u = @board.unit_at(@cx, @cy)
+      if u && u.owner == @rules.turn && !u.done
+        @sel = u
+        @range = @rules.reach(u)
+        @state = :move
+        redraw
+      else
+        open_menu(:turn_menu, ["ターン終了", "戻る"])
+      end
+    elsif @rules.can_stop?(@sel, @range, @cx, @cy)
+      @dest_x = @cx
+      @dest_y = @cy
+      open_menu(:act_menu, ["待機", "戻る"])
+    end
+  end
+
+  def cancel
+    return unless @state == :move
+    @cx = @sel.x
+    @cy = @sel.y
+    @cam.follow(@cx, @cy, MARGIN)
+    @sel = nil
+    @range = nil
+    @state = :browse
+    redraw
+  end
+
+  def open_menu(state, items)
+    @state = state
+    @menu = items
+    @menu_i = 0
+    @cursor_on = true
+    redraw
+  end
+
+  def choose(i)
+    item = @menu[i]
+    state = @state
+    @menu = nil
+    if state == :act_menu && item == "待機"
+      @rules.apply([:move, @sel.id, @dest_x, @dest_y])
+      @sel = nil
+      @range = nil
+      @state = :browse
+      redraw
+    elsif state == :act_menu
+      @state = :move           # back to choosing the cell
+      redraw
+    elsif item == "ターン終了"
+      @rules.apply([:end_turn])
+      begin_turn
+    else
+      @state = :browse
+      redraw
+    end
+  end
+
+  # The cursor goes to the army's headquarters and a banner says whose turn.
+  def begin_turn
+    hq = @board.hq_of(@rules.turn)
+    if hq
+      @cx = hq[0]
+      @cy = hq[1]
+    end
+    @cam.follow(@cx, @cy, MARGIN)
+    @state = :banner
+    @banner_until = Machine.board_millis + BANNER_MS
+    @cursor_on = true
+    @gfx.clear(FmrbGfx::BLACK)
+    draw_view
+    draw_bar
+    draw_banner
+    @gfx.present
+  end
+
+  # ---- drawing ----------------------------------------------------------------
+
+  def redraw
+    draw_view
+    draw_bar
+    draw_menu if @menu
+    @gfx.present
+  end
+
+  # Every cell the view shows.
   def draw_view
     y = 0
     while y < VIEW_ROWS
       x = 0
       while x < VIEW_COLS
-        stamp(@board.tile(@cam.x + x, @cam.y + y), x, y)
+        draw_cell(@cam.x + x, @cam.y + y)
         x += 1
       end
       y += 1
     end
-    stamp(CURSOR_TILE, @cx - @cam.x, @cy - @cam.y) if @cursor_on
   end
 
+  # One cell: the ground, the move mark, the unit, the cursor.
   def draw_cell(bx, by)
     return unless @cam.shows?(bx, by)
-    stamp(@board.tile(bx, by), bx - @cam.x, by - @cam.y)
-    stamp(CURSOR_TILE, bx - @cam.x, by - @cam.y) if @cursor_on && bx == @cx && by == @cy
+    vx = bx - @cam.x
+    vy = by - @cam.y
+    stamp(@board.tile(bx, by), vx, vy)
+    stamp(MOVE_MARK, vx, vy) if @state == :move && @range[by * @board.w + bx] >= 0
+    u = @board.unit_at(bx, by)
+    if @state == :act_menu       # the unit shows where it would go
+      u = nil if u && u.id == @sel.id
+      u = @sel if bx == @dest_x && by == @dest_y
+    end
+    stamp(UNIT_TILES[u.owner] + u.kind.sprite + (u.done ? 16 : 0), vx, vy) if u
+    stamp(CURSOR_TILE, vx, vy) if @cursor_on && bx == @cx && by == @cy
   end
 
   # Tile n of the sheet at view cell (vx, vy).
   def stamp(n, vx, vy)
     @gfx.draw_tile_raw(@tiles.id, (n % SHEET_COLS) * TILE, (n / SHEET_COLS) * TILE, TILE, TILE,
-                       VIEW_X + vx * TILE, VIEW_Y + vy * TILE)
+                       VIEW_X + vx * TILE, vy * TILE)
   end
 
-  # The bar under the map: what lies under the cursor.
+  def icon(n, x, y)
+    @gfx.draw_tile_raw(@tiles.id, (n % SHEET_COLS) * TILE, (n / SHEET_COLS) * TILE, TILE, TILE, x, y)
+  end
+
+  # The bar under the map: the ground and the unit under the cursor, whose
+  # turn it is.
   def draw_bar
     @gfx.fill_rect(0, BAR_Y, 426, BAR_H, C_BAR)
     @gfx.fill_rect(0, BAR_Y, 426, 1, C_LINE)
     k = @board.terrain(@cx, @cy)
     o = @board.owner(@cx, @cy)
-    n = @board.tile(@cx, @cy)
-    @gfx.draw_tile_raw(@tiles.id, (n % SHEET_COLS) * TILE, (n / SHEET_COLS) * TILE, TILE, TILE,
-                       VIEW_X + 3, BAR_Y + 8)
+    icon(@board.tile(@cx, @cy), VIEW_X + 3, BAR_Y + 8)
     @gfx.draw_text(VIEW_X + 26, BAR_Y + 3, k.name, C_TEXT)
     @gfx.draw_text(VIEW_X + 26, BAR_Y + 17, "守り", C_DIM)
     stars(VIEW_X + 54, BAR_Y + 21, k.defense)
     if k.tiles && k.tiles[1] != k.tiles[2]     # a base: someone can own it
-      @gfx.draw_text(VIEW_X + 110, BAR_Y + 3, OWNER_NAME[o], C_OWNER[o])
+      @gfx.draw_text(VIEW_X + 96, BAR_Y + 3, OWNER_NAME[o], C_OWNER[o])
     end
-    where = "#{@cx},#{@cy}"
-    @gfx.draw_text(421 - @gfx.text_width(where), BAR_Y + 17, where, C_DIM)
-    @gfx.draw_text(421 - @gfx.text_width(@board.name), BAR_Y + 3, @board.name, C_TEXT)
+
+    u = @board.unit_at(@cx, @cy)
+    u = @sel if @state == :act_menu && @cx == @dest_x && @cy == @dest_y
+    if u
+      icon(UNIT_TILES[u.owner] + u.kind.sprite, VIEW_X + 140, BAR_Y + 8)
+      @gfx.draw_text(VIEW_X + 162, BAR_Y + 3, u.kind.name, C_OWNER[u.owner])
+      @gfx.draw_text(VIEW_X + 162, BAR_Y + 17, "HP #{u.hp}  移動 #{u.kind.move}", C_DIM)
+      @gfx.draw_text(VIEW_X + 252, BAR_Y + 17, "行動済み", C_DIM) if u.done
+    end
+
+    turn = "#{@rules.day}日目 #{OWNER_NAME[@rules.turn]}"
+    @gfx.draw_text(421 - @gfx.text_width(turn), BAR_Y + 3, turn, C_OWNER[@rules.turn])
+    @gfx.draw_text(421 - @gfx.text_width(@board.name), BAR_Y + 17, @board.name, C_DIM)
   end
 
   def stars(x, y, n)
     i = 0
     while i < 4
-      c = i < n ? C_STAR : C_LINE
-      @gfx.fill_rect(x + i * 9, y, 7, 6, c)
+      @gfx.fill_rect(x + i * 9, y, 7, 6, i < n ? C_STAR : C_LINE)
       i += 1
     end
+  end
+
+  # A small menu beside the cursor, on whichever side has room.
+  def draw_menu
+    w = 84
+    h = @menu.size * 16 + 6
+    sx = VIEW_X + (@cx - @cam.x) * TILE
+    sy = (@cy - @cam.y) * TILE
+    x = sx + TILE + 4
+    x = sx - 4 - w if x + w > 421
+    y = sy - 2
+    y = BAR_Y - h - 2 if y + h > BAR_Y - 2
+    y = 2 if y < 2
+    @gfx.fill_rect(x, y, w, h, C_BOX)
+    @gfx.draw_rect(x, y, w, h, C_LINE)
+    i = 0
+    while i < @menu.size
+      @gfx.fill_rect(x + 2, y + 3 + i * 16, w - 4, 16, C_PICK) if i == @menu_i
+      @gfx.draw_text(x + 10, y + 5 + i * 16, @menu[i], C_TEXT)
+      i += 1
+    end
+  end
+
+  def draw_banner
+    t = @rules.turn
+    text = "#{@rules.day}日目  #{OWNER_NAME[t]}のターン"
+    y = BAR_Y / 2 - 14
+    @gfx.fill_rect(0, y, 426, 28, FmrbGfx::BLACK)
+    @gfx.fill_rect(0, y, 426, 2, C_OWNER[t])
+    @gfx.fill_rect(0, y + 26, 426, 2, C_OWNER[t])
+    @gfx.draw_text(213 - @gfx.text_width(text) / 2, y + 8, text, C_OWNER[t])
   end
 end

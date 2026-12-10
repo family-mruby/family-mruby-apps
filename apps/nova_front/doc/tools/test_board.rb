@@ -1,43 +1,84 @@
-# PC test of the board and the camera.
+# PC test of the board, the camera and the rules.
 #   ruby apps/nova_front/doc/tools/test_board.rb
 require "json"
 ROOT = File.expand_path("../..", __dir__) + "/"
 load ROOT + "engine/json.rb"
 load ROOT + "engine/board.rb"
+load ROOT + "engine/rules.rb"
 
 def check(what, ok) = ok ? nil : abort("FAIL: #{what}")
 
-ter_text = File.read(ROOT + "data/terrain.json")
-map_text = File.read(ROOT + "maps/m01.json")
-check("NfJson reads terrain.json like JSON.parse", NfJson.parse(ter_text) == JSON.parse(ter_text))
-check("NfJson reads m01.json like JSON.parse", NfJson.parse(map_text) == JSON.parse(map_text))
+texts = %w[data/terrain.json data/units.json maps/m01.json].map { |n| File.read(ROOT + n) }
+texts.each { |t| check("NfJson reads like JSON.parse", NfJson.parse(t) == JSON.parse(t)) }
+ter, uni, map = texts.map { |t| NfJson.parse(t) }
+fresh = -> { NfBoard.new(ter, uni, map) }
 
-b = NfBoard.new(NfJson.parse(ter_text), NfJson.parse(map_text))
+b = fresh.()
 check("size", b.w == 32 && b.h == 20)
 check("HQ red at 4,1", b.terrain(4, 1).name == "司令部" && b.owner(4, 1) == 1 && b.tile(4, 1) == 10)
 check("HQ blue at 28,1", b.owner(28, 1) == 2 && b.tile(28, 1) == 11)
 check("neutral city", b.terrain(8, 1).ch == "c" && b.tile(8, 1) == 4)
-# road at 5,1: left HQ, right road -> 2 | 8
 check("road joins HQ and road", b.tile(5, 1) == 16 + 2 + 8)
-# river at 16,0: map edge above, river below -> 1 | 4
-check("river joins edge", b.tile(16, 0) == 32 + 1 + 4)
-# the bridge: road over the river line at 16,7
-check("road across the river", b.terrain(16, 7).ch == "=" && b.tile(16, 7) == 16 + 2 + 8)
+check("lava joins the edge", b.tile(16, 0) == 32 + 1 + 4)
+check("road across the lava", b.terrain(16, 7).ch == "=" && b.tile(16, 7) == 16 + 2 + 8)
 check("inside?", b.inside?(0, 0) && b.inside?(31, 19) && !b.inside?(32, 0) && !b.inside?(0, -1))
+check("hq_of", b.hq_of(1) == [4, 1] && b.hq_of(2) == [28, 1])
+check("14 units", b.units.size == 14)
+inf = b.unit_at(5, 2)
+check("red infantry at 5,2", inf.kind.name == "歩兵" && inf.owner == 1 && inf.hp == 10)
 
-bad = JSON.parse(map_text)
+bad = JSON.parse(texts[2])
 bad["rows"][3] = bad["rows"][3] + "."
 begin
-  NfBoard.new(NfJson.parse(ter_text), bad)
+  NfBoard.new(ter, uni, bad)
   abort "FAIL: a ragged map was taken"
 rescue ArgumentError
 end
 
+# --- reach
+r = NfRules.new(b)
+w = b.w
+at = ->(re, x, y) { re[y * w + x] }
+re = r.reach(inf)
+check("infantry: 3 steps on plain", at.(re, 8, 2) == 3 && at.(re, 9, 2) == -1)
+check("infantry: own cell 0", at.(re, 5, 2) == 0)
+# tread can't enter lava; hover can (cost 2)
+rail = b.unit_at(4, 8)
+check("tread stays off lava", r.reach(rail).each_with_index.none? { |c, i| c >= 0 && b.terrain(i % w, i / w).ch == "~" })
+scout = b.unit_at(7, 4)
+rs = r.reach(scout)
+b3 = fresh.()
+near = b3.add_unit("scout", 14, 11, 1)
+check("hover crosses lava (cost 2)", at.(NfRules.new(b3).reach(near), 16, 11) == 3)
+check("hover never on peaks", rs.each_with_index.none? { |c, i| c >= 0 && b.terrain(i % w, i / w).ch == "m" })
+# friendly units can be passed, not stopped on
+exo = b.unit_at(6, 3)
+check("cannot stop on a friend", !r.can_stop?(scout, rs, 6, 3) && at.(rs, 6, 3) >= 0)
+check("can stop on itself", r.can_stop?(scout, rs, 7, 4))
+
+# an enemy blocks: put a blue unit next to the red infantry
+b2 = fresh.()
+r2 = NfRules.new(b2)
+i2 = b2.unit_at(5, 2)
+b2.add_unit("exo", 6, 2, 2)
+check("enemy blocks", r2.reach(i2)[2 * w + 6] == -1 && r2.reach(i2)[2 * w + 7] != 2)
+
+# --- commands
+check("move ok", r.apply([:move, inf.id, 7, 2]) && b.unit_at(7, 2) == inf && b.unit_at(5, 2).nil? && inf.done)
+check("no second move", !r.apply([:move, inf.id, 8, 2]))
+check("not blue's units on red's turn", !r.apply([:move, b.unit_at(26, 2).id, 25, 2]))
+check("too far refused", !r.apply([:move, exo.id, 6, 9]))
+check("end turn", r.apply([:end_turn]) && r.turn == 2 && r.day == 1 && !inf.done)
+check("blue moves", r.apply([:move, b.unit_at(26, 2).id, 25, 2]))
+check("day 2 after blue", r.apply([:end_turn]) && r.turn == 1 && r.day == 2)
+check("unknown command", !r.apply([:fly]))
+
+# --- camera
 c = NfCamera.new(26, 13, 32, 20)
 check("camera starts at 0,0", c.x == 0 && c.y == 0)
 check("no move near the top-left", !c.follow(5, 5, 2))
 check("moves right", c.follow(24, 5, 2) && c.x == 1)
-check("clamped right", c.follow(31, 19, 2) || true)
+c.follow(31, 19, 2)
 check("clamped at max", c.x == 6 && c.y == 7)
 check("back to the left", c.follow(0, 0, 2) && c.x == 0 && c.y == 0)
 check("shows?", c.shows?(25, 12) && !c.shows?(26, 0))

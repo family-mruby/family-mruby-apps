@@ -1,18 +1,27 @@
-# nova_front engine: the board -- the map's terrain and who owns each base.
+# nova_front engine: the board -- the map's terrain, who owns each base and
+# where the units stand.
 #
 # Draws nothing, so the PC's Ruby can test it (doc/tools/test_board.rb).
 # Cells are kept in flat arrays, index = y * w + x.
 
 # One kind of ground, from data/terrain.json. tiles: one tile number per
 # owner (0 neutral, 1 red, 2 blue); auto: the first of the 16 joined tiles.
-NfTerrain = Data.define(:ch, :name, :defense, :tiles, :auto, :joins, :edge)
+# move: a Hash, way of moving => what a step onto it costs (absent: no way).
+NfTerrain = Data.define(:ch, :name, :defense, :move, :tiles, :auto, :joins, :edge)
+
+# One kind of unit, from data/units.json.
+NfKind = Data.define(:id, :name, :move, :way, :cost, :sprite)
+
+# A unit on the board. done: it has acted this turn.
+NfUnit = Struct.new(:id, :kind, :owner, :x, :y, :hp, :done)
 
 class NfBoard
-  attr_reader :w, :h, :name
+  attr_reader :w, :h, :name, :units, :kinds
 
-  # terrain_doc, map_doc: the parsed data/terrain.json and maps/*.json.
-  def initialize(terrain_doc, map_doc)
-    @kinds = []
+  # terrain_doc, units_doc, map_doc: the parsed data/terrain.json,
+  # data/units.json and maps/*.json.
+  def initialize(terrain_doc, units_doc, map_doc)
+    @grounds = []
     by_ch = {}
     list = terrain_doc["terrain"]
     i = 0
@@ -20,9 +29,19 @@ class NfBoard
       e = list[i]
       t = e["tile"]
       tiles = t.nil? ? nil : (t.is_a?(Array) ? t : [t, t, t])
-      kind = NfTerrain.new(e["ch"], e["name"], e["def"], tiles, e["auto"], e["joins"] || "", e["edge"] == true)
-      by_ch[kind.ch] = @kinds.size
-      @kinds << kind
+      g = NfTerrain.new(e["ch"], e["name"], e["def"], e["move"] || {}, tiles, e["auto"],
+                        e["joins"] || "", e["edge"] == true)
+      by_ch[g.ch] = @grounds.size
+      @grounds << g
+      i += 1
+    end
+
+    @kinds = {}
+    list = units_doc["units"]
+    i = 0
+    while i < list.size
+      e = list[i]
+      @kinds[e["id"]] = NfKind.new(e["id"], e["name"], e["move"], e["way"], e["cost"], e["sprite"])
       i += 1
     end
 
@@ -32,6 +51,7 @@ class NfBoard
     @w = rows[0].size
     @ground = Array.new(@w * @h, 0)
     @owner = Array.new(@w * @h, 0)
+    @unit_at = Array.new(@w * @h)
     y = 0
     while y < @h
       row = rows[y]
@@ -59,6 +79,15 @@ class NfBoard
       @tile[i] = pick_tile(i % @w, i / @w)
       i += 1
     end
+
+    @units = []
+    list = map_doc["units"] || []
+    i = 0
+    while i < list.size
+      kid, x, y, o = list[i]
+      add_unit(kid, x, y, o)
+      i += 1
+    end
   end
 
   def inside?(x, y)
@@ -66,7 +95,7 @@ class NfBoard
   end
 
   def terrain(x, y)
-    @kinds[@ground[y * @w + x]]
+    @grounds[@ground[y * @w + x]]
   end
 
   def owner(x, y)
@@ -76,6 +105,46 @@ class NfBoard
   # The tile number to draw at x, y (in gfx/tiles.png).
   def tile(x, y)
     @tile[y * @w + x]
+  end
+
+  def unit_at(x, y)
+    @unit_at[y * @w + x]
+  end
+
+  def unit(id)
+    i = 0
+    while i < @units.size
+      return @units[i] if @units[i].id == id
+      i += 1
+    end
+    nil
+  end
+
+  def add_unit(kind_id, x, y, owner)
+    kind = @kinds[kind_id]
+    raise ArgumentError, "no kind of unit '#{kind_id}'" if kind.nil?
+    raise ArgumentError, "#{x},#{y} is taken" if unit_at(x, y)
+    u = NfUnit.new(@units.size + 1, kind, owner, x, y, 10, false)
+    @units << u
+    @unit_at[y * @w + x] = u
+    u
+  end
+
+  def move_unit(u, x, y)
+    @unit_at[u.y * @w + u.x] = nil
+    u.x = x
+    u.y = y
+    @unit_at[y * @w + x] = u
+  end
+
+  # The cell of owner's headquarters, as [x, y] (nil if none).
+  def hq_of(owner)
+    i = 0
+    while i < @ground.size
+      return [i % @w, i / @w] if @grounds[@ground[i]].ch == "H" && @owner[i] == owner
+      i += 1
+    end
+    nil
   end
 
   private
