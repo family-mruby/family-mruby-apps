@@ -1,0 +1,16 @@
+# What the device reads
+app_screen_name = "Last Words"
+app_screen_name_ja = "遺言の迷宮"
+default_window_mode = "fullscreen"
+single_instance = true
+app_min_os = "3.5.0"
+
+# What the store reads
+app_id = "last_words"
+app_version = "0.1.0"
+app_author = "kishima"
+app_description = "Watch adventurers delve on their own; each one's last words become the next one's rule"
+app_description_ja = "自動で潜る冒険者を見守るローグライク。倒れた者の遺言が次の世代の家訓になる"
+app_category = "game"
+app_env = ["modern"]
+app_license = "MIT"
