@@ -25,6 +25,33 @@ F	scenes_widget.rb	5962
 F	scenes_picture.rb	5605
 F	scenes_more.rb	5410
 F	main.rb	3778
+A	dungeon_tale	0.1.0	Dungeon Tale	Dungeon Tale	A first-person dungeon RPG: lead a party of four through a stone maze, fight monsters, and grow stronger in town	4人のパーティで石の迷宮を一人称で探索し、魔物と戦い、町で鍛えるダンジョン RPG	game	kishima	modern	426	240			13bf77a0a674b1c21909c70185f8596f1596e9e1460cd367855d6fbfdd4aea9e	apps/dungeon_tale/	dungeon_tale.thumb.png	1222		3.5.0
+F	dungeon_tale.app.toml	967
+F	dungeon_tale.app.rb	8729
+F	engine/battle.rb	10249
+F	engine/camp.rb	3088
+F	engine/dsl.rb	6088
+F	engine/event.rb	2987
+F	engine/floor.rb	5218
+F	engine/game.rb	13798
+F	engine/json.rb	4990
+F	engine/layout.rb	3552
+F	engine/party.rb	5644
+F	engine/save.rb	1000
+F	engine/scenario.rb	3946
+F	engine/shop.rb	2052
+F	engine/town.rb	2390
+F	engine/ui.rb	3963
+F	engine/view.rb	6661
+F	scenario/common.rb	565
+F	scenario/floors/b1.rb	1859
+F	scenario/floors/b2.rb	2729
+F	scenario/gfx/look_stone.png	64956
+F	scenario/gfx/monsters.png	4378
+F	scenario/gfx/town.png	5330
+F	scenario/items.json	1616
+F	scenario/monsters.json	1716
+F	scenario/scenario.json	8609
 A	hello_store	1.1.0	Hello Store	こんにちは	The smallest app the store can carry	店が運べる一番小さなアプリ	demo	family-mruby	retro,modern,web					714b35fa8e4e3610f4e8aa9a5ce1bce691ef7df47856e2da5e76fbc2c15151c8	apps/hello_store/	hello_store.thumb.png	460
 F	hello_store.app.toml	620
 F	hello_store.app.rb	1230

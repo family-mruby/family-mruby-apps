@@ -1,0 +1,24 @@
+# Keys the device itself reads.
+app_screen_name = "Dungeon Tale"
+app_screen_name_ja = "Dungeon Tale"
+default_window_mode = "fullscreen"
+large_memory = 1
+# The floors are compiled (eval) when the party enters them, from a key
+# press. mruby's compiler recurses on the task's C stack: on a P4-Nano that
+# peaked at about 21.6 KB for b2.rb, past the default 16 KB (the board
+# rebooted). 32 KB leaves room for deeper floors.
+task_stack_kb = 32
+
+# Keys the store reads.
+app_id = "dungeon_tale"
+app_version = "0.1.0"
+app_author = "kishima"
+app_description = "A first-person dungeon RPG: lead a party of four through a stone maze, fight monsters, and grow stronger in town"
+app_description_ja = "4人のパーティで石の迷宮を一人称で探索し、魔物と戦い、町で鍛えるダンジョン RPG"
+app_category = "game"
+app_env = ["modern"]
+app_min_width = 426
+app_min_height = 240
+app_license = "MIT"
+app_min_os = "3.5.0"
+app_files = ["engine/", "scenario/"]
