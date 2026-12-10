@@ -66,6 +66,9 @@ A	imu_graph	1.0.0	IMU Graph	加速度グラフ	Graphs the acceleration of two st
 F	imu_graph.app.toml	987
 F	imu_graph.app.rb	11685
 F	body_sound.toml	815
+A	kamon	1.0.0	Kamon	家紋	Draws Japanese family crests (kamon): pick a motif, the count and the size	家紋を描く。模様・数・大きさを選ぶ	education	Family mruby	retro,modern					29a9cbf8e5a10c986e67e8b0abcef3fa913b185454266f4eba92c72f9eee6788	apps/kamon/	kamon.thumb.png	1064		3.5.2
+F	kamon.app.toml	645
+F	kamon.app.rb	8596
 A	led_matrix	1.0.0	LED Matrix	LEDマトリクス	Draws on a WS2812B LED matrix wired to the board	端末につないだ WS2812B の LED マトリクスに描く	iot	Family mruby	retro,modern					4cc671bf5b779e00427d4ac41b6f37c9bd5fd46a0ef5227c24135a4463023c11	apps/led_matrix/	led_matrix.thumb.png	786		3.5.2
 F	led_matrix.app.toml	620
 F	led_matrix.app.rb	15946
@@ -100,7 +103,7 @@ F	mahjong_icon.png	116
 A	mic_spectrum	1.0.0	Mic Spectrum	マイクの音を見る	Shows the microphone's sound as a spectrum	マイクの音をスペクトルで見る	media	Family mruby	modern					6327ac604f8a05dd407a3af13e6aa88f00fa51db103dcf177adb76d8737c0c1e	apps/mic_spectrum/	mic_spectrum.thumb.png	197		3.5.2
 F	mic_spectrum.app.toml	765
 F	mic_spectrum.app.rb	7765
-A	midi_apu	1.0.0	MIDI APU	MIDI音源	Scales, chords, drums and a song through the MIDI sound module, built-in or external	音階・和音・ドラム・曲を MIDI の音源 (内蔵か外部) で鳴らす	media	Family mruby	retro,modern					d4c207ef3c8e2129d0965cada834315d68549b5886da55f10063bfdf44cedaab	apps/midi_apu/	midi_apu.thumb.png	469		3.5.2
+A	midi_apu	1.0.0	MIDI APU	MIDI音源	Scales, chords, drums and a song through the MIDI sound module, built-in or external	音階・和音・ドラム・曲を MIDI の音源 (内蔵か外部) で鳴らす	media	Family mruby	retro,modern					ebf2e396604af89c68a443ef070d03be291d7b7e187c34c92f1831875c0954c2	apps/midi_apu/	midi_apu.thumb.png	469		3.5.2
 F	midi_apu.app.toml	773
 F	midi_apu.app.rb	12862
 F	bgm.fmsq	153
@@ -121,17 +124,17 @@ F	piano.app.rb	7069
 A	raycaster	1.0.0	Raycaster	迷路	Walk a 3D maze (a raycaster, compiled with Spinel)	3D の迷路を歩く (レイキャスタ。Spinel で速くした見本)	game	Family mruby	retro,modern					2b754aa71732ebbb3204f75fd3b2e200ff14ad538592c4a02d05bf998697b2f0	apps/raycaster/	raycaster.thumb.png	384		3.5.2
 F	raycaster.app.toml	564
 F	raycaster.app.rb	23509
-A	robo_explorer	1.0.0	RoboExplorer	ロボットエクスプローラー	A maze robot you drive from your own program (RoboPilot in Ruby, RoboPilot.py in Python)	自分のプログラムで動かす迷路のロボット (Ruby の RoboPilot、Python の RoboPilot.py)	education	Family mruby	retro,modern					8fc82a31c4e9db523ff88ea54e5c5c3cfdc6953bc900ca650780db424f05719f	apps/robo_explorer/	robo_explorer.thumb.png	904		3.5.2
+A	robo_explorer	1.0.0	RoboExplorer	ロボットエクスプローラー	A maze robot you drive from your own program (RoboPilot in Ruby, RoboPilot.py in Python)	自分のプログラムで動かす迷路のロボット (Ruby の RoboPilot、Python の RoboPilot.py)	education	Family mruby	retro,modern					26a6d5974d4f8803dd2075538e97369d8dd9555c37e33becf802f1b93f009737	apps/robo_explorer/	robo_explorer.thumb.png	904		3.5.2
 F	robo_explorer.app.toml	954
 F	robo_explorer.app.rb	12664
 F	robo_pilot.app.rb	12604
 F	robo_pilot.app.toml	260
 F	robo_pilot_py.app.py	12693
 F	robo_pilot_py.app.toml	270
-F	my_pilot.rb	2767
-F	my_pilot.py	3136
-F	README.md	944
-F	README.ja.md	2485
+F	my_pilot.rb	2855
+F	my_pilot.py	3224
+F	README.md	1114
+F	README.ja.md	2682
 A	rpg_demo	1.0.0	RPG Demo	RPGデモ	Walk a tile map with music (a sample of tiles and sprites)	音楽つきでタイルの地図を歩く (タイルとスプライトの見本)	game	Family mruby	retro,modern					007505d2b6647c60692a809e518a0681dbd32392cfbcb3aa5b2b0ba93e8ccc60	apps/rpg_demo/	rpg_demo.thumb.png	506		3.5.2
 F	rpg_demo.app.toml	819
 F	rpg_demo.app.rb	13987
@@ -196,6 +199,12 @@ F	12_exclaim.png	201
 F	13_thanks.png	278
 F	14_good_night.png	282
 F	15_thumbs_up.png	239
+A	talk_board	1.0.0	Talk Board	伝言板	A message board other machines post to over Asterism. Needs a second board running Talk	ほかの端末から Asterism で書き込める伝言板。伝言を動かすもう 1 台の端末が要る	demo	Family mruby	retro,modern					fe1138016b901c3ce4c5066a07c47736683ad1965bf045fb83e4bac110e6dadd	apps/talk_board/	talk_board.thumb.png	342		3.5.2
+F	talk_board.app.toml	646
+F	talk_board.app.rb	1858
+A	talk_client	1.0.0	Talk	伝言	Sends messages to a Talk Board on another machine over Asterism. Needs a second board running Talk Board	別の端末の伝言板へ Asterism で書き込む。伝言板を動かすもう 1 台の端末が要る	demo	Family mruby	retro,modern					b1efaa90be5338abcabf0c3536be69d207f1c43febadfab64ec22e1e2bac8794	apps/talk_client/	talk_client.thumb.png	472		3.5.2
+F	talk_client.app.toml	652
+F	talk_client.app.rb	2619
 A	video_play	1.0.0	VideoPlay	動画再生	Plays a video file (bring your own)	動画のファイルを再生する (動画は自分で用意する)	media	Family mruby	modern					c161a781dbedb3e4635c533ab33a061324ad51de5c18601750a590b2f42a9030	apps/video_play/	video_play.thumb.png	346		3.5.2
 F	video_play.app.toml	655
 F	video_play.app.rb	6221

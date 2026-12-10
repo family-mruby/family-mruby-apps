@@ -567,6 +567,43 @@
       ]
     },
     {
+      "id": "kamon",
+      "version": "1.0.0",
+      "name": "Kamon",
+      "name_ja": "家紋",
+      "description": "Draws Japanese family crests (kamon): pick a motif, the count and the size",
+      "description_ja": "家紋を描く。模様・数・大きさを選ぶ",
+      "category": "education",
+      "author": "Family mruby",
+      "license": "MIT",
+      "source": "https://github.com/family-mruby/family-mruby-apps",
+      "env": [
+        "retro",
+        "modern"
+      ],
+      "min_os": "3.5.2",
+      "base": "apps/kamon/",
+      "sha256": "29a9cbf8e5a10c986e67e8b0abcef3fa913b185454266f4eba92c72f9eee6788",
+      "image": {
+        "path": "kamon.png",
+        "size": 3770
+      },
+      "thumb": {
+        "path": "kamon.thumb.png",
+        "size": 1064
+      },
+      "files": [
+        {
+          "path": "kamon.app.toml",
+          "size": 645
+        },
+        {
+          "path": "kamon.app.rb",
+          "size": 8596
+        }
+      ]
+    },
+    {
       "id": "led_matrix",
       "version": "1.0.0",
       "name": "LED Matrix",
@@ -818,7 +855,7 @@
       ],
       "min_os": "3.5.2",
       "base": "apps/midi_apu/",
-      "sha256": "d4c207ef3c8e2129d0965cada834315d68549b5886da55f10063bfdf44cedaab",
+      "sha256": "ebf2e396604af89c68a443ef070d03be291d7b7e187c34c92f1831875c0954c2",
       "image": {
         "path": "midi_apu.png",
         "size": 1515
@@ -1029,7 +1066,7 @@
       ],
       "min_os": "3.5.2",
       "base": "apps/robo_explorer/",
-      "sha256": "8fc82a31c4e9db523ff88ea54e5c5c3cfdc6953bc900ca650780db424f05719f",
+      "sha256": "26a6d5974d4f8803dd2075538e97369d8dd9555c37e33becf802f1b93f009737",
       "image": {
         "path": "robo_explorer.png",
         "size": 4431
@@ -1065,19 +1102,19 @@
         },
         {
           "path": "my_pilot.rb",
-          "size": 2767
+          "size": 2855
         },
         {
           "path": "my_pilot.py",
-          "size": 3136
+          "size": 3224
         },
         {
           "path": "README.md",
-          "size": 944
+          "size": 1114
         },
         {
           "path": "README.ja.md",
-          "size": 2485
+          "size": 2682
         }
       ]
     },
@@ -1485,6 +1522,80 @@
         {
           "path": "15_thumbs_up.png",
           "size": 239
+        }
+      ]
+    },
+    {
+      "id": "talk_board",
+      "version": "1.0.0",
+      "name": "Talk Board",
+      "name_ja": "伝言板",
+      "description": "A message board other machines post to over Asterism. Needs a second board running Talk",
+      "description_ja": "ほかの端末から Asterism で書き込める伝言板。伝言を動かすもう 1 台の端末が要る",
+      "category": "demo",
+      "author": "Family mruby",
+      "license": "MIT",
+      "source": "https://github.com/family-mruby/family-mruby-apps",
+      "env": [
+        "retro",
+        "modern"
+      ],
+      "min_os": "3.5.2",
+      "base": "apps/talk_board/",
+      "sha256": "fe1138016b901c3ce4c5066a07c47736683ad1965bf045fb83e4bac110e6dadd",
+      "image": {
+        "path": "talk_board.png",
+        "size": 1016
+      },
+      "thumb": {
+        "path": "talk_board.thumb.png",
+        "size": 342
+      },
+      "files": [
+        {
+          "path": "talk_board.app.toml",
+          "size": 646
+        },
+        {
+          "path": "talk_board.app.rb",
+          "size": 1858
+        }
+      ]
+    },
+    {
+      "id": "talk_client",
+      "version": "1.0.0",
+      "name": "Talk",
+      "name_ja": "伝言",
+      "description": "Sends messages to a Talk Board on another machine over Asterism. Needs a second board running Talk Board",
+      "description_ja": "別の端末の伝言板へ Asterism で書き込む。伝言板を動かすもう 1 台の端末が要る",
+      "category": "demo",
+      "author": "Family mruby",
+      "license": "MIT",
+      "source": "https://github.com/family-mruby/family-mruby-apps",
+      "env": [
+        "retro",
+        "modern"
+      ],
+      "min_os": "3.5.2",
+      "base": "apps/talk_client/",
+      "sha256": "b1efaa90be5338abcabf0c3536be69d207f1c43febadfab64ec22e1e2bac8794",
+      "image": {
+        "path": "talk_client.png",
+        "size": 1282
+      },
+      "thumb": {
+        "path": "talk_client.thumb.png",
+        "size": 472
+      },
+      "files": [
+        {
+          "path": "talk_client.app.toml",
+          "size": 652
+        },
+        {
+          "path": "talk_client.app.rb",
+          "size": 2619
         }
       ]
     },

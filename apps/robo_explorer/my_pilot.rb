@@ -1,4 +1,6 @@
-# The robot's brain: the only file you write (README.md, README.ja.md).
+# The robot's brain: the only file you write. The guide is README.ja.md
+# (Japanese) or README.md in /app/usr/robo_explorer/ (open it from the
+# File Manager).
 #
 # robo_pilot requires it; start robo_pilot again after editing it. All the
 # robot can know is state, and all it can do is answer with a command.

@@ -70,4 +70,16 @@ task :runtime_test do
   ruby File.join(ROOT, "tools", "runtime_test.rb")
 end
 
+desc "Copy the apps that left the firmware image from fmruby-core (FMRB_CORE=dir) into apps/"
+task :from_core do
+  ruby File.join(ROOT, "tools", "from_core.rb")
+end
+
+namespace :from_core do
+  desc "Say which apps/ files differ from fmruby-core (FMRB_CORE=dir); change nothing"
+  task :check do
+    ruby File.join(ROOT, "tools", "from_core.rb"), "--check"
+  end
+end
+
 task default: %i[selftest runtime_test check_registry]

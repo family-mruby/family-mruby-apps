@@ -1,0 +1,20 @@
+app_handle_name = "kamon"
+app_screen_name = "Kamon"
+app_screen_name_ja = "家紋"
+default_window_mode = "window"
+default_window_width = 300
+default_window_height = 210
+default_window_pos_x = 10
+default_window_pos_y = 14
+
+# Keys the store reads.
+app_id = "kamon"
+app_version = "1.0.0"
+app_author = "Family mruby"
+app_description = "Draws Japanese family crests (kamon): pick a motif, the count and the size"
+app_description_ja = "家紋を描く。模様・数・大きさを選ぶ"
+app_category = "education"
+app_env = ["retro", "modern"]
+app_min_os = "3.5.2"
+app_license = "MIT"
+app_source = "https://github.com/family-mruby/family-mruby-apps"

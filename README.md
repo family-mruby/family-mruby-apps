@@ -453,6 +453,37 @@ ESP32-P4, and splitting lines costs nothing. The `.json` is there for people
 and for tools. Both come out of your `.app.toml` in the same pass, so they
 cannot disagree -- and that is why a tab or a newline in a field is rejected.
 
+## Apps that come from the firmware
+
+Some apps here used to be in the firmware's image and still are in the
+browser build and the simulator: the firmware repository
+([fmruby-core](https://github.com/family-mruby/fmruby-core), `flash/app`)
+keeps their original. **Fix them there**, then copy them over:
+
+```
+FMRB_CORE=/path/to/fmruby-core rake from_core:check   # what differs; changes nothing
+FMRB_CORE=/path/to/fmruby-core rake from_core         # rewrite apps/<id>/
+rake registry                                          # thumbnails and the lists
+```
+
+(`ruby tools/from_core.rb [--check] [--core DIR] [id ...]` does the same for
+some apps only.) The table at the top of `tools/from_core.rb` lists them and
+says, for each, where it lives in the firmware's tree and which shared files
+(MIDI songs, sprites, voices) it takes along. The copy renames the main script
+and its `.app.toml` to the app's id, turns every firmware path of these apps
+into `/app/usr/<id>/`, renames a launcher icon to `<id>_icon.icon` (the store
+uses `<id>.png` for its picture) and moves a `#---fmrb` block of a script into
+its `.app.toml`.
+
+What only the store has stays as it is: the `.app.toml` from the line
+`# Keys the store reads.` on (bump `app_version` there), the picture, and the
+files the table keeps (a README, the CREDITS of the MIDI songs). A comment
+that is not ASCII stops the copy before it writes anything: fix the comment in
+the firmware's tree, as this repository keeps its comments in English.
+
+When the firmware is released, run `rake from_core:check` against the
+release's tag, and copy and bump `app_version` for each app that changed.
+
 ## Licence
 
 MIT, for this repository and everything in `apps/`. **Opening a pull request

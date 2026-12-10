@@ -9,6 +9,10 @@ one install:
 - **RoboPilot**: a pilot in Ruby. Its brain is `my_pilot.rb`.
 - **RoboPilot.py**: the same pilot in Python. Its brain is `my_pilot.py`.
 
+This guide comes with the app, at `/app/usr/robo_explorer/README.md` on the
+board (README.ja.md in Japanese): open it from the File Manager and it shows
+in PicoRabbit+.
+
 Open RoboExplorer and one of the pilots side by side. The arrow keys drive
 the robot by hand, R starts over and S lets the pilot drive itself with
 `think`. To make the robot smarter, edit `my_pilot.rb` (or `my_pilot.py`)
