@@ -878,7 +878,9 @@ class LastWordsApp < FmrbApp
       end
     elsif @state == :choose
       left = @choose_end - now
-      if left <= 0
+      if @picked
+        choose(@picked)
+      elsif left <= 0
         choose(rand(3))
       else
         draw_countdown(left)
@@ -917,6 +919,9 @@ class LastWordsApp < FmrbApp
 
   # ---- input ---------------------------------------------------------------
 
+  # A choice of words is only noted here; on_update passes it on. Starting
+  # the next life from on_event rebooted a P4-Nano (the C stack there is
+  # shorter, and the new floor nests blocks); from on_update it is fine.
   def on_event(ev)
     case ev[:type]
     when :key_down
@@ -935,12 +940,11 @@ class LastWordsApp < FmrbApp
         @gfx.present
       elsif @state == :choose
         n = sc - FmrbConst::KEY_1      # KEY_1..KEY_3 are consecutive
-        choose(n) if n >= 0 && n <= 2
+        @picked = n if n >= 0 && n <= 2
       end
     when :mouse_up
       return unless @state == :choose && ev[:x] >= 16 && ev[:x] < 274
-      i = (0...3).find { |k| ev[:y] >= choice_y(k) - 2 && ev[:y] < choice_y(k) + 24 }
-      choose(i) if i
+      @picked = (0...3).find { |k| ev[:y] >= choice_y(k) - 2 && ev[:y] < choice_y(k) + 24 }
     end
   end
 
@@ -995,6 +999,7 @@ class LastWordsApp < FmrbApp
 
   def choose(i)
     return unless @state == :choose
+    @picked = nil
     w = @choices[i]
     msgs = @game.inherit(w)
     @gen += 1
