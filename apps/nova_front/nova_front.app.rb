@@ -241,7 +241,7 @@ class NovaFrontApp < FmrbApp
   # A fresh board from the map, red to move.
   def new_board(fog = false, seed = nil)
     @board = NfBoard.new(@terrain_doc, @units_doc, read_json("maps/" + MAP_FILES[@map_i] + ".json"))
-    @rules = NfRules.new(@board, seed || Machine.board_millis % 65536 + 1, fog)
+    @rules = NfRules.new(@board, seed || Machine.board_millis % NfRules::SEEDS + 1, fog)
     @cam = NfCamera.new(VIEW_COLS, VIEW_ROWS, @board.w, @board.h)
     @cx = 0
     @cy = 0
@@ -385,7 +385,7 @@ class NovaFrontApp < FmrbApp
       elsif ok
         @sound.se(:ok)
         @net_side = @net_i + 1
-        @net_seed = Machine.board_millis % 65536 + 1
+        @net_seed = Machine.board_millis % NfRules::SEEDS + 1
         @net.open(@map_i, @fog_i == 1, @net_side, @net_seed)
         draw_net_wait
       elsif back

@@ -30,6 +30,7 @@ class NfRules
   DX = [0, 1, 0, -1]
   DY = [-1, 0, 1, 0]
   LUCK = 5          # luck is 0 .. LUCK - 1
+  SEEDS = 65535     # the seeds that work: 1 .. SEEDS
 
   attr_reader :board, :turn, :day, :last, :winner, :fog
 
@@ -37,7 +38,7 @@ class NfRules
     @board = board
     @turn = 1      # 1 red, 2 blue
     @day = 1
-    @seed = seed
+    @seed = (seed - 1) % SEEDS + 1   # 1 .. 65535: 65536 would never change (see luck)
     @last = nil    # after an attack: [target, damage, counter damage or nil]
     @winner = nil
     @funds = [0, 0, 0]
@@ -248,6 +249,9 @@ class NfRules
   end
 
   # 0 .. LUCK - 1, from the seed (kept small: the board's Integer is 32-bit).
+  # Lehmer's generator in disguise ((seed + 1) * 75 mod 65537, the ZX81's):
+  # every seed 1 .. 65535 runs through all 65536 values before it comes
+  # back; 65536 is a fixed point, so the constructor keeps the seed off it.
   def luck
     @seed = (@seed * 75 + 74) % 65537
     @seed % LUCK
