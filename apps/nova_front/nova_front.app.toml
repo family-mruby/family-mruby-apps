@@ -2,6 +2,9 @@
 app_screen_name = "Nova Front"
 app_screen_name_ja = "ノヴァ戦線"
 default_window_mode = "fullscreen"
+# On a P4-Nano the battle against the CPU held 630-680 KB live and reached
+# 1011 KB with garbage in the ordinary 1 MB pool; large_memory gives 2 MB.
+large_memory = 1
 
 # Keys the store reads.
 app_id = "nova_front"

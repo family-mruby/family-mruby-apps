@@ -5,6 +5,7 @@ ROOT = File.expand_path("../..", __dir__) + "/"
 load ROOT + "engine/json.rb"
 load ROOT + "engine/board.rb"
 load ROOT + "engine/rules.rb"
+load ROOT + "engine/ai.rb"
 
 def check(what, ok) = ok ? nil : abort("FAIL: #{what}")
 
@@ -209,4 +210,36 @@ check("shows?", c.shows?(25, 12) && !c.shows?(26, 0))
 small = NfCamera.new(26, 13, 10, 8)
 small.follow(9, 7, 2)
 check("small board does not scroll", small.x == 0 && small.y == 0)
+
+# --- CPU: both sides played by the CPU; every command it makes is allowed
+games = []
+[1, 7, 42].each do |seed|
+  bd = fresh.()
+  ru = NfRules.new(bd, seed)
+  ai = NfAi.new(ru)
+  n = 0
+  t0 = Time.now
+  while ru.winner.nil? && ru.day <= 40
+    cmd = ai.next_command
+    check("CPU command allowed: #{cmd.inspect} day #{ru.day}", ru.apply(cmd))
+    n += 1
+  end
+  games << [seed, ru.winner, ru.day, n, ((Time.now - t0) * 1000 / n).round(2)]
+end
+games.each { |g| puts "cpu vs cpu seed #{g[0]}: winner #{g[1].inspect} day #{g[2]}, #{g[3]} commands, #{g[4]} ms each" }
+
+# The CPU takes a neutral city next to its infantry, and kills a weak enemy.
+bd = fresh.()
+ru = NfRules.new(bd)
+ai = NfAi.new(ru)
+bd.units.dup.each { |u| bd.remove_unit(u) unless u.owner == 1 && u.kind.id == "infantry" && u.x == 5 }
+bd.add_unit("tank", 30, 18, 2)
+bd.move_unit(bd.unit_at(5, 2), 7, 2)
+cmd = ai.next_command
+check("CPU captures the city at 8,1: #{cmd.inspect}", cmd[0] == :capture && bd.terrain(cmd[2], cmd[3]).base)
+bd.set_owner(8, 1, 1)
+weak = bd.add_unit("scout", 7, 3, 2)
+weak.hp = 5
+cmd = ai.next_command
+check("CPU kills the weak scout: #{cmd.inspect}", cmd[0] == :attack && cmd[4] == weak.id)
 puts "ok"

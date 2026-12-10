@@ -1,12 +1,14 @@
 # Nova Front: a turn-based tactics game on a scrolling map.
 #
-# Pick a unit of the side whose turn it is, see where it can go, choose a
-# cell, then shoot (choosing the target, with a forecast), wait, or step
-# back. Enter on an empty cell ends the turn; the other side then plays on
-# the same keyboard. The rules live in engine/ and draw nothing; this file
-# draws and takes the keys.
+# The title screen chooses a battle against the CPU (on either side) or two
+# players taking turns on one keyboard. Pick a unit of the side whose turn
+# it is, see where it can go, choose a cell, then shoot (choosing the
+# target, with a forecast), capture, wait, or step back; build at an empty
+# factory; Enter on an empty cell ends the turn. The CPU's turn is shown one
+# move at a time. The rules and the CPU live in engine/ and draw nothing;
+# this file draws and takes the keys.
 NF_ROOT = "/app/usr/nova_front/"
-%w[json board rules].each { |n| require NF_ROOT + "engine/" + n }
+%w[json board rules ai].each { |n| require NF_ROOT + "engine/" + n }
 
 class NovaFrontApp < FmrbApp
   TILE = 16
@@ -33,6 +35,10 @@ class NovaFrontApp < FmrbApp
   BANNER_MS = 1200           # how long "day N, side's turn" stays
   FLASH_MS = 450             # how long a hit flashes
   FRAME_MS = 20
+  CPU_LOOK = 500             # ms the CPU's unit shows its range before it moves
+  CPU_AFTER = 450            # ms after each CPU move
+  CPU_FAST = 4               # a key in the CPU's turn divides the waits by this
+  TITLE_ITEMS = ["CPU と対戦（紅晶重工で）", "CPU と対戦（蒼星連合で）", "2人で対戦"]
 
   C_TEXT = 0xFF
   C_DIM = 0x92
@@ -63,14 +69,34 @@ class NovaFrontApp < FmrbApp
     @ok_tap = false
     @back_tap = false
     @repeat_at = 0
-    new_battle
+    show_title
+  end
+
+  # The title screen over a fresh map.
+  def show_title
+    new_board
+    @state = :title
+    @menu_i = 0
+    @cursor_on = false
+    @gfx.clear(FmrbGfx::BLACK)
+    draw_view
+    draw_title
+    @gfx.present
+  end
+
+  # cpu_side: the side the CPU plays (1 red, 2 blue), 0 for two players.
+  def start_battle(cpu_side)
+    new_board
+    @cpu_side = cpu_side
+    @ai = cpu_side > 0 ? NfAi.new(@rules) : nil
+    begin_turn
   end
 
   # A fresh board from the map, red to move.
-  def new_battle
+  def new_board
     @board = NfBoard.new(read_json("data/terrain.json"), read_json("data/units.json"),
                          read_json("maps/m01.json"))
-    @rules = NfRules.new(@board)
+    @rules = NfRules.new(@board, Machine.board_millis % 65536 + 1)
     @cam = NfCamera.new(VIEW_COLS, VIEW_ROWS, @board.w, @board.h)
     @cx = 0
     @cy = 0
@@ -89,10 +115,14 @@ class NovaFrontApp < FmrbApp
     @aim_i = 0
     @flash = []       # [x, y, ...] cells that flash after a shot
     @flash_until = 0
-    # :browse, :move, :act_menu, :aim, :flash, :turn_menu, :build_menu,
-    # :banner, :over
+    @cpu_side = 0
+    @ai = nil
+    @cpu_cmd = nil    # the CPU's command while its unit shows its range
+    @cpu_next = 0     # when the CPU takes its next step
+    @cpu_fast = false
+    # :title, :browse, :move, :act_menu, :aim, :flash, :turn_menu,
+    # :build_menu, :banner, :cpu, :over
     @state = :browse
-    begin_turn
   end
 
   def on_destroy
@@ -127,11 +157,29 @@ class NovaFrontApp < FmrbApp
     @back_tap = false
 
     case @state
+    when :title
+      if dir == 0 || dir == 2
+        @menu_i = (@menu_i + DY[dir]) % TITLE_ITEMS.size
+        draw_title
+        @gfx.present
+      elsif ok
+        start_battle(@menu_i < 2 ? 2 - @menu_i : 0)   # playing red leaves blue to the CPU
+      end
     when :banner
       if now >= @banner_until
-        @state = :browse
+        if cpu_turn?
+          @state = :cpu
+          @cpu_cmd = nil
+          @cpu_next = now
+          @cpu_fast = false
+        else
+          @state = :browse
+        end
         redraw
       end
+    when :cpu
+      @cpu_fast = true if ok || back
+      cpu_step(now) if now >= @cpu_next
     when :browse, :move
       if dir >= 0
         move_cursor(DX[dir], DY[dir], now)
@@ -173,7 +221,7 @@ class NovaFrontApp < FmrbApp
         after_act
       end
     when :over
-      new_battle if ok
+      show_title if ok
     end
     FRAME_MS     # on_update's answer is how long to sleep before the next call
   end
@@ -206,6 +254,73 @@ class NovaFrontApp < FmrbApp
       @repeat_at = now + REPEAT_EVERY if dir >= 0
     end
     dir
+  end
+
+  def cpu_turn?
+    @cpu_side > 0 && @rules.turn == @cpu_side
+  end
+
+  # ---- the CPU's turn --------------------------------------------------------
+  # Each step either picks the next command (the unit's range shows, the
+  # cursor on it) or carries out the picked one (it moves, shoots, captures).
+
+  def cpu_step(now)
+    cmd = @cpu_cmd
+    if cmd.nil?
+      @flash = []
+      cmd = @ai.next_command
+      if cmd[0] == :end_turn
+        @rules.apply(cmd)
+        begin_turn
+        return
+      end
+      if cmd[0] == :build
+        put_cursor(cmd[1], cmd[2])
+        @rules.apply(cmd)
+        redraw
+        @cpu_next = now + cpu_wait(CPU_AFTER)
+        return
+      end
+      @cpu_cmd = cmd
+      @sel = @board.unit(cmd[1])
+      @range = @rules.reach(@sel)
+      put_cursor(@sel.x, @sel.y)
+      redraw
+      @cpu_next = now + cpu_wait(CPU_LOOK)
+      return
+    end
+    @cpu_cmd = nil
+    u = @sel
+    done = @rules.apply(cmd)
+    u.done = true unless done      # a refused command must not come back forever
+    @sel = nil
+    @range = nil
+    put_cursor(cmd[2], cmd[3])
+    wait = CPU_AFTER
+    if done && cmd[0] == :attack
+      t = @rules.last[0]
+      @flash = [t.x, t.y]
+      @flash.push(cmd[2], cmd[3]) unless @rules.last[2].nil?
+      wait += FLASH_MS
+    end
+    if @rules.winner
+      @flash = []
+      game_over
+      return
+    end
+    redraw
+    @cpu_next = now + cpu_wait(wait)
+  end
+
+  def cpu_wait(ms)
+    @cpu_fast ? ms / CPU_FAST : ms
+  end
+
+  def put_cursor(x, y)
+    @cx = x
+    @cy = y
+    @cursor_on = true
+    @cam.follow(@cx, @cy, MARGIN)
   end
 
   # ---- what the keys do ------------------------------------------------------
@@ -380,7 +495,7 @@ class NovaFrontApp < FmrbApp
     draw_view
     draw_bar
     w = @rules.winner
-    band(OWNER_NAME[w] + "の勝利", C_OWNER[w], "Enter でもう一度")
+    band(OWNER_NAME[w] + "の勝利", C_OWNER[w], "Enter でタイトルへ")
     @gfx.present
   end
 
@@ -432,7 +547,7 @@ class NovaFrontApp < FmrbApp
     vx = bx - @cam.x
     vy = by - @cam.y
     stamp(@board.tile(bx, by), vx, vy)
-    stamp(MOVE_MARK, vx, vy) if @state == :move && @range[by * @board.w + bx] >= 0
+    stamp(MOVE_MARK, vx, vy) if @range && (@state == :move || @state == :cpu) && @range[by * @board.w + bx] >= 0
     u = unit_shown(bx, by)
     stamp(AIM_MARK, vx, vy) if @state == :aim && u && aimed?(u)
     if u
@@ -592,6 +707,30 @@ class NovaFrontApp < FmrbApp
       if @menu_note && @menu_note[i]
         @gfx.draw_text(x + w - 8 - @gfx.text_width(@menu_note[i]), ty, @menu_note[i], c)
       end
+      i += 1
+    end
+  end
+
+  # The title over the map, with its menu.
+  def draw_title
+    w = 220
+    h = 60 + TITLE_ITEMS.size * 18
+    x = 213 - w / 2
+    y = 120 - h / 2
+    @gfx.fill_rect(x, y, w, h, FmrbGfx::BLACK)
+    @gfx.fill_rect(x, y, w, 2, C_OWNER[1])
+    @gfx.fill_rect(x, y + h - 2, w, 2, C_OWNER[2])
+    @gfx.set_font(:ja, 16)
+    t = "ノヴァ戦線"
+    @gfx.draw_text(213 - @gfx.text_width(t) / 2, y + 10, t, C_TEXT)
+    @gfx.set_font(:ja, 12)
+    t = "NOVA FRONT"
+    @gfx.draw_text(213 - @gfx.text_width(t) / 2, y + 30, t, C_DIM)
+    i = 0
+    while i < TITLE_ITEMS.size
+      ty = y + 52 + i * 18
+      @gfx.fill_rect(x + 20, ty - 3, w - 40, 17, i == @menu_i ? C_PICK : FmrbGfx::BLACK)
+      @gfx.draw_text(213 - @gfx.text_width(TITLE_ITEMS[i]) / 2, ty, TITLE_ITEMS[i], C_TEXT)
       i += 1
     end
   end
