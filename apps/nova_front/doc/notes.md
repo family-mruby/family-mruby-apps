@@ -17,6 +17,13 @@
   - PC のテスト `doc/tools/test_board.rb`: NfJson と JSON.parse が同じ結果、タイルの選び方（道と司令部、川と盤の端、橋）、
     幅のそろわない行を断る、視点の追い方と端の止まり方
 - メモリ（ランタイム、64 ビット）: コンパイル後 peak=553096、スクロールした後 mem_used=562088（端末ではおよそ半分）
+- 追加（同日）: カーソルを 400ms ごとに点滅させる（動かした直後は必ず見せる）。点滅はカーソルのマスだけ描き直す
+- CC0 の宇宙らしいタイルを探した（2026-12-10）
+  - Kenney「Sci-fi RTS」（CC0、地形と建物らしいがタイルの大きさ・中身は未確認）、Kenney「Tiny Battle」（CC0・16×16 だが兵器だけで地形なし）、
+    thetra00「SciFi_DungeonTileset」（CC0・16×16 だが基地の中の床と壁で、地表はない）
+  - OpenGameArt の alien planet tileset（node/179360、CC0 と出ている）と Bomber Planet（node/23628）は、サイトが自動の取得を断るので中身を見られなかった。
+    kenney.nl も自動のダウンロードを断る
+  - 結論: 確かめられた中に、16×16 の上から見た異星の地表で CC0 のものはなかった。今はコードで描いた絵のまま
 - 罠
   - **on_update の戻り値は次に呼ばれるまでの待ち時間（ms）**。最後の式が `@gfx.present`（FmrbGfx を返す）だと
     「FmrbGfx cannot be converted to Integer (TypeError)」で落ち、行番号はファイルの外を指す。最後に数（`FRAME_MS` = 20）を返す
