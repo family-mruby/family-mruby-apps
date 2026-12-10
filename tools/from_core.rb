@@ -80,7 +80,7 @@ module FromCore
     "raycaster" => { script: "game/raycaster.app.rb" },
     # generate_*.rb are host tools that made the pictures and the map.
     "rpg_demo" => { dir: "game/rpg_demo", skip: ["generate_*.rb"] },
-    "robo_explorer" => { dir: "game/robo_explorer", keep: ["README.md", "README.ja.md"] },
+    "robo_explorer" => { dir: "game/robo_explorer" },
     "othello" => { dir: "game/othello", icon: "test/othello" },
     "board" => { dir: "game/board", icon: "game/board/board" },
     # The 1280x720 table's sheets are not read on a board; the 640x360
