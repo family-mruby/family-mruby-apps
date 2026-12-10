@@ -1,0 +1,14 @@
+{
+  "_": "One entry per terrain. ch: its letter in maps/*.json. def: how much it shields a unit on it (0-4). tile: its number in gfx/tiles.png, or [neutral, red, blue] for a base. auto: first of 16 tiles picked by the neighbours (1 up, 2 right, 4 down, 8 left) that are in joins; edge: the map's edge joins too.",
+  "terrain": [
+    {"ch": ".", "name": "平地", "def": 1, "tile": 0},
+    {"ch": ",", "name": "荒野", "def": 1, "tile": 1},
+    {"ch": "f", "name": "結晶林", "def": 2, "tile": 2},
+    {"ch": "m", "name": "岩山", "def": 4, "tile": 3},
+    {"ch": "=", "name": "道", "def": 0, "auto": 16, "joins": "=cFH"},
+    {"ch": "~", "name": "川", "def": 0, "auto": 32, "joins": "~", "edge": true},
+    {"ch": "c", "name": "都市", "def": 3, "tile": [4, 5, 6]},
+    {"ch": "F", "name": "工場", "def": 3, "tile": [7, 8, 9]},
+    {"ch": "H", "name": "司令部", "def": 4, "tile": [10, 10, 11]}
+  ]
+}
