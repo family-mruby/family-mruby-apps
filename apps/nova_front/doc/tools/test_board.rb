@@ -297,6 +297,7 @@ ba = NfBoard.new(ter, uni, m4)
 bb = NfBoard.new(ter, uni, m4)
 ra = NfRules.new(ba, 4242, true)
 rb = NfRules.new(bb, 4242, true)
+start_n = [0, ba.count_units(1), ba.count_units(2)]
 check("state: alike at the start", ra.state == rb.state)
 ai = NfAi.new(ra)
 spoiled = false
@@ -328,6 +329,11 @@ end
 check("state: B was mended once (#{mended})", spoiled && mended == 1)
 check("state: unit_at follows the loaded units", bb.units.all? { |x| bb.unit_at(x.x, x.y).equal?(x) })
 check("state: the game ended alike", rb.state == ra.state)
+[1, 2].each do |sd|
+  made, lost, taken = ra.tally(sd)
+  check("tally #{sd}: units = start + built - lost", ba.count_units(sd) == start_n[sd] + made - lost)
+  check("tally #{sd}: something happened (#{ra.tally(sd).inspect})", made > 0 && taken > 0)
+end
 puts "state sync: #{n} commands, #{ra.state.flatten.size} values, #{JSON.dump(ra.state).size} bytes as JSON"
 
 # The CPU takes a neutral city next to its infantry, and kills a weak enemy.

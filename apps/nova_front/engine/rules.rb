@@ -45,6 +45,9 @@ class NfRules
     @winner = nil
     @funds = [0, 0, 0]
     @funds[1] = board.income_of(1)
+    @made = [0, 0, 0]    # by side: units built, units lost, bases taken
+    @lost = [0, 0, 0]
+    @taken = [0, 0, 0]
     @fog = fog
     n = board.w * board.h
     @sight = fog ? [nil, Array.new(n, false), Array.new(n, false)] : nil
@@ -58,6 +61,11 @@ class NfRules
 
   def funds(side)
     @funds[side]
+  end
+
+  # For the results: [units built, units lost, bases taken] by side.
+  def tally(side)
+    [@made[side], @lost[side], @taken[side]]
   end
 
   # Can u (standing at x, y after its move) capture there?
@@ -154,10 +162,11 @@ class NfRules
   end
 
   # The whole battle as plain values: the turn, the day, the seed, both
-  # sides' funds, the winner (0: none) and the board's state. Two boards
-  # that agree give equal Arrays.
+  # sides' funds, the winner (0: none), the board's state and both sides'
+  # tallies. Two boards that agree give equal Arrays.
   def state
-    [@turn, @day, @seed, @funds[1], @funds[2], @winner || 0, @board.state]
+    [@turn, @day, @seed, @funds[1], @funds[2], @winner || 0, @board.state,
+     @made[1], @made[2], @lost[1], @lost[2], @taken[1], @taken[2]]
   end
 
   # Puts back what state gave (from the other board).
@@ -169,6 +178,12 @@ class NfRules
     @funds[1] = s[3]
     @funds[2] = s[4]
     @winner = s[5] == 0 ? nil : s[5]
+    @made[1] = s[7]
+    @made[2] = s[8]
+    @lost[1] = s[9]
+    @lost[2] = s[10]
+    @taken[1] = s[11]
+    @taken[2] = s[12]
     @last = nil
     update_sight
   end
@@ -315,11 +330,15 @@ class NfRules
     back = nil
     if t.hp <= 0
       @board.remove_unit(t)
+      @lost[t.owner] += 1
     elsif answers?(t, u, dist(x, y, t.x, t.y))
       back = damage(t, t.hp, u) + wobble
       back = u.hp if back > u.hp
       u.hp -= back
-      @board.remove_unit(u) if u.hp <= 0
+      if u.hp <= 0
+        @board.remove_unit(u)
+        @lost[u.owner] += 1
+      end
     end
     @last = [t, hit, back]
     @winner = 3 - t.owner if @board.count_units(t.owner) == 0
@@ -338,6 +357,7 @@ class NfRules
     else
       @winner = u.owner if @board.terrain(x, y).hq
       @board.set_owner(x, y, u.owner)
+      @taken[u.owner] += 1
     end
     true
   end
@@ -346,6 +366,7 @@ class NfRules
     return false unless can_build?(x, y, kind_id)
     u = @board.add_unit(kind_id, x, y, @turn)
     u.done = true                 # a new unit waits for the next turn
+    @made[@turn] += 1
     @funds[@turn] -= u.kind.cost
     true
   end

@@ -1,5 +1,9 @@
 # Nova Front: a turn-based tactics game on a scrolling map.
 #
+# A logo shows for a moment, then the title. Left alone there, the title
+# gives way to the opening: the story a line at a time, then the CPU
+# playing itself on a small map (any key goes back). A battle ends with the
+# winner's band, then the results (days, units built and lost, bases taken).
 # The title screen chooses a battle against the CPU (on either side), two
 # players taking turns on one keyboard, or two boards over the network
 # (ui/net.rb: one opens a battle, the other takes it from a list). Pick a unit of the side whose turn
@@ -46,6 +50,23 @@ class NovaFrontApp < FmrbApp
   CPU_FAST = 4               # a key in the CPU's turn divides the waits by this
   UNSEEN_TIDY = 3            # collect the garbage after this many unseen CPU commands
   NET_DRAW_MS = 500          # how often the network screens are drawn again
+  LOGO_MS = 2000             # how long the logo stays at the start
+  IDLE_MS = 20000            # the title left alone this long: the opening
+  STORY_LINE_MS = 1600       # the opening's story: a line comes every
+  STORY_HOLD_MS = 3000       # ... and the whole stays this long before the demo
+  DEMO_MAP = 1               # the demo's map (MAP_FILES: the small one)
+  DEMO_DAYS = 8              # the demo ends after this many days
+  WON_MS = 2500              # the winner's band stays this long before the results
+  STORY = ["辺境の惑星ノヴァ。", "その地表を覆う結晶は、星々を渡る船を動かす。",
+           "結晶をめぐって、二つの勢力が軍を送り込んだ。",
+           "紅晶重工と、蒼星連合。", "いま、惑星の各地で戦いが始まる。"]
+  # The logo's letters, 5 x 7 blocks: one Integer per row, the high bit leftmost.
+  LOGO_LETTERS = {
+    "N" => [17, 25, 21, 19, 17, 17, 17], "O" => [14, 17, 17, 17, 17, 17, 14],
+    "V" => [17, 17, 17, 17, 17, 10, 4], "A" => [14, 17, 17, 31, 17, 17, 17],
+    "F" => [31, 16, 16, 30, 16, 16, 16], "R" => [30, 17, 17, 30, 20, 18, 17],
+    "T" => [31, 4, 4, 4, 4, 4, 4]
+  }
   TITLE_ITEMS = ["CPU と対戦（紅晶重工で）", "CPU と対戦（蒼星連合で）", "2人で対戦", "ネット対戦"]
   NET_TITLE = 3              # TITLE_ITEMS' network line
   NET_ITEMS = ["対戦を開く", "対戦に入る", "戻る"]
@@ -96,11 +117,64 @@ class NovaFrontApp < FmrbApp
     @net_draw_at = 0
     @net_note = nil    # a line the network screens show (a refusal)
     @sound = NfSound.new(self, @gfx, NF_ROOT, app_settings["sound"] != false)
-    show_title
+    @demo = false      # the opening's CPU-against-CPU battle is on
+    show_logo
+  end
+
+  # The logo, for a moment at the start.
+  def show_logo
+    @state = :logo
+    @logo_until = Machine.board_millis + LOGO_MS
+    @gfx.clear(FmrbGfx::BLACK)
+    draw_stars
+    draw_logo(76, 4)
+    @gfx.set_font(:ja, 16)
+    @gfx.draw_text(213 - @gfx.text_width("ノヴァ戦線") / 2, 124, "ノヴァ戦線", C_TEXT)
+    @gfx.set_font(:ja, 12)
+    icon(UNIT_TILES[1] + @units_doc["units"][3]["sprite"], 150, 170)
+    icon(UNIT_TILES[2] + @units_doc["units"][3]["sprite"], 260, 170)
+    @gfx.present
+  end
+
+  # The opening: the story, a line at a time (then the demo).
+  def start_story
+    @state = :story
+    @story_n = 0
+    @story_at = 0
+  end
+
+  def story_step(now)
+    if @story_n == STORY.size
+      start_demo
+      return
+    end
+    @story_n += 1
+    @story_at = now + (@story_n == STORY.size ? STORY_HOLD_MS : STORY_LINE_MS)
+    @gfx.clear(FmrbGfx::BLACK)
+    draw_stars
+    draw_logo(24, 2)
+    i = 0
+    while i < @story_n
+      t = STORY[i]
+      @gfx.draw_text(213 - @gfx.text_width(t) / 2, 84 + i * 24, t, C_TEXT)
+      i += 1
+    end
+    @gfx.present
+  end
+
+  # The CPU against itself on a small map, until a key, a winner or DEMO_DAYS.
+  def start_demo
+    @demo = true
+    keep = @map_i
+    @map_i = DEMO_MAP
+    start_battle(0, false)
+    @map_i = keep
   end
 
   # The title screen over a fresh map.
   def show_title
+    @demo = false
+    @idle_at = Machine.board_millis + IDLE_MS
     new_board
     @state = :title
     @cursor_on = false
@@ -245,7 +319,7 @@ class NovaFrontApp < FmrbApp
   def start_battle(cpu_side, fog, seed = nil)
     new_board(fog, seed)
     @cpu_side = cpu_side
-    @ai = cpu_side > 0 ? NfAi.new(@rules) : nil
+    @ai = cpu_side > 0 || @demo ? NfAi.new(@rules) : nil
     begin_turn
   end
 
@@ -330,10 +404,25 @@ class NovaFrontApp < FmrbApp
       back = false
     end
     @sound.tick(now)
+    if @demo && (ok || back || dir >= 0)    # any key ends the demo
+      show_title
+      return FRAME_MS
+    end
 
     case @state
+    when :logo
+      show_title if ok || back || dir >= 0 || now >= @logo_until
+    when :story
+      if ok || back || dir >= 0
+        show_title
+      elsif now >= @story_at
+        story_step(now)
+      end
     when :title
-      if dir == 0 || dir == 2
+      @idle_at = now + IDLE_MS if ok || back || dir >= 0
+      if now >= @idle_at
+        start_story
+      elsif dir == 0 || dir == 2
         @title_i = (@title_i + DY[dir]) % (TITLE_ITEMS.size + 1)
         @sound.se(:tick)
         draw_title
@@ -532,10 +621,16 @@ class NovaFrontApp < FmrbApp
         @flash = []
         after_act
       end
+    when :won
+      if @demo && now >= @won_until
+        show_title
+      elsif ok || back || now >= @won_until
+        draw_results
+      end
     when :over
       leave_net if ok
     end
-    if @net && @net.left? && @state != :over && @state != :title
+    if @net && @net.left? && @state != :over && @state != :won && @state != :title
       net_over("相手が対戦をやめました")
     end
     FRAME_MS     # on_update's answer is how long to sleep before the next call
@@ -572,7 +667,7 @@ class NovaFrontApp < FmrbApp
   end
 
   def cpu_turn?
-    @cpu_side > 0 && @rules.turn == @cpu_side
+    @demo || (@cpu_side > 0 && @rules.turn == @cpu_side)
   end
 
   # Whose eyes the screen shows in the fog: the player against the CPU, or
@@ -936,19 +1031,69 @@ class NovaFrontApp < FmrbApp
     end
   end
 
+  # The winner's band; the results follow (or the title, after the demo).
   def game_over
-    @state = :over
+    @state = :won
+    @won_until = Machine.board_millis + WON_MS
     @cursor_on = false
     draw_view
     draw_bar
     w = @rules.winner
-    band(OWNER_NAME[w] + "の勝利", C_OWNER[w], "Enter でタイトルへ")
+    band(OWNER_NAME[w] + "の勝利", C_OWNER[w], nil)
     @gfx.present
     @sound.bgm(w == @cpu_side ? :lose : :win)   # the player lost to the CPU, or someone won
   end
 
+  # The results over the last board: the winner, the days, and for each side
+  # the units built and lost and the bases taken.
+  def draw_results
+    @state = :over
+    draw_view
+    draw_bar
+    w = @rules.winner
+    x = 63
+    y = 30
+    @gfx.fill_rect(x, y, 300, 150, FmrbGfx::BLACK)
+    @gfx.fill_rect(x, y, 300, 2, C_OWNER[w])
+    @gfx.fill_rect(x, y + 148, 300, 2, C_OWNER[w])
+    head = OWNER_NAME[w] + "の勝利"
+    @gfx.set_font(:ja, 16)
+    @gfx.draw_text(213 - @gfx.text_width(head) / 2, y + 10, head, C_OWNER[w])
+    @gfx.set_font(:ja, 12)
+    sub = "#{@rules.day}日目で決着"
+    @gfx.draw_text(213 - @gfx.text_width(sub) / 2, y + 30, sub, C_DIM)
+    cols = [0, x + 170, x + 250]   # each side's column, its middle
+    side = 1
+    while side <= 2
+      n = OWNER_NAME[side]
+      @gfx.draw_text(cols[side] - @gfx.text_width(n) / 2, y + 52, n, C_OWNER[side])
+      side += 1
+    end
+    @gfx.fill_rect(x + 20, y + 67, 260, 1, C_LINE)
+    labels = ["作った部隊", "失った部隊", "取った拠点"]
+    r = 0
+    while r < 3
+      ty = y + 74 + r * 18
+      @gfx.draw_text(x + 28, ty, labels[r], C_TEXT)
+      side = 1
+      while side <= 2
+        v = @rules.tally(side)[r].to_s
+        @gfx.draw_text(cols[side] - @gfx.text_width(v) / 2, ty, v, C_TEXT)
+        side += 1
+      end
+      r += 1
+    end
+    t = "Enter でタイトルへ"
+    @gfx.draw_text(213 - @gfx.text_width(t) / 2, y + 132, t, C_DIM)
+    @gfx.present
+  end
+
   # The cursor goes to the army's headquarters and a banner says whose turn.
   def begin_turn
+    if @demo && @rules.day > DEMO_DAYS
+      show_title
+      return
+    end
     hq = @board.hq_of(@rules.fog ? viewer : @rules.turn)   # in the fog: the player's own
     if hq
       @cx = hq[0]
@@ -987,6 +1132,56 @@ class NovaFrontApp < FmrbApp
         x += 1
       end
       y += 1
+    end
+    return unless @demo
+    t = "デモ（ボタンでタイトルへ）"
+    @gfx.fill_rect(VIEW_X + 2, 2, @gfx.text_width(t) + 12, 17, FmrbGfx::BLACK)
+    @gfx.draw_text(VIEW_X + 8, 5, t, C_STAR)
+  end
+
+  # A sky of fixed stars over black.
+  def draw_stars
+    i = 0
+    while i < 70
+      @gfx.fill_rect((i * 97 + 31) % 426, (i * 53 + 7) % 240, 1, 1, i % 3 == 0 ? C_TEXT : C_DIM)
+      i += 1
+    end
+  end
+
+  # "NOVA FRONT" in blocks of size s, centred, its top at y: NOVA red, FRONT blue.
+  def draw_logo(y, s)
+    text = "NOVA FRONT"
+    w = 0
+    i = 0
+    while i < text.size
+      w += text[i] == " " ? 3 * s : 6 * s
+      i += 1
+    end
+    x = 213 - (w - s) / 2
+    i = 0
+    while i < text.size
+      ch = text[i]
+      rows = LOGO_LETTERS[ch]
+      if rows
+        c = i < 4 ? C_OWNER[1] : C_OWNER[2]
+        r = 0
+        while r < 7
+          bits = rows[r]
+          b = 0
+          while b < 5
+            if bits & (16 >> b) != 0
+              @gfx.fill_rect(x + b * s + 1, y + r * s + 1, s, s, C_BOX)   # a shadow
+              @gfx.fill_rect(x + b * s, y + r * s, s, s, c)
+            end
+            b += 1
+          end
+          r += 1
+        end
+        x += 6 * s
+      else
+        x += 3 * s
+      end
+      i += 1
     end
   end
 
