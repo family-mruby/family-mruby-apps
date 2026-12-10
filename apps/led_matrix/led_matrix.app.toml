@@ -1,0 +1,19 @@
+app_screen_name = "LED Matrix"
+app_screen_name_ja = "LEDマトリクス"
+default_window_mode = "window"
+default_window_width = 160
+default_window_height = 180
+default_window_pos_x = 10
+default_window_pos_y = 15
+
+# Keys the store reads.
+app_id = "led_matrix"
+app_version = "1.0.0"
+app_author = "Family mruby"
+app_description = "Draws on a WS2812B LED matrix wired to the board"
+app_description_ja = "端末につないだ WS2812B の LED マトリクスに描く"
+app_category = "iot"
+app_env = ["retro", "modern"]
+app_min_os = "3.5.2"
+app_license = "MIT"
+app_source = "https://github.com/family-mruby/family-mruby-apps"

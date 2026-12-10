@@ -1,0 +1,25 @@
+app_handle_name = "smf_player"
+# Compiling the app already takes ~300 KB of a 500 KB pool; browsing the file
+# list loads and scans a song per selection on top of that (doc/midi/report/
+# p6.md section 6), so give it the 1 MB pool.
+large_memory = 1
+app_screen_name = "SMF Player"
+app_screen_name_ja = "SMFプレーヤ"
+default_window_mode = "window"
+default_window_width = 280
+default_window_height = 200
+default_window_pos_x = 10
+default_window_pos_y = 15
+
+# Keys the store reads.
+app_id = "smf_player"
+app_version = "1.0.0"
+app_author = "Family mruby"
+app_description = "Plays standard MIDI files (.mid) on the built-in sound or an external MIDI output"
+app_description_ja = "MIDI ファイル (.mid) を内蔵の音源か外部の MIDI 出力で鳴らす"
+app_category = "media"
+app_env = ["retro", "modern"]
+app_min_os = "3.5.2"
+app_license = "MIT"
+app_source = "https://github.com/family-mruby/family-mruby-apps"
+app_files = ["midi/"]

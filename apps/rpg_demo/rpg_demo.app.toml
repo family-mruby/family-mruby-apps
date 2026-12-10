@@ -1,0 +1,18 @@
+app_handle_name = "rpg_demo"
+app_screen_name = "RPG Demo"
+app_screen_name_ja = "RPGデモ"
+default_window_mode = "fullscreen"
+large_memory = 1
+
+# Keys the store reads.
+app_id = "rpg_demo"
+app_version = "1.0.0"
+app_author = "Family mruby"
+app_description = "Walk a tile map with music (a sample of tiles and sprites)"
+app_description_ja = "音楽つきでタイルの地図を歩く (タイルとスプライトの見本)"
+app_category = "game"
+app_env = ["retro", "modern"]
+app_min_os = "3.5.2"
+app_license = "MIT"
+app_source = "https://github.com/family-mruby/family-mruby-apps"
+app_files = ["bgm.fmsq", "player_down_0.png", "player_down_1.png", "player_left_0.png", "player_left_1.png", "player_right_0.png", "player_right_1.png", "player_up_0.png", "player_up_1.png", "world.map.bin", "world.map.json", "world.png"]

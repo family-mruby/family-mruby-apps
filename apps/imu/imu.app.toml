@@ -1,0 +1,20 @@
+app_handle_name = "imu"
+app_screen_name = "IMU"
+app_screen_name_ja = "6軸センサ"
+default_window_mode = "window"
+default_window_width = 240
+default_window_height = 180
+default_window_pos_x = 20
+default_window_pos_y = 20
+
+# Keys the store reads.
+app_id = "imu"
+app_version = "1.0.0"
+app_author = "Family mruby"
+app_description = "Shows the board's 6-axis sensor (boards that have one)"
+app_description_ja = "端末の 6 軸センサを見る (センサのある端末)"
+app_category = "iot"
+app_env = ["modern"]
+app_min_os = "3.5.2"
+app_license = "MIT"
+app_source = "https://github.com/family-mruby/family-mruby-apps"

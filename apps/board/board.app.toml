@@ -1,0 +1,23 @@
+app_handle_name = "drawing_board"
+app_screen_name = "Board"
+app_screen_name_ja = "お絵かき"
+default_window_mode = "window"
+default_window_width = 372
+default_window_height = 222
+default_window_pos_x = 27
+default_window_pos_y = 15
+icon = "app/usr/board/board_icon.icon"
+single_instance = true
+
+# Keys the store reads.
+app_id = "board"
+app_version = "1.0.0"
+app_author = "Family mruby"
+app_description = "Draw together on a shared board on a game host (Asterism)"
+app_description_ja = "ゲームホストの卓でいっしょに絵を描く (Asterism)"
+app_category = "game"
+app_env = ["retro", "modern"]
+app_min_os = "3.5.2"
+app_license = "MIT"
+app_source = "https://github.com/family-mruby/family-mruby-apps"
+app_files = ["board_icon.icon", "board_icon.png"]

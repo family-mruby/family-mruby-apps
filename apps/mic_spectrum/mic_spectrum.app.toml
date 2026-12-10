@@ -1,0 +1,23 @@
+app_handle_name = "mic_spectrum"
+app_screen_name = "Mic Spectrum"
+app_screen_name_ja = "マイクの音を見る"
+default_window_mode = "window"
+default_window_width = 340
+default_window_height = 180
+default_window_pos_x = 20
+default_window_pos_y = 20
+# The FFT apps share the Spinel FFT instance and the C FFT work buffers,
+# so only one of them runs at a time.
+exclusive_group = "fft"
+
+# Keys the store reads.
+app_id = "mic_spectrum"
+app_version = "1.0.0"
+app_author = "Family mruby"
+app_description = "Shows the microphone's sound as a spectrum"
+app_description_ja = "マイクの音をスペクトルで見る"
+app_category = "media"
+app_env = ["modern"]
+app_min_os = "3.5.2"
+app_license = "MIT"
+app_source = "https://github.com/family-mruby/family-mruby-apps"

@@ -1,0 +1,24 @@
+app_handle_name = "shooter"
+app_screen_name = "Shooter"
+app_screen_name_ja = "シューター"
+default_window_mode = "fullscreen"
+fullscreen_any_size = true   # lays itself out at any size: no 426x240 screen on a 640x360 one
+# The boss brought the script to ~35KB, which the mruby compiler cannot fit in
+# a normal 512KB app pool (the device says so outright: "Out of memory while
+# compiling"). Same escape hatch raycaster and rpg_demo take. It costs
+# exclusivity -- the LARGE pool is a single 1MB block, so only one such app
+# runs at a time -- which is fine for a fullscreen game.
+large_memory = 1
+
+# Keys the store reads.
+app_id = "shooter"
+app_version = "1.0.0"
+app_author = "Family mruby"
+app_description = "A side-scrolling shooting game"
+app_description_ja = "横スクロールのシューティング"
+app_category = "game"
+app_env = ["retro", "modern"]
+app_min_os = "3.5.2"
+app_license = "MIT"
+app_source = "https://github.com/family-mruby/family-mruby-apps"
+app_files = ["sprites/"]

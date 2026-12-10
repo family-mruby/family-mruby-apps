@@ -1,0 +1,21 @@
+app_handle_name = "midi_apu"
+app_screen_name = "MIDI APU"
+app_screen_name_ja = "MIDI音源"
+default_window_mode = "window"
+default_window_width = 160
+default_window_height = 220
+default_window_pos_x = 40
+default_window_pos_y = 12
+
+# Keys the store reads.
+app_id = "midi_apu"
+app_version = "1.0.0"
+app_author = "Family mruby"
+app_description = "Scales, chords, drums and a song through the MIDI sound module, built-in or external"
+app_description_ja = "音階・和音・ドラム・曲を MIDI の音源 (内蔵か外部) で鳴らす"
+app_category = "media"
+app_env = ["retro", "modern"]
+app_min_os = "3.5.2"
+app_license = "MIT"
+app_source = "https://github.com/family-mruby/family-mruby-apps"
+app_files = ["bgm.fmsq", "joplin_entertainer.mid", "scale.mid", "CREDITS.md"]
