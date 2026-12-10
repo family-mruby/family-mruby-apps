@@ -7,16 +7,20 @@
 # One kind of ground, from data/terrain.json. tiles: one tile number per
 # owner (0 neutral, 1 red, 2 blue); auto: the first of the 16 joined tiles.
 # move: a Hash, way of moving => what a step onto it costs (absent: no way).
-NfTerrain = Data.define(:ch, :name, :defense, :move, :tiles, :auto, :joins, :edge)
+# base: it can be owned and captured; income: what it pays its owner a turn.
+NfTerrain = Data.define(:ch, :name, :defense, :move, :tiles, :auto, :joins, :edge,
+                        :base, :income, :factory, :hq)
 
 # One kind of unit, from data/units.json. near / far: the cells it shoots
 # at; attack: a Hash, kind id => damage at full health on bare ground (of 100).
-NfKind = Data.define(:id, :name, :move, :way, :cost, :sprite, :near, :far, :indirect, :attack)
+NfKind = Data.define(:id, :name, :move, :way, :cost, :sprite, :near, :far, :indirect, :attack,
+                     :capture)
 
 # A unit on the board. hp: 0-100, shown as it is. done: it has acted this turn.
 NfUnit = Struct.new(:id, :kind, :owner, :x, :y, :hp, :done)
 
 FULL_HP = 100
+FULL_HOLD = 100    # a base's hold against capture
 
 class NfBoard
   attr_reader :w, :h, :name, :units, :kinds
@@ -33,7 +37,8 @@ class NfBoard
       t = e["tile"]
       tiles = t.nil? ? nil : (t.is_a?(Array) ? t : [t, t, t])
       g = NfTerrain.new(e["ch"], e["name"], e["def"], e["move"] || {}, tiles, e["auto"],
-                        e["joins"] || "", e["edge"] == true)
+                        e["joins"] || "", e["edge"] == true, t.is_a?(Array), e["income"] || 0,
+                        e["factory"] == true, e["hq"] == true)
       by_ch[g.ch] = @grounds.size
       @grounds << g
       i += 1
@@ -46,7 +51,8 @@ class NfBoard
       e = list[i]
       r = e["range"] || [1, 1]
       @kinds[e["id"]] = NfKind.new(e["id"], e["name"], e["move"], e["way"], e["cost"], e["sprite"],
-                                   r[0], r[1], e["indirect"] == true, e["attack"] || {})
+                                   r[0], r[1], e["indirect"] == true, e["attack"] || {},
+                                   e["capture"] == true)
       i += 1
     end
 
@@ -56,6 +62,7 @@ class NfBoard
     @w = rows[0].size
     @ground = Array.new(@w * @h, 0)
     @owner = Array.new(@w * @h, 0)
+    @hold = Array.new(@w * @h, FULL_HOLD)
     @unit_at = Array.new(@w * @h)
     y = 0
     while y < @h
@@ -112,6 +119,27 @@ class NfBoard
     @tile[y * @w + x]
   end
 
+  def base?(x, y)
+    terrain(x, y).base
+  end
+
+  # A base changes hands: its picture follows and its hold is full again.
+  def set_owner(x, y, o)
+    i = y * @w + x
+    @owner[i] = o
+    @hold[i] = FULL_HOLD
+    @tile[i] = pick_tile(x, y)
+  end
+
+  # How much is left before the base at x, y falls (FULL_HOLD untouched).
+  def hold(x, y)
+    @hold[y * @w + x]
+  end
+
+  def set_hold(x, y, v)
+    @hold[y * @w + x] = v
+  end
+
   def unit_at(x, y)
     @unit_at[y * @w + x]
   end
@@ -136,9 +164,10 @@ class NfBoard
     u
   end
 
-  # Takes a destroyed unit off the board.
+  # Takes a destroyed unit off the board (a capture it was making stops).
   def remove_unit(u)
     @unit_at[u.y * @w + u.x] = nil
+    @hold[u.y * @w + u.x] = FULL_HOLD
     i = 0
     while i < @units.size
       if @units[i].id == u.id
@@ -149,8 +178,11 @@ class NfBoard
     end
   end
 
+  # A unit that leaves its cell stops any capture it was making there.
   def move_unit(u, x, y)
+    return if u.x == x && u.y == y
     @unit_at[u.y * @w + u.x] = nil
+    @hold[u.y * @w + u.x] = FULL_HOLD
     u.x = x
     u.y = y
     @unit_at[y * @w + x] = u
@@ -160,10 +192,31 @@ class NfBoard
   def hq_of(owner)
     i = 0
     while i < @ground.size
-      return [i % @w, i / @w] if @grounds[@ground[i]].ch == "H" && @owner[i] == owner
+      return [i % @w, i / @w] if @grounds[@ground[i]].hq && @owner[i] == owner
       i += 1
     end
     nil
+  end
+
+  # What owner's bases pay at the start of its turn.
+  def income_of(owner)
+    sum = 0
+    i = 0
+    while i < @ground.size
+      sum += @grounds[@ground[i]].income if @owner[i] == owner
+      i += 1
+    end
+    sum
+  end
+
+  def count_units(owner)
+    n = 0
+    i = 0
+    while i < @units.size
+      n += 1 if @units[i].owner == owner
+      i += 1
+    end
+    n
   end
 
   private

@@ -2,7 +2,14 @@
 #
 #   [:move, unit_id, x, y]               go to x, y and wait (the turn is spent)
 #   [:attack, unit_id, x, y, target_id]  go to x, y, then shoot the target
-#   [:end_turn]                          the other side's turn begins
+#   [:capture, unit_id, x, y]            go to the base at x, y and wear its
+#                                        hold down by the unit's health
+#   [:build, x, y, kind_id]              the factory at x, y makes a unit
+#   [:end_turn]                          the other side's turn begins and
+#                                        gets its bases' income
+#
+# The battle is won by taking the other side's headquarters or leaving it
+# without units; winner then names the side and no command is taken.
 #
 # The screen, the CPU and (later) a player over the network only make
 # commands; apply checks one and carries it out. Draws nothing.
@@ -19,7 +26,7 @@ class NfRules
   DY = [-1, 0, 1, 0]
   LUCK = 5          # luck is 0 .. LUCK - 1
 
-  attr_reader :board, :turn, :day, :last
+  attr_reader :board, :turn, :day, :last, :winner
 
   def initialize(board, seed = 1)
     @board = board
@@ -27,6 +34,26 @@ class NfRules
     @day = 1
     @seed = seed
     @last = nil    # after an attack: [target, damage, counter damage or nil]
+    @winner = nil
+    @funds = [0, 0, 0]
+    @funds[1] = board.income_of(1)
+  end
+
+  def funds(side)
+    @funds[side]
+  end
+
+  # Can u (standing at x, y after its move) capture there?
+  def can_capture?(u, x, y)
+    u.kind.capture && @board.base?(x, y) && @board.owner(x, y) != u.owner
+  end
+
+  # Can the side whose turn it is build kind_id at the factory at x, y?
+  def can_build?(x, y, kind_id)
+    kind = @board.kinds[kind_id]
+    return false if kind.nil? || @winner
+    @board.inside?(x, y) && @board.terrain(x, y).factory && @board.owner(x, y) == @turn &&
+      @board.unit_at(x, y).nil? && @funds[@turn] >= kind.cost
   end
 
   # How far unit u can go this turn: an Array, one entry per cell (y * w + x),
@@ -108,9 +135,12 @@ class NfRules
 
   # Carries out a command. True if it was allowed and done.
   def apply(cmd)
+    return false if @winner
     case cmd[0]
     when :move then move(cmd[1], cmd[2], cmd[3])
     when :attack then attack(cmd[1], cmd[2], cmd[3], cmd[4])
+    when :capture then capture(cmd[1], cmd[2], cmd[3])
+    when :build then build(cmd[1], cmd[2], cmd[3])
     when :end_turn then end_turn
     else false
     end
@@ -189,12 +219,38 @@ class NfRules
       @board.remove_unit(u) if u.hp <= 0
     end
     @last = [t, hit, back]
+    @winner = 3 - t.owner if @board.count_units(t.owner) == 0
+    @winner = 3 - u.owner if @board.count_units(u.owner) == 0
+    true
+  end
+
+  def capture(id, x, y)
+    u = unit_to_act(id)
+    return false if u.nil? || !can_stop?(u, reach(u), x, y) || !can_capture?(u, x, y)
+    @board.move_unit(u, x, y)
+    u.done = true
+    left = @board.hold(x, y) - u.hp
+    if left > 0
+      @board.set_hold(x, y, left)
+    else
+      @winner = u.owner if @board.terrain(x, y).hq
+      @board.set_owner(x, y, u.owner)
+    end
+    true
+  end
+
+  def build(x, y, kind_id)
+    return false unless can_build?(x, y, kind_id)
+    u = @board.add_unit(kind_id, x, y, @turn)
+    u.done = true                 # a new unit waits for the next turn
+    @funds[@turn] -= u.kind.cost
     true
   end
 
   def end_turn
     @turn = 3 - @turn
     @day += 1 if @turn == 1
+    @funds[@turn] += @board.income_of(@turn)
     us = @board.units
     i = 0
     while i < us.size

@@ -52,15 +52,9 @@ class NovaFrontApp < FmrbApp
 
   def on_create
     @gfx.set_font(:ja, 12)
-    @board = NfBoard.new(read_json("data/terrain.json"), read_json("data/units.json"),
-                         read_json("maps/m01.json"))
-    @rules = NfRules.new(@board)
     @tiles = SpriteImage.new(@gfx, width: SHEET_COLS * TILE, height: SHEET_ROWS * TILE,
                              transparent_color: 0x01, use_transparent: true)
     @tiles.load_bmp(NF_ROOT + "gfx/tiles.png")
-    @cam = NfCamera.new(VIEW_COLS, VIEW_ROWS, @board.w, @board.h)
-    @cx = 0
-    @cy = 0
     @arrow_keys = [FmrbConst::KEY_UP, FmrbConst::KEY_RIGHT, FmrbConst::KEY_DOWN, FmrbConst::KEY_LEFT]
     @ok_keys = [FmrbConst::KEY_ENTER, FmrbConst::KEY_SPACE, FmrbConst::KEY_Z]
     @back_keys = [FmrbConst::KEY_ESC, FmrbConst::KEY_X, FmrbConst::KEY_BACKSPACE]
@@ -69,6 +63,17 @@ class NovaFrontApp < FmrbApp
     @ok_tap = false
     @back_tap = false
     @repeat_at = 0
+    new_battle
+  end
+
+  # A fresh board from the map, red to move.
+  def new_battle
+    @board = NfBoard.new(read_json("data/terrain.json"), read_json("data/units.json"),
+                         read_json("maps/m01.json"))
+    @rules = NfRules.new(@board)
+    @cam = NfCamera.new(VIEW_COLS, VIEW_ROWS, @board.w, @board.h)
+    @cx = 0
+    @cy = 0
     @cursor_on = true
     @blink_at = 0
     @sel = nil        # the unit being moved
@@ -76,12 +81,16 @@ class NovaFrontApp < FmrbApp
     @dest_x = 0       # where @sel stands while the menu asks what to do
     @dest_y = 0
     @menu = nil       # the menu's items (Strings), nil when closed
+    @menu_on = nil    # for each item: can it be chosen
+    @menu_note = nil  # for each item: a figure on its right (a price), or nil
     @menu_i = 0
+    @build_ids = nil  # the kinds of unit the build menu lists
     @aims = nil       # the units @sel could shoot from @dest
     @aim_i = 0
     @flash = []       # [x, y, ...] cells that flash after a shot
     @flash_until = 0
-    # :browse, :move, :act_menu, :aim, :flash, :turn_menu, :banner
+    # :browse, :move, :act_menu, :aim, :flash, :turn_menu, :build_menu,
+    # :banner, :over
     @state = :browse
     begin_turn
   end
@@ -136,7 +145,7 @@ class NovaFrontApp < FmrbApp
         draw_cell(@cx, @cy)
         @gfx.present
       end
-    when :act_menu, :turn_menu
+    when :act_menu, :turn_menu, :build_menu
       if dir == 0 || dir == 2
         @menu_i = (@menu_i + DY[dir]) % @menu.size
         draw_menu
@@ -161,9 +170,10 @@ class NovaFrontApp < FmrbApp
     when :flash
       if now >= @flash_until
         @flash = []
-        @state = :browse
-        redraw
+        after_act
       end
+    when :over
+      new_battle if ok
     end
     FRAME_MS     # on_update's answer is how long to sleep before the next call
   end
@@ -223,11 +233,14 @@ class NovaFrontApp < FmrbApp
   def decide
     if @state == :browse
       u = @board.unit_at(@cx, @cy)
-      if u && u.owner == @rules.turn && !u.done
+      t = @rules.turn
+      if u && u.owner == t && !u.done
         @sel = u
         @range = @rules.reach(u)
         @state = :move
         redraw
+      elsif u.nil? && @board.terrain(@cx, @cy).factory && @board.owner(@cx, @cy) == t
+        open_build_menu
       else
         open_menu(:turn_menu, ["ターン終了", "戻る"])
       end
@@ -240,7 +253,47 @@ class NovaFrontApp < FmrbApp
   end
 
   def act_items
-    @aims.empty? ? ["待機", "戻る"] : ["攻撃", "待機", "戻る"]
+    items = []
+    items << "攻撃" unless @aims.empty?
+    items << "占領" if @rules.can_capture?(@sel, @dest_x, @dest_y)
+    items << "待機"
+    items << "戻る"
+    items
+  end
+
+  # Every kind of unit with its price; the ones the funds can't pay are grey.
+  def open_build_menu
+    @build_ids = []
+    names = []
+    on = []
+    notes = []
+    kinds = @board.kinds.values
+    i = 0
+    while i < kinds.size
+      k = kinds[i]
+      @build_ids << k.id
+      names << k.name
+      notes << k.cost.to_s
+      on << @rules.can_build?(@cx, @cy, k.id)
+      i += 1
+    end
+    names << "戻る"
+    on << true
+    notes << nil
+    open_menu(:build_menu, names, on, notes)
+  end
+
+  # After a unit has acted: the battle may be over.
+  def after_act
+    @sel = nil
+    @range = nil
+    @aims = nil
+    if @rules.winner
+      game_over
+    else
+      @state = :browse
+      redraw
+    end
   end
 
   # Choosing whom to shoot: the cursor sits on the target.
@@ -260,7 +313,6 @@ class NovaFrontApp < FmrbApp
     @flash.push(u.x, u.y) unless @rules.last[2].nil?   # it shot back
     @sel = nil
     @range = nil
-    @aims = nil
     @state = :flash
     @flash_until = Machine.board_millis + FLASH_MS
     redraw
@@ -277,30 +329,41 @@ class NovaFrontApp < FmrbApp
     redraw
   end
 
-  def open_menu(state, items)
+  # on: which items can be chosen (all when nil); notes: a figure shown on
+  # each item's right (nil for none).
+  def open_menu(state, items, on = nil, notes = nil)
     @state = state
     @menu = items
+    @menu_on = on
+    @menu_note = notes
     @menu_i = 0
     @cursor_on = true
     redraw
   end
 
   def choose(i)
+    return if @menu_on && !@menu_on[i]
     item = @menu[i]
     state = @state
     @menu = nil
+    @menu_on = nil
+    @menu_note = nil
     if state == :act_menu && item == "攻撃"
       @state = :aim
       @aim_i = 0
       aim_at(@aims[0])
+    elsif state == :act_menu && item == "占領"
+      @rules.apply([:capture, @sel.id, @dest_x, @dest_y])
+      after_act
     elsif state == :act_menu && item == "待機"
       @rules.apply([:move, @sel.id, @dest_x, @dest_y])
-      @sel = nil
-      @range = nil
-      @state = :browse
-      redraw
+      after_act
     elsif state == :act_menu
       @state = :move           # back to choosing the cell
+      redraw
+    elsif state == :build_menu && i < @build_ids.size
+      @rules.apply([:build, @cx, @cy, @build_ids[i]])
+      @state = :browse
       redraw
     elsif item == "ターン終了"
       @rules.apply([:end_turn])
@@ -309,6 +372,16 @@ class NovaFrontApp < FmrbApp
       @state = :browse
       redraw
     end
+  end
+
+  def game_over
+    @state = :over
+    @cursor_on = false
+    draw_view
+    draw_bar
+    w = @rules.winner
+    band(OWNER_NAME[w] + "の勝利", C_OWNER[w], "Enter でもう一度")
+    @gfx.present
   end
 
   # The cursor goes to the army's headquarters and a banner says whose turn.
@@ -422,8 +495,10 @@ class NovaFrontApp < FmrbApp
     @gfx.draw_text(VIEW_X + 26, BAR_Y + 3, k.name, C_TEXT)
     @gfx.draw_text(VIEW_X + 26, BAR_Y + 17, "守り", C_DIM)
     stars(VIEW_X + 54, BAR_Y + 21, k.defense)
-    if k.tiles && k.tiles[1] != k.tiles[2]     # a base: someone can own it
+    if k.base
       @gfx.draw_text(VIEW_X + 96, BAR_Y + 3, OWNER_SHORT[o], C_OWNER[o])
+      hold = @board.hold(@cx, @cy)
+      @gfx.draw_text(VIEW_X + 96, BAR_Y + 17, "耐久#{hold}", C_STAR) if hold < FULL_HOLD
     end
 
     u = unit_shown(@cx, @cy)
@@ -431,12 +506,15 @@ class NovaFrontApp < FmrbApp
       icon(UNIT_TILES[u.owner] + u.kind.sprite, VIEW_X + 140, BAR_Y + 8)
       @gfx.draw_text(VIEW_X + 162, BAR_Y + 3, u.kind.name, C_OWNER[u.owner])
       @gfx.draw_text(VIEW_X + 162, BAR_Y + 17, "HP #{u.hp}  移動 #{u.kind.move}", C_DIM)
-      @gfx.draw_text(VIEW_X + 252, BAR_Y + 17, "行動済み", C_DIM) if u.done
+      if u.done
+        @gfx.draw_text(VIEW_X + 170 + @gfx.text_width(u.kind.name), BAR_Y + 3, "行動済み", C_DIM)
+      end
     end
 
     turn = "#{@rules.day}日目 #{OWNER_NAME[@rules.turn]}"
     @gfx.draw_text(421 - @gfx.text_width(turn), BAR_Y + 3, turn, C_OWNER[@rules.turn])
-    @gfx.draw_text(421 - @gfx.text_width(@board.name), BAR_Y + 17, @board.name, C_DIM)
+    funds = "資金 #{@rules.funds(@rules.turn)}"
+    @gfx.draw_text(421 - @gfx.text_width(funds), BAR_Y + 17, funds, C_TEXT)
   end
 
   def stars(x, y, n)
@@ -493,25 +571,44 @@ class NovaFrontApp < FmrbApp
   end
 
   # A small menu beside the cursor.
+  # Items that can't be chosen are grey; a note (a price) sits on the right.
   def draw_menu
     w = 84
+    i = 0
+    while i < @menu.size
+      iw = @gfx.text_width(@menu[i]) + 24
+      iw += @gfx.text_width(@menu_note[i]) + 12 if @menu_note && @menu_note[i]
+      w = iw if iw > w
+      i += 1
+    end
     h = @menu.size * 16 + 6
     x, y = box(w, h)
     i = 0
     while i < @menu.size
-      @gfx.fill_rect(x + 2, y + 3 + i * 16, w - 4, 16, C_PICK) if i == @menu_i
-      @gfx.draw_text(x + 10, y + 5 + i * 16, @menu[i], C_TEXT)
+      ty = y + 5 + i * 16
+      @gfx.fill_rect(x + 2, ty - 2, w - 4, 16, C_PICK) if i == @menu_i
+      c = @menu_on.nil? || @menu_on[i] ? C_TEXT : C_DIM
+      @gfx.draw_text(x + 10, ty, @menu[i], c)
+      if @menu_note && @menu_note[i]
+        @gfx.draw_text(x + w - 8 - @gfx.text_width(@menu_note[i]), ty, @menu_note[i], c)
+      end
       i += 1
     end
   end
 
   def draw_banner
     t = @rules.turn
-    text = "#{@rules.day}日目  #{OWNER_NAME[t]}のターン"
-    y = BAR_Y / 2 - 14
-    @gfx.fill_rect(0, y, 426, 28, FmrbGfx::BLACK)
-    @gfx.fill_rect(0, y, 426, 2, C_OWNER[t])
-    @gfx.fill_rect(0, y + 26, 426, 2, C_OWNER[t])
-    @gfx.draw_text(213 - @gfx.text_width(text) / 2, y + 8, text, C_OWNER[t])
+    band("#{@rules.day}日目  #{OWNER_NAME[t]}のターン", C_OWNER[t], nil)
+  end
+
+  # A band across the middle of the map: text, and a smaller line under it.
+  def band(text, color, sub)
+    h = sub ? 44 : 28
+    y = BAR_Y / 2 - h / 2
+    @gfx.fill_rect(0, y, 426, h, FmrbGfx::BLACK)
+    @gfx.fill_rect(0, y, 426, 2, color)
+    @gfx.fill_rect(0, y + h - 2, 426, 2, color)
+    @gfx.draw_text(213 - @gfx.text_width(text) / 2, y + 8, text, color)
+    @gfx.draw_text(213 - @gfx.text_width(sub) / 2, y + 24, sub, C_DIM) if sub
   end
 end

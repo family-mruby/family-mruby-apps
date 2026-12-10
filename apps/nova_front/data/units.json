@@ -1,9 +1,9 @@
 {
-  "_": "One entry per kind of unit. id: the name maps/*.json use. move: how far it goes in a turn (step costs are in terrain.json). way: how it moves (foot, hover, tread). cost: its price at a factory (step 4). sprite: its column in row 3 of gfx/tiles.png. range: [nearest, farthest] cells it shoots at; indirect: it cannot shoot in a turn it moved. attack: for each kind it can hit, the damage at full health on bare ground, out of 100 health (a kind left out cannot be hit by it).",
+  "_": "One entry per kind of unit. id: the name maps/*.json use. move: how far it goes in a turn (step costs are in terrain.json). way: how it moves (foot, hover, tread). cost: its price at a factory. capture: it can take bases. sprite: its column in row 3 of gfx/tiles.png. range: [nearest, farthest] cells it shoots at; indirect: it cannot shoot in a turn it moved. attack: for each kind it can hit, the damage at full health on bare ground, out of 100 health (a kind left out cannot be hit by it).",
   "units": [
-    {"id": "infantry", "name": "歩兵", "move": 3, "way": "foot", "cost": 1000, "sprite": 0,
+    {"id": "infantry", "name": "歩兵", "move": 3, "way": "foot", "cost": 1000, "sprite": 0, "capture": true,
      "range": [1, 1], "attack": {"infantry": 55, "exo": 45, "scout": 12, "tank": 5, "railgun": 15, "carrier": 14}},
-    {"id": "exo", "name": "強化外骨格兵", "move": 2, "way": "foot", "cost": 3000, "sprite": 1,
+    {"id": "exo", "name": "強化外骨格兵", "move": 2, "way": "foot", "cost": 3000, "sprite": 1, "capture": true,
      "range": [1, 1], "attack": {"infantry": 65, "exo": 55, "scout": 55, "tank": 50, "railgun": 70, "carrier": 75}},
     {"id": "scout", "name": "偵察ホバー", "move": 8, "way": "hover", "cost": 4000, "sprite": 2,
      "range": [1, 1], "attack": {"infantry": 70, "exo": 65, "scout": 35, "tank": 8, "railgun": 45, "carrier": 45}},

@@ -140,6 +140,63 @@ cr = bd.add_unit("carrier", 10, 11, 1)
 bd.add_unit("infantry", 11, 11, 2)
 check("carrier has no targets", ru.targets(cr, 10, 11).empty?)
 
+# --- bases, funds, building, capture, victory
+bd = fresh.()
+ru = NfRules.new(bd)
+check("red starts with HQ 2000 + factory 1000", ru.funds(1) == 3000 && ru.funds(2) == 0)
+check("income_of", bd.income_of(1) == 3000 && bd.income_of(2) == 3000 && bd.income_of(0) > 0)
+check("can build infantry at own factory", ru.can_build?(3, 3, "infantry"))
+check("not at blue's factory", !ru.can_build?(29, 3, "infantry"))
+check("not on a city", !ru.can_build?(8, 1, "infantry"))
+check("not too dear", !ru.can_build?(3, 3, "tank"))
+check("build", ru.apply([:build, 3, 3, "infantry"]) && ru.funds(1) == 2000)
+newbie = bd.unit_at(3, 3)
+check("new unit waits", newbie.kind.id == "infantry" && newbie.done && newbie.owner == 1)
+check("factory taken", !ru.can_build?(3, 3, "infantry"))
+ru.apply([:end_turn])
+check("blue gets income", ru.funds(2) == 3000 && ru.funds(1) == 2000)
+ru.apply([:end_turn])
+check("red gets income again", ru.funds(1) == 5000)
+
+# capture: an infantry on the neutral city at 8,1 (red's turn)
+bd, ru = arena.()
+cap = bd.add_unit("infantry", 8, 2, 1)
+check("can capture a neutral city", ru.can_capture?(cap, 8, 1))
+check("a tank can't", !ru.can_capture?(bd.add_unit("tank", 10, 2, 1), 8, 1))
+check("not own base", !ru.can_capture?(cap, 4, 1))
+cap.hp = 60
+check("capture step", ru.apply([:capture, cap.id, 8, 1]) && bd.hold(8, 1) == 40 && bd.owner(8, 1) == 0)
+ru.apply([:end_turn]); ru.apply([:end_turn])
+check("capture again from the same cell", ru.apply([:capture, cap.id, 8, 1]) && bd.owner(8, 1) == 1 &&
+      bd.hold(8, 1) == 100 && bd.tile(8, 1) == 5)
+# leaving resets the hold
+bd, ru = arena.()
+c2 = bd.add_unit("infantry", 8, 2, 1)
+ru.apply([:capture, c2.id, 8, 1])
+check("hold went down", bd.hold(8, 1) == 0 || bd.owner(8, 1) == 1)
+bd, ru = arena.()
+c3 = bd.add_unit("infantry", 8, 2, 1)
+c3.hp = 50
+ru.apply([:capture, c3.id, 8, 1])
+ru.apply([:end_turn]); ru.apply([:end_turn])
+ru.apply([:move, c3.id, 8, 2])
+check("leaving resets the hold", bd.hold(8, 1) == 100)
+
+# taking the HQ wins
+bd, ru = arena.()
+bd.add_unit("tank", 20, 10, 2)               # blue keeps a unit
+raider = bd.add_unit("infantry", 28, 2, 1)
+check("capture blue HQ wins", ru.apply([:capture, raider.id, 28, 1]) && ru.winner == 1 && bd.owner(28, 1) == 1)
+check("no commands after the end", !ru.apply([:end_turn]))
+
+# no units left loses
+bd, ru = arena.()
+k = bd.add_unit("tank", 10, 11, 1)
+last = bd.add_unit("scout", 11, 11, 2)
+last.hp = 10
+ru.apply([:attack, k.id, 10, 11, last.id])
+check("last unit gone: red wins", ru.winner == 1)
+
 # --- camera
 c = NfCamera.new(26, 13, 32, 20)
 check("camera starts at 0,0", c.x == 0 && c.y == 0)
