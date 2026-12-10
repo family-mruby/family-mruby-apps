@@ -751,7 +751,7 @@ class NovaFrontApp < FmrbApp
       elsif u.nil? && @board.terrain(@cx, @cy).factory && @board.owner(@cx, @cy) == t
         open_build_menu
       else
-        open_menu(:turn_menu, ["ターン終了", "戻る"])
+        open_menu(:turn_menu, @net ? ["ターン終了", "対戦をやめる", "戻る"] : ["ターン終了", "戻る"])
       end
     elsif @rules.can_stop?(@sel, @range, @cx, @cy)
       @sound.se(:ok)
@@ -887,6 +887,9 @@ class NovaFrontApp < FmrbApp
       act_sound(cmd) if play(cmd)
       @state = :browse
       redraw
+    elsif item == "対戦をやめる"   # a network battle: the other board is told
+      @sound.se(:back)
+      leave_net
     elsif item == "ターン終了"
       play([:end_turn])
       begin_turn
