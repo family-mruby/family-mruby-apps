@@ -1,0 +1,16 @@
+# Nova Front - the Kousho Heavy Industries' turns (red). Our own tune (MIT).
+# 8 bars of 4/4 in D minor, a march, looping.
+# Chords: Dm C Dm F | Bb F A Dm.
+# pulse1: melody, pulse2: two notes of the chord a bar, triangle: a driving bass.
+bpm 138
+loop on
+
+o5d4 d8 d8 f4 a4 g4. f8 e4 c4 d4 d8 d8 f4 a4 o6c2 o5a4 r4 a+4 a8 g8 f4 g4 a4. g8 f4 e4 f4 e8 d8 c+4 e4 d2 r4 o4a4
+
+velocity 50
+
+o4f2 a2 e2 g2 f2 a2 a2 o5c2 o4f2 a+2 a2 f2 e2 c+2 d2 r2
+
+velocity 90
+
+o2d8 d8 a8 d8 d8 d8 a8 d8 c8 c8 g8 c8 c8 c8 g8 c8 d8 d8 a8 d8 d8 d8 a8 d8 f8 f8 o3c8 o2f8 f8 f8 o3c8 o2f8 a+8 a+8 o3f8 o2a+8 a+8 a+8 o3f8 o2a+8 f8 f8 o3c8 o2f8 f8 f8 o3c8 o2f8 a8 a8 o3e8 o2a8 a8 a8 o3e8 o2a8 d8 d8 a8 d8 d8 d8 a8 d8

@@ -1,0 +1,16 @@
+# Nova Front - title. Our own tune (MIT, as the app).
+# 8 bars of 4/4 in A minor, slow, looping: a long melody over a rolling
+# arpeggio, the bass one root a bar. Chords: Am Dm Am E | Am Dm G Am.
+# pulse1: melody, pulse2: arpeggio, triangle: bass.
+bpm 96
+loop on
+
+o5a2 e4 c4 d2. e4 c2 o4b4 a4 b1 o5a2 e4 c4 d2 f4 e4 c2 o4b4 g4 a1
+
+velocity 55
+
+o4a8 o5c8 e8 c8 o4a8 o5c8 e8 c8 o4d8 f8 a8 f8 d8 f8 a8 f8 a8 o5c8 e8 c8 o4a8 o5c8 e8 c8 o4e8 g+8 b8 g+8 e8 g+8 b8 g+8 a8 o5c8 e8 c8 o4a8 o5c8 e8 c8 o4d8 f8 a8 f8 d8 f8 a8 f8 g8 b8 o5d8 o4b8 g8 b8 o5d8 o4b8 a8 o5c8 e8 c8 o4a8 o5c8 e8 c8
+
+velocity 90
+
+o2a1 d1 a1 e1 a1 d1 g1 a1

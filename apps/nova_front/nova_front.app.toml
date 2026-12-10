@@ -18,4 +18,4 @@ app_min_width = 426
 app_min_height = 240
 app_license = "MIT"
 app_min_os = "3.5.0"
-app_files = ["engine/", "data/", "maps/", "gfx/"]
+app_files = ["engine/", "ui/", "data/", "maps/", "gfx/", "sounds/"]

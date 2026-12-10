@@ -6,9 +6,11 @@
 # target, with a forecast), capture, wait, or step back; build at an empty
 # factory; Enter on an empty cell ends the turn. The CPU's turn is shown one
 # move at a time. The rules and the CPU live in engine/ and draw nothing;
-# this file draws and takes the keys.
+# ui/sound.rb plays the music and the effects; this file draws and takes
+# the keys.
 NF_ROOT = "/app/usr/nova_front/"
 %w[json board rules ai].each { |n| require NF_ROOT + "engine/" + n }
+require NF_ROOT + "ui/sound"
 
 class NovaFrontApp < FmrbApp
   TILE = 16
@@ -39,6 +41,7 @@ class NovaFrontApp < FmrbApp
   CPU_AFTER = 450            # ms after each CPU move
   CPU_FAST = 4               # a key in the CPU's turn divides the waits by this
   TITLE_ITEMS = ["CPU と対戦（紅晶重工で）", "CPU と対戦（蒼星連合で）", "2人で対戦"]
+  MAP_FILES = ["m01", "m02", "m03"]   # maps/<name>.json, in the order the list shows
 
   C_TEXT = 0xFF
   C_DIM = 0x92
@@ -69,6 +72,13 @@ class NovaFrontApp < FmrbApp
     @ok_tap = false
     @back_tap = false
     @repeat_at = 0
+    @terrain_doc = read_json("data/terrain.json")
+    @units_doc = read_json("data/units.json")
+    @map_i = 0         # the map chosen (MAP_FILES)
+    @map_items = nil   # the map list's lines, read when it first opens
+    @title_i = 0       # the title's choice
+    @cpu_pick = 0      # what the title chose: the CPU's side, 0 for two players
+    @sound = NfSound.new(self, @gfx, NF_ROOT, app_settings["sound"] != false)
     show_title
   end
 
@@ -76,13 +86,40 @@ class NovaFrontApp < FmrbApp
   def show_title
     new_board
     @state = :title
-    @menu_i = 0
     @cursor_on = false
     @gfx.clear(FmrbGfx::BLACK)
     draw_view
     draw_title
     @gfx.present
+    @sound.bgm(:title)
     tidy                           # the last battle's board
+  end
+
+  # The list of maps, the chosen one drawn behind it.
+  def open_maps
+    unless @map_items
+      @map_items = []
+      i = 0
+      while i < MAP_FILES.size
+        m = read_json("maps/" + MAP_FILES[i] + ".json")
+        rows = m["rows"]
+        @map_items << "#{m["name"]}  #{rows[0].size}×#{rows.size}"
+        i += 1
+      end
+    end
+    @state = :maps
+    show_map
+  end
+
+  def show_map
+    new_board
+    @state = :maps
+    @cursor_on = false
+    @gfx.clear(FmrbGfx::BLACK)
+    draw_view
+    draw_panel("マップを選ぶ", "Esc で戻る", @map_items, @map_i)
+    @gfx.present
+    tidy                           # the board shown before
   end
 
   # cpu_side: the side the CPU plays (1 red, 2 blue), 0 for two players.
@@ -95,8 +132,7 @@ class NovaFrontApp < FmrbApp
 
   # A fresh board from the map, red to move.
   def new_board
-    @board = NfBoard.new(read_json("data/terrain.json"), read_json("data/units.json"),
-                         read_json("maps/m01.json"))
+    @board = NfBoard.new(@terrain_doc, @units_doc, read_json("maps/" + MAP_FILES[@map_i] + ".json"))
     @rules = NfRules.new(@board, Machine.board_millis % 65536 + 1)
     @cam = NfCamera.new(VIEW_COLS, VIEW_ROWS, @board.w, @board.h)
     @cx = 0
@@ -128,6 +164,7 @@ class NovaFrontApp < FmrbApp
 
   def on_destroy
     @tiles.destroy if @tiles
+    @sound.quiet if @sound
   end
 
   # Only notes the keys; on_update acts (on_event runs on a smaller stack).
@@ -156,15 +193,37 @@ class NovaFrontApp < FmrbApp
     back = @back_tap
     @ok_tap = false
     @back_tap = false
+    @sound.tick(now)
 
     case @state
     when :title
       if dir == 0 || dir == 2
-        @menu_i = (@menu_i + DY[dir]) % TITLE_ITEMS.size
+        @title_i = (@title_i + DY[dir]) % (TITLE_ITEMS.size + 1)
+        @sound.se(:tick)
+        draw_title
+        @gfx.present
+      elsif ok && @title_i == TITLE_ITEMS.size     # the sound's line
+        @sound.on = !@sound.on
+        save_app_settings({ "sound" => @sound.on })
+        @sound.se(:ok)
         draw_title
         @gfx.present
       elsif ok
-        start_battle(@menu_i < 2 ? 2 - @menu_i : 0)   # playing red leaves blue to the CPU
+        @cpu_pick = @title_i < 2 ? 2 - @title_i : 0   # playing red leaves blue to the CPU
+        @sound.se(:ok)
+        open_maps
+      end
+    when :maps
+      if dir == 0 || dir == 2
+        @map_i = (@map_i + DY[dir]) % MAP_FILES.size
+        @sound.se(:tick)
+        show_map
+      elsif ok
+        @sound.se(:ok)
+        start_battle(@cpu_pick)
+      elsif back
+        @sound.se(:back)
+        show_title
       end
     when :banner
       if now >= @banner_until
@@ -197,20 +256,24 @@ class NovaFrontApp < FmrbApp
     when :act_menu, :turn_menu, :build_menu
       if dir == 0 || dir == 2
         @menu_i = (@menu_i + DY[dir]) % @menu.size
+        @sound.se(:tick)
         draw_menu
         @gfx.present
       elsif ok
         choose(@menu_i)
       elsif back
+        @sound.se(:back)
         choose(@menu.size - 1)     # the last item is always "back"
       end
     when :aim
       if dir >= 0                  # up / left: the one before, down / right: the next
         @aim_i = (@aim_i + (dir == 0 || dir == 3 ? -1 : 1)) % @aims.size
+        @sound.se(:tick)
         aim_at(@aims[@aim_i])
       elsif ok
         shoot
       elsif back
+        @sound.se(:back)
         @cx = @dest_x
         @cy = @dest_y
         @cam.follow(@cx, @cy, MARGIN)
@@ -277,7 +340,7 @@ class NovaFrontApp < FmrbApp
       end
       if cmd[0] == :build
         put_cursor(cmd[1], cmd[2])
-        @rules.apply(cmd)
+        act_sound(cmd) if @rules.apply(cmd)
         redraw
         @cpu_next = now + cpu_wait(CPU_AFTER)
         return
@@ -294,6 +357,7 @@ class NovaFrontApp < FmrbApp
     u = @sel
     done = @rules.apply(cmd)
     u.done = true unless done      # a refused command must not come back forever
+    act_sound(cmd) if done
     @sel = nil
     @range = nil
     put_cursor(cmd[2], cmd[3])
@@ -321,6 +385,19 @@ class NovaFrontApp < FmrbApp
     GC.start
   end
 
+  # The effect for a command just carried out (by a player or the CPU).
+  def act_sound(cmd)
+    case cmd[0]
+    when :attack
+      l = @rules.last
+      @sound.se(l[0].hp <= 0 || @board.unit(cmd[1]).nil? ? :boom : :shot)
+    when :capture
+      @sound.se(@board.owner(cmd[2], cmd[3]) == @rules.turn ? :taken : :capture)
+    when :build
+      @sound.se(:build)
+    end
+  end
+
   def cpu_wait(ms)
     @cpu_fast ? ms / CPU_FAST : ms
   end
@@ -344,6 +421,7 @@ class NovaFrontApp < FmrbApp
     @cy = ny
     @cursor_on = true     # shown at once after a move, then blinks again
     @blink_at = now + BLINK_MS
+    @sound.se(:tick)
     if @cam.follow(@cx, @cy, MARGIN)
       draw_view
     else
@@ -358,6 +436,7 @@ class NovaFrontApp < FmrbApp
     if @state == :browse
       u = @board.unit_at(@cx, @cy)
       t = @rules.turn
+      @sound.se(:ok)
       if u && u.owner == t && !u.done
         @sel = u
         @range = @rules.reach(u)
@@ -369,10 +448,13 @@ class NovaFrontApp < FmrbApp
         open_menu(:turn_menu, ["ターン終了", "戻る"])
       end
     elsif @rules.can_stop?(@sel, @range, @cx, @cy)
+      @sound.se(:ok)
       @dest_x = @cx
       @dest_y = @cy
       @aims = @rules.targets(@sel, @dest_x, @dest_y)
       open_menu(:act_menu, act_items)
+    else
+      @sound.se(:no)
     end
   end
 
@@ -433,7 +515,9 @@ class NovaFrontApp < FmrbApp
   def shoot
     t = @aims[@aim_i]
     u = @sel
-    return unless @rules.apply([:attack, u.id, @dest_x, @dest_y, t.id])
+    cmd = [:attack, u.id, @dest_x, @dest_y, t.id]
+    return unless @rules.apply(cmd)
+    act_sound(cmd)
     @flash = [t.x, t.y]
     @flash.push(u.x, u.y) unless @rules.last[2].nil?   # it shot back
     @sel = nil
@@ -445,6 +529,7 @@ class NovaFrontApp < FmrbApp
 
   def cancel
     return unless @state == :move
+    @sound.se(:back)
     @cx = @sel.x
     @cy = @sel.y
     @cam.follow(@cx, @cy, MARGIN)
@@ -467,7 +552,10 @@ class NovaFrontApp < FmrbApp
   end
 
   def choose(i)
-    return if @menu_on && !@menu_on[i]
+    if @menu_on && !@menu_on[i]
+      @sound.se(:no)
+      return
+    end
     item = @menu[i]
     state = @state
     @menu = nil
@@ -478,16 +566,19 @@ class NovaFrontApp < FmrbApp
       @aim_i = 0
       aim_at(@aims[0])
     elsif state == :act_menu && item == "占領"
-      @rules.apply([:capture, @sel.id, @dest_x, @dest_y])
+      cmd = [:capture, @sel.id, @dest_x, @dest_y]
+      act_sound(cmd) if @rules.apply(cmd)
       after_act
     elsif state == :act_menu && item == "待機"
+      @sound.se(:ok)
       @rules.apply([:move, @sel.id, @dest_x, @dest_y])
       after_act
     elsif state == :act_menu
       @state = :move           # back to choosing the cell
       redraw
     elsif state == :build_menu && i < @build_ids.size
-      @rules.apply([:build, @cx, @cy, @build_ids[i]])
+      cmd = [:build, @cx, @cy, @build_ids[i]]
+      act_sound(cmd) if @rules.apply(cmd)
       @state = :browse
       redraw
     elsif item == "ターン終了"
@@ -507,6 +598,7 @@ class NovaFrontApp < FmrbApp
     w = @rules.winner
     band(OWNER_NAME[w] + "の勝利", C_OWNER[w], "Enter でタイトルへ")
     @gfx.present
+    @sound.bgm(w == @cpu_side ? :lose : :win)   # the player lost to the CPU, or someone won
   end
 
   # The cursor goes to the army's headquarters and a banner says whose turn.
@@ -525,6 +617,7 @@ class NovaFrontApp < FmrbApp
     draw_bar
     draw_banner
     @gfx.present
+    @sound.bgm(@rules.turn == 1 ? :red : :blue)
     tidy                           # while the banner stays (BANNER_MS counts from before)
   end
 
@@ -554,7 +647,7 @@ class NovaFrontApp < FmrbApp
   # One cell: the ground, the move or aim mark, the unit and its health, a
   # hit's flash, the cursor.
   def draw_cell(bx, by)
-    return unless @cam.shows?(bx, by)
+    return unless @cam.shows?(bx, by) && @board.inside?(bx, by)
     vx = bx - @cam.x
     vy = by - @cam.y
     stamp(@board.tile(bx, by), vx, vy)
@@ -724,24 +817,28 @@ class NovaFrontApp < FmrbApp
 
   # The title over the map, with its menu.
   def draw_title
+    draw_panel("ノヴァ戦線", "NOVA FRONT", TITLE_ITEMS + [@sound.on ? "音: あり" : "音: なし"], @title_i)
+  end
+
+  # A panel in the middle of the screen: a heading (large), a line under it,
+  # and items, the one at pick highlighted.
+  def draw_panel(head, sub, items, pick)
     w = 220
-    h = 60 + TITLE_ITEMS.size * 18
+    h = 60 + items.size * 18
     x = 213 - w / 2
     y = 120 - h / 2
     @gfx.fill_rect(x, y, w, h, FmrbGfx::BLACK)
     @gfx.fill_rect(x, y, w, 2, C_OWNER[1])
     @gfx.fill_rect(x, y + h - 2, w, 2, C_OWNER[2])
     @gfx.set_font(:ja, 16)
-    t = "ノヴァ戦線"
-    @gfx.draw_text(213 - @gfx.text_width(t) / 2, y + 10, t, C_TEXT)
+    @gfx.draw_text(213 - @gfx.text_width(head) / 2, y + 10, head, C_TEXT)
     @gfx.set_font(:ja, 12)
-    t = "NOVA FRONT"
-    @gfx.draw_text(213 - @gfx.text_width(t) / 2, y + 30, t, C_DIM)
+    @gfx.draw_text(213 - @gfx.text_width(sub) / 2, y + 30, sub, C_DIM)
     i = 0
-    while i < TITLE_ITEMS.size
+    while i < items.size
       ty = y + 52 + i * 18
-      @gfx.fill_rect(x + 20, ty - 3, w - 40, 17, i == @menu_i ? C_PICK : FmrbGfx::BLACK)
-      @gfx.draw_text(213 - @gfx.text_width(TITLE_ITEMS[i]) / 2, ty, TITLE_ITEMS[i], C_TEXT)
+      @gfx.fill_rect(x + 20, ty - 3, w - 40, 17, i == pick ? C_PICK : FmrbGfx::BLACK)
+      @gfx.draw_text(213 - @gfx.text_width(items[i]) / 2, ty, items[i], C_TEXT)
       i += 1
     end
   end

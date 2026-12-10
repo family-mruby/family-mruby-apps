@@ -228,6 +228,24 @@ games = []
 end
 games.each { |g| puts "cpu vs cpu seed #{g[0]}: winner #{g[1].inspect} day #{g[2]}, #{g[3]} commands, #{g[4]} ms each" }
 
+# Every map: it reads, its units stand where they can, and the CPU plays
+# ten days of it with every command allowed.
+%w[m01 m02 m03].each do |name|
+  doc = NfJson.parse(File.read(ROOT + "maps/#{name}.json"))
+  bd = NfBoard.new(ter, uni, doc)
+  check("#{name}: rows all #{bd.w} wide", doc["rows"].all? { |r| r.size == bd.w })
+  check("#{name}: both HQs", bd.hq_of(1) && bd.hq_of(2))
+  bd.units.each do |u|
+    check("#{name}: #{u.kind.id} at #{u.x},#{u.y} can stand there", bd.terrain(u.x, u.y).move[u.kind.way])
+  end
+  ru = NfRules.new(bd, 3)
+  ai = NfAi.new(ru)
+  while ru.winner.nil? && ru.day <= 10
+    cmd = ai.next_command
+    check("#{name}: CPU command allowed: #{cmd.inspect}", ru.apply(cmd))
+  end
+end
+
 # The CPU takes a neutral city next to its infantry, and kills a weak enemy.
 bd = fresh.()
 ru = NfRules.new(bd)

@@ -1,0 +1,14 @@
+# Nova Front - defeat (the player lost to the CPU). Our own tune (MIT).
+# 2 bars in A minor, slow, once.
+bpm 80
+loop off
+
+o5e4 d4 c4 o4b4 a1
+
+velocity 50
+
+o4c4 o3b4 a4 g+4 e1
+
+velocity 90
+
+o2a2 e2 a1
