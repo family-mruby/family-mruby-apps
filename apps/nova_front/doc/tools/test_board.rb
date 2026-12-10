@@ -141,12 +141,12 @@ cr = bd.add_unit("carrier", 10, 11, 1)
 bd.add_unit("infantry", 11, 11, 2)
 check("carrier has no targets", ru.targets(cr, 10, 11).empty?)
 
-# --- luck: no seed gets stuck (65536 was a fixed point of the generator)
+# --- wobble: no seed gets stuck (65536 was a fixed point of the generator)
 [1, 65535, 65536, 131072].each do |sd|
   rl = NfRules.new(fresh.(), sd)
   seen = Array.new(5, false)
-  40.times { seen[rl.send(:luck)] = true }
-  check("seed #{sd}: luck takes every value", seen.all?)
+  40.times { seen[rl.send(:wobble)] = true }
+  check("seed #{sd}: wobble takes every value", seen.all?)
 end
 
 # --- air: flies over lava and peaks, no ground cover, only some can hit it

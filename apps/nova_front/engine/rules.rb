@@ -17,9 +17,9 @@
 # Health is a whole number, 0 to FULL_HP (100), and the screen shows it as
 # it is: nothing is hidden behind a rounded figure. Damage, in the same units:
 #   base (units.json) * the shooter's health / 100
-#     * (10 - the target ground's defence) / 10, plus luck 0-4
+#     * (10 - the target ground's defence) / 10, plus a wobble of 0-4
 # (worked as one integer division at the end).
-# The luck comes from a seed the rules keep, so the same commands always
+# The wobble comes from a seed the rules keep, so the same commands always
 # give the same battle (two boards over the network stay the same).
 #
 # In the fog a side sees only the cells within its units' vision and next
@@ -29,7 +29,7 @@
 class NfRules
   DX = [0, 1, 0, -1]
   DY = [-1, 0, 1, 0]
-  LUCK = 5          # luck is 0 .. LUCK - 1
+  WOBBLE = 5        # the damage's wobble is 0 .. WOBBLE - 1
   SEEDS = 65535     # the seeds that work: 1 .. SEEDS
 
   attr_reader :board, :turn, :day, :last, :winner, :fog
@@ -38,7 +38,7 @@ class NfRules
     @board = board
     @turn = 1      # 1 red, 2 blue
     @day = 1
-    @seed = (seed - 1) % SEEDS + 1   # 1 .. 65535: 65536 would never change (see luck)
+    @seed = (seed - 1) % SEEDS + 1   # 1 .. 65535: 65536 would never change (see wobble)
     @last = nil    # after an attack: [target, damage, counter damage or nil]
     @winner = nil
     @funds = [0, 0, 0]
@@ -142,10 +142,10 @@ class NfRules
   def forecast(u, x, y, t)
     hit = damage(u, u.hp, t)
     lo = hit > t.hp ? t.hp : hit
-    hi = hit + LUCK - 1 > t.hp ? t.hp : hit + LUCK - 1
+    hi = hit + WOBBLE - 1 > t.hp ? t.hp : hit + WOBBLE - 1
     return [lo, hi, nil, nil] unless answers?(t, u, dist(x, y, t.x, t.y))
     back_lo = t.hp - hi > 0 ? damage_at(t, t.hp - hi, u, x, y) : 0
-    back_hi = t.hp - lo > 0 ? damage_at(t, t.hp - lo, u, x, y) + LUCK - 1 : 0
+    back_hi = t.hp - lo > 0 ? damage_at(t, t.hp - lo, u, x, y) + WOBBLE - 1 : 0
     back_lo = u.hp if back_lo > u.hp
     back_hi = u.hp if back_hi > u.hp
     [lo, hi, back_lo, back_hi]
@@ -237,7 +237,7 @@ class NfRules
     !t.kind.indirect && can_hit?(t, u, d)
   end
 
-  # Damage from u (with health hp) to t where t stands, before luck.
+  # Damage from u (with health hp) to t where t stands, before the wobble.
   def damage(u, hp, t)
     damage_at(u, hp, t, t.x, t.y)
   end
@@ -248,13 +248,13 @@ class NfRules
     u.kind.attack[t.kind.id] * hp * (10 - cover) / 1000
   end
 
-  # 0 .. LUCK - 1, from the seed (kept small: the board's Integer is 32-bit).
+  # 0 .. WOBBLE - 1, from the seed (kept small: the board's Integer is 32-bit).
   # Lehmer's generator in disguise ((seed + 1) * 75 mod 65537, the ZX81's):
   # every seed 1 .. 65535 runs through all 65536 values before it comes
   # back; 65536 is a fixed point, so the constructor keeps the seed off it.
-  def luck
+  def wobble
     @seed = (@seed * 75 + 74) % 65537
-    @seed % LUCK
+    @seed % WOBBLE
   end
 
   def unit_to_act(id)
@@ -287,14 +287,14 @@ class NfRules
 
     @board.move_unit(u, x, y)
     u.done = true
-    hit = damage(u, u.hp, t) + luck
+    hit = damage(u, u.hp, t) + wobble
     hit = t.hp if hit > t.hp
     t.hp -= hit
     back = nil
     if t.hp <= 0
       @board.remove_unit(t)
     elsif answers?(t, u, dist(x, y, t.x, t.y))
-      back = damage(t, t.hp, u) + luck
+      back = damage(t, t.hp, u) + wobble
       back = u.hp if back > u.hp
       u.hp -= back
       @board.remove_unit(u) if u.hp <= 0
