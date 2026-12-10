@@ -7,9 +7,11 @@
 # The screen, the CPU and (later) a player over the network only make
 # commands; apply checks one and carries it out. Draws nothing.
 #
-# Damage, in hundredths of a unit (a unit has FULL_HP = 100, shown as 1-10):
-#   base (units.json) * shown health of the shooter (1-10) / 10
-#     * (10 - the target ground's defence) / 10, plus luck 0-4.
+# Health is a whole number, 0 to FULL_HP (100), and the screen shows it as
+# it is: nothing is hidden behind a rounded figure. Damage, in the same units:
+#   base (units.json) * the shooter's health / 100
+#     * (10 - the target ground's defence) / 10, plus luck 0-4
+# (worked as one integer division at the end).
 # The luck comes from a seed the rules keep, so the same commands always
 # give the same battle (two boards over the network stay the same).
 class NfRules
@@ -135,8 +137,7 @@ class NfRules
   end
 
   def damage_at(u, hp, t, x, y)
-    shown = (hp + 9) / 10
-    u.kind.attack[t.kind.id] * shown * (10 - @board.terrain(x, y).defense) / 100
+    u.kind.attack[t.kind.id] * hp * (10 - @board.terrain(x, y).defense) / 1000
   end
 
   # 0 .. LUCK - 1, from the seed (kept small: the board's Integer is 32-bit).

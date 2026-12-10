@@ -10,10 +10,10 @@
 NfTerrain = Data.define(:ch, :name, :defense, :move, :tiles, :auto, :joins, :edge)
 
 # One kind of unit, from data/units.json. near / far: the cells it shoots
-# at; attack: a Hash, kind id => damage (hundredths of a unit).
+# at; attack: a Hash, kind id => damage at full health on bare ground (of 100).
 NfKind = Data.define(:id, :name, :move, :way, :cost, :sprite, :near, :far, :indirect, :attack)
 
-# A unit on the board. hp: 0-100 (shown as 1-10). done: it has acted this turn.
+# A unit on the board. hp: 0-100, shown as it is. done: it has acted this turn.
 NfUnit = Struct.new(:id, :kind, :owner, :x, :y, :hp, :done)
 
 FULL_HP = 100

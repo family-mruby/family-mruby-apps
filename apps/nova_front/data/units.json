@@ -1,5 +1,5 @@
 {
-  "_": "One entry per kind of unit. id: the name maps/*.json use. move: how far it goes in a turn (step costs are in terrain.json). way: how it moves (foot, hover, tread). cost: its price at a factory (step 4). sprite: its column in row 3 of gfx/tiles.png. range: [nearest, farthest] cells it shoots at; indirect: it cannot shoot in a turn it moved. attack: for each kind it can hit, the damage at full health on bare ground, in hundredths of a unit (a kind left out cannot be hit by it).",
+  "_": "One entry per kind of unit. id: the name maps/*.json use. move: how far it goes in a turn (step costs are in terrain.json). way: how it moves (foot, hover, tread). cost: its price at a factory (step 4). sprite: its column in row 3 of gfx/tiles.png. range: [nearest, farthest] cells it shoots at; indirect: it cannot shoot in a turn it moved. attack: for each kind it can hit, the damage at full health on bare ground, out of 100 health (a kind left out cannot be hit by it).",
   "units": [
     {"id": "infantry", "name": "歩兵", "move": 3, "way": "foot", "cost": 1000, "sprite": 0,
      "range": [1, 1], "attack": {"infantry": 55, "exo": 45, "scout": 12, "tank": 5, "railgun": 15, "carrier": 14}},

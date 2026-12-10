@@ -88,9 +88,9 @@ tank = bd.add_unit("tank", 10, 11, 1)
 foe = bd.add_unit("infantry", 12, 11, 2)
 check("target only when adjacent", ru.targets(tank, 10, 11).empty? && ru.targets(tank, 11, 11) == [foe])
 f = ru.forecast(tank, 11, 11, foe)
-# 75 * 10 * (10 - 1) / 100 = 67, +0..4; back: infantry vs tank 5 * shown(33..29 -> 4..3) * 9/100
+# 75 * 100 * (10 - 1) / 1000 = 67, +0..4 -> 67..71; back: infantry vs tank from 33..29 health, 5 * hp * 9 / 1000
 check("forecast hit 67-71", f[0] == 67 && f[1] == 71)
-check("forecast back", f[2] == 5 * 3 * 9 / 100 && f[3] == 5 * 4 * 9 / 100 + 4)
+check("forecast back", f[2] == 5 * 29 * 9 / 1000 && f[3] == 5 * 33 * 9 / 1000 + 4)
 check("attack ok", ru.apply([:attack, tank.id, 11, 11, foe.id]))
 hit, back = ru.last[1], ru.last[2]
 check("hit in the forecast", hit.between?(f[0], f[1]) && foe.hp == 100 - hit)

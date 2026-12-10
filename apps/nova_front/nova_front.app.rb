@@ -16,8 +16,11 @@ class NovaFrontApp < FmrbApp
   AIM_MARK = 14
   FLASH_TILE = 15
   UNIT_TILES = [0, 48, 56]   # by owner; +16 for a unit that has acted
-  DIGIT_TILES = 80           # + n: health n (1-9) in the corner
-  SHEET_ROWS = 6
+  ONES_TILES = 80            # + n: the ones digit of health in the corner
+  TENS_TILES = 96            # + n: the tens digit, left of the ones
+  BOX1_TILE = 95             # the black box behind one digit
+  BOX2_TILE = 111            # ... behind two
+  SHEET_ROWS = 7
   VIEW_COLS = 26
   VIEW_ROWS = 13
   VIEW_X = 5                 # (426 - 26 * 16) / 2
@@ -361,8 +364,15 @@ class NovaFrontApp < FmrbApp
     stamp(AIM_MARK, vx, vy) if @state == :aim && u && aimed?(u)
     if u
       stamp(UNIT_TILES[u.owner] + u.kind.sprite + (u.done ? 16 : 0), vx, vy)
-      shown = (u.hp + 9) / 10
-      stamp(DIGIT_TILES + shown, vx, vy) if shown < 10
+      if u.hp < FULL_HP            # health as it is, 1-99, in the corner
+        if u.hp >= 10
+          stamp(BOX2_TILE, vx, vy)
+          stamp(TENS_TILES + u.hp / 10, vx, vy)
+        else
+          stamp(BOX1_TILE, vx, vy)
+        end
+        stamp(ONES_TILES + u.hp % 10, vx, vy)
+      end
     end
     i = 0
     while i < @flash.size
@@ -420,7 +430,7 @@ class NovaFrontApp < FmrbApp
     if u
       icon(UNIT_TILES[u.owner] + u.kind.sprite, VIEW_X + 140, BAR_Y + 8)
       @gfx.draw_text(VIEW_X + 162, BAR_Y + 3, u.kind.name, C_OWNER[u.owner])
-      @gfx.draw_text(VIEW_X + 162, BAR_Y + 17, "HP #{(u.hp + 9) / 10}  移動 #{u.kind.move}", C_DIM)
+      @gfx.draw_text(VIEW_X + 162, BAR_Y + 17, "HP #{u.hp}  移動 #{u.kind.move}", C_DIM)
       @gfx.draw_text(VIEW_X + 252, BAR_Y + 17, "行動済み", C_DIM) if u.done
     end
 
@@ -452,7 +462,7 @@ class NovaFrontApp < FmrbApp
   end
 
   # "Damage forecast": the health the target and (if it shoots back) the
-  # shooter would have after the shot, as the screen shows health (1-10).
+  # shooter would have after the shot (health 0-100, as it is).
   def draw_forecast
     t = @aims[@aim_i]
     f = @rules.forecast(@sel, @dest_x, @dest_y, t)
@@ -472,11 +482,11 @@ class NovaFrontApp < FmrbApp
     @gfx.draw_text(x + 40, y + 38, us, f[2].nil? ? C_DIM : C_TEXT)
   end
 
-  # "HP 10 → 6〜7" for a unit with hp losing lo..hi (hundredths), shown 1-10.
+  # "HP 100 → 29〜33" for a unit with hp losing lo..hi.
   def after(hp, lo, hi)
-    least = (hp - hi + 9) / 10
-    most = (hp - lo + 9) / 10
-    now = "HP #{(hp + 9) / 10} → "
+    least = hp - hi
+    most = hp - lo
+    now = "HP #{hp} → "
     return now + "0 撃破" if most <= 0
     return now + most.to_s if least == most
     "#{now}#{least}〜#{most}"

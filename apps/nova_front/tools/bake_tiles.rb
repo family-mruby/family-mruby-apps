@@ -16,7 +16,8 @@
 #   row 2: lava flow, the same 16 masks
 #   row 3: units, red (columns 0-7, facing right), blue (8-15, facing left)
 #   row 4: the same units dimmed: they have acted this turn
-#   row 5: health digits 1-9 (columns 1-9), each in a corner box
+#   row 5: ones digits 0-9 (columns 0-9); column 15, the box for one digit
+#   row 6: tens digits 0-9 (columns 0-9); column 15, the box for two digits
 #
 # data/terrain.json and data/units.json name these numbers.
 require "chunky_png"
@@ -456,19 +457,25 @@ end
 # ---- health digits and the hit flash --------------------------------------------
 
 DIGITS = {
-  1 => %w[.#. ##. .#. .#. ###], 2 => %w[##. ..# .#. #.. ###], 3 => %w[##. ..# .#. ..# ##.],
+  0 => %w[### #.# #.# #.# ###], 1 => %w[.#. ##. .#. .#. ###], 2 => %w[##. ..# .#. #.. ###], 3 => %w[##. ..# .#. ..# ##.],
   4 => %w[#.# #.# ### ..# ..#], 5 => %w[### #.. ##. ..# ##.], 6 => %w[.## #.. ### #.# ###],
   7 => %w[### ..# .#. .#. .#.], 8 => %w[### #.# ### #.# ###], 9 => %w[### #.# ### ..# ##.]
 }
 
-# A digit in a small black box at the bottom-right corner: a unit's health
-# when it is under 10.
-def digit(n)
+# A unit's health under 100 sits in the bottom-right corner, drawn from
+# three stamps: a black box (one digit wide or two), the ones digit, and
+# the tens digit to its left.
+def digit(n, x0)
   t = Tile.new
-  t.rect(11, 9, 5, 7, rgb("#000000"))
   DIGITS[n].each_with_index do |row, y|
-    row.each_char.with_index { |ch, x| t.set(12 + x, 10 + y, rgb("#ffffff")) if ch == "#" }
+    row.each_char.with_index { |ch, x| t.set(x0 + x, 10 + y, rgb("#ffffff")) if ch == "#" }
   end
+  t
+end
+
+def digit_box(x0)
+  t = Tile.new
+  t.rect(x0, 9, T - x0, 7, rgb("#000000"))
   t
 end
 
@@ -495,7 +502,7 @@ end
 
 # ---- the sheet ----------------------------------------------------------------
 
-sheet = ChunkyPNG::Image.new(T * 16, T * 6, C::TRANSPARENT)
+sheet = ChunkyPNG::Image.new(T * 16, T * 7, C::TRANSPARENT)
 put = lambda do |tile, n|
   ox = (n % 16) * T
   oy = (n / 16) * T
@@ -518,6 +525,9 @@ UNITS.values.each_with_index do |art, i|
   put.call(unit(art, 1, true), 64 + i)
   put.call(unit(art, 2, true), 72 + i)
 end
-(1..9).each { |n| put.call(digit(n), 80 + n) }
+10.times { |n| put.call(digit(n, 12), 80 + n) }
+10.times { |n| put.call(digit(n, 8), 96 + n) }
+put.call(digit_box(11), 95)
+put.call(digit_box(7), 111)
 sheet.save(OUT)
 puts "wrote #{OUT} (#{File.size(OUT)} bytes)"
