@@ -451,15 +451,35 @@ class NovaFrontApp < FmrbApp
     [x, y]
   end
 
-  # What the shot would do, in hundredths of a unit (a unit is 100).
+  # "Damage forecast": the health the target and (if it shoots back) the
+  # shooter would have after the shot, as the screen shows health (1-10).
   def draw_forecast
-    f = @rules.forecast(@sel, @dest_x, @dest_y, @aims[@aim_i])
-    x, y = box(118, 38)
-    @gfx.draw_text(x + 6, y + 4, "与える", C_DIM)
-    @gfx.draw_text(x + 50, y + 4, "#{f[0]}〜#{f[1]}%", C_TEXT)
-    @gfx.draw_text(x + 6, y + 20, "反撃", C_DIM)
-    back = f[2].nil? ? "なし" : "#{f[2]}〜#{f[3]}%"
-    @gfx.draw_text(x + 50, y + 20, back, C_TEXT)
+    t = @aims[@aim_i]
+    f = @rules.forecast(@sel, @dest_x, @dest_y, t)
+    them = after(t.hp, f[0], f[1])
+    us = f[2].nil? ? "反撃なし" : after(@sel.hp, f[2], f[3])
+    w = @gfx.text_width(them)
+    w2 = @gfx.text_width(us)
+    w = w2 if w2 > w
+    w += 48
+    w = 96 if w < 96
+    x, y = box(w, 54)
+    @gfx.draw_text(x + 6, y + 4, "ダメージ予想", C_TEXT)
+    @gfx.fill_rect(x + 4, y + 18, w - 8, 1, C_LINE)
+    @gfx.draw_text(x + 6, y + 22, "相手", C_OWNER[t.owner])
+    @gfx.draw_text(x + 40, y + 22, them, C_TEXT)
+    @gfx.draw_text(x + 6, y + 38, "自分", C_OWNER[@sel.owner])
+    @gfx.draw_text(x + 40, y + 38, us, f[2].nil? ? C_DIM : C_TEXT)
+  end
+
+  # "HP 10 → 6〜7" for a unit with hp losing lo..hi (hundredths), shown 1-10.
+  def after(hp, lo, hi)
+    least = (hp - hi + 9) / 10
+    most = (hp - lo + 9) / 10
+    now = "HP #{(hp + 9) / 10} → "
+    return now + "0 撃破" if most <= 0
+    return now + most.to_s if least == most
+    "#{now}#{least}〜#{most}"
   end
 
   # A small menu beside the cursor.
