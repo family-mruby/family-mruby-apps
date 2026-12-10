@@ -21,6 +21,7 @@ class NovaFrontApp < FmrbApp
   REPEAT_WAIT = 250    # ms a held key waits before it repeats
   REPEAT_EVERY = 70    # ms between repeats
   FRAME_MS = 20
+  BLINK_MS = 400       # the cursor shows and hides this long each
 
   C_TEXT = 0xFF
   C_DIM = 0x92
@@ -48,6 +49,8 @@ class NovaFrontApp < FmrbApp
     @held = [false, false, false, false]
     @tapped = [false, false, false, false]
     @repeat_at = 0
+    @cursor_on = true
+    @blink_at = Machine.board_millis + BLINK_MS
     @redraw_all = true
   end
 
@@ -90,7 +93,14 @@ class NovaFrontApp < FmrbApp
       end
       @repeat_at = now + REPEAT_EVERY if dir >= 0
     end
-    move_cursor(DX[dir], DY[dir]) if dir >= 0
+    if dir >= 0
+      move_cursor(DX[dir], DY[dir])
+    elsif now >= @blink_at
+      @blink_at = now + BLINK_MS
+      @cursor_on = !@cursor_on
+      draw_cell(@cx, @cy)
+      @gfx.present
+    end
 
     if @redraw_all
       @redraw_all = false
@@ -116,6 +126,8 @@ class NovaFrontApp < FmrbApp
     oy = @cy
     @cx = nx
     @cy = ny
+    @cursor_on = true     # shown at once after a move, then blinks again
+    @blink_at = Machine.board_millis + BLINK_MS
     if @cam.follow(@cx, @cy, MARGIN)
       draw_view
     else
@@ -137,13 +149,13 @@ class NovaFrontApp < FmrbApp
       end
       y += 1
     end
-    stamp(CURSOR_TILE, @cx - @cam.x, @cy - @cam.y)
+    stamp(CURSOR_TILE, @cx - @cam.x, @cy - @cam.y) if @cursor_on
   end
 
   def draw_cell(bx, by)
     return unless @cam.shows?(bx, by)
     stamp(@board.tile(bx, by), bx - @cam.x, by - @cam.y)
-    stamp(CURSOR_TILE, bx - @cam.x, by - @cam.y) if bx == @cx && by == @cy
+    stamp(CURSOR_TILE, bx - @cam.x, by - @cam.y) if @cursor_on && bx == @cx && by == @cy
   end
 
   # Tile n of the sheet at view cell (vx, vy).
