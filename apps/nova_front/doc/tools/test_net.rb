@@ -3,9 +3,15 @@
 module Machine; @t = 0; def self.board_millis = (@t += 50); end
 module Asterism; class Error < StandardError; end; class RemoteError < Error; def remote_message = message; end; end
 NODES = {}
-Fut = Struct.new(:v, :e) do
+# A call's answer is worked out when it is read (as if the other board
+# answered a little later): the since race shows up.
+Fut = Struct.new(:job) do
   def done? = true
-  def value = e ? raise(e) : v
+  def value
+    job.call
+  rescue ArgumentError => e
+    raise Asterism::RemoteError.new(e.message)
+  end
 end
 class Px
   def initialize(net, path, from) = (@net, @path, @from = net, path, from)
@@ -13,10 +19,11 @@ class Px
   def async = self
   def method_missing(m, *a)
     obj = NODES[@path.split("/")[0]]
-    $calling = @from
-    Fut.new(obj.public_send(m, *a), nil)
-  rescue ArgumentError => e
-    Fut.new(nil, Asterism::RemoteError.new(e.message))
+    from = @from
+    job = -> { $calling = from; obj.public_send(m, *a) }
+    return Fut.new(job) unless m == :bye
+    v = job.call                      # bye's answer is not read: it arrives anyway
+    Fut.new(-> { v })
   end
 end
 Call = Struct.new(:from)
@@ -39,7 +46,10 @@ module FmrbAsterism
   end
 end
 load File.expand_path("../../ui/net.rb", __dir__)
-a = NfNet.new("boardA"); b = NfNet.new("boardB")
+v = NfNet.version(File.expand_path("../../", __dir__) + "/", ["engine/rules.rb", "data/units.json"])
+check0 = v.is_a?(Integer) && v > 0 && v < 16777213
+abort("FAIL version") unless check0
+a = NfNet.new("boardA", 5); b = NfNet.new("boardB", 5)
 NODES["boardA"] = a; NODES["boardB"] = b
 def check(w, ok) = ok ? nil : abort("FAIL #{w}")
 a.open(2, true, 1, 777)
@@ -58,9 +68,28 @@ a.update(30000); a.update(31000)
 check("a got", a.next_command == [:build, 4, 5, "tank"] && a.next_command == [:end_turn])
 5.times { |i| a.update(40000 + i * 500); b.update(40000 + i * 500) }
 check("no doubles", a.next_command.nil? && b.next_command.nil?)
-c = NfNet.new("boardC"); NODES["boardC"] = c
+# The since race: a asks, then plays; b takes a's move; a's answer then
+# holds a's own move: it must not come in twice.
+a.update(60000)                       # a's since(n) is on its way
+a.record([:move, 7, 1, 1])
+b.update(61000)                       # b asks a and gets the move
+b.update(62000)
+a.update(63000)                       # a reads its answer: [the move]
+check("race: b got it", b.next_command == [:move, 7, 1, 1])
+check("race: a not twice", a.next_command.nil?)
+5.times { |i| a.update(70000 + i * 500); b.update(70000 + i * 500) }
+check("race: logs alike", a.instance_variable_get(:@log) == b.instance_variable_get(:@log))
+c = NfNet.new("boardC", 5); NODES["boardC"] = c
 c.look; 3.times { |i| c.update(50000 + i * 3000) }
 check("taken battle not listed", c.found.empty?)
 b.close
 check("bye", a.left?)
+d = NfNet.new("boardD", 6); NODES["boardD"] = d
+e = NfNet.new("boardE", 5); NODES["boardE"] = e
+e.open(0, false, 2, 9)
+d.look; 3.times { |i| d.update(80000 + i * 3000) }
+f = d.found.find { |p, _| p.start_with?("boardE/") }
+check("other version listed, marked", f && !d.same_version?(f[1]))
+d.join_battle(f[0], f[1]["game"]); d.update(90000)
+check("other version refused", d.deal.nil? && d.refused == "version differs" && e.peer.nil?)
 puts "net ok"

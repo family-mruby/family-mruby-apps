@@ -3,9 +3,11 @@
 # Each board's app is "nova_front" on the network and exposes one object,
 # "match" (<node>/nova_front/match), with these calls:
 #   info              the battle this board has opened and waits on, or nil:
-#                     {"game", "map", "fog", "side"} (side: the opener's)
-#   join(game)        take that battle; the answer is
-#                     {"game", "seed", "map", "fog", "side"} (the opener's side)
+#                     {"game", "map", "fog", "side", "ver"} (side: the opener's)
+#   join(game, ver)   take that battle; the answer is
+#                     {"game", "seed", "map", "fog", "side", "ver"} (the
+#                     opener's side). Refused unless ver, the joiner's
+#                     version (NfNet.version), is the opener's.
 #   since(game, n)    the battle's commands from the n-th on (an Array)
 #   bye(game)         the other side has left the battle
 #
@@ -15,6 +17,13 @@
 # beyond its own list's length. A board that drops off the network asks
 # again from where it stopped when it is back: nothing is lost or doubled.
 # Commands travel with their name as a String ("move", ...).
+#
+# The two boards work the battle out each on its own, from the same seed and
+# commands. In case they still come apart (a fault in the rules, a command
+# lost), the side that ends its turn adds its whole battle to it,
+# ["end_turn", NfRules#state]; the other side compares it with its own after
+# the end_turn and takes it if they differ. So a turn ends with both
+# boards the same.
 class NfNet
   APP = "nova_front"
   OBJECT = "match"
@@ -30,7 +39,29 @@ class NfNet
   # deal: the opener's answer to join (a Hash), once it came
   attr_reader :found, :deal, :peer, :game
 
-  def initialize(app)
+  # The version of everything both boards must have alike to play each
+  # other: the rules, the data, the maps and this file. A sum of their bytes
+  # (kept under 2**24, as the board's Integer is small).
+  def self.version(root, files)
+    h = 0
+    i = 0
+    while i < files.size
+      s = ::File.open(root + files[i], "r") { |f| f.read }
+      n = s.bytesize
+      j = 0
+      while j < n
+        h = (h * 31 + s.getbyte(j)) % 16777213
+        j += 1
+      end
+      s = nil
+      i += 1
+    end
+    h
+  end
+
+  # ver: NfNet.version of this board's files.
+  def initialize(app, ver)
+    @ver = ver
     # A try to connect holds the app for a few seconds when the router is
     # not there: not too often, so a battle stays playable meanwhile.
     @link = FmrbAsterism::Link.new(app, APP, tag: "nova", retry_ms: RETRY_MS)
@@ -40,6 +71,7 @@ class NfNet
     @log = []          # every command of the battle, in order (as sent)
     @inbox = []        # the other side's commands not yet carried out here
     @call = nil        # a since / join on its way
+    @asked = 0         # the length of @log when the since on its way was sent
     @scans = []        # info calls on their way, [[path, future], ...]
     @found = []
     @deal = nil
@@ -76,13 +108,14 @@ class NfNet
 
   # Called by the app's link_up: (again) after every connect.
   def link_up(link)
-    link.conn.expose(OBJECT, self, methods: { info: 0, join: 1, since: 2, bye: 1 })
+    link.conn.expose(OBJECT, self, methods: { info: 0, join: 2, since: 2, bye: 1 })
   end
 
   # Open a battle and wait for someone to take it.
   def open(map_i, fog, side, seed)
     @game = "#{@link.node}-#{seed}"
-    @offer = { "game" => @game, "map" => map_i, "fog" => fog, "side" => side, "seed" => seed }
+    @offer = { "game" => @game, "map" => map_i, "fog" => fog, "side" => side, "seed" => seed,
+               "ver" => @ver }
   end
 
   # Look for opened battles (found) until join or stop.
@@ -96,7 +129,7 @@ class NfNet
     @scanning = false
     @deal = nil
     @refused = nil
-    @call = proxy(path).async.join(game)
+    @call = proxy(path).async.join(game, @ver)
     @join_path = path
   rescue ::Asterism::Error => e
     @call = nil
@@ -128,6 +161,11 @@ class NfNet
     !connected? || now - @heard_at > QUIET_MS
   end
 
+  # Is v (an info from found) a battle this board can play?
+  def same_version?(v)
+    v["ver"] == @ver
+  end
+
   # The other side has left the battle.
   def left?
     @left
@@ -148,12 +186,13 @@ class NfNet
   def info
     return nil if @offer.nil? || @peer
     o = @offer
-    { "game" => o["game"], "map" => o["map"], "fog" => o["fog"], "side" => o["side"] }
+    { "game" => o["game"], "map" => o["map"], "fog" => o["fog"], "side" => o["side"], "ver" => @ver }
   end
 
   # Taking the battle this board opened.
-  def join(game)
+  def join(game, ver)
     raise ArgumentError, "no such battle" if @offer.nil? || game != @offer["game"]
+    raise ArgumentError, "version differs" if ver != @ver
     from = @link.conn.current_call.from
     raise ArgumentError, "taken" if @peer && @peer != from
     @peer = from
@@ -203,7 +242,8 @@ class NfNet
   def ask(now)
     return if @call || now < @poll_at
     @poll_at = now + POLL_MS
-    @call = proxy(peer_path).async.since(@game, @log.size)
+    @asked = @log.size
+    @call = proxy(peer_path).async.since(@game, @asked)
   rescue ::Asterism::Error
     @call = nil
   end
@@ -215,7 +255,9 @@ class NfNet
     begin
       got = f.value
       heard
-      i = 0
+      # What this board added while the since was on its way may already
+      # be in the other's list, and so in got: skip it, it is here already.
+      i = @log.size - @asked
       while got && i < got.size
         @log << got[i]
         @inbox << got[i]

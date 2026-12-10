@@ -231,6 +231,56 @@ class NfBoard
     n
   end
 
+  # What changes in a battle, as plain values (for the network): the last
+  # unit id, each base's owner and hold (in cell order), and each unit's
+  # id, kind id, owner, x, y, hp, done (0 / 1) one after another.
+  def state
+    bases = []
+    i = 0
+    while i < @ground.size
+      bases.push(@owner[i], @hold[i]) if @grounds[@ground[i]].base
+      i += 1
+    end
+    us = []
+    i = 0
+    while i < @units.size
+      u = @units[i]
+      us.push(u.id, u.kind.id, u.owner, u.x, u.y, u.hp, u.done ? 1 : 0)
+      i += 1
+    end
+    [@last_id || 0, bases, us]
+  end
+
+  # Puts back what state gave (from the other board). The units are made
+  # anew; the @units Array stays the same object.
+  def load_state(s)
+    @last_id = s[0]
+    bases = s[1]
+    j = 0
+    i = 0
+    while i < @ground.size
+      if @grounds[@ground[i]].base
+        @owner[i] = bases[j]
+        @hold[i] = bases[j + 1]
+        @tile[i] = pick_tile(i % @w, i / @w)
+        j += 2
+      end
+      @unit_at[i] = nil
+      i += 1
+    end
+    @units.clear
+    us = s[2]
+    i = 0
+    while i < us.size
+      kind = @kinds[us[i + 1]]
+      raise ArgumentError, "no kind of unit '#{us[i + 1]}'" if kind.nil?
+      u = NfUnit.new(us[i], kind, us[i + 2], us[i + 3], us[i + 4], us[i + 5], us[i + 6] == 1)
+      @units << u
+      @unit_at[u.y * @w + u.x] = u
+      i += 7
+    end
+  end
+
   private
 
   def pick_tile(x, y)

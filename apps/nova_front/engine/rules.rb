@@ -7,6 +7,8 @@
 #   [:build, x, y, kind_id]              the factory at x, y makes a unit
 #   [:end_turn]                          the other side's turn begins and
 #                                        gets its bases' income
+#                                        (over the network it also carries
+#                                        the battle after it: see ui/net.rb)
 #
 # The battle is won by taking the other side's headquarters or leaving it
 # without units; winner then names the side and no command is taken.
@@ -149,6 +151,26 @@ class NfRules
     back_lo = u.hp if back_lo > u.hp
     back_hi = u.hp if back_hi > u.hp
     [lo, hi, back_lo, back_hi]
+  end
+
+  # The whole battle as plain values: the turn, the day, the seed, both
+  # sides' funds, the winner (0: none) and the board's state. Two boards
+  # that agree give equal Arrays.
+  def state
+    [@turn, @day, @seed, @funds[1], @funds[2], @winner || 0, @board.state]
+  end
+
+  # Puts back what state gave (from the other board).
+  def load_state(s)
+    @board.load_state(s[6])
+    @turn = s[0]
+    @day = s[1]
+    @seed = s[2]
+    @funds[1] = s[3]
+    @funds[2] = s[4]
+    @winner = s[5] == 0 ? nil : s[5]
+    @last = nil
+    update_sight
   end
 
   # Carries out a command. True if it was allowed and done.

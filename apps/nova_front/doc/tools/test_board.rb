@@ -289,6 +289,47 @@ games.each { |g| puts "cpu vs cpu seed #{g[0]}: winner #{g[1].inspect} day #{g[2
   end
 end
 
+# Two boards over the network: B follows A's commands; B is spoiled midway
+# (a unit's health, a base's owner, the seed); at A's end of turn B takes
+# A's state (through JSON, as over the network) and they go on alike.
+m4 = NfJson.parse(File.read(ROOT + "maps/m04.json"))
+ba = NfBoard.new(ter, uni, m4)
+bb = NfBoard.new(ter, uni, m4)
+ra = NfRules.new(ba, 4242, true)
+rb = NfRules.new(bb, 4242, true)
+check("state: alike at the start", ra.state == rb.state)
+ai = NfAi.new(ra)
+spoiled = false
+mended = 0
+n = 0
+while ra.winner.nil? && ra.day <= 30
+  cmd = ai.next_command
+  check("state: A's command #{cmd.inspect}", ra.apply(cmd))
+  rb.apply(cmd)                          # may be refused once B is spoiled
+  n += 1
+  if n == 40 && !spoiled
+    u = bb.units.find { |x| x.owner == ra.turn && !x.done }
+    u.hp = 7
+    i = (0...bb.w * bb.h).find { |c| bb.base?(c % bb.w, c / bb.w) && bb.owner(c % bb.w, c / bb.w) == 0 }
+    bb.set_owner(i % bb.w, i / bb.w, 2)
+    rb.instance_variable_set(:@seed, 1)
+    spoiled = true
+  end
+  if cmd[0] == :end_turn
+    theirs = JSON.parse(JSON.dump(ra.state))
+    if rb.state != theirs
+      rb.load_state(theirs)
+      mended += 1
+    end
+    check("state: alike after A's end of turn (day #{ra.day})", rb.state == ra.state)
+    check("state: sight alike", rb.sees?(1, 10, 10) == ra.sees?(1, 10, 10) && rb.sees?(2, 40, 20) == ra.sees?(2, 40, 20))
+  end
+end
+check("state: B was mended once (#{mended})", spoiled && mended == 1)
+check("state: unit_at follows the loaded units", bb.units.all? { |x| bb.unit_at(x.x, x.y).equal?(x) })
+check("state: the game ended alike", rb.state == ra.state)
+puts "state sync: #{n} commands, #{ra.state.flatten.size} values, #{JSON.dump(ra.state).size} bytes as JSON"
+
 # The CPU takes a neutral city next to its infantry, and kills a weak enemy.
 bd = fresh.()
 ru = NfRules.new(bd)

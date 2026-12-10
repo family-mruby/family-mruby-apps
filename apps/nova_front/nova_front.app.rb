@@ -51,6 +51,9 @@ class NovaFrontApp < FmrbApp
   NET_ITEMS = ["対戦を開く", "対戦に入る", "戻る"]
   SIDE_ITEMS = ["紅晶重工（先手）", "蒼星連合（後手）"]
   MAP_FILES = ["m01", "m02", "m03", "m04"]   # maps/<name>.json, in the order the list shows
+  # What two boards must have alike to play each other (NfNet.version).
+  NET_FILES = ["engine/board.rb", "engine/rules.rb", "ui/net.rb", "data/terrain.json",
+               "data/units.json", "maps/m01.json", "maps/m02.json", "maps/m03.json", "maps/m04.json"]
 
   C_TEXT = 0xFF
   C_DIM = 0x92
@@ -178,7 +181,9 @@ class NovaFrontApp < FmrbApp
     while i < list.size
       v = list[i][1]
       m = map_items[v["map"].to_i] || "?"
-      items << "#{m}  #{v["fog"] == true ? "霧あり" : "霧なし"}  #{OWNER_SHORT[3 - v["side"].to_i]}で"
+      line = "#{m}  #{v["fog"] == true ? "霧あり" : "霧なし"}  #{OWNER_SHORT[3 - v["side"].to_i]}で"
+      line += "（版違い）" unless @net.same_version?(v)
+      items << line
       i += 1
     end
     @net_i = 0 if @net_i >= items.size
@@ -211,6 +216,12 @@ class NovaFrontApp < FmrbApp
     @net_host = false
     @net_note = nil
     show_title
+  end
+
+  # NfNet.version of the files both boards must have alike (worked out the
+  # first time the network menu opens).
+  def net_version
+    @net_version ||= NfNet.version(NF_ROOT, NET_FILES)
   end
 
   # The battle between the boards: this board plays my_side, the other the rest.
@@ -269,6 +280,7 @@ class NovaFrontApp < FmrbApp
     @cpu_hidden = false   # the CPU's picked command is out of the player's sight
     @unseen_n = 0         # unseen CPU commands carried out
     @net_waiting = false  # "waiting for the other side" is on the screen
+    @caught_up = false    # the other board's battle was taken at its end of turn
     # :title, :maps, :fog_menu, :browse, :move, :act_menu, :aim, :flash,
     # :turn_menu, :build_menu, :banner, :cpu, :over
     @state = :browse
@@ -335,7 +347,7 @@ class NovaFrontApp < FmrbApp
       elsif ok && @title_i == NET_TITLE
         @sound.se(:ok)
         @net_i = 0
-        @net ||= NfNet.new(self)
+        @net ||= NfNet.new(self, net_version)
         draw_net_menu
       elsif ok
         @cpu_pick = @title_i < 2 ? 2 - @title_i : 0   # playing red leaves blue to the CPU
@@ -428,6 +440,10 @@ class NovaFrontApp < FmrbApp
       if (dir == 0 || dir == 2) && n > 0
         @net_i = (@net_i + DY[dir]) % n
         @sound.se(:tick)
+        draw_net_list
+      elsif ok && n > 0 && !@net.same_version?(@net.found[@net_i][1])
+        @sound.se(:no)
+        @net_note = "版が違うので入れません（同じ版のアプリどうしで）"
         draw_net_list
       elsif ok && n > 0
         @sound.se(:ok)
@@ -581,7 +597,12 @@ class NovaFrontApp < FmrbApp
       return if cmd.nil?
       if cmd[0] == :end_turn
         other_apply(cmd)
-        begin_turn
+        catch_up(cmd[1]) if cmd[1]
+        if @rules.winner
+          game_over
+        else
+          begin_turn
+        end
         return
       end
       if cmd[0] == :build
@@ -597,6 +618,10 @@ class NovaFrontApp < FmrbApp
         return
       end
       mover = @board.unit(cmd[1])
+      if mover.nil? || (cmd[0] == :attack && @board.unit(cmd[4]).nil?)
+        other_apply(cmd)               # the boards differ: refused (the turn's end mends it)
+        return
+      end
       @cpu_hidden = !seen?(mover.x, mover.y) && !seen?(cmd[2], cmd[3])
       if @cpu_hidden && cmd[0] != :attack
         mover.done = true unless other_apply(cmd)   # unseen from start to end
@@ -618,7 +643,6 @@ class NovaFrontApp < FmrbApp
     @cpu_cmd = nil
     u = @sel
     done = other_apply(cmd)
-    return if @state == :over      # the boards no longer agree
     u.done = true unless done      # a refused command must not come back forever
     act_sound(cmd) if done
     @sel = nil
@@ -663,18 +687,31 @@ class NovaFrontApp < FmrbApp
   end
 
   # A command of the other side (the CPU or the other board). One from the
-  # other board must go: if not, the two boards no longer agree.
+  # other board that does not go means the boards no longer agree: the
+  # battle goes on, and the other side's end of turn sets it right.
   def other_apply(cmd)
     ok = @rules.apply(cmd)
-    net_over("盤が食い違いました") if !ok && @net && @rules.winner.nil?
+    puts "nova_front: the other board's #{cmd[0]} does not fit here" if !ok && @net
     ok
   end
 
-  # A command of the player here (sent to the other board in a network battle).
+  # A command of the player here (sent to the other board in a network
+  # battle; an end of turn takes the whole battle with it).
   def play(cmd)
     ok = @rules.apply(cmd)
-    @net.record(cmd) if ok && @net
+    if ok && @net
+      @net.record(cmd[0] == :end_turn ? [:end_turn, @rules.state] : cmd)
+    end
     ok
+  end
+
+  # The other board's battle at its end of turn: if this board's differs,
+  # take the other's (the turn's banner says so).
+  def catch_up(theirs)
+    return if @rules.state == theirs
+    puts "nova_front: the boards differ, taking the other board's"
+    @rules.load_state(theirs)
+    @caught_up = true
   end
 
   # Unseen commands follow each other with no wait to collect the garbage
@@ -919,7 +956,7 @@ class NovaFrontApp < FmrbApp
     end
     @cam.follow(@cx, @cy, MARGIN)
     @state = :banner
-    @banner_until = Machine.board_millis + BANNER_MS
+    @banner_until = Machine.board_millis + (@caught_up ? BANNER_MS * 2 : BANNER_MS)
     @cursor_on = true
     @gfx.clear(FmrbGfx::BLACK)
     draw_view
@@ -1172,7 +1209,9 @@ class NovaFrontApp < FmrbApp
 
   def draw_banner
     t = @rules.turn
-    band("#{@rules.day}日目  #{OWNER_NAME[t]}のターン", C_OWNER[t], nil)
+    band("#{@rules.day}日目  #{OWNER_NAME[t]}のターン", C_OWNER[t],
+         @caught_up ? "盤が食い違っていたので、相手の盤に合わせました" : nil)
+    @caught_up = false
   end
 
   # A band across the middle of the map: text, and a smaller line under it.
