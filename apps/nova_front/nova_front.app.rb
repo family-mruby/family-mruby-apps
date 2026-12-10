@@ -82,6 +82,7 @@ class NovaFrontApp < FmrbApp
     draw_view
     draw_title
     @gfx.present
+    tidy                           # the last battle's board
   end
 
   # cpu_side: the side the CPU plays (1 red, 2 blue), 0 for two players.
@@ -309,7 +310,15 @@ class NovaFrontApp < FmrbApp
       return
     end
     redraw
+    tidy                           # inside the wait: @cpu_next counts from now
     @cpu_next = now + cpu_wait(wait)
+  end
+
+  # Collects the garbage now, at a moment the player is looking at the
+  # screen (a banner, a wait), rather than in the middle of a move: the CPU's
+  # thinking and every range leave large Arrays behind.
+  def tidy
+    GC.start
   end
 
   def cpu_wait(ms)
@@ -408,6 +417,7 @@ class NovaFrontApp < FmrbApp
     else
       @state = :browse
       redraw
+      tidy                         # the unit's range, after the screen shows the move
     end
   end
 
@@ -515,6 +525,7 @@ class NovaFrontApp < FmrbApp
     draw_bar
     draw_banner
     @gfx.present
+    tidy                           # while the banner stays (BANNER_MS counts from before)
   end
 
   # ---- drawing ----------------------------------------------------------------
