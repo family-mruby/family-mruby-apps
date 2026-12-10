@@ -1,7 +1,8 @@
 # Nova Front: a turn-based tactics game on a scrolling map.
 #
-# The title screen chooses a battle against the CPU (on either side) or two
-# players taking turns on one keyboard. Pick a unit of the side whose turn
+# The title screen chooses a battle against the CPU (on either side), two
+# players taking turns on one keyboard, or two boards over the network
+# (ui/net.rb: one opens a battle, the other takes it from a list). Pick a unit of the side whose turn
 # it is, see where it can go, choose a cell, then shoot (choosing the
 # target, with a forecast), capture, wait, or step back; build at an empty
 # factory; Enter on an empty cell ends the turn. The CPU's turn is shown one
@@ -11,6 +12,7 @@
 NF_ROOT = "/app/usr/nova_front/"
 %w[json board rules ai].each { |n| require NF_ROOT + "engine/" + n }
 require NF_ROOT + "ui/sound"
+require NF_ROOT + "ui/net"
 
 class NovaFrontApp < FmrbApp
   TILE = 16
@@ -41,9 +43,13 @@ class NovaFrontApp < FmrbApp
   FRAME_MS = 20
   CPU_LOOK = 500             # ms the CPU's unit shows its range before it moves
   CPU_AFTER = 450            # ms after each CPU move
-  CPU_FAST = 4
-  UNSEEN_TIDY = 3          # collect the garbage after this many unseen CPU commands               # a key in the CPU's turn divides the waits by this
-  TITLE_ITEMS = ["CPU と対戦（紅晶重工で）", "CPU と対戦（蒼星連合で）", "2人で対戦"]
+  CPU_FAST = 4               # a key in the CPU's turn divides the waits by this
+  UNSEEN_TIDY = 3            # collect the garbage after this many unseen CPU commands
+  NET_DRAW_MS = 500          # how often the network screens are drawn again
+  TITLE_ITEMS = ["CPU と対戦（紅晶重工で）", "CPU と対戦（蒼星連合で）", "2人で対戦", "ネット対戦"]
+  NET_TITLE = 3              # TITLE_ITEMS' network line
+  NET_ITEMS = ["対戦を開く", "対戦に入る", "戻る"]
+  SIDE_ITEMS = ["紅晶重工（先手）", "蒼星連合（後手）"]
   MAP_FILES = ["m01", "m02", "m03", "m04"]   # maps/<name>.json, in the order the list shows
 
   C_TEXT = 0xFF
@@ -81,6 +87,11 @@ class NovaFrontApp < FmrbApp
     @map_items = nil   # the map list's lines, read when it first opens
     @title_i = 0       # the title's choice
     @cpu_pick = 0      # what the title chose: the CPU's side, 0 for two players
+    @net = nil         # NfNet while a network battle is chosen or played
+    @net_host = false  # this board opens the battle (chooses map, fog, side)
+    @net_i = 0         # the network menu's choice, the list's, the side's
+    @net_draw_at = 0
+    @net_note = nil    # a line the network screens show (a refusal)
     @sound = NfSound.new(self, @gfx, NF_ROOT, app_settings["sound"] != false)
     show_title
   end
@@ -100,18 +111,23 @@ class NovaFrontApp < FmrbApp
 
   # The list of maps, the chosen one drawn behind it.
   def open_maps
-    unless @map_items
-      @map_items = []
-      i = 0
-      while i < MAP_FILES.size
-        m = read_json("maps/" + MAP_FILES[i] + ".json")
-        rows = m["rows"]
-        @map_items << "#{m["name"]}  #{rows[0].size}×#{rows.size}"
-        i += 1
-      end
-    end
+    map_items
     @state = :maps
     show_map
+  end
+
+  # The map list's lines (name and size), read from the maps once.
+  def map_items
+    return @map_items if @map_items
+    @map_items = []
+    i = 0
+    while i < MAP_FILES.size
+      m = read_json("maps/" + MAP_FILES[i] + ".json")
+      rows = m["rows"]
+      @map_items << "#{m["name"]}  #{rows[0].size}×#{rows.size}"
+      i += 1
+    end
+    @map_items
   end
 
   def show_map
@@ -133,18 +149,99 @@ class NovaFrontApp < FmrbApp
     @gfx.present
   end
 
+  # ---- the network screens ---------------------------------------------------
+
+  def draw_net_menu
+    @state = :net_menu
+    draw_net_panel("ネット対戦", NET_ITEMS, @net_i)
+  end
+
+  def draw_side_menu
+    @state = :side_menu
+    draw_view
+    draw_panel("自分の陣営", "紅晶重工が先に動く", SIDE_ITEMS, @net_i)
+    @gfx.present
+  end
+
+  def draw_net_wait
+    @state = :net_wait
+    items = [map_items[@map_i], @fog_i == 1 ? "霧あり" : "霧なし", OWNER_NAME[@net_side] + "で待つ"]
+    draw_net_panel("相手を待っています", items, -1)
+  end
+
+  # The battles opened on other boards: map, fog, the side left to take.
+  def draw_net_list
+    @state = :net_list
+    items = []
+    list = @net.found
+    i = 0
+    while i < list.size
+      v = list[i][1]
+      m = map_items[v["map"].to_i] || "?"
+      items << "#{m}  #{v["fog"] == true ? "霧あり" : "霧なし"}  #{OWNER_SHORT[3 - v["side"].to_i]}で"
+      i += 1
+    end
+    @net_i = 0 if @net_i >= items.size
+    items << "探しています…" if items.empty?
+    draw_net_panel("対戦に入る", items, list.empty? ? -1 : @net_i)
+  end
+
+  # A network panel: its sub line says how the connection is (or a note).
+  def draw_net_panel(head, items, pick)
+    @net_draw_at = Machine.board_millis + NET_DRAW_MS
+    sub = if @net_note
+            @net_note
+          elsif @net.connected?
+            "つながっています（Esc で戻る）"
+          else
+            r = @net.reason
+            r.empty? ? "つないでいます…" : "つながりません: #{r}"
+          end
+    draw_view
+    draw_panel(head, sub, items, pick)
+    @gfx.present
+  end
+
+  # Leave the network (telling the other board when in a battle) for the title.
+  def leave_net
+    if @net
+      @net.close
+      @net = nil
+    end
+    @net_host = false
+    @net_note = nil
+    show_title
+  end
+
+  # The battle between the boards: this board plays my_side, the other the rest.
+  def start_net(my_side, fog, seed)
+    @net_note = nil
+    start_battle(3 - my_side, fog, seed)
+    @ai = nil                      # the other side's commands come from the network
+  end
+
+  # The network battle cannot go on (the other side left, the boards differ).
+  def net_over(text)
+    @state = :over
+    @cursor_on = false
+    draw_view
+    draw_bar
+    band(text, C_DIM, "Enter でタイトルへ")
+    @gfx.present
+  end
+
   # cpu_side: the side the CPU plays (1 red, 2 blue), 0 for two players.
-  def start_battle(cpu_side, fog)
-    new_board(fog)
+  def start_battle(cpu_side, fog, seed = nil)
+    new_board(fog, seed)
     @cpu_side = cpu_side
     @ai = cpu_side > 0 ? NfAi.new(@rules) : nil
     begin_turn
   end
 
   # A fresh board from the map, red to move.
-  def new_board(fog = false)
+  def new_board(fog = false, seed = nil)
     @board = NfBoard.new(@terrain_doc, @units_doc, read_json("maps/" + MAP_FILES[@map_i] + ".json"))
-    @rules = NfRules.new(@board, Machine.board_millis % 65536 + 1, fog)
+    @rules = NfRules.new(@board, seed || Machine.board_millis % 65536 + 1, fog)
     @cam = NfCamera.new(VIEW_COLS, VIEW_ROWS, @board.w, @board.h)
     @cx = 0
     @cy = 0
@@ -171,6 +268,7 @@ class NovaFrontApp < FmrbApp
     @fog_i = 0        # the fog menu's choice
     @cpu_hidden = false   # the CPU's picked command is out of the player's sight
     @unseen_n = 0         # unseen CPU commands carried out
+    @net_waiting = false  # "waiting for the other side" is on the screen
     # :title, :maps, :fog_menu, :browse, :move, :act_menu, :aim, :flash,
     # :turn_menu, :build_menu, :banner, :cpu, :over
     @state = :browse
@@ -200,8 +298,14 @@ class NovaFrontApp < FmrbApp
     @back_tap = true if @back_keys.include?(code)
   end
 
+  # The Link (ui/net.rb) calls this after every connect.
+  def link_up(link)
+    @net.link_up(link) if @net
+  end
+
   def on_update
     now = Machine.board_millis
+    @net.update(now) if @net
     dir = arrow(now)
     ok = @ok_tap
     back = @back_tap
@@ -228,8 +332,14 @@ class NovaFrontApp < FmrbApp
         @sound.se(:ok)
         draw_title
         @gfx.present
+      elsif ok && @title_i == NET_TITLE
+        @sound.se(:ok)
+        @net_i = 0
+        @net ||= NfNet.new(self)
+        draw_net_menu
       elsif ok
         @cpu_pick = @title_i < 2 ? 2 - @title_i : 0   # playing red leaves blue to the CPU
+        @net_host = false
         @sound.se(:ok)
         open_maps
       end
@@ -244,19 +354,103 @@ class NovaFrontApp < FmrbApp
         draw_fog_menu
       elsif back
         @sound.se(:back)
-        show_title
+        if @net_host
+          @net_host = false
+          draw_net_menu
+        else
+          show_title
+        end
       end
     when :fog_menu
       if dir == 0 || dir == 2
         @fog_i = 1 - @fog_i
         @sound.se(:tick)
         draw_fog_menu
+      elsif ok && @net_host
+        @sound.se(:ok)
+        @net_i = 0
+        draw_side_menu
       elsif ok
         @sound.se(:ok)
         start_battle(@cpu_pick, @fog_i == 1)
       elsif back
         @sound.se(:back)
         show_map
+      end
+    when :side_menu
+      if dir == 0 || dir == 2
+        @net_i = 1 - @net_i
+        @sound.se(:tick)
+        draw_side_menu
+      elsif ok
+        @sound.se(:ok)
+        @net_side = @net_i + 1
+        @net_seed = Machine.board_millis % 65536 + 1
+        @net.open(@map_i, @fog_i == 1, @net_side, @net_seed)
+        draw_net_wait
+      elsif back
+        @sound.se(:back)
+        draw_fog_menu
+      end
+    when :net_menu
+      if dir == 0 || dir == 2
+        @net_i = (@net_i + DY[dir]) % NET_ITEMS.size
+        @sound.se(:tick)
+        draw_net_menu
+      elsif ok && @net_i == 0
+        @sound.se(:ok)
+        @net_host = true
+        open_maps
+      elsif ok && @net_i == 1
+        @sound.se(:ok)
+        @net_i = 0
+        @net_note = nil
+        @net.look
+        draw_net_list
+      elsif ok || back
+        @sound.se(:back)
+        leave_net
+      elsif now >= @net_draw_at
+        draw_net_menu              # the connection's state
+      end
+    when :net_wait
+      if @net.peer
+        @sound.se(:ok)
+        start_net(@net_side, @fog_i == 1, @net_seed)
+      elsif back
+        @sound.se(:back)
+        leave_net
+      elsif now >= @net_draw_at
+        draw_net_wait
+      end
+    when :net_list
+      n = @net.found.size
+      if (dir == 0 || dir == 2) && n > 0
+        @net_i = (@net_i + DY[dir]) % n
+        @sound.se(:tick)
+        draw_net_list
+      elsif ok && n > 0
+        @sound.se(:ok)
+        path, info = @net.found[@net_i]
+        @net.join_battle(path, info["game"])
+        @state = :net_joining
+      elsif back
+        @sound.se(:back)
+        @net_i = 1
+        leave_net
+      elsif now >= @net_draw_at
+        draw_net_list
+      end
+    when :net_joining
+      d = @net.deal
+      if d
+        @map_i = d["map"].to_i
+        start_net(3 - d["side"].to_i, d["fog"] == true, d["seed"].to_i)
+      elsif !@net.joining?
+        @sound.se(:no)
+        @net_note = "入れません: #{@net.refused}"
+        @net.look
+        draw_net_list
       end
     when :banner
       if now >= @banner_until
@@ -271,8 +465,13 @@ class NovaFrontApp < FmrbApp
         redraw
       end
     when :cpu
-      @cpu_fast = true if ok || back
-      cpu_step(now) if now >= @cpu_next
+      if back && @net && @net.quiet?(now)    # waiting for a board that is gone: give up
+        @sound.se(:back)
+        leave_net
+      else
+        @cpu_fast = true if ok || back
+        cpu_step(now) if now >= @cpu_next
+      end
     when :browse, :move
       if dir >= 0
         move_cursor(DX[dir], DY[dir], now)
@@ -318,7 +517,10 @@ class NovaFrontApp < FmrbApp
         after_act
       end
     when :over
-      show_title if ok
+      leave_net if ok
+    end
+    if @net && @net.left? && @state != :over && @state != :title
+      net_over("相手が対戦をやめました")
     end
     FRAME_MS     # on_update's answer is how long to sleep before the next call
   end
@@ -375,20 +577,21 @@ class NovaFrontApp < FmrbApp
     cmd = @cpu_cmd
     if cmd.nil?
       @flash = []
-      cmd = @ai.next_command
+      cmd = @ai ? @ai.next_command : net_command(now)
+      return if cmd.nil?
       if cmd[0] == :end_turn
-        @rules.apply(cmd)
+        other_apply(cmd)
         begin_turn
         return
       end
       if cmd[0] == :build
         unless seen?(cmd[1], cmd[2])    # out of the player's sight: no show
-          @rules.apply(cmd)
+          other_apply(cmd)
           unseen_done
           return
         end
         put_cursor(cmd[1], cmd[2])
-        act_sound(cmd) if @rules.apply(cmd)
+        act_sound(cmd) if other_apply(cmd)
         redraw
         @cpu_next = now + cpu_wait(CPU_AFTER)
         return
@@ -396,7 +599,7 @@ class NovaFrontApp < FmrbApp
       mover = @board.unit(cmd[1])
       @cpu_hidden = !seen?(mover.x, mover.y) && !seen?(cmd[2], cmd[3])
       if @cpu_hidden && cmd[0] != :attack
-        mover.done = true unless @rules.apply(cmd)   # unseen from start to end
+        mover.done = true unless other_apply(cmd)   # unseen from start to end
         unseen_done
         return
       end
@@ -414,7 +617,8 @@ class NovaFrontApp < FmrbApp
     end
     @cpu_cmd = nil
     u = @sel
-    done = @rules.apply(cmd)
+    done = other_apply(cmd)
+    return if @state == :over      # the boards no longer agree
     u.done = true unless done      # a refused command must not come back forever
     act_sound(cmd) if done
     @sel = nil
@@ -435,6 +639,42 @@ class NovaFrontApp < FmrbApp
     redraw
     tidy                           # inside the wait: @cpu_next counts from now
     @cpu_next = now + cpu_wait(wait)
+  end
+
+  # The other side's next command from the network, or nil (then wait a
+  # little, saying so when the other board is quiet).
+  def net_command(now)
+    cmd = @net.next_command
+    if cmd
+      if @net_waiting
+        @net_waiting = false
+        redraw
+      end
+      return cmd
+    end
+    if @net.quiet?(now) && !@net_waiting
+      @net_waiting = true
+      draw_view
+      band("相手を待っています", C_DIM, "Esc でやめる")
+      @gfx.present
+    end
+    @cpu_next = now + FRAME_MS * 5
+    nil
+  end
+
+  # A command of the other side (the CPU or the other board). One from the
+  # other board must go: if not, the two boards no longer agree.
+  def other_apply(cmd)
+    ok = @rules.apply(cmd)
+    net_over("盤が食い違いました") if !ok && @net && @rules.winner.nil?
+    ok
+  end
+
+  # A command of the player here (sent to the other board in a network battle).
+  def play(cmd)
+    ok = @rules.apply(cmd)
+    @net.record(cmd) if ok && @net
+    ok
   end
 
   # Unseen commands follow each other with no wait to collect the garbage
@@ -582,7 +822,7 @@ class NovaFrontApp < FmrbApp
     t = @aims[@aim_i]
     u = @sel
     cmd = [:attack, u.id, @dest_x, @dest_y, t.id]
-    return unless @rules.apply(cmd)
+    return unless play(cmd)
     act_sound(cmd)
     @flash = [t.x, t.y]
     @flash.push(u.x, u.y) unless @rules.last[2].nil?   # it shot back
@@ -633,22 +873,22 @@ class NovaFrontApp < FmrbApp
       aim_at(@aims[0])
     elsif state == :act_menu && item == "占領"
       cmd = [:capture, @sel.id, @dest_x, @dest_y]
-      act_sound(cmd) if @rules.apply(cmd)
+      act_sound(cmd) if play(cmd)
       after_act
     elsif state == :act_menu && item == "待機"
       @sound.se(:ok)
-      @rules.apply([:move, @sel.id, @dest_x, @dest_y])
+      play([:move, @sel.id, @dest_x, @dest_y])
       after_act
     elsif state == :act_menu
       @state = :move           # back to choosing the cell
       redraw
     elsif state == :build_menu && i < @build_ids.size
       cmd = [:build, @cx, @cy, @build_ids[i]]
-      act_sound(cmd) if @rules.apply(cmd)
+      act_sound(cmd) if play(cmd)
       @state = :browse
       redraw
     elsif item == "ターン終了"
-      @rules.apply([:end_turn])
+      play([:end_turn])
       begin_turn
     else
       @state = :browse
@@ -900,7 +1140,14 @@ class NovaFrontApp < FmrbApp
   # A panel in the middle of the screen: a heading (large), a line under it,
   # and items, the one at pick highlighted.
   def draw_panel(head, sub, items, pick)
-    w = 220
+    w = 220                        # wider when a line needs it
+    i = 0
+    while i < items.size
+      tw = @gfx.text_width(items[i]) + 56
+      w = tw if tw > w
+      i += 1
+    end
+    w = 400 if w > 400
     h = 60 + items.size * 18
     x = 213 - w / 2
     y = 120 - h / 2
