@@ -33,7 +33,9 @@ class NovaFrontApp < FmrbApp
   C_BOX = 0x05
   C_PICK = 0x2B
   C_OWNER = [0xDB, 0xED, 0x77]
-  OWNER_NAME = ["中立", "赤軍", "青軍"]
+  # The two sides: Kousho Heavy Industries (red) and the Sousei Union (blue).
+  OWNER_NAME = ["中立", "紅晶重工", "蒼星連合"]
+  OWNER_SHORT = ["中立", "紅晶", "蒼星"]   # where the bar is narrow
 
   # The arrow keys, in the order of DX / DY.
   DX = [0, 1, 0, -1]
@@ -323,7 +325,7 @@ class NovaFrontApp < FmrbApp
     @gfx.draw_text(VIEW_X + 26, BAR_Y + 17, "守り", C_DIM)
     stars(VIEW_X + 54, BAR_Y + 21, k.defense)
     if k.tiles && k.tiles[1] != k.tiles[2]     # a base: someone can own it
-      @gfx.draw_text(VIEW_X + 96, BAR_Y + 3, OWNER_NAME[o], C_OWNER[o])
+      @gfx.draw_text(VIEW_X + 96, BAR_Y + 3, OWNER_SHORT[o], C_OWNER[o])
     end
 
     u = @board.unit_at(@cx, @cy)
