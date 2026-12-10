@@ -13,8 +13,10 @@ NfTerrain = Data.define(:ch, :name, :defense, :move, :tiles, :auto, :joins, :edg
 
 # One kind of unit, from data/units.json. near / far: the cells it shoots
 # at; attack: a Hash, kind id => damage at full health on bare ground (of 100).
+# air: it flies (way "air"): the ground gives it no cover. vision: how far it
+# sees in the fog.
 NfKind = Data.define(:id, :name, :move, :way, :cost, :sprite, :near, :far, :indirect, :attack,
-                     :capture)
+                     :capture, :air, :vision)
 
 # A unit on the board. hp: 0-100, shown as it is. done: it has acted this turn.
 NfUnit = Struct.new(:id, :kind, :owner, :x, :y, :hp, :done)
@@ -52,7 +54,7 @@ class NfBoard
       r = e["range"] || [1, 1]
       @kinds[e["id"]] = NfKind.new(e["id"], e["name"], e["move"], e["way"], e["cost"], e["sprite"],
                                    r[0], r[1], e["indirect"] == true, e["attack"] || {},
-                                   e["capture"] == true)
+                                   e["capture"] == true, e["way"] == "air", e["vision"] || 2)
       i += 1
     end
 

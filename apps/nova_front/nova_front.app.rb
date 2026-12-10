@@ -19,12 +19,14 @@ class NovaFrontApp < FmrbApp
   MOVE_MARK = 13
   AIM_MARK = 14
   FLASH_TILE = 15
-  UNIT_TILES = [0, 48, 56]   # by owner; +16 for a unit that has acted
-  ONES_TILES = 80            # + n: the ones digit of health in the corner
-  TENS_TILES = 96            # + n: the tens digit, left of the ones
-  BOX1_TILE = 95             # the black box behind one digit
-  BOX2_TILE = 111            # ... behind two
-  SHEET_ROWS = 7
+  UNIT_TILES = [0, 48, 64]   # by owner, + the kind's sprite
+  DONE_SHIFT = 32            # + this for a unit that has acted (dimmed)
+  ONES_TILES = 112           # + n: the ones digit of health in the corner
+  TENS_TILES = 128           # + n: the tens digit, left of the ones
+  FOG_MARK = 126             # over a cell the viewer does not see
+  BOX1_TILE = 127            # the black box behind one digit
+  BOX2_TILE = 143            # ... behind two
+  SHEET_ROWS = 9
   VIEW_COLS = 26
   VIEW_ROWS = 13
   VIEW_X = 5                 # (426 - 26 * 16) / 2
@@ -39,9 +41,10 @@ class NovaFrontApp < FmrbApp
   FRAME_MS = 20
   CPU_LOOK = 500             # ms the CPU's unit shows its range before it moves
   CPU_AFTER = 450            # ms after each CPU move
-  CPU_FAST = 4               # a key in the CPU's turn divides the waits by this
+  CPU_FAST = 4
+  UNSEEN_TIDY = 3          # collect the garbage after this many unseen CPU commands               # a key in the CPU's turn divides the waits by this
   TITLE_ITEMS = ["CPU と対戦（紅晶重工で）", "CPU と対戦（蒼星連合で）", "2人で対戦"]
-  MAP_FILES = ["m01", "m02", "m03"]   # maps/<name>.json, in the order the list shows
+  MAP_FILES = ["m01", "m02", "m03", "m04"]   # maps/<name>.json, in the order the list shows
 
   C_TEXT = 0xFF
   C_DIM = 0x92
@@ -122,18 +125,26 @@ class NovaFrontApp < FmrbApp
     tidy                           # the board shown before
   end
 
+  # Fog or not, over the chosen map.
+  def draw_fog_menu
+    @state = :fog_menu
+    draw_view
+    draw_panel("霧", "見えている所だけ敵が見える", ["霧なし", "霧あり"], @fog_i)
+    @gfx.present
+  end
+
   # cpu_side: the side the CPU plays (1 red, 2 blue), 0 for two players.
-  def start_battle(cpu_side)
-    new_board
+  def start_battle(cpu_side, fog)
+    new_board(fog)
     @cpu_side = cpu_side
     @ai = cpu_side > 0 ? NfAi.new(@rules) : nil
     begin_turn
   end
 
   # A fresh board from the map, red to move.
-  def new_board
+  def new_board(fog = false)
     @board = NfBoard.new(@terrain_doc, @units_doc, read_json("maps/" + MAP_FILES[@map_i] + ".json"))
-    @rules = NfRules.new(@board, Machine.board_millis % 65536 + 1)
+    @rules = NfRules.new(@board, Machine.board_millis % 65536 + 1, fog)
     @cam = NfCamera.new(VIEW_COLS, VIEW_ROWS, @board.w, @board.h)
     @cx = 0
     @cy = 0
@@ -157,8 +168,11 @@ class NovaFrontApp < FmrbApp
     @cpu_cmd = nil    # the CPU's command while its unit shows its range
     @cpu_next = 0     # when the CPU takes its next step
     @cpu_fast = false
-    # :title, :browse, :move, :act_menu, :aim, :flash, :turn_menu,
-    # :build_menu, :banner, :cpu, :over
+    @fog_i = 0        # the fog menu's choice
+    @cpu_hidden = false   # the CPU's picked command is out of the player's sight
+    @unseen_n = 0         # unseen CPU commands carried out
+    # :title, :maps, :fog_menu, :browse, :move, :act_menu, :aim, :flash,
+    # :turn_menu, :build_menu, :banner, :cpu, :over
     @state = :browse
   end
 
@@ -193,6 +207,12 @@ class NovaFrontApp < FmrbApp
     back = @back_tap
     @ok_tap = false
     @back_tap = false
+    if dir >= 0 && (ok || back)    # an arrow and a press in one update: the arrow first,
+      @ok_tap = ok                 # the press on the next update, not lost
+      @back_tap = back
+      ok = false
+      back = false
+    end
     @sound.tick(now)
 
     case @state
@@ -220,10 +240,23 @@ class NovaFrontApp < FmrbApp
         show_map
       elsif ok
         @sound.se(:ok)
-        start_battle(@cpu_pick)
+        @fog_i = 0
+        draw_fog_menu
       elsif back
         @sound.se(:back)
         show_title
+      end
+    when :fog_menu
+      if dir == 0 || dir == 2
+        @fog_i = 1 - @fog_i
+        @sound.se(:tick)
+        draw_fog_menu
+      elsif ok
+        @sound.se(:ok)
+        start_battle(@cpu_pick, @fog_i == 1)
+      elsif back
+        @sound.se(:back)
+        show_map
       end
     when :banner
       if now >= @banner_until
@@ -324,6 +357,16 @@ class NovaFrontApp < FmrbApp
     @cpu_side > 0 && @rules.turn == @cpu_side
   end
 
+  # Whose eyes the screen shows in the fog: the player against the CPU, or
+  # the side whose turn it is.
+  def viewer
+    @cpu_side > 0 ? 3 - @cpu_side : @rules.turn
+  end
+
+  def seen?(x, y)
+    @rules.sees?(viewer, x, y)
+  end
+
   # ---- the CPU's turn --------------------------------------------------------
   # Each step either picks the next command (the unit's range shows, the
   # cursor on it) or carries out the picked one (it moves, shoots, captures).
@@ -339,16 +382,32 @@ class NovaFrontApp < FmrbApp
         return
       end
       if cmd[0] == :build
+        unless seen?(cmd[1], cmd[2])    # out of the player's sight: no show
+          @rules.apply(cmd)
+          unseen_done
+          return
+        end
         put_cursor(cmd[1], cmd[2])
         act_sound(cmd) if @rules.apply(cmd)
         redraw
         @cpu_next = now + cpu_wait(CPU_AFTER)
         return
       end
+      mover = @board.unit(cmd[1])
+      @cpu_hidden = !seen?(mover.x, mover.y) && !seen?(cmd[2], cmd[3])
+      if @cpu_hidden && cmd[0] != :attack
+        mover.done = true unless @rules.apply(cmd)   # unseen from start to end
+        unseen_done
+        return
+      end
       @cpu_cmd = cmd
-      @sel = @board.unit(cmd[1])
-      @range = @rules.reach(@sel)
-      put_cursor(@sel.x, @sel.y)
+      @sel = mover
+      if @cpu_hidden                 # a shot from the fog: only the target shows
+        put_cursor(cmd[4] ? @board.unit(cmd[4]).x : cmd[2], cmd[4] ? @board.unit(cmd[4]).y : cmd[3])
+      else
+        @range = @rules.reach(@sel)
+        put_cursor(@sel.x, @sel.y)
+      end
       redraw
       @cpu_next = now + cpu_wait(CPU_LOOK)
       return
@@ -360,12 +419,12 @@ class NovaFrontApp < FmrbApp
     act_sound(cmd) if done
     @sel = nil
     @range = nil
-    put_cursor(cmd[2], cmd[3])
+    put_cursor(cmd[2], cmd[3]) unless @cpu_hidden
     wait = CPU_AFTER
     if done && cmd[0] == :attack
       t = @rules.last[0]
       @flash = [t.x, t.y]
-      @flash.push(cmd[2], cmd[3]) unless @rules.last[2].nil?
+      @flash.push(cmd[2], cmd[3]) unless @rules.last[2].nil? || @cpu_hidden
       wait += FLASH_MS
     end
     if @rules.winner
@@ -376,6 +435,13 @@ class NovaFrontApp < FmrbApp
     redraw
     tidy                           # inside the wait: @cpu_next counts from now
     @cpu_next = now + cpu_wait(wait)
+  end
+
+  # Unseen commands follow each other with no wait to collect the garbage
+  # in: every few of them, collect it here.
+  def unseen_done
+    @unseen_n += 1
+    tidy if @unseen_n % UNSEEN_TIDY == 0
   end
 
   # Collects the garbage now, at a moment the player is looking at the
@@ -603,7 +669,7 @@ class NovaFrontApp < FmrbApp
 
   # The cursor goes to the army's headquarters and a banner says whose turn.
   def begin_turn
-    hq = @board.hq_of(@rules.turn)
+    hq = @board.hq_of(@rules.fog ? viewer : @rules.turn)   # in the fog: the player's own
     if hq
       @cx = hq[0]
       @cy = hq[1]
@@ -651,11 +717,12 @@ class NovaFrontApp < FmrbApp
     vx = bx - @cam.x
     vy = by - @cam.y
     stamp(@board.tile(bx, by), vx, vy)
+    stamp(FOG_MARK, vx, vy) if @rules.fog && !seen?(bx, by)
     stamp(MOVE_MARK, vx, vy) if @range && (@state == :move || @state == :cpu) && @range[by * @board.w + bx] >= 0
     u = unit_shown(bx, by)
     stamp(AIM_MARK, vx, vy) if @state == :aim && u && aimed?(u)
     if u
-      stamp(UNIT_TILES[u.owner] + u.kind.sprite + (u.done ? 16 : 0), vx, vy)
+      stamp(UNIT_TILES[u.owner] + u.kind.sprite + (u.done ? DONE_SHIFT : 0), vx, vy)
       if u.hp < FULL_HP            # health as it is, 1-99, in the corner
         if u.hp >= 10
           stamp(BOX2_TILE, vx, vy)
@@ -678,6 +745,7 @@ class NovaFrontApp < FmrbApp
   # the moving unit shows where it would go.
   def unit_shown(bx, by)
     u = @board.unit_at(bx, by)
+    u = nil if u && u.owner != viewer && !seen?(bx, by)   # hidden in the fog
     return u unless @state == :act_menu || @state == :aim
     u = nil if u && u.id == @sel.id
     u = @sel if bx == @dest_x && by == @dest_y
@@ -732,7 +800,7 @@ class NovaFrontApp < FmrbApp
 
     turn = "#{@rules.day}日目 #{OWNER_NAME[@rules.turn]}"
     @gfx.draw_text(421 - @gfx.text_width(turn), BAR_Y + 3, turn, C_OWNER[@rules.turn])
-    funds = "資金 #{@rules.funds(@rules.turn)}"
+    funds = "資金 #{@rules.funds(@rules.fog ? viewer : @rules.turn)}"   # the enemy's is hidden in the fog
     @gfx.draw_text(421 - @gfx.text_width(funds), BAR_Y + 17, funds, C_TEXT)
   end
 

@@ -14,10 +14,13 @@
 #          attack mark, hit flash
 #   row 1: roadway, one tile per neighbour mask (1 up, 2 right, 4 down, 8 left)
 #   row 2: lava flow, the same 16 masks
-#   row 3: units, red (columns 0-7, facing right), blue (8-15, facing left)
-#   row 4: the same units dimmed: they have acted this turn
-#   row 5: ones digits 0-9 (columns 0-9); column 15, the box for one digit
-#   row 6: tens digits 0-9 (columns 0-9); column 15, the box for two digits
+#   row 3: units, red (facing right), one column per sprite (up to 16)
+#   row 4: the same units, blue (facing left)
+#   row 5: row 3 dimmed: they have acted this turn
+#   row 6: row 4 dimmed
+#   row 7: ones digits 0-9 (columns 0-9); column 14, the fog; column 15, the
+#          box for one digit
+#   row 8: tens digits 0-9 (columns 0-9); column 15, the box for two digits
 #
 # data/terrain.json and data/units.json name these numbers.
 require "chunky_png"
@@ -436,6 +439,78 @@ UNITS = {
     "..kkkkkkkkkkkk..",
     "................",
     "................"
+  ],
+  drone: [
+    "................",
+    "..gggg....gggg..",
+    "....k......k....",
+    "....kkkkkkkk....",
+    "...kLOOOOOOOk...",
+    "..kOOOOOOwccOk..",
+    ".kooOOOOOOOOOOk.",
+    "..kkooooooookk..",
+    "....kGk..kGk....",
+    "....kk....kk....",
+    "................",
+    "................",
+    "................",
+    "................",
+    "................",
+    "................"
+  ],
+  interceptor: [
+    "................",
+    "..........k.k...",
+    ".........kFkFk..",
+    "........kOkOk...",
+    ".......kOkOk....",
+    "......kLOOk.....",
+    ".....kOOOOk.....",
+    "...kkkkkkkkkkk..",
+    "..kLOOOOOOOOOOk.",
+    "..kOOOOOOOOOOok.",
+    "..kooooooooooook",
+    "...kkkkkkkkkkkk.",
+    "..kGgGgGgGgGgGk.",
+    "..kgGgGgGgGgGgk.",
+    "...kkkkkkkkkkk..",
+    "................"
+  ],
+  heavy: [
+    "................",
+    "................",
+    "....kkkkkkk.....",
+    "...kLOOOOOOkkkkk",
+    "...kOOOOOOOkgggg",
+    "...kOOOOOOOkkkkk",
+    "...koOOOOOOkgggg",
+    "...koooooookkkkk",
+    ".kkkkkkkkkkkkkk.",
+    "kLOOOOOOOOOOOOOk",
+    "kOOOOOOOOOOOOOok",
+    "kooooooooooooook",
+    "kkkkkkkkkkkkkkkk",
+    "kGgGgGgGgGgGgGgk",
+    "kgGgGgGgGgGgGgGk",
+    ".kkkkkkkkkkkkkk."
+  ],
+  stealth: [
+    "................",
+    "................",
+    "................",
+    "kk..............",
+    "kOkk............",
+    ".kOOkkk.........",
+    ".kLOOOOkkkk.....",
+    "..kOOOOOOwckkk..",
+    "..koOOOOOOOOOOk.",
+    ".kooooooooookk..",
+    ".kook...........",
+    "kok.............",
+    "kk..............",
+    "................",
+    "................",
+    "................"
   ]
 }
 
@@ -479,6 +554,13 @@ def digit_box(x0)
   t
 end
 
+# Fog: every other pixel darkened, the ground still shows.
+def fog
+  t = Tile.new
+  T.times { |y| T.times { |x| t.set(x, y, rgb("#000024")) if (x + y).even? } }
+  t
+end
+
 def flash
   Tile.new.art([
     "................",
@@ -502,7 +584,7 @@ end
 
 # ---- the sheet ----------------------------------------------------------------
 
-sheet = ChunkyPNG::Image.new(T * 16, T * 7, C::TRANSPARENT)
+sheet = ChunkyPNG::Image.new(T * 16, T * 9, C::TRANSPARENT)
 put = lambda do |tile, n|
   ox = (n % 16) * T
   oy = (n / 16) * T
@@ -521,13 +603,14 @@ row0.each_with_index { |t, i| put.call(t, i) }
 16.times { |m| put.call(lava(m), 32 + m) }
 UNITS.values.each_with_index do |art, i|
   put.call(unit(art, 1, false), 48 + i)
-  put.call(unit(art, 2, false), 56 + i)
-  put.call(unit(art, 1, true), 64 + i)
-  put.call(unit(art, 2, true), 72 + i)
+  put.call(unit(art, 2, false), 64 + i)
+  put.call(unit(art, 1, true), 80 + i)
+  put.call(unit(art, 2, true), 96 + i)
 end
-10.times { |n| put.call(digit(n, 12), 80 + n) }
-10.times { |n| put.call(digit(n, 8), 96 + n) }
-put.call(digit_box(11), 95)
-put.call(digit_box(7), 111)
+10.times { |n| put.call(digit(n, 12), 112 + n) }
+10.times { |n| put.call(digit(n, 8), 128 + n) }
+put.call(fog, 126)
+put.call(digit_box(11), 127)
+put.call(digit_box(7), 143)
 sheet.save(OUT)
 puts "wrote #{OUT} (#{File.size(OUT)} bytes)"

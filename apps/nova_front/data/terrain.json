@@ -1,14 +1,14 @@
 {
-  "_": "One entry per terrain. ch: its letter in maps/*.json. def: how much it shields a unit on it (0-4). move: what a step onto it costs each way of moving (foot, hover, tread); a way left out cannot enter. tile: its number in gfx/tiles.png, or [neutral, red, blue] for a base (a base can be captured). income: funds its owner gets at the start of each of its turns. factory: units are built here. hq: losing it loses the battle. auto: first of 16 tiles picked by the neighbours (1 up, 2 right, 4 down, 8 left) that are in joins; edge: the map's edge joins too.",
+  "_": "One entry per terrain. ch: its letter in maps/*.json. def: how much it shields a unit on it (0-4). move: what a step onto it costs each way of moving (foot, hover, tread, air); a way left out cannot enter. tile: its number in gfx/tiles.png, or [neutral, red, blue] for a base (a base can be captured). income: funds its owner gets at the start of each of its turns. factory: units are built here. hq: losing it loses the battle. auto: first of 16 tiles picked by the neighbours (1 up, 2 right, 4 down, 8 left) that are in joins; edge: the map's edge joins too.",
   "terrain": [
-    {"ch": ".", "name": "地表", "def": 1, "move": {"foot": 1, "hover": 1, "tread": 1}, "tile": 0},
-    {"ch": ",", "name": "クレーター", "def": 1, "move": {"foot": 1, "hover": 1, "tread": 2}, "tile": 1},
-    {"ch": "f", "name": "結晶林", "def": 2, "move": {"foot": 1, "hover": 3, "tread": 2}, "tile": 2},
-    {"ch": "m", "name": "岩山", "def": 4, "move": {"foot": 2}, "tile": 3},
-    {"ch": "=", "name": "道路", "def": 0, "move": {"foot": 1, "hover": 1, "tread": 1}, "auto": 16, "joins": "=cFH"},
-    {"ch": "~", "name": "溶岩流", "def": 0, "move": {"hover": 2}, "auto": 32, "joins": "~", "edge": true},
-    {"ch": "c", "name": "都市", "def": 3, "move": {"foot": 1, "hover": 1, "tread": 1}, "tile": [4, 5, 6], "income": 1000},
-    {"ch": "F", "name": "工場", "def": 3, "move": {"foot": 1, "hover": 1, "tread": 1}, "tile": [7, 8, 9], "income": 1000, "factory": true},
-    {"ch": "H", "name": "司令部", "def": 4, "move": {"foot": 1, "hover": 1, "tread": 1}, "tile": [10, 10, 11], "income": 2000, "hq": true}
+    {"ch": ".", "name": "地表", "def": 1, "move": {"foot": 1, "hover": 1, "tread": 1, "air": 1}, "tile": 0},
+    {"ch": ",", "name": "クレーター", "def": 1, "move": {"foot": 1, "hover": 1, "tread": 2, "air": 1}, "tile": 1},
+    {"ch": "f", "name": "結晶林", "def": 2, "move": {"foot": 1, "hover": 3, "tread": 2, "air": 1}, "tile": 2},
+    {"ch": "m", "name": "岩山", "def": 4, "move": {"foot": 2, "air": 1}, "tile": 3},
+    {"ch": "=", "name": "道路", "def": 0, "move": {"foot": 1, "hover": 1, "tread": 1, "air": 1}, "auto": 16, "joins": "=cFH"},
+    {"ch": "~", "name": "溶岩流", "def": 0, "move": {"hover": 2, "air": 1}, "auto": 32, "joins": "~", "edge": true},
+    {"ch": "c", "name": "都市", "def": 3, "move": {"foot": 1, "hover": 1, "tread": 1, "air": 1}, "tile": [4, 5, 6], "income": 1000},
+    {"ch": "F", "name": "工場", "def": 3, "move": {"foot": 1, "hover": 1, "tread": 1, "air": 1}, "tile": [7, 8, 9], "income": 1000, "factory": true},
+    {"ch": "H", "name": "司令部", "def": 4, "move": {"foot": 1, "hover": 1, "tread": 1, "air": 1}, "tile": [10, 10, 11], "income": 2000, "hq": true}
   ]
 }

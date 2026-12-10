@@ -141,6 +141,41 @@ cr = bd.add_unit("carrier", 10, 11, 1)
 bd.add_unit("infantry", 11, 11, 2)
 check("carrier has no targets", ru.targets(cr, 10, 11).empty?)
 
+# --- air: flies over lava and peaks, no ground cover, only some can hit it
+bd, ru = arena.()
+dr = bd.add_unit("drone", 1, 12, 1)
+check("drone crosses a peak", ru.reach(dr)[12 * bd.w + 2] >= 0)
+tk = bd.add_unit("tank", 3, 12, 1)
+check("tank can't hit the drone", !ru.send(:can_hit?, tk, dr, 1))
+ic = bd.add_unit("interceptor", 2, 12, 2)
+check("a drone in the air has no cover",
+      ru.forecast(ic, 2, 12, dr)[0] == 95 * 100 * 10 / 1000)
+check("ground target keeps its cover", ru.forecast(dr, 1, 12, ic)[0] == 25 * 100 * 6 / 1000)
+
+# --- fog: a side sees only near its units and bases
+fog_arena = lambda do |&put|
+  bd = fresh.()
+  bd.units.dup.each { |u| bd.remove_unit(u) }
+  put.(bd)
+  [bd, NfRules.new(bd, 1, true)]
+end
+spot = nil
+hidden = nil
+bd, ru = fog_arena.() do |b|
+  spot = b.add_unit("tank", 10, 11, 1)        # vision 2 (units.json)
+  hidden = b.add_unit("infantry", 14, 11, 2)
+end
+check("fog: sees near its unit", ru.sees?(1, 11, 11) && ru.sees?(1, 10, 13))
+check("fog: not far away", !ru.sees?(1, 14, 11))
+check("fog: no fog, sees all", NfRules.new(fresh.()).sees?(1, 30, 18))
+check("fog: an unseen enemy does not block", ru.reach(spot)[11 * bd.w + 15] >= 0)
+check("fog: but it can't stop on it", !ru.can_stop?(spot, ru.reach(spot), 14, 11))
+rg = bd.add_unit("railgun", 10, 9, 1)
+far = bd.add_unit("tank", 10, 6, 2)
+check("fog: railgun can't hit an unseen tank 3 away", !ru.targets(rg, 10, 9).include?(far))
+check("fog: move", ru.apply([:move, spot.id, 11, 7]))   # now the tank sees 10,6
+check("fog: sight follows the move", ru.sees?(1, 10, 6) && ru.targets(rg, 10, 9).include?(far))
+
 # --- bases, funds, building, capture, victory
 bd = fresh.()
 ru = NfRules.new(bd)
@@ -230,7 +265,7 @@ games.each { |g| puts "cpu vs cpu seed #{g[0]}: winner #{g[1].inspect} day #{g[2
 
 # Every map: it reads, its units stand where they can, and the CPU plays
 # ten days of it with every command allowed.
-%w[m01 m02 m03].each do |name|
+%w[m01 m02 m03 m04].product([false, true]).each do |name, fog|
   doc = NfJson.parse(File.read(ROOT + "maps/#{name}.json"))
   bd = NfBoard.new(ter, uni, doc)
   check("#{name}: rows all #{bd.w} wide", doc["rows"].all? { |r| r.size == bd.w })
@@ -238,11 +273,11 @@ games.each { |g| puts "cpu vs cpu seed #{g[0]}: winner #{g[1].inspect} day #{g[2
   bd.units.each do |u|
     check("#{name}: #{u.kind.id} at #{u.x},#{u.y} can stand there", bd.terrain(u.x, u.y).move[u.kind.way])
   end
-  ru = NfRules.new(bd, 3)
+  ru = NfRules.new(bd, 3, fog)
   ai = NfAi.new(ru)
   while ru.winner.nil? && ru.day <= 10
     cmd = ai.next_command
-    check("#{name}: CPU command allowed: #{cmd.inspect}", ru.apply(cmd))
+    check("#{name} fog #{fog}: CPU command allowed: #{cmd.inspect}", ru.apply(cmd))
   end
 end
 

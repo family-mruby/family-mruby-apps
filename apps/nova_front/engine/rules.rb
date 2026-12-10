@@ -21,14 +21,19 @@
 # (worked as one integer division at the end).
 # The luck comes from a seed the rules keep, so the same commands always
 # give the same battle (two boards over the network stay the same).
+#
+# In the fog a side sees only the cells within its units' vision and next
+# to its bases (sees?). It cannot shoot what it does not see, and enemies it
+# does not see do not stop its moves (but it cannot end on their cell). The
+# sight follows the board, so it is the same on both machines too.
 class NfRules
   DX = [0, 1, 0, -1]
   DY = [-1, 0, 1, 0]
   LUCK = 5          # luck is 0 .. LUCK - 1
 
-  attr_reader :board, :turn, :day, :last, :winner
+  attr_reader :board, :turn, :day, :last, :winner, :fog
 
-  def initialize(board, seed = 1)
+  def initialize(board, seed = 1, fog = false)
     @board = board
     @turn = 1      # 1 red, 2 blue
     @day = 1
@@ -37,6 +42,15 @@ class NfRules
     @winner = nil
     @funds = [0, 0, 0]
     @funds[1] = board.income_of(1)
+    @fog = fog
+    n = board.w * board.h
+    @sight = fog ? [nil, Array.new(n, false), Array.new(n, false)] : nil
+    update_sight
+  end
+
+  # Does side see the cell x, y? (Always, without fog.)
+  def sees?(side, x, y)
+    !@fog || @sight[side][y * @board.w + x]
   end
 
   def funds(side)
@@ -81,7 +95,7 @@ class NfRules
         if b.inside?(nx, ny)
           step = b.terrain(nx, ny).move[way]
           other = b.unit_at(nx, ny)
-          if step && (other.nil? || other.owner == u.owner)
+          if step && (other.nil? || other.owner == u.owner || !sees?(u.owner, nx, ny))
             n = ny * w + nx
             nc = cost[c] + step
             if nc <= limit && (cost[n] < 0 || nc < cost[n])
@@ -113,7 +127,10 @@ class NfRules
     i = 0
     while i < us.size
       t = us[i]
-      found << t if t.owner != u.owner && can_hit?(u, t, dist(x, y, t.x, t.y))
+      d = dist(x, y, t.x, t.y)
+      if t.owner != u.owner && can_hit?(u, t, d) && (d <= u.kind.vision || sees?(u.owner, t.x, t.y))
+        found << t
+      end
       i += 1
     end
     found
@@ -136,17 +153,75 @@ class NfRules
   # Carries out a command. True if it was allowed and done.
   def apply(cmd)
     return false if @winner
-    case cmd[0]
-    when :move then move(cmd[1], cmd[2], cmd[3])
-    when :attack then attack(cmd[1], cmd[2], cmd[3], cmd[4])
-    when :capture then capture(cmd[1], cmd[2], cmd[3])
-    when :build then build(cmd[1], cmd[2], cmd[3])
-    when :end_turn then end_turn
-    else false
-    end
+    done = case cmd[0]
+           when :move then move(cmd[1], cmd[2], cmd[3])
+           when :attack then attack(cmd[1], cmd[2], cmd[3], cmd[4])
+           when :capture then capture(cmd[1], cmd[2], cmd[3])
+           when :build then build(cmd[1], cmd[2], cmd[3])
+           when :end_turn then end_turn
+           else false
+           end
+    update_sight if done
+    done
   end
 
   private
+
+  # Each side's sight: the cells within its units' vision, and its bases
+  # with the cells next to them.
+  def update_sight
+    return unless @fog
+    b = @board
+    w = b.w
+    side = 1
+    while side <= 2
+      s = @sight[side]
+      i = 0
+      while i < s.size
+        s[i] = false
+        i += 1
+      end
+      side += 1
+    end
+    y = 0
+    while y < b.h
+      x = 0
+      while x < w
+        o = b.base?(x, y) ? b.owner(x, y) : 0
+        see_around(@sight[o], x, y, 1) if o > 0
+        x += 1
+      end
+      y += 1
+    end
+    us = b.units
+    i = 0
+    while i < us.size
+      u = us[i]
+      see_around(@sight[u.owner], u.x, u.y, u.kind.vision)
+      i += 1
+    end
+  end
+
+  def see_around(s, cx, cy, r)
+    b = @board
+    w = b.w
+    dy = -r
+    while dy <= r
+      y = cy + dy
+      if y >= 0 && y < b.h
+        span = r - dy.abs
+        x = cx - span
+        x = 0 if x < 0
+        last = cx + span
+        last = w - 1 if last >= w
+        while x <= last
+          s[y * w + x] = true
+          x += 1
+        end
+      end
+      dy += 1
+    end
+  end
 
   def dist(ax, ay, bx, by)
     (ax - bx).abs + (ay - by).abs
@@ -166,8 +241,10 @@ class NfRules
     damage_at(u, hp, t, t.x, t.y)
   end
 
+  # Units in the air get no cover from the ground under them.
   def damage_at(u, hp, t, x, y)
-    u.kind.attack[t.kind.id] * hp * (10 - @board.terrain(x, y).defense) / 1000
+    cover = t.kind.air ? 0 : @board.terrain(x, y).defense
+    u.kind.attack[t.kind.id] * hp * (10 - cover) / 1000
   end
 
   # 0 .. LUCK - 1, from the seed (kept small: the board's Integer is 32-bit).
