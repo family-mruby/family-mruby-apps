@@ -1,25 +1,35 @@
 # nova_front engine: the rules. Every change to the board is a command:
 #
-#   [:move, unit_id, x, y]   the unit goes to x, y and waits (its turn is spent)
-#   [:end_turn]              the other army's turn begins
+#   [:move, unit_id, x, y]               go to x, y and wait (the turn is spent)
+#   [:attack, unit_id, x, y, target_id]  go to x, y, then shoot the target
+#   [:end_turn]                          the other side's turn begins
 #
 # The screen, the CPU and (later) a player over the network only make
 # commands; apply checks one and carries it out. Draws nothing.
+#
+# Damage, in hundredths of a unit (a unit has FULL_HP = 100, shown as 1-10):
+#   base (units.json) * shown health of the shooter (1-10) / 10
+#     * (10 - the target ground's defence) / 10, plus luck 0-4.
+# The luck comes from a seed the rules keep, so the same commands always
+# give the same battle (two boards over the network stay the same).
 class NfRules
   DX = [0, 1, 0, -1]
   DY = [-1, 0, 1, 0]
+  LUCK = 5          # luck is 0 .. LUCK - 1
 
-  attr_reader :board, :turn, :day
+  attr_reader :board, :turn, :day, :last
 
-  def initialize(board)
+  def initialize(board, seed = 1)
     @board = board
     @turn = 1      # 1 red, 2 blue
     @day = 1
+    @seed = seed
+    @last = nil    # after an attack: [target, damage, counter damage or nil]
   end
 
   # How far unit u can go this turn: an Array, one entry per cell (y * w + x),
   # the cost of the cheapest way there, or -1 where it cannot go. It passes
-  # its own army's units but not the other army's.
+  # its own side's units but not the other side's.
   def reach(u)
     b = @board
     w = b.w
@@ -65,10 +75,40 @@ class NfRules
     other.nil? || other.id == u.id
   end
 
+  # The enemies u could shoot standing at x, y (an indirect unit only from
+  # where it stands).
+  def targets(u, x, y)
+    found = []
+    return found if u.kind.indirect && (x != u.x || y != u.y)
+    us = @board.units
+    i = 0
+    while i < us.size
+      t = us[i]
+      found << t if t.owner != u.owner && can_hit?(u, t, dist(x, y, t.x, t.y))
+      i += 1
+    end
+    found
+  end
+
+  # What shooting t from x, y would do: [least, most damage to t, least,
+  # most damage back] (the last two nil when t cannot answer).
+  def forecast(u, x, y, t)
+    hit = damage(u, u.hp, t)
+    lo = hit > t.hp ? t.hp : hit
+    hi = hit + LUCK - 1 > t.hp ? t.hp : hit + LUCK - 1
+    return [lo, hi, nil, nil] unless answers?(t, u, dist(x, y, t.x, t.y))
+    back_lo = t.hp - hi > 0 ? damage_at(t, t.hp - hi, u, x, y) : 0
+    back_hi = t.hp - lo > 0 ? damage_at(t, t.hp - lo, u, x, y) + LUCK - 1 : 0
+    back_lo = u.hp if back_lo > u.hp
+    back_hi = u.hp if back_hi > u.hp
+    [lo, hi, back_lo, back_hi]
+  end
+
   # Carries out a command. True if it was allowed and done.
   def apply(cmd)
     case cmd[0]
     when :move then move(cmd[1], cmd[2], cmd[3])
+    when :attack then attack(cmd[1], cmd[2], cmd[3], cmd[4])
     when :end_turn then end_turn
     else false
     end
@@ -76,12 +116,78 @@ class NfRules
 
   private
 
-  def move(id, x, y)
+  def dist(ax, ay, bx, by)
+    (ax - bx).abs + (ay - by).abs
+  end
+
+  def can_hit?(u, t, d)
+    !u.kind.attack[t.kind.id].nil? && d >= u.kind.near && d <= u.kind.far
+  end
+
+  # Does t shoot back at u, d cells away? Indirect units never do.
+  def answers?(t, u, d)
+    !t.kind.indirect && can_hit?(t, u, d)
+  end
+
+  # Damage from u (with health hp) to t where t stands, before luck.
+  def damage(u, hp, t)
+    damage_at(u, hp, t, t.x, t.y)
+  end
+
+  def damage_at(u, hp, t, x, y)
+    shown = (hp + 9) / 10
+    u.kind.attack[t.kind.id] * shown * (10 - @board.terrain(x, y).defense) / 100
+  end
+
+  # 0 .. LUCK - 1, from the seed (kept small: the board's Integer is 32-bit).
+  def luck
+    @seed = (@seed * 75 + 74) % 65537
+    @seed % LUCK
+  end
+
+  def unit_to_act(id)
     u = @board.unit(id)
-    return false if u.nil? || u.owner != @turn || u.done
-    return false unless can_stop?(u, reach(u), x, y)
+    return nil if u.nil? || u.owner != @turn || u.done
+    u
+  end
+
+  def move(id, x, y)
+    u = unit_to_act(id)
+    return false if u.nil? || !can_stop?(u, reach(u), x, y)
     @board.move_unit(u, x, y)
     u.done = true
+    true
+  end
+
+  def attack(id, x, y, target_id)
+    u = unit_to_act(id)
+    return false if u.nil? || !can_stop?(u, reach(u), x, y)
+    t = @board.unit(target_id)
+    return false if t.nil?
+    found = targets(u, x, y)
+    ok = false
+    i = 0
+    while i < found.size
+      ok = true if found[i].id == t.id
+      i += 1
+    end
+    return false unless ok
+
+    @board.move_unit(u, x, y)
+    u.done = true
+    hit = damage(u, u.hp, t) + luck
+    hit = t.hp if hit > t.hp
+    t.hp -= hit
+    back = nil
+    if t.hp <= 0
+      @board.remove_unit(t)
+    elsif answers?(t, u, dist(x, y, t.x, t.y))
+      back = damage(t, t.hp, u) + luck
+      back = u.hp if back > u.hp
+      u.hp -= back
+      @board.remove_unit(u) if u.hp <= 0
+    end
+    @last = [t, hit, back]
     true
   end
 

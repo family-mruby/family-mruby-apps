@@ -11,11 +11,12 @@
 #
 #   row 0: regolith, craters, crystal grove, basalt peak, city x3 (neutral,
 #          red, blue), factory x3, HQ red, HQ blue, cursor, move mark,
-#          attack mark, (free)
+#          attack mark, hit flash
 #   row 1: roadway, one tile per neighbour mask (1 up, 2 right, 4 down, 8 left)
 #   row 2: lava flow, the same 16 masks
 #   row 3: units, red (columns 0-7, facing right), blue (8-15, facing left)
 #   row 4: the same units dimmed: they have acted this turn
+#   row 5: health digits 1-9 (columns 1-9), each in a corner box
 #
 # data/terrain.json and data/units.json name these numbers.
 require "chunky_png"
@@ -452,9 +453,49 @@ def unit(art, o, dimmed)
   t
 end
 
+# ---- health digits and the hit flash --------------------------------------------
+
+DIGITS = {
+  1 => %w[.#. ##. .#. .#. ###], 2 => %w[##. ..# .#. #.. ###], 3 => %w[##. ..# .#. ..# ##.],
+  4 => %w[#.# #.# ### ..# ..#], 5 => %w[### #.. ##. ..# ##.], 6 => %w[.## #.. ### #.# ###],
+  7 => %w[### ..# .#. .#. .#.], 8 => %w[### #.# ### #.# ###], 9 => %w[### #.# ### ..# ##.]
+}
+
+# A digit in a small black box at the bottom-right corner: a unit's health
+# when it is under 10.
+def digit(n)
+  t = Tile.new
+  t.rect(11, 9, 5, 7, rgb("#000000"))
+  DIGITS[n].each_with_index do |row, y|
+    row.each_char.with_index { |ch, x| t.set(12 + x, 10 + y, rgb("#ffffff")) if ch == "#" }
+  end
+  t
+end
+
+def flash
+  Tile.new.art([
+    "................",
+    ".......f........",
+    "...f...F...f....",
+    "....f.FwF.f.....",
+    ".....FwwwF......",
+    "..f.FwwwwwF.f...",
+    "...FwwwwwwwF....",
+    ".fFwwwwwwwwwFf..",
+    "...FwwwwwwwF....",
+    "..f.FwwwwwF.f...",
+    ".....FwwwF......",
+    "....f.FwF.f.....",
+    "...f...F...f....",
+    ".......f........",
+    "................",
+    "................"
+  ], ART)
+end
+
 # ---- the sheet ----------------------------------------------------------------
 
-sheet = ChunkyPNG::Image.new(T * 16, T * 5, C::TRANSPARENT)
+sheet = ChunkyPNG::Image.new(T * 16, T * 6, C::TRANSPARENT)
 put = lambda do |tile, n|
   ox = (n % 16) * T
   oy = (n / 16) * T
@@ -467,7 +508,7 @@ end
 
 row0 = [regolith, craters, grove, peak,
         city(0), city(1), city(2), factory(0), factory(1), factory(2),
-        hq(1), hq(2), cursor, mark(rgb("#b6ffff")), mark(rgb("#ff6d6d"))]
+        hq(1), hq(2), cursor, mark(rgb("#b6ffff")), mark(rgb("#ff6d6d")), flash]
 row0.each_with_index { |t, i| put.call(t, i) }
 16.times { |m| put.call(road(m), 16 + m) }
 16.times { |m| put.call(lava(m), 32 + m) }
@@ -477,5 +518,6 @@ UNITS.values.each_with_index do |art, i|
   put.call(unit(art, 1, true), 64 + i)
   put.call(unit(art, 2, true), 72 + i)
 end
+(1..9).each { |n| put.call(digit(n), 80 + n) }
 sheet.save(OUT)
 puts "wrote #{OUT} (#{File.size(OUT)} bytes)"

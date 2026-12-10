@@ -25,7 +25,7 @@ check("inside?", b.inside?(0, 0) && b.inside?(31, 19) && !b.inside?(32, 0) && !b
 check("hq_of", b.hq_of(1) == [4, 1] && b.hq_of(2) == [28, 1])
 check("14 units", b.units.size == 14)
 inf = b.unit_at(5, 2)
-check("red infantry at 5,2", inf.kind.name == "歩兵" && inf.owner == 1 && inf.hp == 10)
+check("red infantry at 5,2", inf.kind.name == "歩兵" && inf.owner == 1 && inf.hp == 100)
 
 bad = JSON.parse(texts[2])
 bad["rows"][3] = bad["rows"][3] + "."
@@ -72,6 +72,73 @@ check("end turn", r.apply([:end_turn]) && r.turn == 2 && r.day == 1 && !inf.done
 check("blue moves", r.apply([:move, b.unit_at(26, 2).id, 25, 2]))
 check("day 2 after blue", r.apply([:end_turn]) && r.turn == 1 && r.day == 2)
 check("unknown command", !r.apply([:fly]))
+
+# --- combat. A small arena: a fresh board with the map's units taken off.
+arena = lambda do
+  bd = fresh.()
+  bd.units.dup.each { |u| bd.remove_unit(u) }
+  [bd, NfRules.new(bd)]
+end
+
+bd, ru = arena.()
+check("arena is empty", bd.units.empty? && bd.unit_at(5, 2).nil?)
+# row 11 is bare ground (defence 1) from x = 9 to 15
+check("row 11 is bare", (9..15).all? { |x| bd.terrain(x, 11).ch == "." })
+tank = bd.add_unit("tank", 10, 11, 1)
+foe = bd.add_unit("infantry", 12, 11, 2)
+check("target only when adjacent", ru.targets(tank, 10, 11).empty? && ru.targets(tank, 11, 11) == [foe])
+f = ru.forecast(tank, 11, 11, foe)
+# 75 * 10 * (10 - 1) / 100 = 67, +0..4; back: infantry vs tank 5 * shown(33..29 -> 4..3) * 9/100
+check("forecast hit 67-71", f[0] == 67 && f[1] == 71)
+check("forecast back", f[2] == 5 * 3 * 9 / 100 && f[3] == 5 * 4 * 9 / 100 + 4)
+check("attack ok", ru.apply([:attack, tank.id, 11, 11, foe.id]))
+hit, back = ru.last[1], ru.last[2]
+check("hit in the forecast", hit.between?(f[0], f[1]) && foe.hp == 100 - hit)
+check("back in the forecast", back.between?(f[2], f[3]) && tank.hp == 100 - back)
+check("attacker moved and is done", bd.unit_at(11, 11) == tank && tank.done)
+check("no second attack", !ru.apply([:attack, tank.id, 11, 11, foe.id]))
+
+# the same commands give the same battle
+bd2, ru2 = arena.()
+t2 = bd2.add_unit("tank", 10, 11, 1)
+f2 = bd2.add_unit("infantry", 12, 11, 2)
+ru2.apply([:attack, t2.id, 11, 11, f2.id])
+check("same seed, same result", f2.hp == foe.hp && t2.hp == tank.hp)
+
+# terrain shields: a foe on a peak (defence 4) at 2,12, shot from 1,12
+bd, ru = arena.()
+check("1,12 bare, 2,12 a peak", bd.terrain(1, 12).ch == "." && bd.terrain(2, 12).ch == "m")
+s = bd.add_unit("tank", 1, 12, 1)
+peak_foe = bd.add_unit("infantry", 2, 12, 2)
+check("peak shields", ru.forecast(s, 1, 12, peak_foe)[0] == 75 * 10 * 6 / 100)
+
+# a kill: no answer, the target leaves the board
+bd, ru = arena.()
+k = bd.add_unit("tank", 10, 11, 1)
+weak = bd.add_unit("scout", 11, 11, 2)
+weak.hp = 20
+check("kill", ru.apply([:attack, k.id, 10, 11, weak.id]) && bd.unit_at(11, 11).nil? &&
+      bd.units.none? { |u| u.id == weak.id } && ru.last[2].nil? && k.hp == 100)
+
+# the railgun: 2-3 cells, not after moving, never answered, never answers
+bd, ru = arena.()
+rg = bd.add_unit("railgun", 10, 11, 1)
+near = bd.add_unit("infantry", 11, 11, 2)
+mid = bd.add_unit("infantry", 12, 11, 2)
+far = bd.add_unit("tank", 10, 8, 2)
+tg = ru.targets(rg, 10, 11)
+check("railgun reaches 2-3, not 1", tg.include?(mid) && tg.include?(far) && !tg.include?(near))
+check("railgun can't shoot after moving", ru.targets(rg, 10, 10).empty?)
+check("railgun is not answered", ru.forecast(rg, 10, 11, far)[2].nil?)
+check("railgun shoots", ru.apply([:attack, rg.id, 10, 11, mid.id]) && rg.hp == 100)
+ru.apply([:end_turn])
+check("the railgun does not answer", ru.forecast(near, 11, 11, rg)[2].nil?)
+
+# the carrier can't shoot at all
+bd, ru = arena.()
+cr = bd.add_unit("carrier", 10, 11, 1)
+bd.add_unit("infantry", 11, 11, 2)
+check("carrier has no targets", ru.targets(cr, 10, 11).empty?)
 
 # --- camera
 c = NfCamera.new(26, 13, 32, 20)

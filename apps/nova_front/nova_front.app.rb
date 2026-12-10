@@ -1,9 +1,10 @@
 # Nova Front: a turn-based tactics game on a scrolling map.
 #
-# Step 2: units move. Pick a unit of the army whose turn it is, see where
-# it can go, choose a cell, then "wait" (or step back). Enter on an empty
-# cell ends the turn; the other army then plays on the same keyboard. The
-# rules live in engine/ and draw nothing; this file draws and takes the keys.
+# Pick a unit of the side whose turn it is, see where it can go, choose a
+# cell, then shoot (choosing the target, with a forecast), wait, or step
+# back. Enter on an empty cell ends the turn; the other side then plays on
+# the same keyboard. The rules live in engine/ and draw nothing; this file
+# draws and takes the keys.
 NF_ROOT = "/app/usr/nova_front/"
 %w[json board rules].each { |n| require NF_ROOT + "engine/" + n }
 
@@ -12,7 +13,11 @@ class NovaFrontApp < FmrbApp
   SHEET_COLS = 16
   CURSOR_TILE = 12
   MOVE_MARK = 13
+  AIM_MARK = 14
+  FLASH_TILE = 15
   UNIT_TILES = [0, 48, 56]   # by owner; +16 for a unit that has acted
+  DIGIT_TILES = 80           # + n: health n (1-9) in the corner
+  SHEET_ROWS = 6
   VIEW_COLS = 26
   VIEW_ROWS = 13
   VIEW_X = 5                 # (426 - 26 * 16) / 2
@@ -22,7 +27,8 @@ class NovaFrontApp < FmrbApp
   REPEAT_WAIT = 250          # ms a held key waits before it repeats
   REPEAT_EVERY = 70          # ms between repeats
   BLINK_MS = 400             # the cursor shows and hides this long each
-  BANNER_MS = 1200           # how long "day N, army's turn" stays
+  BANNER_MS = 1200           # how long "day N, side's turn" stays
+  FLASH_MS = 450             # how long a hit flashes
   FRAME_MS = 20
 
   C_TEXT = 0xFF
@@ -46,7 +52,7 @@ class NovaFrontApp < FmrbApp
     @board = NfBoard.new(read_json("data/terrain.json"), read_json("data/units.json"),
                          read_json("maps/m01.json"))
     @rules = NfRules.new(@board)
-    @tiles = SpriteImage.new(@gfx, width: SHEET_COLS * TILE, height: 5 * TILE,
+    @tiles = SpriteImage.new(@gfx, width: SHEET_COLS * TILE, height: SHEET_ROWS * TILE,
                              transparent_color: 0x01, use_transparent: true)
     @tiles.load_bmp(NF_ROOT + "gfx/tiles.png")
     @cam = NfCamera.new(VIEW_COLS, VIEW_ROWS, @board.w, @board.h)
@@ -68,7 +74,12 @@ class NovaFrontApp < FmrbApp
     @dest_y = 0
     @menu = nil       # the menu's items (Strings), nil when closed
     @menu_i = 0
-    @state = :browse  # :browse, :move, :act_menu, :turn_menu, :banner
+    @aims = nil       # the units @sel could shoot from @dest
+    @aim_i = 0
+    @flash = []       # [x, y, ...] cells that flash after a shot
+    @flash_until = 0
+    # :browse, :move, :act_menu, :aim, :flash, :turn_menu, :banner
+    @state = :browse
     begin_turn
   end
 
@@ -131,6 +142,24 @@ class NovaFrontApp < FmrbApp
         choose(@menu_i)
       elsif back
         choose(@menu.size - 1)     # the last item is always "back"
+      end
+    when :aim
+      if dir >= 0                  # up / left: the one before, down / right: the next
+        @aim_i = (@aim_i + (dir == 0 || dir == 3 ? -1 : 1)) % @aims.size
+        aim_at(@aims[@aim_i])
+      elsif ok
+        shoot
+      elsif back
+        @cx = @dest_x
+        @cy = @dest_y
+        @cam.follow(@cx, @cy, MARGIN)
+        open_menu(:act_menu, act_items)
+      end
+    when :flash
+      if now >= @flash_until
+        @flash = []
+        @state = :browse
+        redraw
       end
     end
     FRAME_MS     # on_update's answer is how long to sleep before the next call
@@ -202,8 +231,36 @@ class NovaFrontApp < FmrbApp
     elsif @rules.can_stop?(@sel, @range, @cx, @cy)
       @dest_x = @cx
       @dest_y = @cy
-      open_menu(:act_menu, ["待機", "戻る"])
+      @aims = @rules.targets(@sel, @dest_x, @dest_y)
+      open_menu(:act_menu, act_items)
     end
+  end
+
+  def act_items
+    @aims.empty? ? ["待機", "戻る"] : ["攻撃", "待機", "戻る"]
+  end
+
+  # Choosing whom to shoot: the cursor sits on the target.
+  def aim_at(t)
+    @cx = t.x
+    @cy = t.y
+    @cursor_on = true
+    @cam.follow(@cx, @cy, MARGIN)
+    redraw
+  end
+
+  def shoot
+    t = @aims[@aim_i]
+    u = @sel
+    return unless @rules.apply([:attack, u.id, @dest_x, @dest_y, t.id])
+    @flash = [t.x, t.y]
+    @flash.push(u.x, u.y) unless @rules.last[2].nil?   # it shot back
+    @sel = nil
+    @range = nil
+    @aims = nil
+    @state = :flash
+    @flash_until = Machine.board_millis + FLASH_MS
+    redraw
   end
 
   def cancel
@@ -229,7 +286,11 @@ class NovaFrontApp < FmrbApp
     item = @menu[i]
     state = @state
     @menu = nil
-    if state == :act_menu && item == "待機"
+    if state == :act_menu && item == "攻撃"
+      @state = :aim
+      @aim_i = 0
+      aim_at(@aims[0])
+    elsif state == :act_menu && item == "待機"
       @rules.apply([:move, @sel.id, @dest_x, @dest_y])
       @sel = nil
       @range = nil
@@ -271,6 +332,7 @@ class NovaFrontApp < FmrbApp
     draw_view
     draw_bar
     draw_menu if @menu
+    draw_forecast if @state == :aim
     @gfx.present
   end
 
@@ -287,20 +349,46 @@ class NovaFrontApp < FmrbApp
     end
   end
 
-  # One cell: the ground, the move mark, the unit, the cursor.
+  # One cell: the ground, the move or aim mark, the unit and its health, a
+  # hit's flash, the cursor.
   def draw_cell(bx, by)
     return unless @cam.shows?(bx, by)
     vx = bx - @cam.x
     vy = by - @cam.y
     stamp(@board.tile(bx, by), vx, vy)
     stamp(MOVE_MARK, vx, vy) if @state == :move && @range[by * @board.w + bx] >= 0
-    u = @board.unit_at(bx, by)
-    if @state == :act_menu       # the unit shows where it would go
-      u = nil if u && u.id == @sel.id
-      u = @sel if bx == @dest_x && by == @dest_y
+    u = unit_shown(bx, by)
+    stamp(AIM_MARK, vx, vy) if @state == :aim && u && aimed?(u)
+    if u
+      stamp(UNIT_TILES[u.owner] + u.kind.sprite + (u.done ? 16 : 0), vx, vy)
+      shown = (u.hp + 9) / 10
+      stamp(DIGIT_TILES + shown, vx, vy) if shown < 10
     end
-    stamp(UNIT_TILES[u.owner] + u.kind.sprite + (u.done ? 16 : 0), vx, vy) if u
+    i = 0
+    while i < @flash.size
+      stamp(FLASH_TILE, vx, vy) if @flash[i] == bx && @flash[i + 1] == by
+      i += 2
+    end
     stamp(CURSOR_TILE, vx, vy) if @cursor_on && bx == @cx && by == @cy
+  end
+
+  # The unit to draw at bx, by: while the menu asks or a target is chosen,
+  # the moving unit shows where it would go.
+  def unit_shown(bx, by)
+    u = @board.unit_at(bx, by)
+    return u unless @state == :act_menu || @state == :aim
+    u = nil if u && u.id == @sel.id
+    u = @sel if bx == @dest_x && by == @dest_y
+    u
+  end
+
+  def aimed?(u)
+    i = 0
+    while i < @aims.size
+      return true if @aims[i].id == u.id
+      i += 1
+    end
+    false
   end
 
   # Tile n of the sheet at view cell (vx, vy).
@@ -328,12 +416,11 @@ class NovaFrontApp < FmrbApp
       @gfx.draw_text(VIEW_X + 96, BAR_Y + 3, OWNER_SHORT[o], C_OWNER[o])
     end
 
-    u = @board.unit_at(@cx, @cy)
-    u = @sel if @state == :act_menu && @cx == @dest_x && @cy == @dest_y
+    u = unit_shown(@cx, @cy)
     if u
       icon(UNIT_TILES[u.owner] + u.kind.sprite, VIEW_X + 140, BAR_Y + 8)
       @gfx.draw_text(VIEW_X + 162, BAR_Y + 3, u.kind.name, C_OWNER[u.owner])
-      @gfx.draw_text(VIEW_X + 162, BAR_Y + 17, "HP #{u.hp}  移動 #{u.kind.move}", C_DIM)
+      @gfx.draw_text(VIEW_X + 162, BAR_Y + 17, "HP #{(u.hp + 9) / 10}  移動 #{u.kind.move}", C_DIM)
       @gfx.draw_text(VIEW_X + 252, BAR_Y + 17, "行動済み", C_DIM) if u.done
     end
 
@@ -350,10 +437,8 @@ class NovaFrontApp < FmrbApp
     end
   end
 
-  # A small menu beside the cursor, on whichever side has room.
-  def draw_menu
-    w = 84
-    h = @menu.size * 16 + 6
+  # A box w x h beside the cursor, on whichever side has room: [x, y].
+  def box(w, h)
     sx = VIEW_X + (@cx - @cam.x) * TILE
     sy = (@cy - @cam.y) * TILE
     x = sx + TILE + 4
@@ -363,6 +448,25 @@ class NovaFrontApp < FmrbApp
     y = 2 if y < 2
     @gfx.fill_rect(x, y, w, h, C_BOX)
     @gfx.draw_rect(x, y, w, h, C_LINE)
+    [x, y]
+  end
+
+  # What the shot would do, in hundredths of a unit (a unit is 100).
+  def draw_forecast
+    f = @rules.forecast(@sel, @dest_x, @dest_y, @aims[@aim_i])
+    x, y = box(118, 38)
+    @gfx.draw_text(x + 6, y + 4, "与える", C_DIM)
+    @gfx.draw_text(x + 50, y + 4, "#{f[0]}〜#{f[1]}%", C_TEXT)
+    @gfx.draw_text(x + 6, y + 20, "反撃", C_DIM)
+    back = f[2].nil? ? "なし" : "#{f[2]}〜#{f[3]}%"
+    @gfx.draw_text(x + 50, y + 20, back, C_TEXT)
+  end
+
+  # A small menu beside the cursor.
+  def draw_menu
+    w = 84
+    h = @menu.size * 16 + 6
+    x, y = box(w, h)
     i = 0
     while i < @menu.size
       @gfx.fill_rect(x + 2, y + 3 + i * 16, w - 4, 16, C_PICK) if i == @menu_i

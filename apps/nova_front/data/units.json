@@ -1,11 +1,17 @@
 {
-  "_": "One entry per kind of unit. id: the name maps/*.json use. move: how far it goes in a turn (step costs are in terrain.json). way: how it moves (foot, hover, tread). cost: its price at a factory (step 4). sprite: its column in row 3 of gfx/tiles.png.",
+  "_": "One entry per kind of unit. id: the name maps/*.json use. move: how far it goes in a turn (step costs are in terrain.json). way: how it moves (foot, hover, tread). cost: its price at a factory (step 4). sprite: its column in row 3 of gfx/tiles.png. range: [nearest, farthest] cells it shoots at; indirect: it cannot shoot in a turn it moved. attack: for each kind it can hit, the damage at full health on bare ground, in hundredths of a unit (a kind left out cannot be hit by it).",
   "units": [
-    {"id": "infantry", "name": "歩兵", "move": 3, "way": "foot", "cost": 1000, "sprite": 0},
-    {"id": "exo", "name": "強化外骨格兵", "move": 2, "way": "foot", "cost": 3000, "sprite": 1},
-    {"id": "scout", "name": "偵察ホバー", "move": 8, "way": "hover", "cost": 4000, "sprite": 2},
-    {"id": "tank", "name": "ホバー戦車", "move": 6, "way": "hover", "cost": 7000, "sprite": 3},
-    {"id": "railgun", "name": "レールガン砲台", "move": 5, "way": "tread", "cost": 6000, "sprite": 4},
-    {"id": "carrier", "name": "補給輸送車", "move": 6, "way": "tread", "cost": 5000, "sprite": 5}
+    {"id": "infantry", "name": "歩兵", "move": 3, "way": "foot", "cost": 1000, "sprite": 0,
+     "range": [1, 1], "attack": {"infantry": 55, "exo": 45, "scout": 12, "tank": 5, "railgun": 15, "carrier": 14}},
+    {"id": "exo", "name": "強化外骨格兵", "move": 2, "way": "foot", "cost": 3000, "sprite": 1,
+     "range": [1, 1], "attack": {"infantry": 65, "exo": 55, "scout": 55, "tank": 50, "railgun": 70, "carrier": 75}},
+    {"id": "scout", "name": "偵察ホバー", "move": 8, "way": "hover", "cost": 4000, "sprite": 2,
+     "range": [1, 1], "attack": {"infantry": 70, "exo": 65, "scout": 35, "tank": 8, "railgun": 45, "carrier": 45}},
+    {"id": "tank", "name": "ホバー戦車", "move": 6, "way": "hover", "cost": 7000, "sprite": 3,
+     "range": [1, 1], "attack": {"infantry": 75, "exo": 70, "scout": 85, "tank": 55, "railgun": 70, "carrier": 75}},
+    {"id": "railgun", "name": "レールガン砲台", "move": 5, "way": "tread", "cost": 6000, "sprite": 4,
+     "range": [2, 3], "indirect": true, "attack": {"infantry": 90, "exo": 85, "scout": 80, "tank": 70, "railgun": 75, "carrier": 80}},
+    {"id": "carrier", "name": "補給輸送車", "move": 6, "way": "tread", "cost": 5000, "sprite": 5,
+     "range": [1, 1], "attack": {}}
   ]
 }

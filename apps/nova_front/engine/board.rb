@@ -9,11 +9,14 @@
 # move: a Hash, way of moving => what a step onto it costs (absent: no way).
 NfTerrain = Data.define(:ch, :name, :defense, :move, :tiles, :auto, :joins, :edge)
 
-# One kind of unit, from data/units.json.
-NfKind = Data.define(:id, :name, :move, :way, :cost, :sprite)
+# One kind of unit, from data/units.json. near / far: the cells it shoots
+# at; attack: a Hash, kind id => damage (hundredths of a unit).
+NfKind = Data.define(:id, :name, :move, :way, :cost, :sprite, :near, :far, :indirect, :attack)
 
-# A unit on the board. done: it has acted this turn.
+# A unit on the board. hp: 0-100 (shown as 1-10). done: it has acted this turn.
 NfUnit = Struct.new(:id, :kind, :owner, :x, :y, :hp, :done)
+
+FULL_HP = 100
 
 class NfBoard
   attr_reader :w, :h, :name, :units, :kinds
@@ -41,7 +44,9 @@ class NfBoard
     i = 0
     while i < list.size
       e = list[i]
-      @kinds[e["id"]] = NfKind.new(e["id"], e["name"], e["move"], e["way"], e["cost"], e["sprite"])
+      r = e["range"] || [1, 1]
+      @kinds[e["id"]] = NfKind.new(e["id"], e["name"], e["move"], e["way"], e["cost"], e["sprite"],
+                                   r[0], r[1], e["indirect"] == true, e["attack"] || {})
       i += 1
     end
 
@@ -124,10 +129,24 @@ class NfBoard
     kind = @kinds[kind_id]
     raise ArgumentError, "no kind of unit '#{kind_id}'" if kind.nil?
     raise ArgumentError, "#{x},#{y} is taken" if unit_at(x, y)
-    u = NfUnit.new(@units.size + 1, kind, owner, x, y, 10, false)
+    @last_id = (@last_id || 0) + 1
+    u = NfUnit.new(@last_id, kind, owner, x, y, FULL_HP, false)
     @units << u
     @unit_at[y * @w + x] = u
     u
+  end
+
+  # Takes a destroyed unit off the board.
+  def remove_unit(u)
+    @unit_at[u.y * @w + u.x] = nil
+    i = 0
+    while i < @units.size
+      if @units[i].id == u.id
+        @units.delete_at(i)
+        return
+      end
+      i += 1
+    end
   end
 
   def move_unit(u, x, y)
