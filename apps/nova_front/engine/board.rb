@@ -8,8 +8,11 @@
 # owner (0 neutral, 1 red, 2 blue); auto: the first of the 16 joined tiles.
 # move: a Hash, way of moving => what a step onto it costs (absent: no way).
 # base: it can be owned and captured; income: what it pays its owner a turn.
+# corners: the first of 4 tiles that fill a joined tile's corner (top-right,
+# bottom-right, bottom-left, top-left) where the diagonal joins too, so a
+# block of it (a lava lake) has no gaps where four tiles meet; or nil.
 NfTerrain = Data.define(:ch, :name, :defense, :move, :tiles, :auto, :joins, :edge,
-                        :base, :income, :factory, :hq)
+                        :base, :income, :factory, :hq, :corners)
 
 # One kind of unit, from data/units.json. near / far: the cells it shoots
 # at; attack: a Hash, kind id => damage at full health on bare ground (of 100).
@@ -40,7 +43,7 @@ class NfBoard
       tiles = t.nil? ? nil : (t.is_a?(Array) ? t : [t, t, t])
       g = NfTerrain.new(e["ch"], e["name"], e["def"], e["move"] || {}, tiles, e["auto"],
                         e["joins"] || "", e["edge"] == true, t.is_a?(Array), e["income"] || 0,
-                        e["factory"] == true, e["hq"] == true)
+                        e["factory"] == true, e["hq"] == true, e["corners"])
       by_ch[g.ch] = @grounds.size
       @grounds << g
       i += 1
@@ -88,9 +91,11 @@ class NfBoard
     end
 
     @tile = Array.new(@w * @h, 0)
+    @corner = Array.new(@w * @h, 0)
     i = 0
     while i < @tile.size
       @tile[i] = pick_tile(i % @w, i / @w)
+      @corner[i] = pick_corners(i % @w, i / @w)
       i += 1
     end
 
@@ -119,6 +124,11 @@ class NfBoard
   # The tile number to draw at x, y (in gfx/tiles.png).
   def tile(x, y)
     @tile[y * @w + x]
+  end
+
+  # The corners to fill at x, y: bit i set = draw tile terrain.corners + i.
+  def corners(x, y)
+    @corner[y * @w + x]
   end
 
   def base?(x, y)
@@ -232,6 +242,21 @@ class NfBoard
     mask |= 4 if joins?(k, x, y + 1)
     mask |= 8 if joins?(k, x - 1, y)
     k.auto + mask
+  end
+
+  def pick_corners(x, y)
+    k = terrain(x, y)
+    return 0 if k.corners.nil?
+    up = joins?(k, x, y - 1)
+    right = joins?(k, x + 1, y)
+    down = joins?(k, x, y + 1)
+    left = joins?(k, x - 1, y)
+    c = 0
+    c |= 1 if up && right && joins?(k, x + 1, y - 1)
+    c |= 2 if down && right && joins?(k, x + 1, y + 1)
+    c |= 4 if down && left && joins?(k, x - 1, y + 1)
+    c |= 8 if up && left && joins?(k, x - 1, y - 1)
+    c
   end
 
   def joins?(k, x, y)

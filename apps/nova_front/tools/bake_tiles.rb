@@ -18,7 +18,8 @@
 #   row 4: the same units, blue (facing left)
 #   row 5: row 3 dimmed: they have acted this turn
 #   row 6: row 4 dimmed
-#   row 7: ones digits 0-9 (columns 0-9); column 14, the fog; column 15, the
+#   row 7: ones digits 0-9 (columns 0-9); columns 10-13, lava corner fills
+#   (top-right, bottom-right, bottom-left, top-left); column 14, the fog; column 15, the
 #          box for one digit
 #   row 8: tens digits 0-9 (columns 0-9); column 15, the box for two digits
 #
@@ -329,6 +330,27 @@ def lava(mask)
   t
 end
 
+# A lava tile's corner, filled where the two arms and the diagonal are all
+# lava: the square outside the strip (with its scorched rim), drawn over
+# the joined tile. corner: 0 top-right, 1 bottom-right, 2 bottom-left,
+# 3 top-left.
+def lava_corner(corner)
+  t = Tile.new
+  w = 10
+  lo = (T - w) / 2 - 1          # the rim's edge: the scorch goes too
+  hi = lo + w + 2
+  xs = corner < 2 ? (hi - 1...T) : (0..lo)
+  ys = corner == 1 || corner == 2 ? (hi - 1...T) : (0..lo)
+  r = Random.new(131 + corner)
+  ys.each do |y|
+    xs.each do |x|
+      v = (x * 2 + y * 3 + r.rand(2)) % 9
+      t.set(x, y, v < 2 ? LAVA_B : LAVA)
+    end
+  end
+  t
+end
+
 # ---- units ------------------------------------------------------------------
 
 UNITS = {
@@ -610,6 +632,7 @@ end
 10.times { |n| put.call(digit(n, 12), 112 + n) }
 10.times { |n| put.call(digit(n, 8), 128 + n) }
 put.call(fog, 126)
+4.times { |c| put.call(lava_corner(c), 122 + c) }
 put.call(digit_box(11), 127)
 put.call(digit_box(7), 143)
 sheet.save(OUT)

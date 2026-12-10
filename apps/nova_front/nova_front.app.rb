@@ -717,6 +717,15 @@ class NovaFrontApp < FmrbApp
     vx = bx - @cam.x
     vy = by - @cam.y
     stamp(@board.tile(bx, by), vx, vy)
+    c = @board.corners(bx, by)
+    if c > 0                       # a lava lake's inner corners
+      k = @board.terrain(bx, by).corners
+      i = 0
+      while i < 4
+        stamp(k + i, vx, vy) if c & (1 << i) != 0
+        i += 1
+      end
+    end
     stamp(FOG_MARK, vx, vy) if @rules.fog && !seen?(bx, by)
     stamp(MOVE_MARK, vx, vy) if @range && (@state == :move || @state == :cpu) && @range[by * @board.w + bx] >= 0
     u = unit_shown(bx, by)
