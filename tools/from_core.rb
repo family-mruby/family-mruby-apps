@@ -64,8 +64,6 @@ module FromCore
                             ["/usr/share/sounds/midi", "/app/usr/midi_apu"]] },
     "piano" => { script: "demo/piano.app.rb" },
     "weather" => { script: "demo/weather.app.rb" },
-    "stackchan" => { script: "demo/stackchan.app.rb" },
-    "stackchan_remote" => { script: "demo/stackchan_remote.app.rb" },
     "i2c_kbd" => { script: "demo/i2c_kbd.app.rb" },
     "led_matrix" => { script: "demo/led_matrix.app.rb" },
     "body_sound" => { script: "demo/body_sound.app.rb",

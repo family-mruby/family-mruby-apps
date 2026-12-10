@@ -176,12 +176,6 @@ F	midi/joplin_entertainer.mid	22084
 F	midi/old_100th.mid	1229
 F	midi/scale.mid	105
 F	midi/tempo_change.mid	112
-A	stackchan	1.0.0	StackChan	スタックチャン	A StackChan face that talks and shows feelings; StackChan Remote drives it	しゃべって表情を変えるスタックチャンの顔。スタックチャン操作で動かす	demo	Family mruby	retro,modern					3bc20fcf66d61a8d17e7a2d912687675bfc795ff69762eb4dbebafd625a32f4d	apps/stackchan/	stackchan.thumb.png	284		3.5.2
-F	stackchan.app.toml	778
-F	stackchan.app.rb	17171
-A	stackchan_remote	1.0.0	StackChan Remote	スタックチャン操作	Drives the StackChan face over Pub/Sub. Installs StackChan with it	スタックチャンの顔を Pub/Sub で動かす。スタックチャンも一緒に入る	demo	Family mruby	retro,modern					dd68430d62a1af06a3357daa385351043882a104cfc2820d659f21b9754e9fac	apps/stackchan_remote/	stackchan_remote.thumb.png	841	stackchan	3.5.2
-F	stackchan_remote.app.toml	818
-F	stackchan_remote.app.rb	3950
 A	stamps_basic	1.0.0	Basic	きほん	15 stamps for the chat: faces, heart, star, OK and more	チャットのスタンプ 15 枚: 顔・ハート・星・まる・ばつ など	stamp	family-mruby	modern,web					99282bc323e6ccc12e1df238e1efde76d8a88b2f99a248e2349103a9bbbf2ebe	apps/stamps_basic/	stamps_basic.thumb.png	961
 F	stamps_basic.app.toml	929
 F	01_smile.png	292
