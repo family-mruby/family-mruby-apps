@@ -992,7 +992,7 @@
       ],
       "min_os": "3.5.2",
       "base": "apps/piano/",
-      "sha256": "40c893f2c26c28543bfb09a1f4b7ee3d125369d7335bdf79ce8507c593300e62",
+      "sha256": "9380132b1987ee0bc725d4c0de829679af206f74305521ed07b60a36d1da98f8",
       "image": {
         "path": "piano.png",
         "size": 1210
@@ -1008,7 +1008,7 @@
         },
         {
           "path": "piano.app.rb",
-          "size": 6613
+          "size": 6703
         }
       ]
     },
@@ -1066,7 +1066,7 @@
       ],
       "min_os": "3.5.2",
       "base": "apps/robo_explorer/",
-      "sha256": "26a6d5974d4f8803dd2075538e97369d8dd9555c37e33becf802f1b93f009737",
+      "sha256": "35ced87a5100e0199092ba2697319783cb13e53f6f56c4356dfe395c01753a3f",
       "image": {
         "path": "robo_explorer.png",
         "size": 4431
@@ -1082,7 +1082,7 @@
         },
         {
           "path": "robo_explorer.app.rb",
-          "size": 12664
+          "size": 12701
         },
         {
           "path": "robo_pilot.app.rb",
