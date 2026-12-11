@@ -118,9 +118,9 @@ F	othello_icon.png	112
 A	paint_pad	1.1.0	Paint Pad	おえかき	Draw with the mouse, clear with the right button	マウスで描いて、右ボタンで消す	tool	family-mruby	retro,modern,web	320	240			e342e4a7ee95989d45cb4dbec80ae101542d304153c159ef3bd66b8572baf2e5	apps/paint_pad/	paint_pad.thumb.png	818
 F	paint_pad.app.toml	1079
 F	paint_pad.app.rb	2111
-A	piano	1.0.0	Piano	ピアノ	A small keyboard to play with the mouse or the keys	マウスかキーで弾く小さな鍵盤	media	Family mruby	retro,modern					9380132b1987ee0bc725d4c0de829679af206f74305521ed07b60a36d1da98f8	apps/piano/	piano.thumb.png	565		3.5.2
+A	piano	1.0.0	Piano	ピアノ	A small keyboard to play with the mouse or the keys	マウスかキーで弾く小さな鍵盤	media	Family mruby	retro,modern					7d55a0da7c260641780ef3f4243d8b9e90df3da54305bb85809cb681bb8204dc	apps/piano/	piano.thumb.png	565		3.5.2
 F	piano.app.toml	612
-F	piano.app.rb	6703
+F	piano.app.rb	6650
 A	raycaster	1.0.0	Raycaster	迷路	Walk a 3D maze (a raycaster, compiled with Spinel)	3D の迷路を歩く (レイキャスタ。Spinel で速くした見本)	game	Family mruby	retro,modern					e8e517515215aa171cbe2d78137b6bb84ebf9c5c390f8f1a1c700486ab569e55	apps/raycaster/	raycaster.thumb.png	384		3.5.2
 F	raycaster.app.toml	564
 F	raycaster.app.rb	23589
