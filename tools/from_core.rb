@@ -50,6 +50,8 @@ module FromCore
   #   icon:   the launcher icon without .icon/.png, relative to flash/app
   #   subst:  [from, to] replacements, applied before the common ones
   #   keep:   files only the store has, besides <id>.png and <id>.thumb.png
+  # Apps that left the firmware's tree altogether (body_sound, stackchan,
+  # stackchan_remote, walk_scroller) are not here: apps/<id>/ is the original.
   APPS = {
     "smf_player" => { script: "tool/smf_player.app.rb",
                       files: [["usr/share/sounds/midi/", "midi"]], keep: ["midi/CREDITS.md"],
@@ -66,12 +68,15 @@ module FromCore
     "weather" => { script: "demo/weather.app.rb" },
     "i2c_kbd" => { script: "demo/i2c_kbd.app.rb" },
     "led_matrix" => { script: "demo/led_matrix.app.rb" },
-    "body_sound" => { script: "demo/body_sound.app.rb",
-                      files: [["app/demo/body_sound.toml", "body_sound.toml"]],
-                      subst: [["/app/demo/body_sound.toml", "/app/usr/body_sound/body_sound.toml"]] },
-    "imu_graph" => { script: "demo/imu_graph.app.rb",
-                     files: [["app/demo/body_sound.toml", "body_sound.toml"]],
-                     subst: [["/app/demo/body_sound.toml", "/app/usr/imu_graph/body_sound.toml"]] },
+    # Body Sound left the firmware's tree (it is the store's own now); its
+    # sample settings stay here beside IMU Graph, which reads them too.
+    "imu_graph" => { script: "demo/imu_graph.app.rb", keep: ["body_sound.toml"],
+                     subst: [["#   /home/body_sound.toml (Body Sound's settings; a sample comes with both\n" \
+                              "#   apps in the store) names them",
+                              "#   /home/body_sound.toml (else /app/usr/imu_graph/body_sound.toml, shared with Body\n" \
+                              "#   Sound) names them"],
+                             ['CONF_FILES = ["/home/body_sound.toml"]',
+                              'CONF_FILES = ["/home/body_sound.toml", "/app/usr/imu_graph/body_sound.toml"]']] },
     "shooter" => { script: "game/shooter.app.rb",
                    files: [["usr/share/sprites/shooter/", "sprites"]],
                    subst: [["/usr/share/sprites/shooter", "/app/usr/shooter/sprites"]] },

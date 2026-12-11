@@ -176,6 +176,12 @@ F	midi/joplin_entertainer.mid	22084
 F	midi/old_100th.mid	1229
 F	midi/scale.mid	105
 F	midi/tempo_change.mid	112
+A	stackchan	0.1.0	StackChan	スタックチャン	A StackChan face that breathes, blinks and shows feelings	息をして瞬きし、表情の変わるスタックチャンの顔	demo	Family mruby	retro,modern					094290df534c948626fda0d5818e94242d5ea7ade73fe956ca5f4c180f7ae715	apps/stackchan/	stackchan.thumb.png	340		3.5.2	dev
+F	stackchan.app.toml	742
+F	stackchan.app.rb	17171
+A	stackchan_remote	0.1.0	StackChan Remote	スタックチャン操作	Buttons that make StackChan talk and change its face	スタックチャンを話させたり表情を変えたりするボタン	demo	Family mruby	retro,modern					3230d95991494cdb9a8a05380676b06f9d957befdbf62e595aceb5d3a8d3cd49	apps/stackchan_remote/	stackchan_remote.thumb.png	862	stackchan	3.5.2	dev
+F	stackchan_remote.app.toml	800
+F	stackchan_remote.app.rb	3950
 A	stamps_basic	1.0.0	Basic	きほん	15 stamps for the chat: faces, heart, star, OK and more	チャットのスタンプ 15 枚: 顔・ハート・星・まる・ばつ など	stamp	family-mruby	modern,web					99282bc323e6ccc12e1df238e1efde76d8a88b2f99a248e2349103a9bbbf2ebe	apps/stamps_basic/	stamps_basic.thumb.png	961
 F	stamps_basic.app.toml	929
 F	01_smile.png	292
@@ -202,6 +208,30 @@ F	talk_client.app.rb	2619
 A	video_play	1.0.0	VideoPlay	動画再生	Plays a video file (bring your own)	動画のファイルを再生する (動画は自分で用意する)	media	Family mruby	modern					c161a781dbedb3e4635c533ab33a061324ad51de5c18601750a590b2f42a9030	apps/video_play/	video_play.thumb.png	346		3.5.2
 F	video_play.app.toml	655
 F	video_play.app.rb	6221
+A	walk_scroller	1.0.0	Walk Scroller	歩いて進む	Scenery that scrolls with each step of a step sensor (Asterism)	歩数センサの一歩ごとに景色が進む (Asterism)	iot	Family mruby	modern					cf2fbd66e5a1fd90cd56d95b21f90eaa265b88246bb8df5355f18478b330ca01	apps/walk_scroller/	walk_scroller.thumb.png	1025		3.5.2
+F	walk_scroller.app.toml	732
+F	walk_scroller.app.rb	45142
+F	sample.toml	4185
+F	sprites/scene0_far.png	913
+F	sprites/scene0_gnd.png	500
+F	sprites/scene0_mid.png	1072
+F	sprites/scene1_far.png	1403
+F	sprites/scene1_gnd.png	509
+F	sprites/scene1_mid.png	1203
+F	sprites/scene2_far.png	714
+F	sprites/scene2_gnd.png	181
+F	sprites/scene2_mid.png	745
+F	sprites/scene3_far.png	386
+F	sprites/scene3_gnd.png	380
+F	sprites/scene3_mid.png	326
+F	sprites/scene4_far.png	1151
+F	sprites/scene4_gnd.png	181
+F	sprites/scene4_mid.png	563
+F	sprites/walker_0.png	266
+F	sprites/walker_1.png	255
+F	sprites/walker_2.png	270
+F	sprites/walker_3.png	252
+F	sprites/walker_stand.png	232
 A	weather	1.0.0	Weather	天気	Today's weather from the Internet (needs WiFi)	インターネットから今日の天気 (WiFi が要る)	demo	Family mruby	retro,modern					7e608d36217b6cb3dd56c0f2cfecf47516b1a7e33b6b945857ebc8b6be2921d5	apps/weather/	weather.thumb.png	583		3.5.2
 F	weather.app.toml	626
 F	weather.app.rb	19753

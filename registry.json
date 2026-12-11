@@ -1358,6 +1358,85 @@
       ]
     },
     {
+      "id": "stackchan",
+      "version": "0.1.0",
+      "name": "StackChan",
+      "name_ja": "スタックチャン",
+      "description": "A StackChan face that breathes, blinks and shows feelings",
+      "description_ja": "息をして瞬きし、表情の変わるスタックチャンの顔",
+      "category": "demo",
+      "author": "Family mruby",
+      "license": "MIT",
+      "source": "https://github.com/family-mruby/family-mruby-apps",
+      "env": [
+        "retro",
+        "modern"
+      ],
+      "min_os": "3.5.2",
+      "stage": "dev",
+      "base": "apps/stackchan/",
+      "sha256": "094290df534c948626fda0d5818e94242d5ea7ade73fe956ca5f4c180f7ae715",
+      "image": {
+        "path": "stackchan.png",
+        "size": 1337
+      },
+      "thumb": {
+        "path": "stackchan.thumb.png",
+        "size": 340
+      },
+      "files": [
+        {
+          "path": "stackchan.app.toml",
+          "size": 742
+        },
+        {
+          "path": "stackchan.app.rb",
+          "size": 17171
+        }
+      ]
+    },
+    {
+      "id": "stackchan_remote",
+      "version": "0.1.0",
+      "name": "StackChan Remote",
+      "name_ja": "スタックチャン操作",
+      "description": "Buttons that make StackChan talk and change its face",
+      "description_ja": "スタックチャンを話させたり表情を変えたりするボタン",
+      "category": "demo",
+      "author": "Family mruby",
+      "license": "MIT",
+      "source": "https://github.com/family-mruby/family-mruby-apps",
+      "env": [
+        "retro",
+        "modern"
+      ],
+      "requires": [
+        "stackchan"
+      ],
+      "min_os": "3.5.2",
+      "stage": "dev",
+      "base": "apps/stackchan_remote/",
+      "sha256": "3230d95991494cdb9a8a05380676b06f9d957befdbf62e595aceb5d3a8d3cd49",
+      "image": {
+        "path": "stackchan_remote.png",
+        "size": 2195
+      },
+      "thumb": {
+        "path": "stackchan_remote.thumb.png",
+        "size": 862
+      },
+      "files": [
+        {
+          "path": "stackchan_remote.app.toml",
+          "size": 800
+        },
+        {
+          "path": "stackchan_remote.app.rb",
+          "size": 3950
+        }
+      ]
+    },
+    {
       "id": "stamps_basic",
       "version": "1.0.0",
       "name": "Basic",
@@ -1555,6 +1634,126 @@
         {
           "path": "video_play.app.rb",
           "size": 6221
+        }
+      ]
+    },
+    {
+      "id": "walk_scroller",
+      "version": "1.0.0",
+      "name": "Walk Scroller",
+      "name_ja": "歩いて進む",
+      "description": "Scenery that scrolls with each step of a step sensor (Asterism)",
+      "description_ja": "歩数センサの一歩ごとに景色が進む (Asterism)",
+      "category": "iot",
+      "author": "Family mruby",
+      "license": "MIT",
+      "source": "https://github.com/family-mruby/family-mruby-apps",
+      "env": [
+        "modern"
+      ],
+      "min_os": "3.5.2",
+      "base": "apps/walk_scroller/",
+      "sha256": "cf2fbd66e5a1fd90cd56d95b21f90eaa265b88246bb8df5355f18478b330ca01",
+      "image": {
+        "path": "walk_scroller.png",
+        "size": 4267
+      },
+      "thumb": {
+        "path": "walk_scroller.thumb.png",
+        "size": 1025
+      },
+      "files": [
+        {
+          "path": "walk_scroller.app.toml",
+          "size": 732
+        },
+        {
+          "path": "walk_scroller.app.rb",
+          "size": 45142
+        },
+        {
+          "path": "sample.toml",
+          "size": 4185
+        },
+        {
+          "path": "sprites/scene0_far.png",
+          "size": 913
+        },
+        {
+          "path": "sprites/scene0_gnd.png",
+          "size": 500
+        },
+        {
+          "path": "sprites/scene0_mid.png",
+          "size": 1072
+        },
+        {
+          "path": "sprites/scene1_far.png",
+          "size": 1403
+        },
+        {
+          "path": "sprites/scene1_gnd.png",
+          "size": 509
+        },
+        {
+          "path": "sprites/scene1_mid.png",
+          "size": 1203
+        },
+        {
+          "path": "sprites/scene2_far.png",
+          "size": 714
+        },
+        {
+          "path": "sprites/scene2_gnd.png",
+          "size": 181
+        },
+        {
+          "path": "sprites/scene2_mid.png",
+          "size": 745
+        },
+        {
+          "path": "sprites/scene3_far.png",
+          "size": 386
+        },
+        {
+          "path": "sprites/scene3_gnd.png",
+          "size": 380
+        },
+        {
+          "path": "sprites/scene3_mid.png",
+          "size": 326
+        },
+        {
+          "path": "sprites/scene4_far.png",
+          "size": 1151
+        },
+        {
+          "path": "sprites/scene4_gnd.png",
+          "size": 181
+        },
+        {
+          "path": "sprites/scene4_mid.png",
+          "size": 563
+        },
+        {
+          "path": "sprites/walker_0.png",
+          "size": 266
+        },
+        {
+          "path": "sprites/walker_1.png",
+          "size": 255
+        },
+        {
+          "path": "sprites/walker_2.png",
+          "size": 270
+        },
+        {
+          "path": "sprites/walker_3.png",
+          "size": 252
+        },
+        {
+          "path": "sprites/walker_stand.png",
+          "size": 232
         }
       ]
     },

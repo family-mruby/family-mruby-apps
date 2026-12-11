@@ -1,0 +1,23 @@
+# script name must be "app_handle_name.app.rb"
+app_handle_name = "stackchan"
+app_screen_name = "StackChan"
+app_screen_name_ja = "スタックチャン"
+default_window_mode = "window"
+default_window_width = 160
+default_window_height = 120
+default_window_pos_x = 0
+default_window_pos_y = 12
+resizable = 1
+
+# Keys the store reads.
+app_id = "stackchan"
+app_version = "0.1.0"
+app_author = "Family mruby"
+app_description = "A StackChan face that breathes, blinks and shows feelings"
+app_description_ja = "息をして瞬きし、表情の変わるスタックチャンの顔"
+app_category = "demo"
+app_env = ["retro", "modern"]
+app_min_os = "3.5.2"
+app_license = "MIT"
+app_source = "https://github.com/family-mruby/family-mruby-apps"
+stage = "dev"
