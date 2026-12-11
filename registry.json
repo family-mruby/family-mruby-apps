@@ -506,7 +506,7 @@
       ],
       "min_os": "3.5.2",
       "base": "apps/imu/",
-      "sha256": "0e5d84213a956616261d7c937690ddcb7a075b31b0bd275d81db2405f93089d6",
+      "sha256": "19d358420ee4e5f5e8236ec5786d7cb3b259b1759a0d896172a475b5f77df642",
       "image": {
         "path": "imu.png",
         "size": 2232
@@ -522,7 +522,7 @@
         },
         {
           "path": "imu.app.rb",
-          "size": 5157
+          "size": 5135
         }
       ]
     },
@@ -620,7 +620,7 @@
       ],
       "min_os": "3.5.2",
       "base": "apps/led_matrix/",
-      "sha256": "4cc671bf5b779e00427d4ac41b6f37c9bd5fd46a0ef5227c24135a4463023c11",
+      "sha256": "3e36ac4d32ea884cdc5489c01bdaa61bc6545100532611dd7e52efd67e737777",
       "image": {
         "path": "led_matrix.png",
         "size": 885
@@ -636,7 +636,7 @@
         },
         {
           "path": "led_matrix.app.rb",
-          "size": 15946
+          "size": 15902
         }
       ]
     },
@@ -818,7 +818,7 @@
       ],
       "min_os": "3.5.2",
       "base": "apps/mic_spectrum/",
-      "sha256": "6327ac604f8a05dd407a3af13e6aa88f00fa51db103dcf177adb76d8737c0c1e",
+      "sha256": "d55c509db22741bed8a0f4b2161413717699e938ca9b4e488e32c7bd62d2e609",
       "image": {
         "path": "mic_spectrum.png",
         "size": 1105
@@ -834,7 +834,7 @@
         },
         {
           "path": "mic_spectrum.app.rb",
-          "size": 7765
+          "size": 7649
         }
       ]
     },
@@ -1029,7 +1029,7 @@
       ],
       "min_os": "3.5.2",
       "base": "apps/raycaster/",
-      "sha256": "738e395c9e34a1a8160ad353d1cfc86f73a633365fc632cf7007d1e3d1201b04",
+      "sha256": "e8e517515215aa171cbe2d78137b6bb84ebf9c5c390f8f1a1c700486ab569e55",
       "image": {
         "path": "raycaster.png",
         "size": 1897
@@ -1045,7 +1045,7 @@
         },
         {
           "path": "raycaster.app.rb",
-          "size": 23611
+          "size": 23589
         }
       ]
     },
