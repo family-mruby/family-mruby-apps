@@ -1375,7 +1375,7 @@
       "min_os": "3.5.2",
       "stage": "dev",
       "base": "apps/stackchan/",
-      "sha256": "094290df534c948626fda0d5818e94242d5ea7ade73fe956ca5f4c180f7ae715",
+      "sha256": "acad0fa050d5f053015ddf5bbdfcda95d14107acbb164602baa10a250dc998e9",
       "image": {
         "path": "stackchan.png",
         "size": 1337
@@ -1387,11 +1387,15 @@
       "files": [
         {
           "path": "stackchan.app.toml",
-          "size": 742
+          "size": 780
         },
         {
           "path": "stackchan.app.rb",
-          "size": 17171
+          "size": 17196
+        },
+        {
+          "path": "LICENSE-StackChan.txt",
+          "size": 1488
         }
       ]
     },

@@ -176,9 +176,10 @@ F	midi/joplin_entertainer.mid	22084
 F	midi/old_100th.mid	1229
 F	midi/scale.mid	105
 F	midi/tempo_change.mid	112
-A	stackchan	0.1.0	StackChan	スタックチャン	A StackChan face that breathes, blinks and shows feelings	息をして瞬きし、表情の変わるスタックチャンの顔	demo	Family mruby	retro,modern					094290df534c948626fda0d5818e94242d5ea7ade73fe956ca5f4c180f7ae715	apps/stackchan/	stackchan.thumb.png	340		3.5.2	dev
-F	stackchan.app.toml	742
-F	stackchan.app.rb	17171
+A	stackchan	0.1.0	StackChan	スタックチャン	A StackChan face that breathes, blinks and shows feelings	息をして瞬きし、表情の変わるスタックチャンの顔	demo	Family mruby	retro,modern					acad0fa050d5f053015ddf5bbdfcda95d14107acbb164602baa10a250dc998e9	apps/stackchan/	stackchan.thumb.png	340		3.5.2	dev
+F	stackchan.app.toml	780
+F	stackchan.app.rb	17196
+F	LICENSE-StackChan.txt	1488
 A	stackchan_remote	0.1.0	StackChan Remote	スタックチャン操作	Buttons that make StackChan talk and change its face	スタックチャンを話させたり表情を変えたりするボタン	demo	Family mruby	retro,modern					3230d95991494cdb9a8a05380676b06f9d957befdbf62e595aceb5d3a8d3cd49	apps/stackchan_remote/	stackchan_remote.thumb.png	862	stackchan	3.5.2	dev
 F	stackchan_remote.app.toml	800
 F	stackchan_remote.app.rb	3950

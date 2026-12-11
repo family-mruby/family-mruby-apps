@@ -3,7 +3,7 @@
 # Face design derived from M5Stack StackChan (https://github.com/m5stack/StackChan),
 # MIT License, Copyright (c) 2026 M5Stack Technology CO LTD. No StackChan source
 # code or image assets are included; the geometry/animation is reimplemented in
-# Ruby. See THIRD_PARTY_LICENSES.md.
+# Ruby. The license: LICENSE-StackChan.txt next to this file.
 #
 # Port of the M5Stack "StackChan" default avatar to Family mruby.
 #
