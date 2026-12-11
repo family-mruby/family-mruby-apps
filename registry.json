@@ -992,7 +992,7 @@
       ],
       "min_os": "3.5.2",
       "base": "apps/piano/",
-      "sha256": "bc56c1ae4e2894cca41964e6d39c371a2f4ac6dfb3823f6b9d13a1cf62690cf7",
+      "sha256": "40c893f2c26c28543bfb09a1f4b7ee3d125369d7335bdf79ce8507c593300e62",
       "image": {
         "path": "piano.png",
         "size": 1210
@@ -1008,7 +1008,7 @@
         },
         {
           "path": "piano.app.rb",
-          "size": 7069
+          "size": 6613
         }
       ]
     },
