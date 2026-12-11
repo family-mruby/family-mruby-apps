@@ -53,12 +53,12 @@ F	screen.rb	15341
 F	stamps.rb	15894
 F	chat_icon.icon	182
 F	chat_icon.png	123
-A	hello_store	1.1.0	Hello Store	こんにちは	The smallest app the store can carry	店が運べる一番小さなアプリ	demo	family-mruby	retro,modern,web					714b35fa8e4e3610f4e8aa9a5ce1bce691ef7df47856e2da5e76fbc2c15151c8	apps/hello_store/	hello_store.thumb.png	460
+A	hello_store	1.1.1	Hello Store	こんにちは	The smallest app the store can carry	店が運べる一番小さなアプリ	demo	family-mruby	retro,modern,web					8c2293b0f30386e71cae9d97f610ef2153d32ada23859bd395db43418449252f	apps/hello_store/	hello_store.thumb.png	460
 F	hello_store.app.toml	620
-F	hello_store.app.rb	1230
-A	i2c_kbd	1.0.0	I2C Kbd	I2Cキー	Reads an I2C keyboard (CardKB and the like) wired to the board	端末につないだ I2C のキーボード (CardKB など) を読む	iot	Family mruby	retro,modern					7e1290bbaa126f21c2f96e8d76e9d47d992131d9422bd907f0f9fe17fef20fce	apps/i2c_kbd/	i2c_kbd.thumb.png	336		3.5.2
+F	hello_store.app.rb	1341
+A	i2c_kbd	1.0.0	I2C Kbd	I2Cキー	Reads an I2C keyboard (CardKB and the like) wired to the board	端末につないだ I2C のキーボード (CardKB など) を読む	iot	Family mruby	retro,modern					79ed5600bf62288357425eae61f148a5fa2455ae5b52c70fe2b8f9dbde1dc008	apps/i2c_kbd/	i2c_kbd.thumb.png	336		3.5.2
 F	i2c_kbd.app.toml	655
-F	i2c_kbd.app.rb	3909
+F	i2c_kbd.app.rb	3960
 A	imu	1.0.0	IMU	6軸センサ	Shows the board's 6-axis sensor (boards that have one)	端末の 6 軸センサを見る (センサのある端末)	iot	Family mruby	modern					0e5d84213a956616261d7c937690ddcb7a075b31b0bd275d81db2405f93089d6	apps/imu/	imu.thumb.png	652		3.5.2
 F	imu.app.toml	620
 F	imu.app.rb	5157
@@ -121,9 +121,9 @@ F	paint_pad.app.rb	2111
 A	piano	1.0.0	Piano	ピアノ	A small keyboard to play with the mouse or the keys	マウスかキーで弾く小さな鍵盤	media	Family mruby	retro,modern					bc56c1ae4e2894cca41964e6d39c371a2f4ac6dfb3823f6b9d13a1cf62690cf7	apps/piano/	piano.thumb.png	565		3.5.2
 F	piano.app.toml	612
 F	piano.app.rb	7069
-A	raycaster	1.0.0	Raycaster	迷路	Walk a 3D maze (a raycaster, compiled with Spinel)	3D の迷路を歩く (レイキャスタ。Spinel で速くした見本)	game	Family mruby	retro,modern					2b754aa71732ebbb3204f75fd3b2e200ff14ad538592c4a02d05bf998697b2f0	apps/raycaster/	raycaster.thumb.png	384		3.5.2
+A	raycaster	1.0.0	Raycaster	迷路	Walk a 3D maze (a raycaster, compiled with Spinel)	3D の迷路を歩く (レイキャスタ。Spinel で速くした見本)	game	Family mruby	retro,modern					738e395c9e34a1a8160ad353d1cfc86f73a633365fc632cf7007d1e3d1201b04	apps/raycaster/	raycaster.thumb.png	384		3.5.2
 F	raycaster.app.toml	564
-F	raycaster.app.rb	23509
+F	raycaster.app.rb	23611
 A	robo_explorer	1.0.0	RoboExplorer	ロボットエクスプローラー	A maze robot you drive from your own program (RoboPilot in Ruby, RoboPilot.py in Python)	自分のプログラムで動かす迷路のロボット (Ruby の RoboPilot、Python の RoboPilot.py)	education	Family mruby	retro,modern					26a6d5974d4f8803dd2075538e97369d8dd9555c37e33becf802f1b93f009737	apps/robo_explorer/	robo_explorer.thumb.png	904		3.5.2
 F	robo_explorer.app.toml	954
 F	robo_explorer.app.rb	12664
@@ -135,9 +135,9 @@ F	my_pilot.rb	2855
 F	my_pilot.py	3224
 F	README.md	1114
 F	README.ja.md	2682
-A	rpg_demo	1.0.0	RPG Demo	RPGデモ	Walk a tile map with music (a sample of tiles and sprites)	音楽つきでタイルの地図を歩く (タイルとスプライトの見本)	game	Family mruby	retro,modern					007505d2b6647c60692a809e518a0681dbd32392cfbcb3aa5b2b0ba93e8ccc60	apps/rpg_demo/	rpg_demo.thumb.png	506		3.5.2
+A	rpg_demo	1.0.0	RPG Demo	RPGデモ	Walk a tile map with music (a sample of tiles and sprites)	音楽つきでタイルの地図を歩く (タイルとスプライトの見本)	game	Family mruby	retro,modern					59e8a5f9236a4da1b56d402095f833311ecddf69770192823e252c3a471ac134	apps/rpg_demo/	rpg_demo.thumb.png	506		3.5.2
 F	rpg_demo.app.toml	819
-F	rpg_demo.app.rb	13987
+F	rpg_demo.app.rb	13988
 F	bgm.fmsq	153
 F	player_down_0.png	166
 F	player_down_1.png	164
@@ -165,9 +165,9 @@ F	sprites/enemy2_a.png	135
 F	sprites/enemy2_b.png	136
 F	sprites/player_a.png	161
 F	sprites/player_b.png	161
-A	smf_player	1.0.0	SMF Player	SMFプレーヤ	Plays standard MIDI files (.mid) on the built-in sound or an external MIDI output	MIDI ファイル (.mid) を内蔵の音源か外部の MIDI 出力で鳴らす	media	Family mruby	retro,modern					00a87d3352bc116f63c047fee8171f0e82fb845fc48ed8bca106b312a106e3ac	apps/smf_player/	smf_player.thumb.png	740		3.5.2
+A	smf_player	1.0.0	SMF Player	SMFプレーヤ	Plays standard MIDI files (.mid) on the built-in sound or an external MIDI output	MIDI ファイル (.mid) を内蔵の音源か外部の MIDI 出力で鳴らす	media	Family mruby	retro,modern					ec49b9dbac1b13aa6f94a56246660496eed3dbf73613883dfaf558e581fa23f4	apps/smf_player/	smf_player.thumb.png	740		3.5.2
 F	smf_player.app.toml	940
-F	smf_player.app.rb	15165
+F	smf_player.app.rb	15385
 F	midi/CREDITS.md	918
 F	midi/bach_polonaise_bwv117a.mid	2156
 F	midi/bach_sheep_bwv208.mid	10217

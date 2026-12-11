@@ -419,7 +419,7 @@
     },
     {
       "id": "hello_store",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "name": "Hello Store",
       "name_ja": "こんにちは",
       "description": "The smallest app the store can carry",
@@ -433,7 +433,7 @@
         "web"
       ],
       "base": "apps/hello_store/",
-      "sha256": "714b35fa8e4e3610f4e8aa9a5ce1bce691ef7df47856e2da5e76fbc2c15151c8",
+      "sha256": "8c2293b0f30386e71cae9d97f610ef2153d32ada23859bd395db43418449252f",
       "image": {
         "path": "hello_store.png",
         "size": 801
@@ -449,7 +449,7 @@
         },
         {
           "path": "hello_store.app.rb",
-          "size": 1230
+          "size": 1341
         }
       ]
     },
@@ -470,7 +470,7 @@
       ],
       "min_os": "3.5.2",
       "base": "apps/i2c_kbd/",
-      "sha256": "7e1290bbaa126f21c2f96e8d76e9d47d992131d9422bd907f0f9fe17fef20fce",
+      "sha256": "79ed5600bf62288357425eae61f148a5fa2455ae5b52c70fe2b8f9dbde1dc008",
       "image": {
         "path": "i2c_kbd.png",
         "size": 903
@@ -486,7 +486,7 @@
         },
         {
           "path": "i2c_kbd.app.rb",
-          "size": 3909
+          "size": 3960
         }
       ]
     },
@@ -1029,7 +1029,7 @@
       ],
       "min_os": "3.5.2",
       "base": "apps/raycaster/",
-      "sha256": "2b754aa71732ebbb3204f75fd3b2e200ff14ad538592c4a02d05bf998697b2f0",
+      "sha256": "738e395c9e34a1a8160ad353d1cfc86f73a633365fc632cf7007d1e3d1201b04",
       "image": {
         "path": "raycaster.png",
         "size": 1897
@@ -1045,7 +1045,7 @@
         },
         {
           "path": "raycaster.app.rb",
-          "size": 23509
+          "size": 23611
         }
       ]
     },
@@ -1135,7 +1135,7 @@
       ],
       "min_os": "3.5.2",
       "base": "apps/rpg_demo/",
-      "sha256": "007505d2b6647c60692a809e518a0681dbd32392cfbcb3aa5b2b0ba93e8ccc60",
+      "sha256": "59e8a5f9236a4da1b56d402095f833311ecddf69770192823e252c3a471ac134",
       "image": {
         "path": "rpg_demo.png",
         "size": 3411
@@ -1151,7 +1151,7 @@
         },
         {
           "path": "rpg_demo.app.rb",
-          "size": 13987
+          "size": 13988
         },
         {
           "path": "bgm.fmsq",
@@ -1305,7 +1305,7 @@
       ],
       "min_os": "3.5.2",
       "base": "apps/smf_player/",
-      "sha256": "00a87d3352bc116f63c047fee8171f0e82fb845fc48ed8bca106b312a106e3ac",
+      "sha256": "ec49b9dbac1b13aa6f94a56246660496eed3dbf73613883dfaf558e581fa23f4",
       "image": {
         "path": "smf_player.png",
         "size": 3020
@@ -1321,7 +1321,7 @@
         },
         {
           "path": "smf_player.app.rb",
-          "size": 15165
+          "size": 15385
         },
         {
           "path": "midi/CREDITS.md",
