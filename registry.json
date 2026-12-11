@@ -293,7 +293,7 @@
       ],
       "min_os": "3.5.2",
       "base": "apps/board/",
-      "sha256": "42ffdb35a239da570b4f4ac8c658d505b76f8e5e2e1870ae2572fab07369204d",
+      "sha256": "8694c9aca43fc88595f0c6ad9bf8c2fb1609962329d6434019fe7e78abaf0086",
       "image": {
         "path": "board.png",
         "size": 1909
@@ -309,7 +309,7 @@
         },
         {
           "path": "board.app.rb",
-          "size": 32012
+          "size": 32045
         },
         {
           "path": "board_icon.icon",
@@ -470,7 +470,7 @@
       ],
       "min_os": "3.5.2",
       "base": "apps/i2c_kbd/",
-      "sha256": "79ed5600bf62288357425eae61f148a5fa2455ae5b52c70fe2b8f9dbde1dc008",
+      "sha256": "53b3c97b3311426469f08ce031fab2befc8452170b65771aa2fa6c14ac0c72ca",
       "image": {
         "path": "i2c_kbd.png",
         "size": 903
@@ -486,7 +486,7 @@
         },
         {
           "path": "i2c_kbd.app.rb",
-          "size": 3960
+          "size": 3999
         }
       ]
     },
@@ -694,7 +694,7 @@
       ],
       "min_os": "3.5.2",
       "base": "apps/mahjong/",
-      "sha256": "f7a73555a52d67ecb025089d13d4cb7dba833298d7e5033a6839726447ff7cb1",
+      "sha256": "d3df503a571d336e807d1c4dd13fb368c5dad95d9f00e2513458f20b1ba24fc3",
       "image": {
         "path": "mahjong.png",
         "size": 1995
@@ -710,7 +710,7 @@
         },
         {
           "path": "mahjong.app.rb",
-          "size": 58875
+          "size": 58910
         },
         {
           "path": "mahjong_640.rb",
@@ -908,7 +908,7 @@
       ],
       "min_os": "3.5.2",
       "base": "apps/othello/",
-      "sha256": "4bf00bff2cd894a0d6856367b0b4cf42b0031b399b82edc13de80ba091b080e8",
+      "sha256": "3b5d50c9d5b23a129f8c285d13ee0a60b5c597b4775d5b1b42b618f2ddcada86",
       "image": {
         "path": "othello.png",
         "size": 1944
@@ -924,7 +924,7 @@
         },
         {
           "path": "othello.app.rb",
-          "size": 21969
+          "size": 22002
         },
         {
           "path": "othello_icon.icon",
@@ -1305,7 +1305,7 @@
       ],
       "min_os": "3.5.2",
       "base": "apps/smf_player/",
-      "sha256": "ec49b9dbac1b13aa6f94a56246660496eed3dbf73613883dfaf558e581fa23f4",
+      "sha256": "97ca8fb83e5605892bb9a086af69e58e9c76c4d8c01c757285efa4432a06d546",
       "image": {
         "path": "smf_player.png",
         "size": 3020
@@ -1321,7 +1321,7 @@
         },
         {
           "path": "smf_player.app.rb",
-          "size": 15385
+          "size": 15311
         },
         {
           "path": "midi/CREDITS.md",
@@ -1575,7 +1575,7 @@
       ],
       "min_os": "3.5.2",
       "base": "apps/weather/",
-      "sha256": "b7258df744e6aaeb763f767407fcf8047285ef8fc7feb7a3240796078dd18d19",
+      "sha256": "7e608d36217b6cb3dd56c0f2cfecf47516b1a7e33b6b945857ebc8b6be2921d5",
       "image": {
         "path": "weather.png",
         "size": 1307
@@ -1591,7 +1591,7 @@
         },
         {
           "path": "weather.app.rb",
-          "size": 19717
+          "size": 19753
         }
       ]
     },

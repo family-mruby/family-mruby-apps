@@ -36,9 +36,9 @@ F	basic_music.app.bas	1799
 A	basic_shoot	1.0.0	Shoot	シュート	A small shooting game in Family BASIC	Family BASIC で書いた小さなシューティング	game	Family mruby	retro,modern					3ff87dca634250a6e6a21d0bebb914c01c0c2dad1e25f7747e8b0cb650800050	apps/basic_shoot/	basic_shoot.thumb.png	238		3.5.2
 F	basic_shoot.app.toml	603
 F	basic_shoot.app.bas	3077
-A	board	1.0.0	Board	お絵かき	Draw together on a shared board on a game host (Asterism)	ゲームホストの卓でいっしょに絵を描く (Asterism)	game	Family mruby	retro,modern					42ffdb35a239da570b4f4ac8c658d505b76f8e5e2e1870ae2572fab07369204d	apps/board/	board.thumb.png	299		3.5.2
+A	board	1.0.0	Board	お絵かき	Draw together on a shared board on a game host (Asterism)	ゲームホストの卓でいっしょに絵を描く (Asterism)	game	Family mruby	retro,modern					8694c9aca43fc88595f0c6ad9bf8c2fb1609962329d6434019fe7e78abaf0086	apps/board/	board.thumb.png	299		3.5.2
 F	board.app.toml	763
-F	board.app.rb	32012
+F	board.app.rb	32045
 F	board_icon.icon	183
 F	board_icon.png	127
 A	body_sound	1.0.0	Body Sound	からだで音	Sounds from two step sensors worn on the body (Asterism)	からだに付けた 2 つの歩数センサで音を鳴らす (Asterism)	iot	Family mruby	modern					2f297be8b5c4713b3151e88adbb5b1520c1cafda536b067e9b468fce378a88ad	apps/body_sound/	body_sound.thumb.png	912		3.5.2
@@ -56,9 +56,9 @@ F	chat_icon.png	123
 A	hello_store	1.1.1	Hello Store	こんにちは	The smallest app the store can carry	店が運べる一番小さなアプリ	demo	family-mruby	retro,modern,web					8c2293b0f30386e71cae9d97f610ef2153d32ada23859bd395db43418449252f	apps/hello_store/	hello_store.thumb.png	460
 F	hello_store.app.toml	620
 F	hello_store.app.rb	1341
-A	i2c_kbd	1.0.0	I2C Kbd	I2Cキー	Reads an I2C keyboard (CardKB and the like) wired to the board	端末につないだ I2C のキーボード (CardKB など) を読む	iot	Family mruby	retro,modern					79ed5600bf62288357425eae61f148a5fa2455ae5b52c70fe2b8f9dbde1dc008	apps/i2c_kbd/	i2c_kbd.thumb.png	336		3.5.2
+A	i2c_kbd	1.0.0	I2C Kbd	I2Cキー	Reads an I2C keyboard (CardKB and the like) wired to the board	端末につないだ I2C のキーボード (CardKB など) を読む	iot	Family mruby	retro,modern					53b3c97b3311426469f08ce031fab2befc8452170b65771aa2fa6c14ac0c72ca	apps/i2c_kbd/	i2c_kbd.thumb.png	336		3.5.2
 F	i2c_kbd.app.toml	655
-F	i2c_kbd.app.rb	3960
+F	i2c_kbd.app.rb	3999
 A	imu	1.0.0	IMU	6軸センサ	Shows the board's 6-axis sensor (boards that have one)	端末の 6 軸センサを見る (センサのある端末)	iot	Family mruby	modern					19d358420ee4e5f5e8236ec5786d7cb3b259b1759a0d896172a475b5f77df642	apps/imu/	imu.thumb.png	652		3.5.2
 F	imu.app.toml	620
 F	imu.app.rb	5135
@@ -75,9 +75,9 @@ F	led_matrix.app.rb	15902
 A	lottery	1.1.0	Lottery	ちゅうせん	Draw names from /home/lottery/names.txt with a roulette; winners are kept out of later draws	/home/lottery/names.txt の名前からルーレットで抽選。当たった人は次から外れる	tool	Family mruby	modern,web	400	240			7535e101d57a5beaa77ff7e61e103f7a9abfa1a26789afe8f97e523b817b3500	apps/lottery/	lottery.thumb.png	587
 F	lottery.app.toml	807
 F	lottery.app.rb	33628
-A	mahjong	1.0.0	Hide Jong	ヒデ雀	Four-player mahjong at a table on a game host (Asterism)	ゲームホストの卓で 4 人で打つ麻雀 (Asterism)	game	Family mruby	modern					f7a73555a52d67ecb025089d13d4cb7dba833298d7e5033a6839726447ff7cb1	apps/mahjong/	mahjong.thumb.png	813		3.5.2
+A	mahjong	1.0.0	Hide Jong	ヒデ雀	Four-player mahjong at a table on a game host (Asterism)	ゲームホストの卓で 4 人で打つ麻雀 (Asterism)	game	Family mruby	modern					d3df503a571d336e807d1c4dd13fb368c5dad95d9f00e2513458f20b1ba24fc3	apps/mahjong/	mahjong.thumb.png	813		3.5.2
 F	mahjong.app.toml	1891
-F	mahjong.app.rb	58875
+F	mahjong.app.rb	58910
 F	mahjong_640.rb	5725
 F	mahjong_panels.rb	48721
 F	mahjong_replay.rb	20567
@@ -110,9 +110,9 @@ F	bgm.fmsq	153
 F	joplin_entertainer.mid	22084
 F	scale.mid	105
 F	CREDITS.md	406
-A	othello	1.0.0	Othello (table)	オセロ (卓)	Othello at a table on a game host (Asterism)	ゲームホストの卓で遊ぶオセロ (Asterism)	game	Family mruby	retro,modern					4bf00bff2cd894a0d6856367b0b4cf42b0031b399b82edc13de80ba091b080e8	apps/othello/	othello.thumb.png	313		3.5.2
+A	othello	1.0.0	Othello (table)	オセロ (卓)	Othello at a table on a game host (Asterism)	ゲームホストの卓で遊ぶオセロ (Asterism)	game	Family mruby	retro,modern					3b5d50c9d5b23a129f8c285d13ee0a60b5c597b4775d5b1b42b618f2ddcada86	apps/othello/	othello.thumb.png	313		3.5.2
 F	othello.app.toml	761
-F	othello.app.rb	21969
+F	othello.app.rb	22002
 F	othello_icon.icon	185
 F	othello_icon.png	112
 A	paint_pad	1.1.0	Paint Pad	おえかき	Draw with the mouse, clear with the right button	マウスで描いて、右ボタンで消す	tool	family-mruby	retro,modern,web	320	240			e342e4a7ee95989d45cb4dbec80ae101542d304153c159ef3bd66b8572baf2e5	apps/paint_pad/	paint_pad.thumb.png	818
@@ -165,9 +165,9 @@ F	sprites/enemy2_a.png	135
 F	sprites/enemy2_b.png	136
 F	sprites/player_a.png	161
 F	sprites/player_b.png	161
-A	smf_player	1.0.0	SMF Player	SMFプレーヤ	Plays standard MIDI files (.mid) on the built-in sound or an external MIDI output	MIDI ファイル (.mid) を内蔵の音源か外部の MIDI 出力で鳴らす	media	Family mruby	retro,modern					ec49b9dbac1b13aa6f94a56246660496eed3dbf73613883dfaf558e581fa23f4	apps/smf_player/	smf_player.thumb.png	740		3.5.2
+A	smf_player	1.0.0	SMF Player	SMFプレーヤ	Plays standard MIDI files (.mid) on the built-in sound or an external MIDI output	MIDI ファイル (.mid) を内蔵の音源か外部の MIDI 出力で鳴らす	media	Family mruby	retro,modern					97ca8fb83e5605892bb9a086af69e58e9c76c4d8c01c757285efa4432a06d546	apps/smf_player/	smf_player.thumb.png	740		3.5.2
 F	smf_player.app.toml	940
-F	smf_player.app.rb	15385
+F	smf_player.app.rb	15311
 F	midi/CREDITS.md	918
 F	midi/bach_polonaise_bwv117a.mid	2156
 F	midi/bach_sheep_bwv208.mid	10217
@@ -202,9 +202,9 @@ F	talk_client.app.rb	2619
 A	video_play	1.0.0	VideoPlay	動画再生	Plays a video file (bring your own)	動画のファイルを再生する (動画は自分で用意する)	media	Family mruby	modern					c161a781dbedb3e4635c533ab33a061324ad51de5c18601750a590b2f42a9030	apps/video_play/	video_play.thumb.png	346		3.5.2
 F	video_play.app.toml	655
 F	video_play.app.rb	6221
-A	weather	1.0.0	Weather	天気	Today's weather from the Internet (needs WiFi)	インターネットから今日の天気 (WiFi が要る)	demo	Family mruby	retro,modern					b7258df744e6aaeb763f767407fcf8047285ef8fc7feb7a3240796078dd18d19	apps/weather/	weather.thumb.png	583		3.5.2
+A	weather	1.0.0	Weather	天気	Today's weather from the Internet (needs WiFi)	インターネットから今日の天気 (WiFi が要る)	demo	Family mruby	retro,modern					7e608d36217b6cb3dd56c0f2cfecf47516b1a7e33b6b945857ebc8b6be2921d5	apps/weather/	weather.thumb.png	583		3.5.2
 F	weather.app.toml	626
-F	weather.app.rb	19717
+F	weather.app.rb	19753
 A	wide_only	1.1.0	Wide Only	よこながだけ	Needs a screen wider than Retro has	Retro より広い画面が要る	demo	family-mruby	modern,web	400	200			63117368b0b3f943f4e2ddbda2ab9f55939dc4ea6319c23d8d38d91ddf5aaeee	apps/wide_only/	wide_only.thumb.png	171
 F	wide_only.app.toml	603
 F	wide_only.app.rb	1137

@@ -297,8 +297,6 @@ class SmfPlayerApp < FmrbApp
     vc = visible_count
 
     @gfx.fill_rect(x0, y0, w, h, BG_COLOR)
-    # Puts back the rounded corners' outline, which the clear above reaches.
-    draw_window_frame
 
     i = 0
     while i < vc
@@ -447,7 +445,7 @@ class SmfPlayerApp < FmrbApp
         change_tempo(-1)
       when FmrbConst::KEY_RIGHT
         change_tempo(1)
-      when FmrbConst::KEY_ENTER
+      when FmrbConst::KEY_ENTER, FmrbConst::KEY_KP_ENTER
         @playing ? stop_current : play_current
       when FmrbConst::KEY_O
         toggle_output
