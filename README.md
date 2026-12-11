@@ -242,6 +242,7 @@ app_source = "https://..."           # optional
 app_requires = ["area512_runner"]    # optional, apps installed with this one
 app_min_os = "3.3.0"                 # optional, the oldest firmware it runs on
 app_files = ["data.txt", "assets/"] # optional, more files to install (see "More files")
+stage = "dev"                        # optional, still being made (see "Apps still being made")
 ```
 
 The app itself only defines a class. Once the file has been read, the firmware
@@ -383,6 +384,19 @@ alone, on any firmware. An app that depends on another should therefore say
 something understandable when that other one is missing -- the AREA512 games
 catch the `LoadError` of their `require` and raise a sentence naming the app
 to install.
+
+### Apps still being made
+
+`stage = "dev"` keeps an app in the list but out of sight: a store shows it
+only when its user has turned on "Show apps in development" (Config, System
+page), and marks its line `[dev]`. Everything else is as for any app -- `rake
+validate` checks it, the registry carries it, and it installs the usual way --
+so an app can be tried on boards and in the browser before it is offered to
+everyone. To offer it, delete the line. An app once installed shows under
+"Installed" whatever the setting.
+
+This hides the app from the list, nothing more: the repository is public. A
+store on a firmware older than the key shows the app like any other.
 
 ## Stamp packs
 

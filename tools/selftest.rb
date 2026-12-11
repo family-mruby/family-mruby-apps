@@ -202,6 +202,14 @@ module Selftest
       add("#{d}/apps/paint_pad/paint_pad.app.toml", "app_min_os = 3")
     }, "app_min_os 3 is not"],
 
+    ["an app still being made", ->(d) {
+      add("#{d}/apps/paint_pad/paint_pad.app.toml", 'stage = "dev"')
+    }, :no_error],
+
+    ["a stage that is not dev", ->(d) {
+      add("#{d}/apps/paint_pad/paint_pad.app.toml", 'stage = "beta"')
+    }, "stage \"beta\" is not"],
+
     # ---- files in directories (app_files "dir/") ----
 
     ["a directory of files with a new enough firmware", ->(d) {

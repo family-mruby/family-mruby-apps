@@ -101,6 +101,10 @@ module Validate
       e << "#{rel}: app_min_os #{os.inspect} is not <n>.<n>.<n> (a firmware version, as Family mruby 3.3.0 is \"3.3.0\")"
     end
 
+    # The one stage there is besides the default (finished, no key at all).
+    st = m["stage"]
+    e << "#{rel}: stage #{st.inspect} is not \"dev\" (leave it out for a finished app)" if !st.nil? && st != "dev"
+
     lic = m["app_license"]
     e << "#{rel}: app_license #{lic.inspect} is not an SPDX identifier we know" if lic && !SPDX.include?(lic)
 
