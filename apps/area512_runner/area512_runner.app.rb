@@ -200,7 +200,7 @@ class Area512RunnerApp < FmrbApp
       elsif sc == FmrbConst::KEY_DOWN && @sel < @games.size - 1
         @sel += 1
         draw_screen
-      elsif sc == FmrbConst::KEY_ENTER
+      elsif sc == FmrbConst::KEY_ENTER || sc == FmrbConst::KEY_KP_ENTER
         start_game(@sel)
       elsif ev[:character] == 0x72   # r: look again
         rescan

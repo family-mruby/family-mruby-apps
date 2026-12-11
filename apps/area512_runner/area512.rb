@@ -586,6 +586,8 @@ class Area512App < FmrbApp
       k << "\e" << "[" << arrow
     elsif sc == FmrbConst::KEY_ESC
       k << "\e"
+    elsif sc == FmrbConst::KEY_KP_ENTER   # no character of its own: Enter's byte
+      k << "\r"
     else
       c = ev[:character] || 0
       return if c <= 0

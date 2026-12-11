@@ -1068,7 +1068,7 @@ class LotteryApp < FmrbApp
     if sc == FmrbConst::KEY_ESC
       sound_off
       stop
-    elsif sc == FmrbConst::KEY_SPACE || sc == FmrbConst::KEY_ENTER
+    elsif sc == FmrbConst::KEY_SPACE || sc == FmrbConst::KEY_ENTER || sc == FmrbConst::KEY_KP_ENTER
       start_spin if @state == :idle || @state == :result
     elsif sc == FmrbConst::KEY_R
       ask_reset

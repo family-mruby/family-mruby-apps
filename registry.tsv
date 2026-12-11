@@ -4,12 +4,12 @@ F	ai_helper.app.toml	814
 F	ai_helper.app.rb	25147
 F	editor.rb	22909
 F	screen.rb	15473
-A	area512_runner	0.5.1	AREA512 Launcher	AREA512 ランチャー	Runs apps written for AREA512 (PicoRuby OS for the Cardputer) as they are	AREA512 (Cardputer の PicoRuby の OS) 向けのアプリを元のまま動かす	development	Family mruby	retro,modern					1dffe886fb02b5fa1e0bee10a87772323686e8246c0f63e4229d93d257c27258	apps/area512_runner/	area512_runner.thumb.png	810		3.3.0
+A	area512_runner	0.5.2	AREA512 Launcher	AREA512 ランチャー	Runs apps written for AREA512 (PicoRuby OS for the Cardputer) as they are	AREA512 (Cardputer の PicoRuby の OS) 向けのアプリを元のまま動かす	development	Family mruby	retro,modern					a64a13bfa89cc36e85d2468d9c65b25c946e3a6aee749391ee780ee884afd9b3	apps/area512_runner/	area512_runner.thumb.png	810		3.5.2
 F	area512_runner.app.toml	939
-F	area512_runner.app.rb	6766
+F	area512_runner.app.rb	6799
 F	LICENSE	1535
 F	README.md	2831
-F	area512.rb	19176
+F	area512.rb	19274
 F	a512_sprite.rb	2232
 F	a512_quaternary.rb	1679
 F	a512_sdfat.rb	1067
@@ -72,9 +72,9 @@ F	kamon.app.rb	8596
 A	led_matrix	1.0.0	LED Matrix	LEDマトリクス	Draws on a WS2812B LED matrix wired to the board	端末につないだ WS2812B の LED マトリクスに描く	iot	Family mruby	retro,modern					3e36ac4d32ea884cdc5489c01bdaa61bc6545100532611dd7e52efd67e737777	apps/led_matrix/	led_matrix.thumb.png	786		3.5.2
 F	led_matrix.app.toml	620
 F	led_matrix.app.rb	15902
-A	lottery	1.1.0	Lottery	ちゅうせん	Draw names from /home/lottery/names.txt with a roulette; winners are kept out of later draws	/home/lottery/names.txt の名前からルーレットで抽選。当たった人は次から外れる	tool	Family mruby	modern,web	400	240			7535e101d57a5beaa77ff7e61e103f7a9abfa1a26789afe8f97e523b817b3500	apps/lottery/	lottery.thumb.png	587
-F	lottery.app.toml	807
-F	lottery.app.rb	33628
+A	lottery	1.1.1	Lottery	ちゅうせん	Draw names from /home/lottery/names.txt with a roulette; winners are kept out of later draws	/home/lottery/names.txt の名前からルーレットで抽選。当たった人は次から外れる	tool	Family mruby	modern,web	400	240			3a8c098cdb56da8bc9eb28c0565a85a07a07c563826e6622bb60ab687a091e9d	apps/lottery/	lottery.thumb.png	587		3.5.2
+F	lottery.app.toml	828
+F	lottery.app.rb	33661
 A	mahjong	1.0.0	Hide Jong	ヒデ雀	Four-player mahjong at a table on a game host (Asterism)	ゲームホストの卓で 4 人で打つ麻雀 (Asterism)	game	Family mruby	modern					d3df503a571d336e807d1c4dd13fb368c5dad95d9f00e2513458f20b1ba24fc3	apps/mahjong/	mahjong.thumb.png	813		3.5.2
 F	mahjong.app.toml	1891
 F	mahjong.app.rb	58910
