@@ -67,8 +67,8 @@ app_version = "1.0.0"
 app_author = "..."                  # ask the user
 app_description = "Roll a die with a click"
 app_description_ja = "..."           # the description in Japanese
-app_category = "game"               # game tool education demo media presentation
-                                    # iot robotics development stamp other
+app_category = "game"               # the launcher tab: game tool development media
+                                    # iot language demo (README "Category and where it ran")
 app_env = ["modern"]                # where it has actually run (SKILL.md)
 app_license = "MIT"
 ```

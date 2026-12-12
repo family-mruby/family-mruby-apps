@@ -232,9 +232,8 @@ app_version = "1.0.0"
 app_author = "your name"
 app_description = "Draw with the mouse"
 app_description_ja = "マウスで描く"
-app_category = "tool"                # game tool education demo media presentation
-                                     # iot robotics development stamp other
-app_env = ["retro", "modern", "web"] # where you have actually run it
+app_category = "tool"                # the launcher tab it goes under (see "Category")
+app_env = ["retro", "modern", "web"] # where you have actually run it (a note, see "Category")
 app_min_width = 320                  # optional
 app_min_height = 240
 app_license = "MIT"                  # optional, SPDX
@@ -384,6 +383,29 @@ alone, on any firmware. An app that depends on another should therefore say
 something understandable when that other one is missing -- the AREA512 games
 catch the `LoadError` of their `require` and raise a sentence naming the app
 to install.
+
+### Category and where it ran
+
+`app_category` picks the launcher tab the app goes under once installed (it
+also shows under Store, with everything the store put on the board):
+
+| app_category | launcher tab |
+|---|---|
+| `game` | Games |
+| `tool` | Tools |
+| `development` | Develop |
+| `media` | Media |
+| `iot` | Devices |
+| `language` | Langs |
+| `demo` (`education` too) | Demos |
+| `presentation`, `robotics`, `other` | All only |
+| `stamp` | not in the launcher (stamp packs, see below) |
+
+`app_env` says where you have actually run the app: `retro`, `modern`,
+`web`. It is a note, not a gate. A store on a machine the list leaves out
+still installs the app and marks its line "not checked on <machine>", so an
+app you have only run in the runtime (`modern`) can be tried on a Retro
+board or in the browser straight away. List only what you have run.
 
 ### Apps still being made
 
