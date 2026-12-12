@@ -407,6 +407,9 @@ also shows under Store, with everything the store put on the board):
 | `presentation`, `robotics`, `other` | All only |
 | `stamp` | not in the launcher (stamp packs, see below) |
 
+These tabs come with Family mruby 3.5.3. On 3.5.2 and older the launcher
+shows an installed app under Store (and All) only, whatever its category.
+
 `app_env` says where you have actually run the app: `retro`, `modern`,
 `web`. It is a note, not a gate. A store on a machine the list leaves out
 still installs the app and marks its line "not checked on <machine>", so an
