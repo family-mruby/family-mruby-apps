@@ -6,11 +6,11 @@ default_window_height = 130
 
 # Keys the store reads.
 app_id = "talk_client"
-app_version = "1.0.0"
+app_version = "1.0.1"
 app_author = "Family mruby"
 app_description = "Sends messages to a Talk Board on another machine over Asterism. Needs a second board running Talk Board"
 app_description_ja = "別の端末の伝言板へ Asterism で書き込む。伝言板を動かすもう 1 台の端末が要る"
-app_category = "demo"
+app_category = "tool"
 app_env = ["retro", "modern"]
 app_min_os = "3.5.2"
 app_license = "MIT"

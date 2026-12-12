@@ -15,7 +15,7 @@ require_relative "manifest"
 module Validate
   REQUIRED = %w[app_id app_version app_author app_description app_category app_env].freeze
 
-  CATEGORIES = %w[game tool education demo media presentation iot robotics development stamp other].freeze
+  CATEGORIES = %w[game tool education demo media presentation iot robotics development language stamp other].freeze
   ENVS       = %w[retro modern web].freeze
 
   # The screen each environment actually gives an app. Physical output is

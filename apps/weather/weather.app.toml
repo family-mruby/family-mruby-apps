@@ -9,11 +9,11 @@ default_window_pos_y = 30
 
 # Keys the store reads.
 app_id = "weather"
-app_version = "1.0.0"
+app_version = "1.0.1"
 app_author = "Family mruby"
 app_description = "Today's weather from the Internet (needs WiFi)"
 app_description_ja = "インターネットから今日の天気 (WiFi が要る)"
-app_category = "demo"
+app_category = "tool"
 app_env = ["retro", "modern"]
 app_min_os = "3.5.2"
 app_license = "MIT"

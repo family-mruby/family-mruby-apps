@@ -9,11 +9,11 @@ default_window_pos_y = 14
 
 # Keys the store reads.
 app_id = "kamon"
-app_version = "1.0.0"
+app_version = "1.0.1"
 app_author = "Family mruby"
 app_description = "Draws Japanese family crests (kamon): pick a motif, the count and the size"
 app_description_ja = "家紋を描く。模様・数・大きさを選ぶ"
-app_category = "education"
+app_category = "demo"
 app_env = ["retro", "modern"]
 app_min_os = "3.5.2"
 app_license = "MIT"

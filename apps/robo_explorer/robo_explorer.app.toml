@@ -10,11 +10,11 @@ launcher_visible = true
 
 # Keys the store reads.
 app_id = "robo_explorer"
-app_version = "1.0.0"
+app_version = "1.0.1"
 app_author = "Family mruby"
 app_description = "A maze robot you drive from your own program (RoboPilot in Ruby, RoboPilot.py in Python)"
 app_description_ja = "自分のプログラムで動かす迷路のロボット (Ruby の RoboPilot、Python の RoboPilot.py)"
-app_category = "education"
+app_category = "demo"
 app_env = ["retro", "modern"]
 app_min_os = "3.5.2"
 app_license = "MIT"

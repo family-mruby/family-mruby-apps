@@ -9,11 +9,11 @@ default_window_pos_y = 20
 
 # Keys the store reads.
 app_id = "area512_runner"
-app_version = "0.5.2"
+app_version = "0.5.3"
 app_author = "Family mruby"
 app_description = "Runs apps written for AREA512 (PicoRuby OS for the Cardputer) as they are"
 app_description_ja = "AREA512 (Cardputer の PicoRuby の OS) 向けのアプリを元のまま動かす"
-app_category = "development"
+app_category = "tool"
 app_env = ["retro", "modern"]
 app_min_os = "3.5.2"
 app_license = "MIT"
