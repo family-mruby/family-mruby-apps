@@ -1,0 +1,21 @@
+app_handle_name = "video_play"
+app_screen_name = "VideoPlay"
+app_screen_name_ja = "動画再生"
+default_window_mode = "window"
+default_window_width = 332
+default_window_height = 218
+default_window_pos_x = 40
+default_window_pos_y = 16
+launcher_visible = true
+
+# Keys the store reads.
+app_id = "video_play"
+app_version = "1.0.0"
+app_author = "Family mruby"
+app_description = "Plays a video file (bring your own)"
+app_description_ja = "動画のファイルを再生する (動画は自分で用意する)"
+app_category = "media"
+app_env = ["modern"]
+app_min_os = "3.5.2"
+app_license = "MIT"
+app_source = "https://github.com/family-mruby/family-mruby-apps"

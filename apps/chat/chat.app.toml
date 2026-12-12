@@ -1,0 +1,26 @@
+app_handle_name = "chat"
+app_screen_name = "Chat"
+app_screen_name_ja = "チャット"
+default_window_mode = "window"
+default_window_width = 300
+default_window_height = 210
+default_window_pos_x = 60
+default_window_pos_y = 14
+single_instance = true
+resizable = 1
+min_window_width = 240
+min_window_height = 170
+icon = "app/usr/chat/chat_icon.icon"
+
+# Keys the store reads.
+app_id = "chat"
+app_version = "1.0.0"
+app_author = "Family mruby"
+app_description = "Talk in rooms with your family and friends (needs a chat host)"
+app_description_ja = "部屋で家族や仲間と話す (チャットホストが要る)"
+app_category = "tool"
+app_env = ["modern"]
+app_min_os = "3.5.2"
+app_license = "MIT"
+app_source = "https://github.com/family-mruby/family-mruby-apps"
+app_files = ["talk.rb", "screen.rb", "stamps.rb", "chat_icon.icon", "chat_icon.png"]

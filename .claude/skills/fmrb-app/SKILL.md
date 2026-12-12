@@ -284,7 +284,12 @@ and buses (`gpio.rbs`, `i2c.rbs`, `uart.rbs`) do nothing in the runtime.
    in the runtime (426x240) **counts as checked on `modern`**: list
    `modern`. Add `retro` / `web` only when the user has run it there or asks
    for it, after the size and memory checks above (seeing it at 320x240 in
-   the runtime is the size check, not the run on Retro).
+   the runtime is the size check, not the run on Retro). `app_env` is a note,
+   not a gate: a store elsewhere still installs the app and marks it "not
+   checked", so never add a machine just to make it installable there.
+   `app_category` picks the launcher tab (game, tool, development, media,
+   iot, language, demo); take the one a user would look under, from the
+   table in the README's "Category and where it ran".
 3. `validate` with the id, until it says `ok: true`.
 4. `rake registry` at the top of the checkout: validates every app and
    regenerates `registry.json`, `registry.tsv` and

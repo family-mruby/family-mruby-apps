@@ -60,6 +60,11 @@ module Registry
     e["requires"] = m["app_requires"] if m["app_requires"].is_a?(Array) && !m["app_requires"].empty?
     e["min_os"]   = m["app_min_os"] if m["app_min_os"]
 
+    # An app still being made (stage = "dev"): in the list like any other,
+    # left out of a store's list unless its user asks to see such apps. Said
+    # only when set, so a finished app's entry reads as before.
+    e["stage"] = m["stage"] if m["stage"]
+
     heap = {}
     heap["esp32"] = m["required_heap_kb_esp32"] if m["required_heap_kb_esp32"]
     heap["linux"] = m["required_heap_kb_linux"] if m["required_heap_kb_linux"]
@@ -134,15 +139,17 @@ module Registry
   # position and ignores the rest, so requires and min_os (added after
   # thumb_size) are invisible to a store that predates them, and the version
   # stays 1 -- raising it would make every older store refuse the whole list.
+  # stage came after those, last on the line, the same way: a store that
+  # predates it shows an app still being made like any other.
   TSV_VERSION = 1
 
   APP_FIELDS = %w[
     id version name name_ja description description_ja category author
     env min_width min_height heap_esp32 heap_linux sha256 base
-    thumb_path thumb_size requires min_os
+    thumb_path thumb_size requires min_os stage
   ].freeze
 
-  # How many fields the line had before requires and min_os.
+  # How many fields the line had before requires, min_os and stage.
   OLD_FIELDS = 17
 
   def self.render_tsv(data)
@@ -156,11 +163,11 @@ module Registry
         (a["env"] || []).join(","),
         a["min_width"], a["min_height"], heap["esp32"], heap["linux"],
         a["sha256"], a["base"], thumb["path"], thumb["size"],
-        (a["requires"] || []).join(","), a["min_os"],
+        (a["requires"] || []).join(","), a["min_os"], a["stage"],
       ]
       row = row.map { |v| field(v) }
       # Empty fields after thumb_size are left off, so the line of an app
-      # that says neither is byte for byte what it was before they existed.
+      # that says none of them is byte for byte what it was before they existed.
       row.pop while row.size > OLD_FIELDS && row.last.empty?
       out << "A\t" << row.join("\t") << "\n"
       (a["files"] || []).each do |f|

@@ -1,0 +1,29 @@
+app_handle_name = "body_sound"
+app_screen_name = "Body Sound"
+app_screen_name_ja = "からだで音"
+default_window_mode = "window"
+# A window beside the other demo (Body Sound left, IMU Graph right on a
+# 640x360 screen); it lays itself out at any size, so resizing works too.
+default_window_width = 380
+default_window_height = 330
+default_window_pos_x = 4
+default_window_pos_y = 18
+resizable = 1
+min_window_width = 200
+min_window_height = 150
+# F11 still makes it full screen, at any size.
+fullscreen_any_size = true
+single_instance = true
+
+# Keys the store reads.
+app_id = "body_sound"
+app_version = "1.0.0"
+app_author = "Family mruby"
+app_description = "Sounds from two step sensors worn on the body (Asterism)"
+app_description_ja = "からだに付けた 2 つの歩数センサで音を鳴らす (Asterism)"
+app_category = "iot"
+app_env = ["modern"]
+app_min_os = "3.5.2"
+app_license = "MIT"
+app_source = "https://github.com/family-mruby/family-mruby-apps"
+app_files = ["body_sound.toml"]

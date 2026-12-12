@@ -1,0 +1,25 @@
+app_handle_name = "ai_helper"
+app_screen_name = "AI Helper"
+app_screen_name_ja = "AI ヘルパー"
+default_window_mode = "window"
+default_window_width = 300
+default_window_height = 222
+default_window_pos_x = 122
+default_window_pos_y = 14
+single_instance = true
+resizable = 1
+min_window_width = 300
+min_window_height = 222
+
+# Keys the store reads.
+app_id = "ai_helper"
+app_version = "1.0.0"
+app_author = "Family mruby"
+app_description = "Ask an AI about your programs (needs an AI host your family set up)"
+app_description_ja = "プログラムのことを AI に聞く (家の人が用意した AI ホストが要る)"
+app_category = "development"
+app_env = ["modern"]
+app_min_os = "3.5.2"
+app_license = "MIT"
+app_source = "https://github.com/family-mruby/family-mruby-apps"
+app_files = ["editor.rb", "screen.rb"]

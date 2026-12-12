@@ -2,13 +2,57 @@
   "format_version": 1,
   "apps": [
     {
+      "id": "ai_helper",
+      "version": "1.0.0",
+      "name": "AI Helper",
+      "name_ja": "AI ヘルパー",
+      "description": "Ask an AI about your programs (needs an AI host your family set up)",
+      "description_ja": "プログラムのことを AI に聞く (家の人が用意した AI ホストが要る)",
+      "category": "development",
+      "author": "Family mruby",
+      "license": "MIT",
+      "source": "https://github.com/family-mruby/family-mruby-apps",
+      "env": [
+        "modern"
+      ],
+      "min_os": "3.5.2",
+      "base": "apps/ai_helper/",
+      "sha256": "ed069d7e2ade8c2dd927d102ba7864e9ed51f48635e81b5a935629ce08007cba",
+      "image": {
+        "path": "ai_helper.png",
+        "size": 5890
+      },
+      "thumb": {
+        "path": "ai_helper.thumb.png",
+        "size": 1124
+      },
+      "files": [
+        {
+          "path": "ai_helper.app.toml",
+          "size": 814
+        },
+        {
+          "path": "ai_helper.app.rb",
+          "size": 25147
+        },
+        {
+          "path": "editor.rb",
+          "size": 22909
+        },
+        {
+          "path": "screen.rb",
+          "size": 15473
+        }
+      ]
+    },
+    {
       "id": "area512_runner",
-      "version": "0.5.1",
+      "version": "0.5.3",
       "name": "AREA512 Launcher",
       "name_ja": "AREA512 ランチャー",
       "description": "Runs apps written for AREA512 (PicoRuby OS for the Cardputer) as they are",
       "description_ja": "AREA512 (Cardputer の PicoRuby の OS) 向けのアプリを元のまま動かす",
-      "category": "development",
+      "category": "tool",
       "author": "Family mruby",
       "license": "MIT",
       "source": "https://github.com/family-mruby/family-mruby-apps",
@@ -16,9 +60,9 @@
         "retro",
         "modern"
       ],
-      "min_os": "3.3.0",
+      "min_os": "3.5.2",
       "base": "apps/area512_runner/",
-      "sha256": "1dffe886fb02b5fa1e0bee10a87772323686e8246c0f63e4229d93d257c27258",
+      "sha256": "3bc6dcfe1ce61b581de2487c29d86f2cffb0bc29225c624d3af6d289883aedae",
       "image": {
         "path": "area512_runner.png",
         "size": 2990
@@ -30,11 +74,11 @@
       "files": [
         {
           "path": "area512_runner.app.toml",
-          "size": 939
+          "size": 932
         },
         {
           "path": "area512_runner.app.rb",
-          "size": 6766
+          "size": 6799
         },
         {
           "path": "LICENSE",
@@ -46,7 +90,7 @@
         },
         {
           "path": "area512.rb",
-          "size": 19176
+          "size": 19274
         },
         {
           "path": "a512_sprite.rb",
@@ -159,8 +203,223 @@
       ]
     },
     {
+      "id": "basic_music",
+      "version": "1.0.0",
+      "name": "Music",
+      "name_ja": "オンガク",
+      "description": "Music with PLAY in Family BASIC",
+      "description_ja": "Family BASIC の PLAY で音楽",
+      "category": "media",
+      "author": "Family mruby",
+      "license": "MIT",
+      "source": "https://github.com/family-mruby/family-mruby-apps",
+      "env": [
+        "retro",
+        "modern"
+      ],
+      "min_os": "3.5.2",
+      "base": "apps/basic_music/",
+      "sha256": "96f350914923b52cc26d5f3768f7baa58020309752932c43f970a9a1f1123ebe",
+      "image": {
+        "path": "basic_music.png",
+        "size": 601
+      },
+      "thumb": {
+        "path": "basic_music.thumb.png",
+        "size": 249
+      },
+      "files": [
+        {
+          "path": "basic_music.app.toml",
+          "size": 574
+        },
+        {
+          "path": "basic_music.app.bas",
+          "size": 1799
+        }
+      ]
+    },
+    {
+      "id": "basic_shoot",
+      "version": "1.0.0",
+      "name": "Shoot",
+      "name_ja": "シュート",
+      "description": "A small shooting game in Family BASIC",
+      "description_ja": "Family BASIC で書いた小さなシューティング",
+      "category": "game",
+      "author": "Family mruby",
+      "license": "MIT",
+      "source": "https://github.com/family-mruby/family-mruby-apps",
+      "env": [
+        "retro",
+        "modern"
+      ],
+      "min_os": "3.5.2",
+      "base": "apps/basic_shoot/",
+      "sha256": "3ff87dca634250a6e6a21d0bebb914c01c0c2dad1e25f7747e8b0cb650800050",
+      "image": {
+        "path": "basic_shoot.png",
+        "size": 502
+      },
+      "thumb": {
+        "path": "basic_shoot.thumb.png",
+        "size": 238
+      },
+      "files": [
+        {
+          "path": "basic_shoot.app.toml",
+          "size": 603
+        },
+        {
+          "path": "basic_shoot.app.bas",
+          "size": 3077
+        }
+      ]
+    },
+    {
+      "id": "board",
+      "version": "1.0.0",
+      "name": "Board",
+      "name_ja": "お絵かき",
+      "description": "Draw together on a shared board on a game host (Asterism)",
+      "description_ja": "ゲームホストの卓でいっしょに絵を描く (Asterism)",
+      "category": "game",
+      "author": "Family mruby",
+      "license": "MIT",
+      "source": "https://github.com/family-mruby/family-mruby-apps",
+      "env": [
+        "retro",
+        "modern"
+      ],
+      "min_os": "3.5.2",
+      "base": "apps/board/",
+      "sha256": "8694c9aca43fc88595f0c6ad9bf8c2fb1609962329d6434019fe7e78abaf0086",
+      "image": {
+        "path": "board.png",
+        "size": 1909
+      },
+      "thumb": {
+        "path": "board.thumb.png",
+        "size": 299
+      },
+      "files": [
+        {
+          "path": "board.app.toml",
+          "size": 763
+        },
+        {
+          "path": "board.app.rb",
+          "size": 32045
+        },
+        {
+          "path": "board_icon.icon",
+          "size": 183
+        },
+        {
+          "path": "board_icon.png",
+          "size": 127
+        }
+      ]
+    },
+    {
+      "id": "body_sound",
+      "version": "1.0.0",
+      "name": "Body Sound",
+      "name_ja": "からだで音",
+      "description": "Sounds from two step sensors worn on the body (Asterism)",
+      "description_ja": "からだに付けた 2 つの歩数センサで音を鳴らす (Asterism)",
+      "category": "iot",
+      "author": "Family mruby",
+      "license": "MIT",
+      "source": "https://github.com/family-mruby/family-mruby-apps",
+      "env": [
+        "modern"
+      ],
+      "min_os": "3.5.2",
+      "base": "apps/body_sound/",
+      "sha256": "2f297be8b5c4713b3151e88adbb5b1520c1cafda536b067e9b468fce378a88ad",
+      "image": {
+        "path": "body_sound.png",
+        "size": 5307
+      },
+      "thumb": {
+        "path": "body_sound.thumb.png",
+        "size": 912
+      },
+      "files": [
+        {
+          "path": "body_sound.app.toml",
+          "size": 994
+        },
+        {
+          "path": "body_sound.app.rb",
+          "size": 35875
+        },
+        {
+          "path": "body_sound.toml",
+          "size": 815
+        }
+      ]
+    },
+    {
+      "id": "chat",
+      "version": "1.0.0",
+      "name": "Chat",
+      "name_ja": "チャット",
+      "description": "Talk in rooms with your family and friends (needs a chat host)",
+      "description_ja": "部屋で家族や仲間と話す (チャットホストが要る)",
+      "category": "tool",
+      "author": "Family mruby",
+      "license": "MIT",
+      "source": "https://github.com/family-mruby/family-mruby-apps",
+      "env": [
+        "modern"
+      ],
+      "min_os": "3.5.2",
+      "base": "apps/chat/",
+      "sha256": "dabc7604829f1c61c99a67b1cfce9deee2e81014a2094699608501099ce5dd22",
+      "image": {
+        "path": "chat.png",
+        "size": 3901
+      },
+      "thumb": {
+        "path": "chat.thumb.png",
+        "size": 794
+      },
+      "files": [
+        {
+          "path": "chat.app.toml",
+          "size": 843
+        },
+        {
+          "path": "chat.app.rb",
+          "size": 17448
+        },
+        {
+          "path": "talk.rb",
+          "size": 10073
+        },
+        {
+          "path": "screen.rb",
+          "size": 15341
+        },
+        {
+          "path": "stamps.rb",
+          "size": 15894
+        },
+        {
+          "path": "chat_icon.icon",
+          "size": 182
+        },
+        {
+          "path": "chat_icon.png",
+          "size": 123
+        }
+      ]
+    },
+    {
       "id": "hello_store",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "name": "Hello Store",
       "name_ja": "こんにちは",
       "description": "The smallest app the store can carry",
@@ -174,7 +433,7 @@
         "web"
       ],
       "base": "apps/hello_store/",
-      "sha256": "714b35fa8e4e3610f4e8aa9a5ce1bce691ef7df47856e2da5e76fbc2c15151c8",
+      "sha256": "8c2293b0f30386e71cae9d97f610ef2153d32ada23859bd395db43418449252f",
       "image": {
         "path": "hello_store.png",
         "size": 801
@@ -190,13 +449,200 @@
         },
         {
           "path": "hello_store.app.rb",
-          "size": 1230
+          "size": 1341
+        }
+      ]
+    },
+    {
+      "id": "i2c_kbd",
+      "version": "1.0.0",
+      "name": "I2C Kbd",
+      "name_ja": "I2Cキー",
+      "description": "Reads an I2C keyboard (CardKB and the like) wired to the board",
+      "description_ja": "端末につないだ I2C のキーボード (CardKB など) を読む",
+      "category": "iot",
+      "author": "Family mruby",
+      "license": "MIT",
+      "source": "https://github.com/family-mruby/family-mruby-apps",
+      "env": [
+        "retro",
+        "modern"
+      ],
+      "min_os": "3.5.2",
+      "base": "apps/i2c_kbd/",
+      "sha256": "53b3c97b3311426469f08ce031fab2befc8452170b65771aa2fa6c14ac0c72ca",
+      "image": {
+        "path": "i2c_kbd.png",
+        "size": 903
+      },
+      "thumb": {
+        "path": "i2c_kbd.thumb.png",
+        "size": 336
+      },
+      "files": [
+        {
+          "path": "i2c_kbd.app.toml",
+          "size": 655
+        },
+        {
+          "path": "i2c_kbd.app.rb",
+          "size": 3999
+        }
+      ]
+    },
+    {
+      "id": "imu",
+      "version": "1.0.0",
+      "name": "IMU",
+      "name_ja": "6軸センサ",
+      "description": "Shows the board's 6-axis sensor (boards that have one)",
+      "description_ja": "端末の 6 軸センサを見る (センサのある端末)",
+      "category": "iot",
+      "author": "Family mruby",
+      "license": "MIT",
+      "source": "https://github.com/family-mruby/family-mruby-apps",
+      "env": [
+        "modern"
+      ],
+      "min_os": "3.5.2",
+      "base": "apps/imu/",
+      "sha256": "19d358420ee4e5f5e8236ec5786d7cb3b259b1759a0d896172a475b5f77df642",
+      "image": {
+        "path": "imu.png",
+        "size": 2232
+      },
+      "thumb": {
+        "path": "imu.thumb.png",
+        "size": 652
+      },
+      "files": [
+        {
+          "path": "imu.app.toml",
+          "size": 620
+        },
+        {
+          "path": "imu.app.rb",
+          "size": 5135
+        }
+      ]
+    },
+    {
+      "id": "imu_graph",
+      "version": "1.0.0",
+      "name": "IMU Graph",
+      "name_ja": "加速度グラフ",
+      "description": "Graphs the acceleration of two step sensors (Asterism)",
+      "description_ja": "2 つの歩数センサの加速度をグラフにする (Asterism)",
+      "category": "iot",
+      "author": "Family mruby",
+      "license": "MIT",
+      "source": "https://github.com/family-mruby/family-mruby-apps",
+      "env": [
+        "modern"
+      ],
+      "min_os": "3.5.2",
+      "base": "apps/imu_graph/",
+      "sha256": "448e33d2a3b6e8041e141f543f5eb9b076a29b73942860de014803c9c38ef7e1",
+      "image": {
+        "path": "imu_graph.png",
+        "size": 2221
+      },
+      "thumb": {
+        "path": "imu_graph.thumb.png",
+        "size": 316
+      },
+      "files": [
+        {
+          "path": "imu_graph.app.toml",
+          "size": 987
+        },
+        {
+          "path": "imu_graph.app.rb",
+          "size": 11685
+        },
+        {
+          "path": "body_sound.toml",
+          "size": 815
+        }
+      ]
+    },
+    {
+      "id": "kamon",
+      "version": "1.0.1",
+      "name": "Kamon",
+      "name_ja": "家紋",
+      "description": "Draws Japanese family crests (kamon): pick a motif, the count and the size",
+      "description_ja": "家紋を描く。模様・数・大きさを選ぶ",
+      "category": "demo",
+      "author": "Family mruby",
+      "license": "MIT",
+      "source": "https://github.com/family-mruby/family-mruby-apps",
+      "env": [
+        "retro",
+        "modern"
+      ],
+      "min_os": "3.5.2",
+      "base": "apps/kamon/",
+      "sha256": "ad98b6bc4ff5266b856457b173085a815fbd856c19c3211d522dd7976a243fcc",
+      "image": {
+        "path": "kamon.png",
+        "size": 3770
+      },
+      "thumb": {
+        "path": "kamon.thumb.png",
+        "size": 1064
+      },
+      "files": [
+        {
+          "path": "kamon.app.toml",
+          "size": 640
+        },
+        {
+          "path": "kamon.app.rb",
+          "size": 8596
+        }
+      ]
+    },
+    {
+      "id": "led_matrix",
+      "version": "1.0.0",
+      "name": "LED Matrix",
+      "name_ja": "LEDマトリクス",
+      "description": "Draws on a WS2812B LED matrix wired to the board",
+      "description_ja": "端末につないだ WS2812B の LED マトリクスに描く",
+      "category": "iot",
+      "author": "Family mruby",
+      "license": "MIT",
+      "source": "https://github.com/family-mruby/family-mruby-apps",
+      "env": [
+        "retro",
+        "modern"
+      ],
+      "min_os": "3.5.2",
+      "base": "apps/led_matrix/",
+      "sha256": "3e36ac4d32ea884cdc5489c01bdaa61bc6545100532611dd7e52efd67e737777",
+      "image": {
+        "path": "led_matrix.png",
+        "size": 885
+      },
+      "thumb": {
+        "path": "led_matrix.thumb.png",
+        "size": 786
+      },
+      "files": [
+        {
+          "path": "led_matrix.app.toml",
+          "size": 620
+        },
+        {
+          "path": "led_matrix.app.rb",
+          "size": 15902
         }
       ]
     },
     {
       "id": "lottery",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "name": "Lottery",
       "name_ja": "ちゅうせん",
       "description": "Draw names from /home/lottery/names.txt with a roulette; winners are kept out of later draws",
@@ -211,8 +657,9 @@
       ],
       "min_width": 400,
       "min_height": 240,
+      "min_os": "3.5.2",
       "base": "apps/lottery/",
-      "sha256": "7535e101d57a5beaa77ff7e61e103f7a9abfa1a26789afe8f97e523b817b3500",
+      "sha256": "3a8c098cdb56da8bc9eb28c0565a85a07a07c563826e6622bb60ab687a091e9d",
       "image": {
         "path": "lottery.png",
         "size": 11888
@@ -224,11 +671,269 @@
       "files": [
         {
           "path": "lottery.app.toml",
-          "size": 807
+          "size": 828
         },
         {
           "path": "lottery.app.rb",
-          "size": 33628
+          "size": 33661
+        }
+      ]
+    },
+    {
+      "id": "mahjong",
+      "version": "1.0.0",
+      "name": "Hide Jong",
+      "name_ja": "ヒデ雀",
+      "description": "Four-player mahjong at a table on a game host (Asterism)",
+      "description_ja": "ゲームホストの卓で 4 人で打つ麻雀 (Asterism)",
+      "category": "game",
+      "author": "Family mruby",
+      "license": "MIT",
+      "source": "https://github.com/family-mruby/family-mruby-apps",
+      "env": [
+        "modern"
+      ],
+      "min_os": "3.5.2",
+      "base": "apps/mahjong/",
+      "sha256": "d3df503a571d336e807d1c4dd13fb368c5dad95d9f00e2513458f20b1ba24fc3",
+      "image": {
+        "path": "mahjong.png",
+        "size": 1995
+      },
+      "thumb": {
+        "path": "mahjong.thumb.png",
+        "size": 813
+      },
+      "files": [
+        {
+          "path": "mahjong.app.toml",
+          "size": 1891
+        },
+        {
+          "path": "mahjong.app.rb",
+          "size": 58910
+        },
+        {
+          "path": "mahjong_640.rb",
+          "size": 5725
+        },
+        {
+          "path": "mahjong_panels.rb",
+          "size": 48721
+        },
+        {
+          "path": "mahjong_replay.rb",
+          "size": 20567
+        },
+        {
+          "path": "mahjong_sound.rb",
+          "size": 22599
+        },
+        {
+          "path": "mahjong_stats.rb",
+          "size": 8120
+        },
+        {
+          "path": "mahjong_title.rb",
+          "size": 1735
+        },
+        {
+          "path": "mahjong_watch.rb",
+          "size": 8869
+        },
+        {
+          "path": "mahjong_xl.rb",
+          "size": 38326
+        },
+        {
+          "path": "tiles_hand.png",
+          "size": 3157
+        },
+        {
+          "path": "tiles_river.png",
+          "size": 1740
+        },
+        {
+          "path": "large/tiles_river_r90.png",
+          "size": 1847
+        },
+        {
+          "path": "large/tiles_river_r180.png",
+          "size": 1738
+        },
+        {
+          "path": "large/tiles_river_r270.png",
+          "size": 1831
+        },
+        {
+          "path": "voice/CREDITS.md",
+          "size": 1902
+        },
+        {
+          "path": "voice/chi.wav",
+          "size": 6204
+        },
+        {
+          "path": "voice/kan.wav",
+          "size": 6204
+        },
+        {
+          "path": "voice/pon.wav",
+          "size": 5180
+        },
+        {
+          "path": "voice/riichi.wav",
+          "size": 7228
+        },
+        {
+          "path": "voice/ron.wav",
+          "size": 5180
+        },
+        {
+          "path": "voice/tsumo.wav",
+          "size": 7228
+        },
+        {
+          "path": "mahjong_icon.icon",
+          "size": 187
+        },
+        {
+          "path": "mahjong_icon.png",
+          "size": 116
+        }
+      ]
+    },
+    {
+      "id": "mic_spectrum",
+      "version": "1.0.0",
+      "name": "Mic Spectrum",
+      "name_ja": "マイクの音を見る",
+      "description": "Shows the microphone's sound as a spectrum",
+      "description_ja": "マイクの音をスペクトルで見る",
+      "category": "media",
+      "author": "Family mruby",
+      "license": "MIT",
+      "source": "https://github.com/family-mruby/family-mruby-apps",
+      "env": [
+        "modern"
+      ],
+      "min_os": "3.5.2",
+      "base": "apps/mic_spectrum/",
+      "sha256": "d55c509db22741bed8a0f4b2161413717699e938ca9b4e488e32c7bd62d2e609",
+      "image": {
+        "path": "mic_spectrum.png",
+        "size": 1105
+      },
+      "thumb": {
+        "path": "mic_spectrum.thumb.png",
+        "size": 197
+      },
+      "files": [
+        {
+          "path": "mic_spectrum.app.toml",
+          "size": 765
+        },
+        {
+          "path": "mic_spectrum.app.rb",
+          "size": 7649
+        }
+      ]
+    },
+    {
+      "id": "midi_apu",
+      "version": "1.0.0",
+      "name": "MIDI APU",
+      "name_ja": "MIDI音源",
+      "description": "Scales, chords, drums and a song through the MIDI sound module, built-in or external",
+      "description_ja": "音階・和音・ドラム・曲を MIDI の音源 (内蔵か外部) で鳴らす",
+      "category": "media",
+      "author": "Family mruby",
+      "license": "MIT",
+      "source": "https://github.com/family-mruby/family-mruby-apps",
+      "env": [
+        "retro",
+        "modern"
+      ],
+      "min_os": "3.5.2",
+      "base": "apps/midi_apu/",
+      "sha256": "ebf2e396604af89c68a443ef070d03be291d7b7e187c34c92f1831875c0954c2",
+      "image": {
+        "path": "midi_apu.png",
+        "size": 1515
+      },
+      "thumb": {
+        "path": "midi_apu.thumb.png",
+        "size": 469
+      },
+      "files": [
+        {
+          "path": "midi_apu.app.toml",
+          "size": 773
+        },
+        {
+          "path": "midi_apu.app.rb",
+          "size": 12862
+        },
+        {
+          "path": "bgm.fmsq",
+          "size": 153
+        },
+        {
+          "path": "joplin_entertainer.mid",
+          "size": 22084
+        },
+        {
+          "path": "scale.mid",
+          "size": 105
+        },
+        {
+          "path": "CREDITS.md",
+          "size": 406
+        }
+      ]
+    },
+    {
+      "id": "othello",
+      "version": "1.0.0",
+      "name": "Othello (table)",
+      "name_ja": "オセロ (卓)",
+      "description": "Othello at a table on a game host (Asterism)",
+      "description_ja": "ゲームホストの卓で遊ぶオセロ (Asterism)",
+      "category": "game",
+      "author": "Family mruby",
+      "license": "MIT",
+      "source": "https://github.com/family-mruby/family-mruby-apps",
+      "env": [
+        "retro",
+        "modern"
+      ],
+      "min_os": "3.5.2",
+      "base": "apps/othello/",
+      "sha256": "3b5d50c9d5b23a129f8c285d13ee0a60b5c597b4775d5b1b42b618f2ddcada86",
+      "image": {
+        "path": "othello.png",
+        "size": 1944
+      },
+      "thumb": {
+        "path": "othello.thumb.png",
+        "size": 313
+      },
+      "files": [
+        {
+          "path": "othello.app.toml",
+          "size": 761
+        },
+        {
+          "path": "othello.app.rb",
+          "size": 22002
+        },
+        {
+          "path": "othello_icon.icon",
+          "size": 185
+        },
+        {
+          "path": "othello_icon.png",
+          "size": 112
         }
       ]
     },
@@ -268,6 +973,471 @@
         {
           "path": "paint_pad.app.rb",
           "size": 2111
+        }
+      ]
+    },
+    {
+      "id": "piano",
+      "version": "1.0.0",
+      "name": "Piano",
+      "name_ja": "ピアノ",
+      "description": "A small keyboard to play with the mouse or the keys",
+      "description_ja": "マウスかキーで弾く小さな鍵盤",
+      "category": "media",
+      "author": "Family mruby",
+      "license": "MIT",
+      "source": "https://github.com/family-mruby/family-mruby-apps",
+      "env": [
+        "retro",
+        "modern"
+      ],
+      "min_os": "3.5.2",
+      "base": "apps/piano/",
+      "sha256": "7d55a0da7c260641780ef3f4243d8b9e90df3da54305bb85809cb681bb8204dc",
+      "image": {
+        "path": "piano.png",
+        "size": 1210
+      },
+      "thumb": {
+        "path": "piano.thumb.png",
+        "size": 565
+      },
+      "files": [
+        {
+          "path": "piano.app.toml",
+          "size": 612
+        },
+        {
+          "path": "piano.app.rb",
+          "size": 6650
+        }
+      ]
+    },
+    {
+      "id": "raycaster",
+      "version": "1.0.0",
+      "name": "Raycaster",
+      "name_ja": "迷路",
+      "description": "Walk a 3D maze (a raycaster, compiled with Spinel)",
+      "description_ja": "3D の迷路を歩く (レイキャスタ。Spinel で速くした見本)",
+      "category": "game",
+      "author": "Family mruby",
+      "license": "MIT",
+      "source": "https://github.com/family-mruby/family-mruby-apps",
+      "env": [
+        "retro",
+        "modern"
+      ],
+      "min_os": "3.5.2",
+      "base": "apps/raycaster/",
+      "sha256": "e8e517515215aa171cbe2d78137b6bb84ebf9c5c390f8f1a1c700486ab569e55",
+      "image": {
+        "path": "raycaster.png",
+        "size": 1897
+      },
+      "thumb": {
+        "path": "raycaster.thumb.png",
+        "size": 384
+      },
+      "files": [
+        {
+          "path": "raycaster.app.toml",
+          "size": 564
+        },
+        {
+          "path": "raycaster.app.rb",
+          "size": 23589
+        }
+      ]
+    },
+    {
+      "id": "robo_explorer",
+      "version": "1.0.1",
+      "name": "RoboExplorer",
+      "name_ja": "ロボットエクスプローラー",
+      "description": "A maze robot you drive from your own program (RoboPilot in Ruby, RoboPilot.py in Python)",
+      "description_ja": "自分のプログラムで動かす迷路のロボット (Ruby の RoboPilot、Python の RoboPilot.py)",
+      "category": "demo",
+      "author": "Family mruby",
+      "license": "MIT",
+      "source": "https://github.com/family-mruby/family-mruby-apps",
+      "env": [
+        "retro",
+        "modern"
+      ],
+      "min_os": "3.5.2",
+      "base": "apps/robo_explorer/",
+      "sha256": "7e803b25aa8585349edfd81ac9fc4739e4ddc3a8fb4548eacd373034e1dd88a9",
+      "image": {
+        "path": "robo_explorer.png",
+        "size": 4431
+      },
+      "thumb": {
+        "path": "robo_explorer.thumb.png",
+        "size": 904
+      },
+      "files": [
+        {
+          "path": "robo_explorer.app.toml",
+          "size": 949
+        },
+        {
+          "path": "robo_explorer.app.rb",
+          "size": 12701
+        },
+        {
+          "path": "robo_pilot.app.rb",
+          "size": 12604
+        },
+        {
+          "path": "robo_pilot.app.toml",
+          "size": 282
+        },
+        {
+          "path": "robo_pilot_py.app.py",
+          "size": 12693
+        },
+        {
+          "path": "robo_pilot_py.app.toml",
+          "size": 292
+        },
+        {
+          "path": "my_pilot.rb",
+          "size": 2855
+        },
+        {
+          "path": "my_pilot.py",
+          "size": 3224
+        },
+        {
+          "path": "README.md",
+          "size": 1114
+        },
+        {
+          "path": "README.ja.md",
+          "size": 2682
+        }
+      ]
+    },
+    {
+      "id": "rpg_demo",
+      "version": "1.0.0",
+      "name": "RPG Demo",
+      "name_ja": "RPGデモ",
+      "description": "Walk a tile map with music (a sample of tiles and sprites)",
+      "description_ja": "音楽つきでタイルの地図を歩く (タイルとスプライトの見本)",
+      "category": "game",
+      "author": "Family mruby",
+      "license": "MIT",
+      "source": "https://github.com/family-mruby/family-mruby-apps",
+      "env": [
+        "retro",
+        "modern"
+      ],
+      "min_os": "3.5.2",
+      "base": "apps/rpg_demo/",
+      "sha256": "59e8a5f9236a4da1b56d402095f833311ecddf69770192823e252c3a471ac134",
+      "image": {
+        "path": "rpg_demo.png",
+        "size": 3411
+      },
+      "thumb": {
+        "path": "rpg_demo.thumb.png",
+        "size": 506
+      },
+      "files": [
+        {
+          "path": "rpg_demo.app.toml",
+          "size": 819
+        },
+        {
+          "path": "rpg_demo.app.rb",
+          "size": 13988
+        },
+        {
+          "path": "bgm.fmsq",
+          "size": 153
+        },
+        {
+          "path": "player_down_0.png",
+          "size": 166
+        },
+        {
+          "path": "player_down_1.png",
+          "size": 164
+        },
+        {
+          "path": "player_left_0.png",
+          "size": 173
+        },
+        {
+          "path": "player_left_1.png",
+          "size": 170
+        },
+        {
+          "path": "player_right_0.png",
+          "size": 175
+        },
+        {
+          "path": "player_right_1.png",
+          "size": 172
+        },
+        {
+          "path": "player_up_0.png",
+          "size": 158
+        },
+        {
+          "path": "player_up_1.png",
+          "size": 155
+        },
+        {
+          "path": "world.map.bin",
+          "size": 4198
+        },
+        {
+          "path": "world.map.json",
+          "size": 8711
+        },
+        {
+          "path": "world.png",
+          "size": 484
+        }
+      ]
+    },
+    {
+      "id": "shooter",
+      "version": "1.0.0",
+      "name": "Shooter",
+      "name_ja": "シューター",
+      "description": "A side-scrolling shooting game",
+      "description_ja": "横スクロールのシューティング",
+      "category": "game",
+      "author": "Family mruby",
+      "license": "MIT",
+      "source": "https://github.com/family-mruby/family-mruby-apps",
+      "env": [
+        "retro",
+        "modern"
+      ],
+      "min_os": "3.5.2",
+      "base": "apps/shooter/",
+      "sha256": "292a53e52b8262669d6f947c05c6bcb040189d919aca10c6f6990e901317cc75",
+      "image": {
+        "path": "shooter.png",
+        "size": 1554
+      },
+      "thumb": {
+        "path": "shooter.thumb.png",
+        "size": 413
+      },
+      "files": [
+        {
+          "path": "shooter.app.toml",
+          "size": 996
+        },
+        {
+          "path": "shooter.app.rb",
+          "size": 34003
+        },
+        {
+          "path": "sprites/boss_a.png",
+          "size": 183
+        },
+        {
+          "path": "sprites/boss_b.png",
+          "size": 181
+        },
+        {
+          "path": "sprites/bullet.png",
+          "size": 96
+        },
+        {
+          "path": "sprites/burst_a.png",
+          "size": 115
+        },
+        {
+          "path": "sprites/burst_b.png",
+          "size": 129
+        },
+        {
+          "path": "sprites/ebullet.png",
+          "size": 96
+        },
+        {
+          "path": "sprites/enemy1_a.png",
+          "size": 134
+        },
+        {
+          "path": "sprites/enemy1_b.png",
+          "size": 137
+        },
+        {
+          "path": "sprites/enemy2_a.png",
+          "size": 135
+        },
+        {
+          "path": "sprites/enemy2_b.png",
+          "size": 136
+        },
+        {
+          "path": "sprites/player_a.png",
+          "size": 161
+        },
+        {
+          "path": "sprites/player_b.png",
+          "size": 161
+        }
+      ]
+    },
+    {
+      "id": "smf_player",
+      "version": "1.0.0",
+      "name": "SMF Player",
+      "name_ja": "SMFプレーヤ",
+      "description": "Plays standard MIDI files (.mid) on the built-in sound or an external MIDI output",
+      "description_ja": "MIDI ファイル (.mid) を内蔵の音源か外部の MIDI 出力で鳴らす",
+      "category": "media",
+      "author": "Family mruby",
+      "license": "MIT",
+      "source": "https://github.com/family-mruby/family-mruby-apps",
+      "env": [
+        "retro",
+        "modern"
+      ],
+      "min_os": "3.5.2",
+      "base": "apps/smf_player/",
+      "sha256": "97ca8fb83e5605892bb9a086af69e58e9c76c4d8c01c757285efa4432a06d546",
+      "image": {
+        "path": "smf_player.png",
+        "size": 3020
+      },
+      "thumb": {
+        "path": "smf_player.thumb.png",
+        "size": 740
+      },
+      "files": [
+        {
+          "path": "smf_player.app.toml",
+          "size": 940
+        },
+        {
+          "path": "smf_player.app.rb",
+          "size": 15311
+        },
+        {
+          "path": "midi/CREDITS.md",
+          "size": 918
+        },
+        {
+          "path": "midi/bach_polonaise_bwv117a.mid",
+          "size": 2156
+        },
+        {
+          "path": "midi/bach_sheep_bwv208.mid",
+          "size": 10217
+        },
+        {
+          "path": "midi/joplin_bethena.mid",
+          "size": 23688
+        },
+        {
+          "path": "midi/joplin_entertainer.mid",
+          "size": 22084
+        },
+        {
+          "path": "midi/old_100th.mid",
+          "size": 1229
+        },
+        {
+          "path": "midi/scale.mid",
+          "size": 105
+        },
+        {
+          "path": "midi/tempo_change.mid",
+          "size": 112
+        }
+      ]
+    },
+    {
+      "id": "stackchan",
+      "version": "0.1.0",
+      "name": "StackChan",
+      "name_ja": "スタックチャン",
+      "description": "A StackChan face that breathes, blinks and shows feelings",
+      "description_ja": "息をして瞬きし、表情の変わるスタックチャンの顔",
+      "category": "demo",
+      "author": "Family mruby",
+      "license": "MIT",
+      "source": "https://github.com/family-mruby/family-mruby-apps",
+      "env": [
+        "retro",
+        "modern"
+      ],
+      "min_os": "3.5.2",
+      "stage": "dev",
+      "base": "apps/stackchan/",
+      "sha256": "acad0fa050d5f053015ddf5bbdfcda95d14107acbb164602baa10a250dc998e9",
+      "image": {
+        "path": "stackchan.png",
+        "size": 1337
+      },
+      "thumb": {
+        "path": "stackchan.thumb.png",
+        "size": 340
+      },
+      "files": [
+        {
+          "path": "stackchan.app.toml",
+          "size": 780
+        },
+        {
+          "path": "stackchan.app.rb",
+          "size": 17196
+        },
+        {
+          "path": "LICENSE-StackChan.txt",
+          "size": 1488
+        }
+      ]
+    },
+    {
+      "id": "stackchan_remote",
+      "version": "0.1.0",
+      "name": "StackChan Remote",
+      "name_ja": "スタックチャン操作",
+      "description": "Buttons that make StackChan talk and change its face",
+      "description_ja": "スタックチャンを話させたり表情を変えたりするボタン",
+      "category": "demo",
+      "author": "Family mruby",
+      "license": "MIT",
+      "source": "https://github.com/family-mruby/family-mruby-apps",
+      "env": [
+        "retro",
+        "modern"
+      ],
+      "requires": [
+        "stackchan"
+      ],
+      "min_os": "3.5.2",
+      "stage": "dev",
+      "base": "apps/stackchan_remote/",
+      "sha256": "3230d95991494cdb9a8a05380676b06f9d957befdbf62e595aceb5d3a8d3cd49",
+      "image": {
+        "path": "stackchan_remote.png",
+        "size": 2195
+      },
+      "thumb": {
+        "path": "stackchan_remote.thumb.png",
+        "size": 862
+      },
+      "files": [
+        {
+          "path": "stackchan_remote.app.toml",
+          "size": 800
+        },
+        {
+          "path": "stackchan_remote.app.rb",
+          "size": 3950
         }
       ]
     },
@@ -359,6 +1529,273 @@
         {
           "path": "15_thumbs_up.png",
           "size": 239
+        }
+      ]
+    },
+    {
+      "id": "talk_board",
+      "version": "1.0.1",
+      "name": "Talk Board",
+      "name_ja": "伝言板",
+      "description": "A message board other machines post to over Asterism. Needs a second board running Talk",
+      "description_ja": "ほかの端末から Asterism で書き込める伝言板。伝言を動かすもう 1 台の端末が要る",
+      "category": "tool",
+      "author": "Family mruby",
+      "license": "MIT",
+      "source": "https://github.com/family-mruby/family-mruby-apps",
+      "env": [
+        "retro",
+        "modern"
+      ],
+      "min_os": "3.5.2",
+      "base": "apps/talk_board/",
+      "sha256": "637e68b4beedc729f0f0d1b6e7cbc5f68e0dacdbf9e662956b57cfcbf653c1f5",
+      "image": {
+        "path": "talk_board.png",
+        "size": 1016
+      },
+      "thumb": {
+        "path": "talk_board.thumb.png",
+        "size": 342
+      },
+      "files": [
+        {
+          "path": "talk_board.app.toml",
+          "size": 646
+        },
+        {
+          "path": "talk_board.app.rb",
+          "size": 1858
+        }
+      ]
+    },
+    {
+      "id": "talk_client",
+      "version": "1.0.1",
+      "name": "Talk",
+      "name_ja": "伝言",
+      "description": "Sends messages to a Talk Board on another machine over Asterism. Needs a second board running Talk Board",
+      "description_ja": "別の端末の伝言板へ Asterism で書き込む。伝言板を動かすもう 1 台の端末が要る",
+      "category": "tool",
+      "author": "Family mruby",
+      "license": "MIT",
+      "source": "https://github.com/family-mruby/family-mruby-apps",
+      "env": [
+        "retro",
+        "modern"
+      ],
+      "min_os": "3.5.2",
+      "base": "apps/talk_client/",
+      "sha256": "27a45d2d42223642aad09dd054f557b02bba5cd42a7a70d2fb4a6d9657cf7fa2",
+      "image": {
+        "path": "talk_client.png",
+        "size": 1282
+      },
+      "thumb": {
+        "path": "talk_client.thumb.png",
+        "size": 472
+      },
+      "files": [
+        {
+          "path": "talk_client.app.toml",
+          "size": 652
+        },
+        {
+          "path": "talk_client.app.rb",
+          "size": 2619
+        }
+      ]
+    },
+    {
+      "id": "video_play",
+      "version": "1.0.0",
+      "name": "VideoPlay",
+      "name_ja": "動画再生",
+      "description": "Plays a video file (bring your own)",
+      "description_ja": "動画のファイルを再生する (動画は自分で用意する)",
+      "category": "media",
+      "author": "Family mruby",
+      "license": "MIT",
+      "source": "https://github.com/family-mruby/family-mruby-apps",
+      "env": [
+        "modern"
+      ],
+      "min_os": "3.5.2",
+      "base": "apps/video_play/",
+      "sha256": "c161a781dbedb3e4635c533ab33a061324ad51de5c18601750a590b2f42a9030",
+      "image": {
+        "path": "video_play.png",
+        "size": 1579
+      },
+      "thumb": {
+        "path": "video_play.thumb.png",
+        "size": 346
+      },
+      "files": [
+        {
+          "path": "video_play.app.toml",
+          "size": 655
+        },
+        {
+          "path": "video_play.app.rb",
+          "size": 6221
+        }
+      ]
+    },
+    {
+      "id": "walk_scroller",
+      "version": "1.0.0",
+      "name": "Walk Scroller",
+      "name_ja": "歩いて進む",
+      "description": "Scenery that scrolls with each step of a step sensor (Asterism)",
+      "description_ja": "歩数センサの一歩ごとに景色が進む (Asterism)",
+      "category": "iot",
+      "author": "Family mruby",
+      "license": "MIT",
+      "source": "https://github.com/family-mruby/family-mruby-apps",
+      "env": [
+        "modern"
+      ],
+      "min_os": "3.5.2",
+      "base": "apps/walk_scroller/",
+      "sha256": "cf2fbd66e5a1fd90cd56d95b21f90eaa265b88246bb8df5355f18478b330ca01",
+      "image": {
+        "path": "walk_scroller.png",
+        "size": 4267
+      },
+      "thumb": {
+        "path": "walk_scroller.thumb.png",
+        "size": 1025
+      },
+      "files": [
+        {
+          "path": "walk_scroller.app.toml",
+          "size": 732
+        },
+        {
+          "path": "walk_scroller.app.rb",
+          "size": 45142
+        },
+        {
+          "path": "sample.toml",
+          "size": 4185
+        },
+        {
+          "path": "sprites/scene0_far.png",
+          "size": 913
+        },
+        {
+          "path": "sprites/scene0_gnd.png",
+          "size": 500
+        },
+        {
+          "path": "sprites/scene0_mid.png",
+          "size": 1072
+        },
+        {
+          "path": "sprites/scene1_far.png",
+          "size": 1403
+        },
+        {
+          "path": "sprites/scene1_gnd.png",
+          "size": 509
+        },
+        {
+          "path": "sprites/scene1_mid.png",
+          "size": 1203
+        },
+        {
+          "path": "sprites/scene2_far.png",
+          "size": 714
+        },
+        {
+          "path": "sprites/scene2_gnd.png",
+          "size": 181
+        },
+        {
+          "path": "sprites/scene2_mid.png",
+          "size": 745
+        },
+        {
+          "path": "sprites/scene3_far.png",
+          "size": 386
+        },
+        {
+          "path": "sprites/scene3_gnd.png",
+          "size": 380
+        },
+        {
+          "path": "sprites/scene3_mid.png",
+          "size": 326
+        },
+        {
+          "path": "sprites/scene4_far.png",
+          "size": 1151
+        },
+        {
+          "path": "sprites/scene4_gnd.png",
+          "size": 181
+        },
+        {
+          "path": "sprites/scene4_mid.png",
+          "size": 563
+        },
+        {
+          "path": "sprites/walker_0.png",
+          "size": 266
+        },
+        {
+          "path": "sprites/walker_1.png",
+          "size": 255
+        },
+        {
+          "path": "sprites/walker_2.png",
+          "size": 270
+        },
+        {
+          "path": "sprites/walker_3.png",
+          "size": 252
+        },
+        {
+          "path": "sprites/walker_stand.png",
+          "size": 232
+        }
+      ]
+    },
+    {
+      "id": "weather",
+      "version": "1.0.1",
+      "name": "Weather",
+      "name_ja": "天気",
+      "description": "Today's weather from the Internet (needs WiFi)",
+      "description_ja": "インターネットから今日の天気 (WiFi が要る)",
+      "category": "tool",
+      "author": "Family mruby",
+      "license": "MIT",
+      "source": "https://github.com/family-mruby/family-mruby-apps",
+      "env": [
+        "retro",
+        "modern"
+      ],
+      "min_os": "3.5.2",
+      "base": "apps/weather/",
+      "sha256": "fa4c5540305677abc5de9a200607fead38b6fe704723f67e3de92bba26d5760c",
+      "image": {
+        "path": "weather.png",
+        "size": 1307
+      },
+      "thumb": {
+        "path": "weather.thumb.png",
+        "size": 583
+      },
+      "files": [
+        {
+          "path": "weather.app.toml",
+          "size": 626
+        },
+        {
+          "path": "weather.app.rb",
+          "size": 19753
         }
       ]
     },

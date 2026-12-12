@@ -15,7 +15,7 @@ require_relative "manifest"
 module Validate
   REQUIRED = %w[app_id app_version app_author app_description app_category app_env].freeze
 
-  CATEGORIES = %w[game tool education demo media presentation iot robotics development stamp other].freeze
+  CATEGORIES = %w[game tool education demo media presentation iot robotics development language stamp other].freeze
   ENVS       = %w[retro modern web].freeze
 
   # The screen each environment actually gives an app. Physical output is
@@ -100,6 +100,10 @@ module Validate
     if !os.nil? && !(os.is_a?(String) && os =~ /\A\d+\.\d+\.\d+\z/)
       e << "#{rel}: app_min_os #{os.inspect} is not <n>.<n>.<n> (a firmware version, as Family mruby 3.3.0 is \"3.3.0\")"
     end
+
+    # The one stage there is besides the default (finished, no key at all).
+    st = m["stage"]
+    e << "#{rel}: stage #{st.inspect} is not \"dev\" (leave it out for a finished app)" if !st.nil? && st != "dev"
 
     lic = m["app_license"]
     e << "#{rel}: app_license #{lic.inspect} is not an SPDX identifier we know" if lic && !SPDX.include?(lic)

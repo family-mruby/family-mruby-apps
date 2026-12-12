@@ -1,0 +1,17 @@
+app_screen_name = "Talk Board"
+app_screen_name_ja = "伝言板"
+default_window_mode = "window"
+default_window_width = 240
+default_window_height = 120
+
+# Keys the store reads.
+app_id = "talk_board"
+app_version = "1.0.1"
+app_author = "Family mruby"
+app_description = "A message board other machines post to over Asterism. Needs a second board running Talk"
+app_description_ja = "ほかの端末から Asterism で書き込める伝言板。伝言を動かすもう 1 台の端末が要る"
+app_category = "tool"
+app_env = ["retro", "modern"]
+app_min_os = "3.5.2"
+app_license = "MIT"
+app_source = "https://github.com/family-mruby/family-mruby-apps"

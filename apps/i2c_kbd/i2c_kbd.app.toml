@@ -1,0 +1,20 @@
+app_handle_name = "i2c_kbd"
+app_screen_name = "I2C Kbd"
+app_screen_name_ja = "I2Cキー"
+default_window_mode = "window"
+default_window_width = 200
+default_window_height = 120
+default_window_pos_x = 10
+default_window_pos_y = 20
+
+# Keys the store reads.
+app_id = "i2c_kbd"
+app_version = "1.0.0"
+app_author = "Family mruby"
+app_description = "Reads an I2C keyboard (CardKB and the like) wired to the board"
+app_description_ja = "端末につないだ I2C のキーボード (CardKB など) を読む"
+app_category = "iot"
+app_env = ["retro", "modern"]
+app_min_os = "3.5.2"
+app_license = "MIT"
+app_source = "https://github.com/family-mruby/family-mruby-apps"

@@ -1,0 +1,17 @@
+app_handle_name = "raycaster"
+app_screen_name = "Raycaster"
+app_screen_name_ja = "迷路"
+default_window_mode = "fullscreen"
+large_memory = 1
+
+# Keys the store reads.
+app_id = "raycaster"
+app_version = "1.0.0"
+app_author = "Family mruby"
+app_description = "Walk a 3D maze (a raycaster, compiled with Spinel)"
+app_description_ja = "3D の迷路を歩く (レイキャスタ。Spinel で速くした見本)"
+app_category = "game"
+app_env = ["retro", "modern"]
+app_min_os = "3.5.2"
+app_license = "MIT"
+app_source = "https://github.com/family-mruby/family-mruby-apps"

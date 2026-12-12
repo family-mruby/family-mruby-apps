@@ -232,9 +232,8 @@ app_version = "1.0.0"
 app_author = "your name"
 app_description = "Draw with the mouse"
 app_description_ja = "マウスで描く"
-app_category = "tool"                # game tool education demo media presentation
-                                     # iot robotics development stamp other
-app_env = ["retro", "modern", "web"] # where you have actually run it
+app_category = "tool"                # the launcher tab it goes under (see "Category")
+app_env = ["retro", "modern", "web"] # where you have actually run it (a note, see "Category")
 app_min_width = 320                  # optional
 app_min_height = 240
 app_license = "MIT"                  # optional, SPDX
@@ -242,6 +241,7 @@ app_source = "https://..."           # optional
 app_requires = ["area512_runner"]    # optional, apps installed with this one
 app_min_os = "3.3.0"                 # optional, the oldest firmware it runs on
 app_files = ["data.txt", "assets/"] # optional, more files to install (see "More files")
+stage = "dev"                        # optional, still being made (see "Apps still being made")
 ```
 
 The app itself only defines a class. Once the file has been read, the firmware
@@ -384,6 +384,42 @@ something understandable when that other one is missing -- the AREA512 games
 catch the `LoadError` of their `require` and raise a sentence naming the app
 to install.
 
+### Category and where it ran
+
+`app_category` picks the launcher tab the app goes under once installed (it
+also shows under Store, with everything the store put on the board):
+
+| app_category | launcher tab |
+|---|---|
+| `game` | Games |
+| `tool` | Tools |
+| `development` | Develop |
+| `media` | Media |
+| `iot` | Devices |
+| `language` | Langs |
+| `demo` (`education` too) | Demos |
+| `presentation`, `robotics`, `other` | All only |
+| `stamp` | not in the launcher (stamp packs, see below) |
+
+`app_env` says where you have actually run the app: `retro`, `modern`,
+`web`. It is a note, not a gate. A store on a machine the list leaves out
+still installs the app and marks its line "not checked on <machine>", so an
+app you have only run in the runtime (`modern`) can be tried on a Retro
+board or in the browser straight away. List only what you have run.
+
+### Apps still being made
+
+`stage = "dev"` keeps an app in the list but out of sight: a store shows it
+only when its user has turned on "Show apps in development" (Config, System
+page), and marks its line `[dev]`. Everything else is as for any app -- `rake
+validate` checks it, the registry carries it, and it installs the usual way --
+so an app can be tried on boards and in the browser before it is offered to
+everyone. To offer it, delete the line. An app once installed shows under
+"Installed" whatever the setting.
+
+This hides the app from the list, nothing more: the repository is public. A
+store on a firmware older than the key shows the app like any other.
+
 ## Stamp packs
 
 A stamp pack is pictures for the chat app, and no program. The chat app on
@@ -452,6 +488,37 @@ picoruby's JSON parser needed **7.6 seconds** for the 2.8 KB JSON on an
 ESP32-P4, and splitting lines costs nothing. The `.json` is there for people
 and for tools. Both come out of your `.app.toml` in the same pass, so they
 cannot disagree -- and that is why a tab or a newline in a field is rejected.
+
+## Apps that come from the firmware
+
+Some apps here used to be in the firmware's image and still are in the
+browser build and the simulator: the firmware repository
+([fmruby-core](https://github.com/family-mruby/fmruby-core), `flash/app`)
+keeps their original. **Fix them there**, then copy them over:
+
+```
+FMRB_CORE=/path/to/fmruby-core rake from_core:check   # what differs; changes nothing
+FMRB_CORE=/path/to/fmruby-core rake from_core         # rewrite apps/<id>/
+rake registry                                          # thumbnails and the lists
+```
+
+(`ruby tools/from_core.rb [--check] [--core DIR] [id ...]` does the same for
+some apps only.) The table at the top of `tools/from_core.rb` lists them and
+says, for each, where it lives in the firmware's tree and which shared files
+(MIDI songs, sprites, voices) it takes along. The copy renames the main script
+and its `.app.toml` to the app's id, turns every firmware path of these apps
+into `/app/usr/<id>/`, renames a launcher icon to `<id>_icon.icon` (the store
+uses `<id>.png` for its picture) and moves a `#---fmrb` block of a script into
+its `.app.toml`.
+
+What only the store has stays as it is: the `.app.toml` from the line
+`# Keys the store reads.` on (bump `app_version` there), the picture, and the
+files the table keeps (a README, the CREDITS of the MIDI songs). A comment
+that is not ASCII stops the copy before it writes anything: fix the comment in
+the firmware's tree, as this repository keeps its comments in English.
+
+When the firmware is released, run `rake from_core:check` against the
+release's tag, and copy and bump `app_version` for each app that changed.
 
 ## Licence
 
