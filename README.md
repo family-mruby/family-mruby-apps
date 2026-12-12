@@ -202,6 +202,12 @@ fork and opening it on GitHub).
 - To move to a newer release, change the three lines of `runtime/release.env`
   and run `runtime_up` (it builds the new image and fetches the new
   signatures by itself).
+- To try a Family mruby that is not released yet, build its `.deb` from
+  source (`rake native:deb` in fmruby-core, into `native/build-deb/`) and
+  put its path in `.env` as `FMRB_DEB=/path/to/family-mruby_..._amd64.deb`.
+  `runtime_up` with `rebuild: true` (or `fmrb_dev.rb up --rebuild`) builds
+  an image from it, tagged `local-<checksum>`; the signatures stay those of
+  `runtime/release.env`. Delete the line to go back to the release.
 
 ## What an app looks like
 
