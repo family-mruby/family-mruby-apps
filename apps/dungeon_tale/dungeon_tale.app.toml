@@ -20,5 +20,7 @@ app_env = ["modern"]
 app_min_width = 426
 app_min_height = 240
 app_license = "MIT"
+# Still being made: a store lists it only with Show apps in development on.
+stage = "dev"
 app_min_os = "3.5.0"
 app_files = ["engine/", "scenario/"]

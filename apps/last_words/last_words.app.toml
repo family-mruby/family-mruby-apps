@@ -14,3 +14,5 @@ app_description_ja = "自動で潜る冒険者を見守るローグライク。�
 app_category = "game"
 app_env = ["modern"]
 app_license = "MIT"
+# Still being made: a store lists it only with Show apps in development on.
+stage = "dev"
