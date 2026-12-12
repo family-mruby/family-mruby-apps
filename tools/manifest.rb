@@ -159,9 +159,30 @@ module Manifest
     out
   end
 
+  # The value without a trailing comment: a # outside every string starts
+  # one. Walked character by character, because a comment may hold quotes of
+  # its own (stage = "dev"  # see "Apps still being made") and a string may
+  # hold a # (app_source = "https://...#readme").
+  def self.strip_comment(raw)
+    in_str = false
+    esc = false
+    raw.each_char.with_index do |c, i|
+      if in_str
+        if esc then esc = false
+        elsif c == "\\" then esc = true
+        elsif c == '"' then in_str = false
+        end
+      elsif c == '"'
+        in_str = true
+      elsif c == "#"
+        return raw[0, i].rstrip
+      end
+    end
+    raw
+  end
+
   def self.value(raw, where, lineno)
-    # Strip a trailing comment only when it cannot be inside a string.
-    raw = raw.sub(/\s+#.*\z/, "") unless raw.start_with?('"')
+    raw = strip_comment(raw)
     case raw
     when /\A"(.*)"\z/       then Regexp.last_match(1)
     when /\A-?\d+\z/        then raw.to_i
