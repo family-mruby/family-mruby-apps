@@ -336,6 +336,30 @@ check("state: the game ended alike", rb.state == ra.state)
 end
 puts "state sync: #{n} commands, #{ra.state.flatten.size} values, #{JSON.dump(ra.state).size} bytes as JSON"
 
+# path: from the unit, a cell at a time, at exactly reach's cost.
+bd = NfBoard.new(ter, uni, m4)
+ru = NfRules.new(bd, 1, true)
+paths = 0
+bd.units.each do |u|
+  rc = ru.reach(u)
+  rc.each_with_index do |cost, c|
+    next if cost < 0
+    x, y = c % bd.w, c / bd.w
+    pa = ru.path(u, rc, x, y)
+    check("path starts at the unit", pa[0] == u.x && pa[1] == u.y)
+    check("path ends at #{x},#{y}", pa[-2] == x && pa[-1] == y)
+    sum = 0
+    (2...pa.size).step(2) do |i|
+      check("path steps one cell", (pa[i] - pa[i - 2]).abs + (pa[i + 1] - pa[i - 1]).abs == 1)
+      check("path stays in reach", rc[pa[i + 1] * bd.w + pa[i]] >= 0)
+      sum += bd.terrain(pa[i], pa[i + 1]).move[u.kind.way]
+    end
+    check("path costs what reach says (#{u.kind.id} to #{x},#{y})", sum == cost)
+    paths += 1
+  end
+end
+puts "path: #{paths} paths checked"
+
 # The CPU takes a neutral city next to its infantry, and kills a weak enemy.
 bd = fresh.()
 ru = NfRules.new(bd)

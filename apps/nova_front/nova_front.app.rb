@@ -44,6 +44,7 @@ class NovaFrontApp < FmrbApp
   BLINK_MS = 400             # the cursor shows and hides this long each
   BANNER_MS = 1200           # how long "day N, side's turn" stays
   FLASH_MS = 450             # how long a hit flashes
+  GLIDE_MS = 70              # a moving unit takes this long a cell
   FRAME_MS = 20
   CPU_LOOK = 500             # ms the CPU's unit shows its range before it moves
   CPU_AFTER = 450            # ms after each CPU move
@@ -355,7 +356,9 @@ class NovaFrontApp < FmrbApp
     @unseen_n = 0         # unseen CPU commands carried out
     @net_waiting = false  # "waiting for the other side" is on the screen
     @caught_up = false    # the other board's battle was taken at its end of turn
-    # :title, :maps, :fog_menu, :browse, :move, :act_menu, :aim, :flash,
+    @glide = nil          # a unit on its way: the cells it goes through [x0, y0, ...]
+    @glide_unit = nil
+    # :title, :maps, :fog_menu, :browse, :move, :glide, :act_menu, :aim, :flash,
     # :turn_menu, :build_menu, :banner, :cpu, :over
     @state = :browse
   end
@@ -590,6 +593,13 @@ class NovaFrontApp < FmrbApp
         draw_cell(@cx, @cy)
         @gfx.present
       end
+    when :glide
+      if ok || back || dir >= 0      # a key: there at once
+        @cpu_fast = true if @glide_then == :cpu
+        end_glide(now)
+      else
+        glide_step(now)
+      end
     when :act_menu, :turn_menu, :build_menu
       if dir == 0 || dir == 2
         @menu_i = (@menu_i + DY[dir]) % @menu.size
@@ -735,6 +745,17 @@ class NovaFrontApp < FmrbApp
       @cpu_next = now + cpu_wait(CPU_LOOK)
       return
     end
+    if !@cpu_hidden && @range && (@sel.x != cmd[2] || @sel.y != cmd[3]) &&
+       @range[cmd[3] * @board.w + cmd[2]] >= 0
+      start_glide(@sel, @rules.path(@sel, @range, cmd[2], cmd[3]), :cpu, now)
+      return
+    end
+    cpu_carry_out(cmd, now)
+  end
+
+  # The CPU's (or the other board's) picked command, after its unit showed
+  # its range and went its way.
+  def cpu_carry_out(cmd, now)
     @cpu_cmd = nil
     u = @sel
     done = other_apply(cmd)
@@ -889,10 +910,79 @@ class NovaFrontApp < FmrbApp
       @sound.se(:ok)
       @dest_x = @cx
       @dest_y = @cy
+      start_glide(@sel, @rules.path(@sel, @range, @cx, @cy), :menu, Machine.board_millis)
+    else
+      @sound.se(:no)
+    end
+  end
+
+  # ---- a unit on its way ------------------------------------------------------
+  # The unit slides along cells (from rules.path) GLIDE_MS a cell, the view
+  # following it; then: :menu (the player's unit: what to do there) or :cpu
+  # (the other side's command is carried out). The board does not change
+  # while it slides: the unit is only drawn on its way.
+
+  def start_glide(u, cells, after, now)
+    @glide = cells
+    @glide_unit = u
+    @glide_then = after
+    @glide_at = now
+    @glide_ms = after == :cpu ? cpu_wait(GLIDE_MS) : GLIDE_MS
+    @glide_px = cells[0] * TILE
+    @glide_py = cells[1] * TILE
+    if cells.size <= 2
+      end_glide(now)
+      return
+    end
+    @state = :glide
+    @cursor_on = false
+    draw_view                      # the unit leaves its cell (shown by glide_step)
+    draw_bar
+    glide_step(now)
+  end
+
+  def glide_step(now)
+    steps = @glide.size / 2 - 1
+    t = (now - @glide_at) * TILE / @glide_ms     # dots gone so far
+    if t >= steps * TILE
+      end_glide(now)
+      return
+    end
+    i = t / TILE * 2
+    f = t % TILE
+    x0 = @glide[i]
+    y0 = @glide[i + 1]
+    x1 = @glide[i + 2]
+    y1 = @glide[i + 3]
+    px = x0 * TILE + (x1 - x0) * f
+    py = y0 * TILE + (y1 - y0) * f
+    nx = f < TILE / 2 ? x0 : x1      # the cell it is mostly on
+    ny = f < TILE / 2 ? y0 : y1
+    if @cam.follow(nx, ny, MARGIN)
+      draw_view
+    else                           # the cells it covered before
+      draw_cell(@glide_px / TILE, @glide_py / TILE)
+      draw_cell((@glide_px + TILE - 1) / TILE, (@glide_py + TILE - 1) / TILE)
+    end
+    u = @glide_unit
+    if u.owner == viewer || seen?(nx, ny)    # in the fog: only where it is seen
+      draw_unit(u, VIEW_X + px - @cam.x * TILE, py - @cam.y * TILE)
+    end
+    @gfx.present
+    @glide_px = px
+    @glide_py = py
+  end
+
+  def end_glide(now)
+    after = @glide_then
+    @glide = nil
+    @glide_unit = nil
+    if after == :menu
       @aims = @rules.targets(@sel, @dest_x, @dest_y)
       open_menu(:act_menu, act_items)
     else
-      @sound.se(:no)
+      @state = :cpu
+      cpu_carry_out(@cpu_cmd, now)
     end
   end
 
@@ -1205,18 +1295,7 @@ class NovaFrontApp < FmrbApp
     stamp(MOVE_MARK, vx, vy) if @range && (@state == :move || @state == :cpu) && @range[by * @board.w + bx] >= 0
     u = unit_shown(bx, by)
     stamp(AIM_MARK, vx, vy) if @state == :aim && u && aimed?(u)
-    if u
-      stamp(UNIT_TILES[u.owner] + u.kind.sprite + (u.done ? DONE_SHIFT : 0), vx, vy)
-      if u.hp < FULL_HP            # health as it is, 1-99, in the corner
-        if u.hp >= 10
-          stamp(BOX2_TILE, vx, vy)
-          stamp(TENS_TILES + u.hp / 10, vx, vy)
-        else
-          stamp(BOX1_TILE, vx, vy)
-        end
-        stamp(ONES_TILES + u.hp % 10, vx, vy)
-      end
-    end
+    draw_unit(u, VIEW_X + vx * TILE, vy * TILE) if u
     i = 0
     while i < @flash.size
       stamp(FLASH_TILE, vx, vy) if @flash[i] == bx && @flash[i + 1] == by
@@ -1230,10 +1309,24 @@ class NovaFrontApp < FmrbApp
   def unit_shown(bx, by)
     u = @board.unit_at(bx, by)
     u = nil if u && u.owner != viewer && !seen?(bx, by)   # hidden in the fog
+    return nil if u && @glide_unit && u.id == @glide_unit.id   # on its way: drawn apart
     return u unless @state == :act_menu || @state == :aim
     u = nil if u && u.id == @sel.id
     u = @sel if bx == @dest_x && by == @dest_y
     u
+  end
+
+  # A unit and its health (1-99, in the corner) at screen pixels x, y.
+  def draw_unit(u, x, y)
+    icon(UNIT_TILES[u.owner] + u.kind.sprite + (u.done ? DONE_SHIFT : 0), x, y)
+    return if u.hp >= FULL_HP
+    if u.hp >= 10
+      icon(BOX2_TILE, x, y)
+      icon(TENS_TILES + u.hp / 10, x, y)
+    else
+      icon(BOX1_TILE, x, y)
+    end
+    icon(ONES_TILES + u.hp % 10, x, y)
   end
 
   def aimed?(u)

@@ -121,6 +121,43 @@ class NfRules
     cost
   end
 
+  # The cells u goes through to x, y, from where it stands: [x0, y0, x1, y1,
+  # ...], ending at x, y. reach: what reach(u) gave. Traced back from x, y
+  # through the neighbour each step's cost came from (the first in DX
+  # order when several did), so it is one of the cheapest ways.
+  def path(u, reach, x, y)
+    b = @board
+    w = b.w
+    way = u.kind.way
+    back = [x, y]
+    c = y * w + x
+    start = u.y * w + u.x
+    while c != start
+      cx = c % w
+      cy = c / w
+      came = reach[c] - b.terrain(cx, cy).move[way]
+      d = 0
+      while d < 4
+        nx = cx + DX[d]
+        ny = cy + DY[d]
+        if b.inside?(nx, ny) && reach[ny * w + nx] == came
+          c = ny * w + nx
+          break
+        end
+        d += 1
+      end
+      return [u.x, u.y, x, y] if d == 4    # cannot happen with reach(u)'s answer
+      back.push(c % w, c / w)
+    end
+    cells = []
+    i = back.size - 2
+    while i >= 0
+      cells.push(back[i], back[i + 1])
+      i -= 2
+    end
+    cells
+  end
+
   # Can u end its move at x, y? reach: what reach(u) gave.
   def can_stop?(u, reach, x, y)
     return false unless @board.inside?(x, y)
