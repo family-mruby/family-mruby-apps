@@ -418,6 +418,140 @@
       ]
     },
     {
+      "id": "dungeon_tale",
+      "version": "0.1.0",
+      "name": "Dungeon Tale",
+      "name_ja": "Dungeon Tale",
+      "description": "A first-person dungeon RPG: lead a party of four through a stone maze, fight monsters, and grow stronger in town",
+      "description_ja": "4人のパーティで石の迷宮を一人称で探索し、魔物と戦い、町で鍛えるダンジョン RPG",
+      "category": "game",
+      "author": "kishima",
+      "license": "MIT",
+      "env": [
+        "modern"
+      ],
+      "min_width": 426,
+      "min_height": 240,
+      "min_os": "3.5.0",
+      "stage": "dev",
+      "base": "apps/dungeon_tale/",
+      "sha256": "5fa6abf9a8a394a0add9067f499a86b5a21594d2d904b1158dfdc1f26927f237",
+      "image": {
+        "path": "dungeon_tale.png",
+        "size": 17640
+      },
+      "thumb": {
+        "path": "dungeon_tale.thumb.png",
+        "size": 1222
+      },
+      "files": [
+        {
+          "path": "dungeon_tale.app.toml",
+          "size": 1057
+        },
+        {
+          "path": "dungeon_tale.app.rb",
+          "size": 8729
+        },
+        {
+          "path": "engine/battle.rb",
+          "size": 10249
+        },
+        {
+          "path": "engine/camp.rb",
+          "size": 3088
+        },
+        {
+          "path": "engine/dsl.rb",
+          "size": 6088
+        },
+        {
+          "path": "engine/event.rb",
+          "size": 2987
+        },
+        {
+          "path": "engine/floor.rb",
+          "size": 5218
+        },
+        {
+          "path": "engine/game.rb",
+          "size": 13798
+        },
+        {
+          "path": "engine/json.rb",
+          "size": 4990
+        },
+        {
+          "path": "engine/layout.rb",
+          "size": 3552
+        },
+        {
+          "path": "engine/party.rb",
+          "size": 5644
+        },
+        {
+          "path": "engine/save.rb",
+          "size": 1000
+        },
+        {
+          "path": "engine/scenario.rb",
+          "size": 3946
+        },
+        {
+          "path": "engine/shop.rb",
+          "size": 2052
+        },
+        {
+          "path": "engine/town.rb",
+          "size": 2390
+        },
+        {
+          "path": "engine/ui.rb",
+          "size": 3963
+        },
+        {
+          "path": "engine/view.rb",
+          "size": 6661
+        },
+        {
+          "path": "scenario/common.rb",
+          "size": 565
+        },
+        {
+          "path": "scenario/floors/b1.rb",
+          "size": 1859
+        },
+        {
+          "path": "scenario/floors/b2.rb",
+          "size": 2729
+        },
+        {
+          "path": "scenario/gfx/look_stone.png",
+          "size": 64956
+        },
+        {
+          "path": "scenario/gfx/monsters.png",
+          "size": 4378
+        },
+        {
+          "path": "scenario/gfx/town.png",
+          "size": 5330
+        },
+        {
+          "path": "scenario/items.json",
+          "size": 1616
+        },
+        {
+          "path": "scenario/monsters.json",
+          "size": 1716
+        },
+        {
+          "path": "scenario/scenario.json",
+          "size": 8609
+        }
+      ]
+    },
+    {
       "id": "hello_store",
       "version": "1.1.1",
       "name": "Hello Store",
@@ -600,6 +734,42 @@
         {
           "path": "kamon.app.rb",
           "size": 8596
+        }
+      ]
+    },
+    {
+      "id": "last_words",
+      "version": "0.1.0",
+      "name": "Last Words",
+      "name_ja": "遺言の迷宮",
+      "description": "Watch adventurers delve on their own; each one's last words become the next one's rule",
+      "description_ja": "自動で潜る冒険者を見守るローグライク。倒れた者の遺言が次の世代の家訓になる",
+      "category": "game",
+      "author": "kishima",
+      "license": "MIT",
+      "env": [
+        "modern"
+      ],
+      "min_os": "3.5.0",
+      "stage": "dev",
+      "base": "apps/last_words/",
+      "sha256": "27f27133ef829cea403241f7297a5bc96182055a7d2ac44e65c4ffb0546e999d",
+      "image": {
+        "path": "last_words.png",
+        "size": 5494
+      },
+      "thumb": {
+        "path": "last_words.thumb.png",
+        "size": 872
+      },
+      "files": [
+        {
+          "path": "last_words.app.toml",
+          "size": 659
+        },
+        {
+          "path": "last_words.app.rb",
+          "size": 35976
         }
       ]
     },
@@ -889,6 +1059,116 @@
         {
           "path": "CREDITS.md",
           "size": 406
+        }
+      ]
+    },
+    {
+      "id": "nova_front",
+      "version": "0.1.0",
+      "name": "Nova Front",
+      "name_ja": "ノヴァ戦線",
+      "description": "A turn-based tactics game of a future army: take bases, earn funds, build units and break the enemy's headquarters",
+      "description_ja": "未来の軍隊のターン制戦術シミュレーション。拠点を取り、資金で部隊を生産し、敵の司令部を落とす",
+      "category": "game",
+      "author": "kishima",
+      "license": "MIT",
+      "env": [
+        "modern"
+      ],
+      "min_width": 426,
+      "min_height": 240,
+      "min_os": "3.5.0",
+      "stage": "dev",
+      "base": "apps/nova_front/",
+      "sha256": "f00e4560f501f1085d95aa21845f109ecf8bfef2b5651aab4438310d5b91259e",
+      "image": {
+        "path": "nova_front.png",
+        "size": 10190
+      },
+      "thumb": {
+        "path": "nova_front.thumb.png",
+        "size": 1113
+      },
+      "files": [
+        {
+          "path": "nova_front.app.toml",
+          "size": 976
+        },
+        {
+          "path": "nova_front.app.rb",
+          "size": 43582
+        },
+        {
+          "path": "engine/ai.rb",
+          "size": 11689
+        },
+        {
+          "path": "engine/board.rb",
+          "size": 9584
+        },
+        {
+          "path": "engine/json.rb",
+          "size": 5003
+        },
+        {
+          "path": "engine/rules.rb",
+          "size": 11358
+        },
+        {
+          "path": "ui/net.rb",
+          "size": 9361
+        },
+        {
+          "path": "ui/sound.rb",
+          "size": 4053
+        },
+        {
+          "path": "data/terrain.json",
+          "size": 1730
+        },
+        {
+          "path": "data/units.json",
+          "size": 3627
+        },
+        {
+          "path": "maps/m01.json",
+          "size": 1239
+        },
+        {
+          "path": "maps/m02.json",
+          "size": 812
+        },
+        {
+          "path": "maps/m03.json",
+          "size": 1360
+        },
+        {
+          "path": "maps/m04.json",
+          "size": 2109
+        },
+        {
+          "path": "gfx/tiles.png",
+          "size": 6339
+        },
+        {
+          "path": "sounds/blue.fmsq",
+          "size": 1065
+        },
+        {
+          "path": "sounds/lose.fmsq",
+          "size": 130
+        },
+        {
+          "path": "sounds/red.fmsq",
+          "size": 1033
+        },
+        {
+          "path": "sounds/title.fmsq",
+          "size": 873
+        },
+        {
+          "path": "sounds/win.fmsq",
+          "size": 235
         }
       ]
     },

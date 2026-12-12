@@ -1,0 +1,25 @@
+{
+  "tile": 32,
+  "width": 252,
+  "height": 168,
+  "x": -2,
+  "y": 4,
+  "legend": {
+    "B": ["wall"],
+    "A": ["marble", "arch"],
+    "M": ["marble"],
+    "L": ["marble", "altar"],
+    "G": ["grass"],
+    "f": ["flowers"],
+    "P": ["path"],
+    "F": ["grass", "fountain"],
+    "S": ["stairs"]
+  },
+  "map": [
+    "BABBBMLM",
+    "GPPPPPPG",
+    "GPGFGGPf",
+    "fPPPPPPG",
+    "GGGGGSGG"
+  ]
+}

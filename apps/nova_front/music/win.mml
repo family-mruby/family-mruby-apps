@@ -1,0 +1,13 @@
+# Nova Front - victory. Our own tune (MIT). 3 bars in C major, once.
+bpm 150
+loop off
+
+o5c8 c8 c8 c8 e4 g4 g4. e8 g2 o6c1
+
+velocity 60
+
+o4e8 e8 e8 e8 g4 o5c4 o4b4. g8 b2 o5e1
+
+velocity 90
+
+o3c2 c2 g2 g2 c1

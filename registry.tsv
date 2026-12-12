@@ -53,6 +53,33 @@ F	screen.rb	15341
 F	stamps.rb	15894
 F	chat_icon.icon	182
 F	chat_icon.png	123
+A	dungeon_tale	0.1.0	Dungeon Tale	Dungeon Tale	A first-person dungeon RPG: lead a party of four through a stone maze, fight monsters, and grow stronger in town	4人のパーティで石の迷宮を一人称で探索し、魔物と戦い、町で鍛えるダンジョン RPG	game	kishima	modern	426	240			5fa6abf9a8a394a0add9067f499a86b5a21594d2d904b1158dfdc1f26927f237	apps/dungeon_tale/	dungeon_tale.thumb.png	1222		3.5.0	dev
+F	dungeon_tale.app.toml	1057
+F	dungeon_tale.app.rb	8729
+F	engine/battle.rb	10249
+F	engine/camp.rb	3088
+F	engine/dsl.rb	6088
+F	engine/event.rb	2987
+F	engine/floor.rb	5218
+F	engine/game.rb	13798
+F	engine/json.rb	4990
+F	engine/layout.rb	3552
+F	engine/party.rb	5644
+F	engine/save.rb	1000
+F	engine/scenario.rb	3946
+F	engine/shop.rb	2052
+F	engine/town.rb	2390
+F	engine/ui.rb	3963
+F	engine/view.rb	6661
+F	scenario/common.rb	565
+F	scenario/floors/b1.rb	1859
+F	scenario/floors/b2.rb	2729
+F	scenario/gfx/look_stone.png	64956
+F	scenario/gfx/monsters.png	4378
+F	scenario/gfx/town.png	5330
+F	scenario/items.json	1616
+F	scenario/monsters.json	1716
+F	scenario/scenario.json	8609
 A	hello_store	1.1.1	Hello Store	こんにちは	The smallest app the store can carry	店が運べる一番小さなアプリ	demo	family-mruby	retro,modern,web					8c2293b0f30386e71cae9d97f610ef2153d32ada23859bd395db43418449252f	apps/hello_store/	hello_store.thumb.png	460
 F	hello_store.app.toml	620
 F	hello_store.app.rb	1341
@@ -69,6 +96,9 @@ F	body_sound.toml	815
 A	kamon	1.0.1	Kamon	家紋	Draws Japanese family crests (kamon): pick a motif, the count and the size	家紋を描く。模様・数・大きさを選ぶ	demo	Family mruby	retro,modern					ad98b6bc4ff5266b856457b173085a815fbd856c19c3211d522dd7976a243fcc	apps/kamon/	kamon.thumb.png	1064		3.5.2
 F	kamon.app.toml	640
 F	kamon.app.rb	8596
+A	last_words	0.1.0	Last Words	遺言の迷宮	Watch adventurers delve on their own; each one's last words become the next one's rule	自動で潜る冒険者を見守るローグライク。倒れた者の遺言が次の世代の家訓になる	game	kishima	modern					27f27133ef829cea403241f7297a5bc96182055a7d2ac44e65c4ffb0546e999d	apps/last_words/	last_words.thumb.png	872		3.5.0	dev
+F	last_words.app.toml	659
+F	last_words.app.rb	35976
 A	led_matrix	1.0.0	LED Matrix	LEDマトリクス	Draws on a WS2812B LED matrix wired to the board	端末につないだ WS2812B の LED マトリクスに描く	iot	Family mruby	retro,modern					3e36ac4d32ea884cdc5489c01bdaa61bc6545100532611dd7e52efd67e737777	apps/led_matrix/	led_matrix.thumb.png	786		3.5.2
 F	led_matrix.app.toml	620
 F	led_matrix.app.rb	15902
@@ -110,6 +140,27 @@ F	bgm.fmsq	153
 F	joplin_entertainer.mid	22084
 F	scale.mid	105
 F	CREDITS.md	406
+A	nova_front	0.1.0	Nova Front	ノヴァ戦線	A turn-based tactics game of a future army: take bases, earn funds, build units and break the enemy's headquarters	未来の軍隊のターン制戦術シミュレーション。拠点を取り、資金で部隊を生産し、敵の司令部を落とす	game	kishima	modern	426	240			f00e4560f501f1085d95aa21845f109ecf8bfef2b5651aab4438310d5b91259e	apps/nova_front/	nova_front.thumb.png	1113		3.5.0	dev
+F	nova_front.app.toml	976
+F	nova_front.app.rb	43582
+F	engine/ai.rb	11689
+F	engine/board.rb	9584
+F	engine/json.rb	5003
+F	engine/rules.rb	11358
+F	ui/net.rb	9361
+F	ui/sound.rb	4053
+F	data/terrain.json	1730
+F	data/units.json	3627
+F	maps/m01.json	1239
+F	maps/m02.json	812
+F	maps/m03.json	1360
+F	maps/m04.json	2109
+F	gfx/tiles.png	6339
+F	sounds/blue.fmsq	1065
+F	sounds/lose.fmsq	130
+F	sounds/red.fmsq	1033
+F	sounds/title.fmsq	873
+F	sounds/win.fmsq	235
 A	othello	1.0.0	Othello (table)	オセロ (卓)	Othello at a table on a game host (Asterism)	ゲームホストの卓で遊ぶオセロ (Asterism)	game	Family mruby	retro,modern					3b5d50c9d5b23a129f8c285d13ee0a60b5c597b4775d5b1b42b618f2ddcada86	apps/othello/	othello.thumb.png	313		3.5.2
 F	othello.app.toml	761
 F	othello.app.rb	22002

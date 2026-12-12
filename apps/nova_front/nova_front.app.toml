@@ -1,0 +1,23 @@
+# Keys the device itself reads.
+app_screen_name = "Nova Front"
+app_screen_name_ja = "ノヴァ戦線"
+default_window_mode = "fullscreen"
+# On a P4-Nano the battle against the CPU held 630-680 KB live and reached
+# 1011 KB with garbage in the ordinary 1 MB pool; large_memory gives 2 MB.
+large_memory = 1
+
+# Keys the store reads.
+app_id = "nova_front"
+app_version = "0.1.0"
+app_author = "kishima"
+app_description = "A turn-based tactics game of a future army: take bases, earn funds, build units and break the enemy's headquarters"
+app_description_ja = "未来の軍隊のターン制戦術シミュレーション。拠点を取り、資金で部隊を生産し、敵の司令部を落とす"
+app_category = "game"
+app_env = ["modern"]
+app_min_width = 426
+app_min_height = 240
+app_license = "MIT"
+# Still being made: a store lists it only with Show apps in development on.
+stage = "dev"
+app_min_os = "3.5.0"
+app_files = ["engine/", "ui/", "data/", "maps/", "gfx/", "sounds/"]

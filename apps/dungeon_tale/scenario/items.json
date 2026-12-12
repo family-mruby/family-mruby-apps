@@ -1,0 +1,23 @@
+{
+  "dagger": {"name": {"ja": "短剣", "en": "Dagger"}, "kind": "weapon", "power": 2, "price": 30,
+             "jobs": ["fighter", "thief", "mage"]},
+  "staff": {"name": {"ja": "樫の杖", "en": "Oak Staff"}, "kind": "weapon", "power": 2, "price": 20,
+            "jobs": ["priest", "mage"]},
+  "mace": {"name": {"ja": "鉄の槌矛", "en": "Iron Mace"}, "kind": "weapon", "power": 3, "price": 60,
+           "jobs": ["fighter", "priest"]},
+  "sword": {"name": {"ja": "長剣", "en": "Long Sword"}, "kind": "weapon", "power": 5, "price": 120,
+            "jobs": ["fighter", "thief"]},
+  "axe": {"name": {"ja": "戦斧", "en": "War Axe"}, "kind": "weapon", "power": 7, "price": 280,
+          "jobs": ["fighter"]},
+  "cloak": {"name": {"ja": "旅の外套", "en": "Cloak"}, "kind": "armor", "armor": 1, "price": 15,
+            "jobs": ["fighter", "thief", "priest", "mage"]},
+  "leather": {"name": {"ja": "革の鎧", "en": "Leather"}, "kind": "armor", "armor": 2, "price": 40,
+              "jobs": ["fighter", "thief", "priest"]},
+  "chain": {"name": {"ja": "鎖帷子", "en": "Chain Mail"}, "kind": "armor", "armor": 4, "price": 130,
+            "jobs": ["fighter", "priest"]},
+  "plate": {"name": {"ja": "鋼の鎧", "en": "Breastplate"}, "kind": "armor", "armor": 6, "price": 300,
+            "jobs": ["fighter"]},
+  "herb": {"name": {"ja": "薬草", "en": "Herb"}, "kind": "heal", "power": [10, 16], "price": 8},
+  "antidote": {"name": {"ja": "毒消し", "en": "Antidote"}, "kind": "cure", "price": 12},
+  "tonic": {"name": {"ja": "霊水", "en": "Tonic"}, "kind": "mana", "power": [4, 8], "price": 50}
+}

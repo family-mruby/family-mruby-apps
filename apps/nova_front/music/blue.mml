@@ -1,0 +1,16 @@
+# Nova Front - the Sousei Union's turns (blue). Our own tune (MIT).
+# 8 bars of 4/4 in E minor, lighter and syncopated, looping.
+# Chords: Em D Em Am | C G B Em.
+# pulse1: melody, pulse2: two notes of the chord a bar, triangle: bass.
+bpm 132
+loop on
+
+o5e8 g8 b4 a8 g8 e4 f+8 g8 a4 g8 f+8 d4 e8 g8 b4 o6d8 c8 o5b4 a2. r4 c4 e8 g8 b4 a4 b4 a8 g8 f+4 g4 a8 g8 f+8 e8 d+4 f+4 e2 r2
+
+velocity 50
+
+o4g2 b2 f+2 a2 g2 b2 a2 o5c2 o4e2 g2 d2 g2 d+2 f+2 e2 r2
+
+velocity 90
+
+o2e8 e8 b8 e8 e8 e8 b8 e8 d8 d8 a8 d8 d8 d8 a8 d8 e8 e8 b8 e8 e8 e8 b8 e8 a8 a8 o3e8 o2a8 a8 a8 o3e8 o2a8 c8 c8 g8 c8 c8 c8 g8 c8 g8 g8 o3d8 o2g8 g8 g8 o3d8 o2g8 b8 b8 o3f+8 o2b8 b8 b8 o3f+8 o2b8 e8 e8 b8 e8 e8 e8 b8 e8
