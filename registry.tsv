@@ -140,13 +140,13 @@ F	bgm.fmsq	153
 F	joplin_entertainer.mid	22084
 F	scale.mid	105
 F	CREDITS.md	406
-A	nova_front	0.1.0	Nova Front	ノヴァ戦線	A turn-based tactics game of a future army: take bases, earn funds, build units and break the enemy's headquarters	未来の軍隊のターン制戦術シミュレーション。拠点を取り、資金で部隊を生産し、敵の司令部を落とす	game	kishima	modern	426	240			f00e4560f501f1085d95aa21845f109ecf8bfef2b5651aab4438310d5b91259e	apps/nova_front/	nova_front.thumb.png	1113		3.5.0	dev
+A	nova_front	0.1.0	Nova Front	ノヴァ戦線	A turn-based tactics game of a future army: take bases, earn funds, build units and break the enemy's headquarters	未来の軍隊のターン制戦術シミュレーション。拠点を取り、資金で部隊を生産し、敵の司令部を落とす	game	kishima	modern	426	240			8754151c1729522c9b925b8a9ee527994083c37b439adc879cd0e3eab79fc6fd	apps/nova_front/	nova_front.thumb.png	1113		3.5.0	dev
 F	nova_front.app.toml	976
-F	nova_front.app.rb	43582
+F	nova_front.app.rb	46575
 F	engine/ai.rb	11689
 F	engine/board.rb	9584
 F	engine/json.rb	5003
-F	engine/rules.rb	11358
+F	engine/rules.rb	12355
 F	ui/net.rb	9361
 F	ui/sound.rb	4053
 F	data/terrain.json	1730

@@ -1080,7 +1080,7 @@
       "min_os": "3.5.0",
       "stage": "dev",
       "base": "apps/nova_front/",
-      "sha256": "f00e4560f501f1085d95aa21845f109ecf8bfef2b5651aab4438310d5b91259e",
+      "sha256": "8754151c1729522c9b925b8a9ee527994083c37b439adc879cd0e3eab79fc6fd",
       "image": {
         "path": "nova_front.png",
         "size": 10190
@@ -1096,7 +1096,7 @@
         },
         {
           "path": "nova_front.app.rb",
-          "size": 43582
+          "size": 46575
         },
         {
           "path": "engine/ai.rb",
@@ -1112,7 +1112,7 @@
         },
         {
           "path": "engine/rules.rb",
-          "size": 11358
+          "size": 12355
         },
         {
           "path": "ui/net.rb",
