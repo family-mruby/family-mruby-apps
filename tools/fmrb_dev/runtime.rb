@@ -81,9 +81,27 @@ module FmrbDev
     def sha256 = self["FMRB_SHA256_#{arch.upcase}"] || raise(Error, "runtime/release.env has no checksum for #{arch}")
     def port = Integer(self["FMRB_APPS_PORT"])
     def container = self["FMRB_APPS_CONTAINER"]
-    def image = "fmrb-apps-runtime:#{version}-#{arch}"
+    # A .deb of your own instead of the release's (FMRB_DEB in .env, a path
+    # relative to the checkout or absolute): a Family mruby built from
+    # source with `rake native:deb` in fmruby-core, to try what is not
+    # released yet. Not checked against release.env; the image is tagged
+    # with the start of its checksum, so a new .deb makes a new image.
+    def local_deb
+      p = self["FMRB_DEB"]
+      p && File.expand_path(p, root)
+    end
+
+    def tag_version
+      d = local_deb
+      return version unless d
+      raise Error, "FMRB_DEB: #{d} is not there" unless File.file?(d)
+      @local_tag ||= {}
+      @local_tag[d] ||= "local-#{Digest::SHA256.file(d).hexdigest[0, 12]}"
+    end
+
+    def image = "fmrb-apps-runtime:#{tag_version}-#{arch}"
     def work = File.expand_path(self["FMRB_APPS_WORK"] || File.join(root, ".work"), root)
-    def deb_name = "family-mruby_#{version}_#{arch}.deb"
+    def deb_name = "family-mruby_#{tag_version}_#{arch}.deb"
     def deb_url = "https://github.com/family-mruby/family-mruby/releases/download/#{version}/#{deb_name}"
 
     private
@@ -247,6 +265,11 @@ module FmrbDev
 
     # The release .deb in .work/deb, downloaded when missing, always checked.
     def fetch_deb(log = nil)
+      if (own = config.local_deb)
+        config.tag_version  # raises when the file is missing
+        log&.call("using #{own} (FMRB_DEB), not the release's .deb")
+        return own
+      end
       FileUtils.mkdir_p(deb_dir)
       if File.exist?(deb_path)
         return deb_path if Digest::SHA256.file(deb_path).hexdigest == config.sha256
@@ -287,16 +310,16 @@ module FmrbDev
     # The image, built when missing (or when rebuild). Returns what was done.
     def build_image(rebuild: false, log: nil)
       return "present" if !rebuild && image_present?
-      fetch_deb(log)
+      deb = fetch_deb(log)
       ctx = File.join(config.work, "build")
       FileUtils.rm_rf(ctx)
       FileUtils.mkdir_p(ctx)
       FileUtils.cp(File.join(config.root, "runtime", "Dockerfile"), ctx)
       FileUtils.cp(File.join(config.root, "runtime", "entrypoint.sh"), ctx)
-      FileUtils.ln(deb_path, File.join(ctx, config.deb_name), force: true) rescue FileUtils.cp(deb_path, ctx)
+      FileUtils.cp(deb, File.join(ctx, config.deb_name))
       log&.call("building #{config.image}")
       out, ok = docker("build", "--platform", "linux/#{config.arch}", "-t", config.image,
-                       "--build-arg", "FMRB_VERSION=#{config.version}",
+                       "--build-arg", "FMRB_VERSION=#{config.tag_version}",
                        "--build-arg", "FMRB_ARCH=#{config.arch}", ctx)
       FileUtils.rm_rf(ctx)
       raise Error, "docker build failed:\n#{out.lines.last(30).join}" unless ok
