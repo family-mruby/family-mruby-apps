@@ -51,12 +51,14 @@ class RpgDemoApp < FmrbApp
     else
       dir = @world.walking? ? nil : held_dir   # a press made mid-step waits for its end
     end
-    ms = @world.update(Machine.board_millis, dir, ok, cancel)
+    t = Machine.board_millis
+    ms = @world.update(t, dir, ok, cancel)
     if @world.settle
       @hold_off = true
       @tap = nil
     end
-    ms
+    ms -= Machine.board_millis - t   # the time this frame took counts toward the wait
+    ms < 1 ? 1 : ms
   end
 
   private

@@ -27,6 +27,7 @@ CELL = 32                  # a Puny sheet's cell
 CHAR_W = 16
 CHAR_H = 24
 CHAR_X = 8                 # the figure's columns within a cell (x 8..23)
+CHAR_FOOT = 23             # its lowest row (the head starts at y 3 to 9)
 MON = 64
 MON_COLS = 8
 
@@ -44,7 +45,7 @@ def bake_chars(looks)
     src = png(File.join(ART, "characters", "#{name}.png"))
     DIRS.each_with_index do |srow, d|
       STEPS.each_with_index do |col, f|
-        RGB332.blit(src, col * CELL + CHAR_X, srow * CELL + CELL - CHAR_H, CHAR_W, CHAR_H,
+        RGB332.blit(src, col * CELL + CHAR_X, srow * CELL + CHAR_FOOT + 1 - CHAR_H, CHAR_W, CHAR_H,
                     out, (d * STEPS.size + f) * CHAR_W, row * CHAR_H)
       end
     end

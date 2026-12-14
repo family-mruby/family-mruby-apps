@@ -79,6 +79,8 @@ Family mruby（Modern、426x240）で遊べる、見下ろし型の JRPG のデ�
   地図の上下の順に、Modern の追加 canvas 4 枚で戦闘に自分の canvas を持たせる。公開に要るリリースの条件に
   この2つも入る（本体はまだ公開前なので、通信の版は 9 のまま）
 - 2026-12-14（第8段）: 実機は develop を焼いた p4nano で確かめる。ストアの画像はタイトル画面
+- 2026-12-15: GPD（Linux ネイティブ版）で遊んだユーザの声で直した: 人の頭が欠けていた（焼くときの切り方の誤り）、
+  スクロールが少しカクつく（1こまで動く量を 2 px に揃え、1マス 220 → 240 ms）
 
 ## 素材（CC0 の候補。2026-12-14 に各ページのライセンス欄が CC0 であることを確かめた）
 
@@ -103,7 +105,7 @@ Family mruby（Modern、426x240）で遊べる、見下ろし型の JRPG のデ�
 | ファイル | 作るツール | 中身 |
 |---|---|---|
 | `tiles_world.png`・`tiles_dungeon.png` | `tools/make_maps.rb` | 地図が使うタイルだけ（1行16枚、255枚まで） |
-| `chars.png` | `tools/bake_gfx.rb` | game.json の looks の順に1行1人。16×24 の枠が 下・上・左・右 × 2歩 = 8コマ。1枚の絵として読み、人ごとに枠を `source_rect=` で選ぶ |
+| `chars.png` | `tools/bake_gfx.rb` | game.json の looks の順に1行1人。16×24 の枠（Puny の 32×32 の枠の y 0〜23。人は y 3〜23 にいる）が 下・上・左・右 × 2歩 = 8コマ。1枚の絵として読み、人ごとに枠を `source_rect=` で選ぶ |
 | `monsters.png` | `tools/bake_gfx.rb` | monsters.json のモンスターの正面 64×64、1行8体、その順（ボスは除く） |
 | `big.png` | `tools/bake_gfx.rb` | monsters.json のボス（`big`）を2倍の 128×128 にして横に並べたもの |
 
@@ -141,7 +143,7 @@ apps/rpg_demo/
 | `scenario.rb` | 済。RdScenario: game.json と、地図・絵の場所 |
 | `map.rb` | 済。RdMap: 1枚の地図（RdBin）。タイルは本体の TileMap に渡し（`TileMap.from_bytes`）、通れるか・縁・出口はファイルの String から読む |
 | `view.rb` | 済。RdView: 地図用の canvas（画面より1マス大きい輪）に TileRing で押し、set_viewport でずらす。人はその canvas のスプライト（`chars.png` 1枚から `source_rect=` で枠を選ぶ）。z は 地図の y×8 + 同じ行の順（仲間は先頭が手前）で、変わったときだけ `z=` を送る。下にいる人ほど手前 |
-| `walk.rb` | 済。RdWalk: 一行の歩き。先頭が1マス進むと、後ろは前の人がいたマスへ。時間で位置を出す（1マス 220 ms）。仲間が加わると列の後ろに1人足す（`grow`） |
+| `walk.rb` | 済。RdWalk: 一行の歩き。先頭が1マス進むと、後ろは前の人がいたマスへ。時間で位置を出す（1マス 240 ms。時計は RdWorld が1こま 30 ms ずつ進めるもので、1こま 2 px ずつ等しく動く）。仲間が加わると列の後ろに1人足す（`grow`） |
 | `game.rb` | 済。RdGame: 物語の状態。仲間（RdMember の並び）、フラグ、袋（`[名前, 数]` の並び、種類ごとに 99 まで）、お金、地図ごとの開けた扉・宝箱、home（全滅で戻る所。宿に泊まると替わる）。`save(where)` でハッシュに、`load` で戻す（仲間の並びもセーブのとおり作り直す）。`join` で仲間が加わる（いちばん低い人のレベルまで上げて、満タンで列の後ろへ） |
 | `window.rb` | 済。RdWindow: 白い枠の黒いウィンドウ。メッセージ（1文字ずつ、3行で上へ流れる、長い行は折り返す）と、その右上の選択の窓。地図の上の透ける canvas 1枚に両方描く。どちらも無いときは canvas を隠す（`set_visible`、合成されない） |
 | `event.rb` | 済。RdMapDsl（地図のイベントのファイルを読む。`encounter` で地図ごとの出会い、`outside` でダンジョンの外（ヌケミチの行き先））、RdScript（シナリオの言葉: `say`・`ask`・`choose`・`flag?`・`set`・`clear`・`give`・`take`・`has?`・`gold`・`gold?`・`warp`・`battle`）、RdEventRunner（イベントを Fiber で走らせ、読み進め・答えで再開する。戦闘のための `pause`（自分で進む1行）と `sleep`、メニューと店のための `pick`（窓のリストから選ぶ）・`show`（待たない1行）・`wait_key`・`hush`。終わると窓（RdPanes）を閉じる。dungeon_tale の作りを借りた）。店の言葉 `shop`・`inn`・`church`。第6段で `join`（仲間に加える）・`in_party?`・`recover`（ただで回復）と、地図の `arrive`（歩いて入ったときに走るイベント。オープニングとエンディング） |

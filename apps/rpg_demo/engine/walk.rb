@@ -3,11 +3,13 @@
 # The leader steps a square at a time; each follower steps onto the square
 # the one ahead of it just left, so the party winds along the leader's path.
 # A step slides over STEP_MS; positions in between are worked out from the
-# time, so the speed does not depend on how often the app is called.
+# time given. RdWorld gives a clock that moves FRAME_MS a frame (not the real
+# time): every frame then moves the same 2 px, which scrolls evenly even when
+# a frame takes longer to draw (the real time made steps of 2, 3 or 4 px).
 # On entering a map the party stands on one square and spreads out as it walks.
 # No drawing here: RdView draws what px / py / dirs say.
 class RdWalk
-  STEP_MS = 220
+  STEP_MS = 240                  # 8 frames of RdWorld::FRAME_MS: 2 px each
   TILE = 16
   DOWN = 0
   UP = 1

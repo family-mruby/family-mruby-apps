@@ -6,7 +6,7 @@
 # how soon to call again. It starts at the title (RdTitle, over the title
 # map drifting by), and goes back there after the ending.
 class RdWorld
-  FRAME_MS = 33                  # while anything moves or types
+  FRAME_MS = 30                  # while anything moves or types
   IDLE_MS = 50                   # standing: how soon a key is noticed
   ANIM_MS = 260                  # everyone marks time, a foot at a time
   LEAD_X = 205                   # where the leader's square is on the screen
@@ -34,6 +34,7 @@ class RdWorld
     @people = nil
     @party = []
     @walk = RdWalk.new(0)
+    @clock = 0
     @anim = -1
     @want_ok = false
     @want_menu = false
@@ -74,7 +75,8 @@ class RdWorld
     else
       @want_ok ||= ok
       @want_menu ||= cancel
-      if @walk.update(now)
+      @clock += FRAME_MS          # the walk's clock: a frame is FRAME_MS, however long it took
+      if @walk.update(@clock)
         arrived
       end
       unless @walk.moving? || @runner.running?
@@ -85,7 +87,7 @@ class RdWorld
           @want_ok = false
           interact
         elsif dir
-          try_step(dir, now)
+          try_step(dir, @clock)
         end
       end
     end
@@ -462,12 +464,14 @@ class RdWorld
     @dirty = true
   end
 
+  # now: the real time (the people's steps); the party is placed by @clock.
   def draw(now)
     t0 = Machine.board_millis
-    @view.look_at(@walk.px(0, now) - LEAD_X, @walk.py(0, now) - LEAD_Y)
+    c = @clock
+    @view.look_at(@walk.px(0, c) - LEAD_X, @walk.py(0, c) - LEAD_Y)
     i = @walk.size - 1
     while i >= 0
-      @view.place(@party[i], @walk.px(i, now), @walk.py(i, now), @walk.dirs[i] * 2 + @anim, @walk.size - i)
+      @view.place(@party[i], @walk.px(i, c), @walk.py(i, c), @walk.dirs[i] * 2 + @anim, @walk.size - i)
       i -= 1
     end
     @people.draw(now, @anim)
