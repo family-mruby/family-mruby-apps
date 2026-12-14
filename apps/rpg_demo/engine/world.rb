@@ -2,7 +2,8 @@
 # on, its people, doors, chests, events and monsters, and the drawing of it all.
 #
 # The app hands it the player's keys each frame (update); it walks, talks,
-# opens and runs events (RdEventRunner), and says how soon to call again.
+# opens and runs events (RdEventRunner), opens the menu (cancel), and says
+# how soon to call again. It starts where the save left off, if there is one.
 class RdWorld
   FRAME_MS = 33                  # while anything moves or types
   IDLE_MS = 50                   # standing: how soon a key is noticed
@@ -13,13 +14,17 @@ class RdWorld
   NOTHING = proc { say "とくに 変わったものは ない。" }
   GRACE = 4                      # steps on a map before monsters can turn up
 
+  attr_reader :shop
+
   def initialize(app, gfx, scenario)
     @sc = scenario
-    @game = RdGame.new(scenario.members)
+    @game = RdGame.new(scenario.members, scenario.home)
+    @save = RdSave.new("/home/" + app.app_handle_name + ".save.json")
     @view = RdView.new(app, gfx, scenario)
     @window = RdWindow.new(app)
-    @runner = RdEventRunner.new(@window, @game, self)
+    @runner = RdEventRunner.new(@window, RdPanes.new(app), @game, self)
     @stage = RdStage.new(app, @runner, scenario)
+    @shop = RdShop.new(@runner, @game, scenario.items, self)
     @fighting = false
     party = @game.party
     @walk = RdWalk.new(party.size)
@@ -32,8 +37,15 @@ class RdWorld
     @people = nil
     @anim = -1
     @want_ok = false
+    @want_menu = false
     @settle = false
     s = scenario.start
+    d = @save.read
+    if d
+      @game.load(d)
+      s = d["where"]
+      puts "rpg_demo: save read"
+    end
     go_to(scenario.map_index(s["map"]), s["x"], s["y"], RdWalk::DIR_NAMES[s["dir"]])
   end
 
@@ -59,14 +71,21 @@ class RdWorld
       @runner.cancel if cancel
       @runner.move(dir == RdWalk::UP ? -1 : 1) if dir == RdWalk::UP || dir == RdWalk::DOWN
       @dirty = true if @runner.update(now)
-      @settle = true unless @runner.running?
+      unless @runner.running?   # an event, a battle or the menu is over: a pause
+        @settle = true
+        GC.start
+      end
     else
       @want_ok ||= ok
+      @want_menu ||= cancel
       if @walk.update(now)
         arrived
       end
       unless @walk.moving? || @runner.running?
-        if @want_ok
+        if @want_menu
+          @want_menu = @want_ok = false
+          @runner.start(proc { menu })
+        elsif @want_ok
           @want_ok = false
           interact
         elsif dir
@@ -90,13 +109,27 @@ class RdWorld
     go_to(@sc.map_index(name), x, y, dir)
   end
 
+  # The party's place, in the map's own coordinates (for the save and the inn).
+  def where
+    {"map" => @sc.map_name(@map.index), "x" => @walk.xs[0] - @map.pad_x,
+     "y" => @walk.ys[0] - @map.pad_y, "dir" => RdWalk::DIR_NAMES.key(@walk.dirs[0])}
+  end
+
+  # The menu (for RdScript#menu, in the event's fiber).
+  def menu = RdMenu.new(@runner, @game, @sc.items, self).run
+
+  def save_game
+    @save.write(@game.save(where))
+    puts "rpg_demo: saved"
+  end
+
   # Fight the monsters of these ids (for RdScript#battle, in the event's
   # fiber): RdBattle::WON, FLED, or LOST -- then the party wakes at home and
   # the event stops (RdWipedOut).
   def battle(ids, boss)
     kinds = ids.map { |id| @sc.monster(id) }
     @fighting = true
-    result = RdBattle.new(@game, @runner, @stage, kinds, boss).run
+    result = RdBattle.new(@game, @runner, @stage, kinds, boss, @sc.items).run
     home if result == RdBattle::LOST   # under the battle, so the old map does not flash
     @stage.close
     @fighting = false
@@ -105,7 +138,7 @@ class RdWorld
     @runner.clear
     @countdown = calm
     if result == RdBattle::LOST
-      @runner.say("……きがつくと しろの なかに いた。\nおかねが はんぶんに なっている。")
+      @runner.say("……ぶじに めを さました。\nおかねが はんぶんに なっている。")
       raise RdWipedOut
     end
     result
@@ -136,6 +169,7 @@ class RdWorld
     @dirty = true
     @settle = true
     @want_ok = false
+    @want_menu = false
   end
 
   # The map's people, chests, searches and steps, in squares.
@@ -244,7 +278,7 @@ class RdWorld
       i += 1
     end
     @game.gold /= 2
-    h = @sc.home
+    h = @game.home
     go_to(@sc.map_index(h["map"]), h["x"], h["y"], RdWalk::DIR_NAMES[h["dir"]])
     draw(Machine.board_millis)
   end

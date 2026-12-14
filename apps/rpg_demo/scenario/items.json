@@ -1,0 +1,26 @@
+{
+  "items": [
+    {"name": "やくそう", "kind": "tool", "price": 8, "heal": 30},
+    {"name": "上やくそう", "kind": "tool", "price": 40, "heal": 80},
+    {"name": "銅のかぎ", "kind": "key"},
+
+    {"name": "こんぼう", "kind": "weapon", "price": 30, "power": 4, "who": ["yuu", "garo", "rita"]},
+    {"name": "かしのつえ", "kind": "weapon", "price": 20, "power": 3, "who": ["mina"]},
+    {"name": "銅のつるぎ", "kind": "weapon", "price": 100, "power": 10, "who": ["yuu", "garo"]},
+    {"name": "短い弓", "kind": "weapon", "price": 90, "power": 8, "who": ["rita"]},
+    {"name": "鉄のやり", "kind": "weapon", "price": 250, "power": 14, "who": ["garo"]},
+    {"name": "魔法のつえ", "kind": "weapon", "price": 200, "power": 7, "who": ["mina"]},
+    {"name": "鋼のつるぎ", "kind": "weapon", "price": 600, "power": 20, "who": ["yuu"]},
+
+    {"name": "布の服", "kind": "armor", "price": 10, "armor": 2, "who": ["yuu", "mina", "garo", "rita"]},
+    {"name": "皮のよろい", "kind": "armor", "price": 60, "armor": 5, "who": ["yuu", "garo", "rita"]},
+    {"name": "旅人のローブ", "kind": "armor", "price": 120, "armor": 6, "who": ["mina", "rita"]},
+    {"name": "くさりかたびら", "kind": "armor", "price": 200, "armor": 10, "who": ["yuu", "garo"]},
+
+    {"name": "皮のたて", "kind": "shield", "price": 50, "armor": 3, "who": ["yuu", "garo"]},
+    {"name": "鉄のたて", "kind": "shield", "price": 200, "armor": 7, "who": ["yuu", "garo"]},
+
+    {"name": "皮のぼうし", "kind": "helmet", "price": 40, "armor": 2, "who": ["yuu", "mina", "garo", "rita"]},
+    {"name": "鉄かぶと", "kind": "helmet", "price": 180, "armor": 5, "who": ["yuu", "garo"]}
+  ]
+}

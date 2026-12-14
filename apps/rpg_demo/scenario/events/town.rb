@@ -19,3 +19,21 @@ end
 person :old, look: "Warrior-Red", at: [3, 12], dir: :right do
   say "老人「町を出て北へ行けば、\n王さまの城じゃ。」"
 end
+
+# The town's services (test content for step 4): they stand before their houses.
+person :smith, look: "Warrior-Red", at: [3, 3], dir: :down do
+  say "武器屋「ぶきと ぼうぐの みせだよ。」"
+  shop "こんぼう", "銅のつるぎ", "短い弓", "かしのつえ", "皮のよろい", "旅人のローブ", "皮のたて", "皮のぼうし"
+end
+
+person :grocer, look: "Mage-Red", at: [5, 3], dir: :down do
+  shop "やくそう", "上やくそう"
+end
+
+person :innkeeper, look: "Soldier-Blue", at: [9, 3], dir: :down do
+  inn 3
+end
+
+person :priest, look: "Character-Base", at: [17, 3], dir: :down do
+  church
+end

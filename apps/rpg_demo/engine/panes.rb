@@ -1,0 +1,188 @@
+# rpg_demo engine: RdPanes, the stacked windows of the menu and the shops
+# -- lists to pick from and boxes of text, white frames on black, over
+# the map and the message window.
+#
+# They have a see-through canvas of their own, made when the first pane
+# opens and let go when the last closes (close). Later panes lie on top.
+# A list is picked from through RdEventRunner#pick, which moves its cursor.
+#
+#   list = panes.list(x, y, w, labels, enabled = nil, rows: 8)
+#   text = panes.text(x, y, w, lines)
+#   panes.remove(pane)  panes.close
+#
+# A label or line is a String, or [left, right] with right set flush right.
+class RdPanes
+  KEY = 0x01
+  W = 426
+  H = 240
+  Z_OFFSET = 4                   # over the map, a battle and the message window
+  ROW = 17
+  PAD = 7
+
+  def initialize(app)
+    @app = app
+    @c = nil
+    @stack = []
+    @active = nil                # the list being picked from
+  end
+
+  def open? = !@c.nil?
+
+  def list(x, y, w, labels, enabled = nil, rows: 8)
+    push(RdPaneList.new(self, x, y, w, labels, enabled, rows))
+  end
+
+  def text(x, y, w, lines)
+    push(RdPaneText.new(self, x, y, w, lines))
+  end
+
+  # The whole screen black (a night at the inn).
+  def dark = push(RdPaneDark.new)
+
+  def remove(pane)
+    @stack.delete(pane)
+    @active = nil if @active.equal?(pane)
+    draw
+  end
+
+  def active=(pane)
+    @active = pane
+    draw
+  end
+
+  def close
+    return unless @c
+    @app.delete_canvas_gfx(@c)
+    @c = nil
+    @stack = []
+    @active = nil
+  end
+
+  # ---- for the panes ----
+
+  def draw
+    return unless @c
+    @c.fill_rect(0, 0, W, H, KEY)
+    i = 0
+    while i < @stack.size
+      @stack[i].draw(@c, @stack[i].equal?(@active))
+      i += 1
+    end
+    @c.present(0, 0)
+  end
+
+  def text_width(s) = @c.text_width(s, :ja, 12)
+
+  private
+
+  def push(pane)
+    unless @c
+      @c = @app.create_canvas_gfx(width: W, height: H, z_offset: Z_OFFSET, transparent: true,
+                                  transparent_color: KEY)
+      @c.set_font(:ja, 12)
+    end
+    @stack << pane
+    draw
+    pane
+  end
+end
+
+# What the two kinds share: a frame and lines in it.
+class RdPane
+  attr_reader :x, :y, :w
+
+  def bottom = @y + height
+
+  # The left part, and the right part flush right, of a line.
+  def put(c, panes, x, y, w, line, color)
+    if line.is_a?(Array)
+      c.draw_text(x, y, line[0], color)
+      r = line[1].to_s
+      c.draw_text(x + w - panes.text_width(r), y, r, color)
+    else
+      c.draw_text(x, y, line, color)
+    end
+  end
+
+  def frame(c, h)
+    c.fill_round_rect(@x, @y, @w, h, 5, FmrbGfx::WHITE)
+    c.fill_round_rect(@x + 2, @y + 2, @w - 4, h - 4, 4, FmrbGfx::BLACK)
+  end
+end
+
+class RdPaneList < RdPane
+  attr_reader :index
+
+  def initialize(panes, x, y, w, labels, enabled, rows)
+    @panes = panes
+    @x = x
+    @y = y
+    @w = w
+    @labels = labels
+    @enabled = enabled
+    @rows = rows
+    @index = 0
+    @top = 0
+  end
+
+  def size = @labels.size
+  def enabled?(i) = @enabled.nil? || @enabled[i]
+  def height = (size < @rows ? size : @rows) * RdPanes::ROW + RdPanes::PAD * 2
+
+  def move(d)
+    return if size == 0
+    @index = (@index + d) % size
+    @top = @index if @index < @top
+    @top = @index - @rows + 1 if @index >= @top + @rows
+    @panes.draw
+  end
+
+  def draw(c, active)
+    frame(c, height)
+    n = size < @rows ? size : @rows
+    i = 0
+    while i < n
+      k = @top + i
+      ty = @y + RdPanes::PAD + i * RdPanes::ROW
+      c.draw_text(@x + 8, ty, "▶", active ? FmrbGfx::WHITE : FmrbGfx::GRAY) if k == @index
+      put(c, @panes, @x + 22, ty, @w - 32, @labels[k], enabled?(k) ? FmrbGfx::WHITE : FmrbGfx::GRAY)
+      i += 1
+    end
+    c.draw_text(@x + @w - 14, @y + 1, "▲", FmrbGfx::WHITE) if @top > 0
+    c.draw_text(@x + @w - 14, bottom - 13, "▼", FmrbGfx::WHITE) if @top + n < size
+  end
+end
+
+class RdPaneText < RdPane
+  LINE = 14
+
+  def initialize(panes, x, y, w, lines)
+    @panes = panes
+    @x = x
+    @y = y
+    @w = w
+    @lines = lines
+  end
+
+  def height = @lines.size * LINE + RdPanes::PAD * 2
+
+  def lines=(lines)
+    @lines = lines
+    @panes.draw
+  end
+
+  def draw(c, _active)
+    frame(c, height)
+    i = 0
+    while i < @lines.size
+      put(c, @panes, @x + 10, @y + RdPanes::PAD + i * LINE, @w - 20, @lines[i], FmrbGfx::WHITE)
+      i += 1
+    end
+  end
+end
+
+class RdPaneDark
+  def draw(c, _active)
+    c.fill_rect(0, 0, RdPanes::W, RdPanes::H, FmrbGfx::BLACK)
+  end
+end

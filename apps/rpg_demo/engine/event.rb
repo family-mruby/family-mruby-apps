@@ -64,6 +64,10 @@ end
 #   battle :id, .. [boss: true]
 #                          fight these monsters (a boss cannot be fled):
 #                          true if won. A wipe-out ends the event there.
+#   shop "やくそう", ..    a shop selling these (buy and sell)
+#   inn 5                  an inn: gold a person for the night; it becomes
+#                          where the party wakes after a wipe-out
+#   church                 bring the fallen back, for gold
 class RdScript
   def initialize(runner, game, world)
     @runner = runner
@@ -94,6 +98,11 @@ class RdScript
   def battle(*ids, boss: false)
     @world.battle(ids.map { |id| id.to_s }, boss) == RdBattle::WON
   end
+
+  def shop(*goods) = @world.shop.shop(goods)
+  def inn(price) = @world.shop.inn(price)
+  def church = @world.shop.church
+  def menu = @world.menu
 end
 
 # Raised in an event's fiber when the party was wiped out: the event stops.
@@ -105,12 +114,17 @@ end
 class RdEventRunner
   PAUSE_MS = 350                 # a line of a battle stays this long once typed
 
-  def initialize(window, game, world)
+  attr_reader :panes
+
+  def initialize(window, panes, game, world)
     @window = window
+    @panes = panes
     @script = RdScript.new(self, game, world)
     @fiber = nil
     @wait = nil                  # :read (say), :typing (before a choice), :choice,
-                                 # :pause (a line that goes on by itself), :sleep
+                                 # :pause (a line that goes on by itself), :sleep,
+                                 # :pick (a list of RdPanes), :key (any key)
+    @pane = nil
     @cancel_to = nil
     @due = nil
   end
@@ -140,15 +154,24 @@ class RdEventRunner
       end
     when :typing then @window.finish_line
     when :choice then go(@window.choice)
+    when :pick then go(@pane.index) if @pane.size > 0 && @pane.enabled?(@pane.index)
+    when :key then go(nil)
     end
   end
 
   def move(d)
-    @window.move(d) if @wait == :choice
+    case @wait
+    when :choice then @window.move(d)
+    when :pick then @pane.move(d)
+    end
   end
 
   def cancel
-    go(@cancel_to) if @wait == :choice && @cancel_to
+    case @wait
+    when :choice then go(@cancel_to) if @cancel_to
+    when :pick then go(-1)
+    when :key then go(nil)
+    end
   end
 
   # Type and blink; go on once a choice's question is shown. True when the
@@ -185,11 +208,34 @@ class RdEventRunner
     wait(:typing)
   end
 
+  # Show text in an emptied box and go on at once (a prompt over a list
+  # being picked from).
+  def show(text)
+    @window.clear_text
+    @window.say(text)
+  end
+
   # Show text; go on by itself a moment after it is typed (or on a press).
   def pause(text)
     @window.say(text)
     wait(:pause)
   end
+
+  # Pick from a list pane (RdPanes#list): the index, or -1 when cancelled.
+  def pick(pane)
+    @pane = pane
+    @panes.active = pane
+    i = wait(:pick)
+    @panes.active = nil
+    @pane = nil
+    i
+  end
+
+  # Wait for the action or cancel key (after showing something).
+  def wait_key = wait(:key)
+
+  # Close the message box (the event goes on).
+  def hush = @window.close
 
   # Wait ms, showing nothing new.
   def sleep(ms)
@@ -221,5 +267,6 @@ class RdEventRunner
     return unless @fiber.equal?(fiber) && !fiber.alive?
     @fiber = nil
     @window.close
+    @panes.close
   end
 end

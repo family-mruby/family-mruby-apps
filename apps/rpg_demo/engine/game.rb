@@ -1,15 +1,21 @@
 # rpg_demo engine: RdGame, what the story has come to -- the party, flags,
-# the bag, the gold, and the doors and chests opened on each map.
+# the bag, the gold, the doors and chests opened on each map, and where the
+# party wakes after a wipe-out.
 #
-# Plain data: the save (step 4) writes it as it is. Items are names for now;
-# step 4 gives them a table.
+# The bag is the party's, one for all: [[item name, count], ...] in the
+# order things came in, at most MAX of a kind. What a member wears is not
+# in it (RdMember#equip). save / load give and take plain data for the save
+# file (RdSave).
 class RdGame
-  attr_reader :bag, :party
-  attr_accessor :gold
+  MAX = 99
 
-  # party: the RdMembers, in walking order.
-  def initialize(party)
+  attr_reader :bag, :party
+  attr_accessor :gold, :home
+
+  # party: the RdMembers, in walking order; home: {"map", "x", "y", "dir"}.
+  def initialize(party, home)
     @party = party
+    @home = home
     @flags = {}
     @bag = []
     @gold = 0
@@ -36,18 +42,86 @@ class RdGame
     end
   end
 
+  # ---- the bag ----
+
+  # Put one in: false if the bag holds MAX of it already.
   def give(item)
-    @bag << item
+    e = entry(item)
+    if e
+      return false if e[1] >= MAX
+      e[1] += 1
+    else
+      @bag << [item, 1]
+    end
+    true
   end
 
-  def has?(item) = !@bag.index(item).nil?
+  def has?(item) = !entry(item).nil?
 
+  def count(item)
+    e = entry(item)
+    e ? e[1] : 0
+  end
+
+  # Take one out: false if there was none.
   def take(item)
-    i = @bag.index(item)
-    @bag.delete_at(i) if i
-    !i.nil?
+    i = 0
+    while i < @bag.size
+      e = @bag[i]
+      if e[0] == item
+        e[1] -= 1
+        @bag.delete_at(i) if e[1] == 0
+        return true
+      end
+      i += 1
+    end
+    false
   end
 
   # The squares opened on map index (a list the caller adds to).
   def opened(index) = (@opened[index] ||= [])
+
+  # ---- the save ----
+
+  # where: {"map", "x", "y", "dir"} -- the party's place.
+  def save(where)
+    members = []
+    i = 0
+    while i < @party.size
+      members << @party[i].save
+      i += 1
+    end
+    opened = {}
+    @opened.each { |k, v| opened[k.to_s] = v }
+    {"version" => 1, "where" => where, "home" => @home, "gold" => @gold,
+     "flags" => @flags.keys, "bag" => @bag, "opened" => opened, "members" => members}
+  end
+
+  def load(d)
+    @home = d["home"]
+    @gold = d["gold"]
+    @flags = {}
+    d["flags"].each { |f| @flags[f] = true }
+    @bag = d["bag"]
+    @opened = {}
+    d["opened"].each { |k, v| @opened[k.to_i] = v }
+    list = d["members"]
+    i = 0
+    while i < list.size
+      m = @party.find { |p| p.id == list[i]["id"] }
+      m.load(list[i]) if m
+      i += 1
+    end
+  end
+
+  private
+
+  def entry(item)
+    i = 0
+    while i < @bag.size
+      return @bag[i] if @bag[i][0] == item
+      i += 1
+    end
+    nil
+  end
 end

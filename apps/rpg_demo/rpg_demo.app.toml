@@ -23,4 +23,4 @@ app_source = "https://github.com/family-mruby/family-mruby-apps"
 # Being rebuilt (doc/plan.md): a store lists it only with Show apps in development on.
 stage = "dev"
 # scenario/src/ (the maps' sources) stays on the PC.
-app_files = ["engine/", "scenario/game.json", "scenario/members.json", "scenario/monsters.json", "scenario/maps/", "scenario/gfx/", "scenario/events/"]
+app_files = ["engine/", "scenario/game.json", "scenario/members.json", "scenario/monsters.json", "scenario/items.json", "scenario/maps/", "scenario/gfx/", "scenario/events/"]

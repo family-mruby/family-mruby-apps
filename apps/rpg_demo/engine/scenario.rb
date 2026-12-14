@@ -7,11 +7,12 @@
 # Replacing scenario/ makes another story.
 #
 # members.json: the party's members and the experience each level needs.
+# items.json: the things one can carry, buy and wear (RdItems).
 # monsters.json: the monsters; each one's picture is a cell of
 # gfx/monsters.png, or of gfx/big.png if it is "big" (tools/bake_gfx.rb lays
 # them out in this order), and "cell" is added here saying which.
 class RdScenario
-  attr_reader :title, :start, :home, :key_item
+  attr_reader :title, :start, :home, :key_item, :items
 
   # dir: the scenario's directory, ending in "/".
   def initialize(dir)
@@ -25,6 +26,7 @@ class RdScenario
     @home = g["home"]
     @party = g["party"]
     @key_item = g["key_item"]
+    @items = RdItems.new(dir + "items.json")
     @monsters = RdJson.parse(File.read(dir + "monsters.json"))["monsters"]
     small = 0
     big = 0
@@ -50,7 +52,7 @@ class RdScenario
     i = 0
     while i < @party.size
       e = list.find { |m| m["id"] == @party[i] } || raise("no member #{@party[i]}")
-      party << RdMember.new(e, t["levels"])
+      party << RdMember.new(e, t["levels"], @items)
       i += 1
     end
     party

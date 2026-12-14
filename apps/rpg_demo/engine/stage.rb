@@ -100,7 +100,7 @@ class RdStage
     end
     @sprites = []
     @images = []
-    @app.delete_canvas_gfx(@c)   # (FmrbGfx#destroy only lets go of the handle)
+    @app.delete_canvas_gfx(@c)
     @c = nil
     @members = nil
   end

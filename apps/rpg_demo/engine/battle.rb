@@ -5,8 +5,8 @@
 # then everyone acts, quickest first, each action told in the message box.
 # What the screen shows (the monsters, the party's strengths) is RdStage's.
 #
-# A round: each member able to fight chooses たたかう (and which monster) or
-# にげる. にげる is tried at once: on success the battle ends; on failure
+# A round: each member able to fight chooses たたかう (and which monster),
+# どうぐ (a tool from the bag, and for whom) or にげる. にげる is tried at once: on success the battle ends; on failure
 # only the monsters act that round. A boss cannot be fled.
 
 # One monster in a battle.
@@ -37,9 +37,11 @@ class RdBattle
   FLED = 1
   LOST = 2
   CHAR_MS = 15                   # battle text types faster than talk
-  COMMANDS = ["たたかう", "にげる"]
+  COMMANDS = ["たたかう", "どうぐ", "にげる"]
   FIGHT = 0
-  RUN = 1
+  TOOL = 1
+  RUN = 2
+  TOOLS_SHOWN = 4                # the choice box's room
   BACK = -1                      # what cancel answers in a choice
   LETTERS = ["A", "B", "C", "D"]
   STATS = ["HP", "MP", "ちから", "まもり", "はやさ"]
@@ -48,8 +50,10 @@ class RdBattle
 
   # io: the RdEventRunner (say, pause, choose, clear); stage: an RdStage (or
   # anything with its methods); kinds: the monsters' monsters.json entries.
-  def initialize(game, io, stage, kinds, boss)
+  # items: RdItems.
+  def initialize(game, io, stage, kinds, boss, items)
     @game = game
+    @items = items
     @io = io
     @stage = stage
     @members = game.party
@@ -93,7 +97,7 @@ class RdBattle
   end
 
   # Each member able to fight is asked in turn; cancel goes back one.
-  # Returns [[member, foe], ...], or nil when にげる was chosen.
+  # Returns [[member, foe or [tool, member]], ...], or nil when にげる was chosen.
   def ask_orders
     orders = Array.new(@members.size)
     i = next_member(-1)
@@ -107,9 +111,9 @@ class RdBattle
       elsif c == RUN
         return nil
       else
-        foe = ask_target
-        if foe
-          orders[i] = foe
+        o = c == TOOL ? ask_tool : ask_target
+        if o
+          orders[i] = o
           i = next_member(i)
         end
       end
@@ -130,6 +134,26 @@ class RdBattle
     labels = living.map { |f| f.label }
     c = @io.choose("どれを ねらう？", labels, BACK)
     c == BACK ? nil : living[c]
+  end
+
+  # [tool, member] to use it on, or nil if there is none or the player
+  # went back.
+  def ask_tool
+    tools = []
+    i = 0
+    while i < @game.bag.size && tools.size < TOOLS_SHOWN
+      tools << @game.bag[i][0] if @items.tool?(@game.bag[i][0])
+      i += 1
+    end
+    if tools.empty?
+      @io.pause("つかえる どうぐを もっていない！")
+      return nil
+    end
+    t = @io.choose("どれを つかう？", tools, BACK)
+    return nil if t == BACK
+    names = @members.map { |m| m.name }
+    w = @io.choose("だれに つかう？", names, BACK)
+    w == BACK ? nil : [tools[t], @members[w]]
   end
 
   def next_member(i)
@@ -185,8 +209,11 @@ class RdBattle
       who = queue[i][0]
       if who.alive?
         @io.clear
-        if who.is_a?(RdMember)
-          strike(who, aim(queue[i][1]))
+        o = queue[i][1]
+        if o.is_a?(Array)
+          use_tool(who, o[0], o[1])
+        elsif who.is_a?(RdMember)
+          strike(who, aim(o))
         else
           bite(who, foe_target)
         end
@@ -223,6 +250,21 @@ class RdBattle
     return if foe.alive?
     @stage.foe_gone(@foes.index(foe))
     @io.pause("#{foe.label}を たおした！")
+  end
+
+  def use_tool(m, tool, to)
+    @io.pause("#{m.name}は #{tool}を つかった！")
+    unless @game.take(tool)
+      @io.pause("しかし #{tool}は もう なかった！")
+      return
+    end
+    unless to.alive?
+      @io.pause("しかし #{to.name}は たおれている！")
+      return
+    end
+    n = to.heal(@items[tool]["heal"])
+    @stage.show_party
+    @io.pause("#{to.name}の HPが #{n} かいふくした！")
   end
 
   # A monster strikes a member.
