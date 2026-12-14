@@ -34,6 +34,11 @@ Family mruby（Modern、426x240）で遊べる、見下ろし型の JRPG のデ�
 - 2026-12-14: 地図などの大きな数字のデータは、バイナリをそのまま String で持つ汎用の入れ物（RdBin、
   名前つきの区画を並べた1ファイル）で持つ。engine/ に作り、足りない所は後で本体の拡張も考える
 - 2026-12-14: 地図の描画とスクロールは本体の TileMap・TileSheet・TileRing（と set_viewport）を使う
+- 2026-12-14: 地図のまわりの水増し（端より外も水や森で埋める）は、本体の TileRing が地図の外を
+  clear_color で塗れるようになっても残す。回り道ではなく見た目の決まりとし、縁から出る出口にも使う
+- 2026-12-14: 本体の改善（fmruby-core `doc/game_tiles_sprites/plan.md`）は develop に入ったが未リリース。
+  `TileMap.from_bytes`・`SpriteInstance#source_rect=`・0 以外の透過色を使う回り道の取り外しは、
+  入ったリリースが runtime に入ってから（いつ・どう外すかは未決）
 
 ## 素材（CC0 の候補。2026-12-14 に各ページのライセンス欄が CC0 であることを確かめた）
 
