@@ -13,7 +13,7 @@ class RdPeople
 
   attr_reader :size
 
-  # list: [[look row, x, y, dir, walk, block], ...] in squares.
+  # list: [[look row, x, y, dir, walk, block, id], ...] in squares.
   def initialize(view, map, list)
     @view = view
     @map = map
@@ -29,6 +29,7 @@ class RdPeople
     @t0 = Array.new(@size, nil)  # when the step under way began
     @next = Array.new(@size, 0)  # when a wanderer next tries a step
     @blocks = []
+    @ids = []
     @sprites = []
     now = Machine.board_millis
     i = 0
@@ -40,6 +41,7 @@ class RdPeople
       @reach[i] = p[4]
       @next[i] = now + rest
       @blocks << p[5]
+      @ids << p[6]
       @sprites << view.person(p[0])
       i += 1
     end
@@ -59,6 +61,18 @@ class RdPeople
 
   def face(i, dir)
     @dirs[i] = dir
+  end
+
+  # The person of this id walks off the map (joined the party): gone until
+  # the map is entered again.
+  def leave(id)
+    i = @ids.index(id)
+    return unless i && @sprites[i]
+    @sprites[i].destroy
+    @sprites[i] = nil
+    @xs[i] = @ys[i] = @fx[i] = @fy[i] = -1
+    @reach[i] = 0
+    @t0[i] = nil
   end
 
   # Finish slides, and start wanderers' steps unless still (an event runs).
@@ -83,8 +97,10 @@ class RdPeople
   def draw(now, frame_step)
     i = 0
     while i < @size
-      @view.place(@sprites[i], slide(@fx[i], @xs[i], i, now), slide(@fy[i], @ys[i], i, now),
-                  @dirs[i] * 2 + frame_step)
+      if @sprites[i]
+        @view.place(@sprites[i], slide(@fx[i], @xs[i], i, now), slide(@fy[i], @ys[i], i, now),
+                    @dirs[i] * 2 + frame_step)
+      end
       i += 1
     end
   end
@@ -92,7 +108,7 @@ class RdPeople
   def destroy
     i = 0
     while i < @size
-      @sprites[i].destroy
+      @sprites[i]&.destroy
       i += 1
     end
     @sprites = []

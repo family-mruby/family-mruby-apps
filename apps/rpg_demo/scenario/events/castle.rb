@@ -1,54 +1,86 @@
-# The castle's people and events (test content for step 2; the story comes
-# in step 6). The language is in engine/event.rb.
+# Milde castle: the king's hall (the opening and the ending), the store
+# room behind the locked door, the sage, the merchant and the healer.
+# The language is in engine/event.rb.
 
-person :gate_guard, look: "Soldier-Red", at: [8, 12], dir: :right do
-  if flag?(:guard_greeted)
-    say "兵士「北の部屋の宝箱には、\n鍵が入っているそうだ。」"
-  elsif ask "兵士「旅の方か。城の中を\n見ていかれるか？」"
-    set :guard_greeted
-    say "兵士「どうぞ。扉は押せば開く。」"
+# The opening: Yuu stands before the king when the game starts.
+# The ending: back in the castle after the dragon is sealed.
+arrive do
+  if !flag?(:quest)
+    say "ゆれが つづく ミルデの くに。\nユウは ハルト王に よばれた。"
+    say "王「よく きてくれた、ユウ。\nこの ゆれは 北の山の 竜、\nガンクリュウが 目を さましたからだ。」"
+    say "王「むかし 竜は 封印の石で\nねむらされた。その石は 南西の\nほら穴の おくに ある。」"
+    say "王「石を さがしだし、竜の巣で\nふたたび 封じてくれ。\nコナの町の ミナが 封印の ことばを\nしっている はずだ。」"
+    gold 100
+    say "ユウは 100ゴールドを うけとった。"
+    say "王「兵士の ガロを つれてゆけ。\nたのんだぞ。」"
+    join :garo
+    set :quest
+  elsif flag?(:dragon_sealed) && !flag?(:ending)
+    set :ending
+    say "城の みんなが ユウたちを むかえた。"
+    say "王「ゆれが おさまった。\nよくぞ 竜を 封じてくれた！」"
+    say "王「ミルデの くには そなたたちを\nわすれぬ。ほんとうに ありがとう。」"
+    say "こうして ミルデの くにに\nしずかな 日々が もどった。"
+    say "― おしまい ―"
+  end
+end
+
+person :king, look: "Warrior-Red", at: [12, 2], dir: :down do
+  if flag?(:dragon_sealed)
+    say "王「そなたたちは ミルデの ほこりだ。」"
+  elsif has?("封印の石")
+    say "王「封印の石を みつけたか！\n竜の巣は 北の山の ほら穴だ。\nきを つけてゆけ。」"
   else
-    say "兵士「そうか。気をつけてな。」"
+    say "王「封印の石は 南西の ほら穴の\nおくだ。たのんだぞ。」"
   end
 end
 
-person :maid, look: "Mage-Red", at: [9, 6], walk: 3 do
-  say "侍女「王さまは今、遠くの国へ\nお出かけです。」"
+person :garo, look: "Soldier-Red", at: [14, 3], dir: :left do
+  say "ガロ「王さま、おまかせを。」"
 end
 
-person :sage, look: "Character-Base", at: [5, 2], dir: :down do
-  if has?("銅のかぎ")
-    say "老人「その鍵で、東の扉が開く。」"
+person :minister, look: "Character-Base", at: [10, 3], dir: :right do
+  if flag?(:dragon_sealed)
+    say "大臣「ゆれが おさまって、\nやっと ねむれるわい。」"
   else
-    i = choose "老人「何を聞きたい？」", "宝箱", "鍵", "べつに"
-    case i
-    when 0 then say "老人「宝箱は、前に立って\n調べると開くぞ。」"
-    when 1 then say "老人「鍵の扉は、鍵がなければ\n開かぬ。」"
-    else say "老人「そうか。」"
-    end
+    say "大臣「たびの したくは 町で するとよい。\nコナの町は 城の 南西じゃ。」"
   end
 end
 
-chest at: [2, 2], item: "銅のかぎ"
-chest at: [13, 2], gold: 120
-
-search at: [3, 6] do
-  say "松明が 燃えている。"
+person :sage, look: "Mage-Red", at: [20, 2], dir: :down do
+  i = choose "老人「なにを ききたい？」", "竜", "封印", "べつに"
+  case i
+  when 0 then say "老人「ガンクリュウは ひを はく。\nたいりょくを たかめてから いけ。」"
+  when 1 then say "老人「石を もって 竜を たおせば、\n封印の ことばが とどくはずじゃ。」"
+  else say "老人「そうか。」"
+  end
 end
 
-search at: [15, 12] do
-  if flag?(:castle_herb)
-    say "とくに 変わったものは ない。"
+person :merchant, look: "Soldier-Yellow", at: [4, 12], dir: :right do
+  say "商人「城の 鍛冶の しなじなだよ。」"
+  shop "鉄のやり", "魔法のつえ", "鋼のつるぎ", "大きな弓", "くさりかたびら", "魔法のローブ", "鉄のたて", "鉄かぶと"
+end
+
+person :healer, look: "Archer-Purple", at: [20, 12], dir: :left do
+  if ask "シスター「おつかれでしょう。\nやすんで いきますか？」"
+    recover
+    say "みんなの キズが いえた。"
   else
-    set :castle_herb
-    give "やくそう"
-    say "床のすきまに やくそうが 落ちていた。"
+    say "シスター「どうぞ ごぶじで。」"
   end
 end
 
-step at: [9, 10] do
-  unless flag?(:castle_entered)
-    set :castle_entered
-    say "ひんやりとした 石の城だ。"
+person :gate_guard, look: "Soldier-Blue", at: [10, 17], dir: :right do
+  if flag?(:dragon_sealed)
+    say "兵士「えいゆうの おかえりだ！」"
+  else
+    say "兵士「城を 出て 南西へ ゆけば\nコナの町だ。」"
   end
 end
+
+person :soldier, look: "Soldier-Blue", at: [6, 8], walk: 3 do
+  say "兵士「ひがしの 部屋の シスターは\nただで キズを なおしてくれるぞ。」"
+end
+
+chest at: [2, 2], item: "鉄のたて"
+chest at: [5, 2], gold: 300

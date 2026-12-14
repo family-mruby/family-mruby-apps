@@ -48,17 +48,14 @@ class RdScenario
   end
 
   # The party at the start: RdMembers, in walking order.
-  def members
+  def members = @party.map { |id| member(id) }
+
+  # A new RdMember of this id, at level 1 (members.json is read each time:
+  # the table is wanted only when someone joins).
+  def member(id)
     t = RdJson.parse(File.read(@dir + "members.json"))
-    list = t["members"]
-    party = []
-    i = 0
-    while i < @party.size
-      e = list.find { |m| m["id"] == @party[i] } || raise("no member #{@party[i]}")
-      party << RdMember.new(e, t["levels"], @items, @spells)
-      i += 1
-    end
-    party
+    e = t["members"].find { |m| m["id"] == id } || raise("no member #{id}")
+    RdMember.new(e, t["levels"], @items, @spells)
   end
 
   def monster(id) = @monsters.find { |m| m["id"] == id } || raise("no monster #{id}")

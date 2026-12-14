@@ -8,10 +8,12 @@
     {"name": "ヌケミチ", "who": "rita", "level": 4, "mp": 4, "kind": "exit", "field": true, "battle": false},
     {"name": "カエリミチ", "who": "rita", "level": 6, "mp": 6, "kind": "home", "field": true, "battle": false},
     {"name": "イヤシノワ", "who": "rita", "level": 9, "mp": 9, "kind": "heal", "all": true, "range": [30, 45], "field": true},
+    {"name": "イカズチ", "who": "mina", "level": 10, "mp": 8, "kind": "hurt", "range": [36, 48]},
 
     {"name": "かみつき", "kind": "poison", "chance": 50, "line": "は どくの きばで かみついた！"},
     {"name": "ねむりのこな", "kind": "sleep", "all": true, "chance": 35, "line": "は ねむりのこなを まきちらした！"},
-    {"name": "ひのいき", "kind": "hurt", "all": true, "range": [8, 14], "line": "は ひを はいた！"},
+    {"name": "ひのいき", "kind": "hurt", "all": true, "range": [16, 24], "line": "は ひを はいた！"},
+    {"name": "じひびき", "kind": "hurt", "all": true, "range": [8, 14], "line": "は じめんを ゆらした！"},
     {"name": "なおす", "kind": "heal", "range": [15, 25], "line": "は キズを なめた！"}
   ]
 }

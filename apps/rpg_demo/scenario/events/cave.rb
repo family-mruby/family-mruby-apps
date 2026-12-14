@@ -1,14 +1,27 @@
-# The cave (test content for step 3): stronger monsters, and a boss to try
-# a battle that cannot be fled.
-outside :field, 8, 22, :down
+# The cave of the seal: Rita is beset in the first hall; the seal stone lies
+# at the end of the eastern passage, and its stone guardian wakes on the
+# way in.
+outside :field, 8, 27, :down
 encounter every: 16, foes: [:candle, :spider, :spikes, :bloodbat, :golem]
 
-step at: [17, 6] do
-  unless flag?(:dragon_beaten)
-    say "地の底から うなり声が する……"
-    if battle(:dragon, boss: true)
-      set :dragon_beaten
-      say "どうくつが しずかに なった。"
+person :rita, look: "Archer-Green", at: [11, 4], dir: :left do
+  say "リタ「あぶない！ まものが くる！」"
+  if battle(:spider, :spider)
+    say "リタ「たすかった……。わたしは リタ。\n封印の石を さがしに きたの？」"
+    say "リタ「わたしも つれていって。\nキズの てあてなら まかせて！」"
+    join :rita
+  end
+end
+
+step at: [28, 7] do
+  unless flag?(:guardian_beaten)
+    say "いしの かべが うごきだした！\n「石を もとめる ものよ、\nちからを しめせ……」"
+    if battle(:guardian, boss: true)
+      set :guardian_beaten
+      say "いしの ばんにんは くずれおちた。"
     end
   end
 end
+
+chest at: [4, 9], item: "銅のかぎ"
+chest at: [28, 10], item: "封印の石"

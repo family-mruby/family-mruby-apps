@@ -1,12 +1,12 @@
 {
   "title": "RPG Demo",
   "tilesets": ["world", "dungeon"],
-  "maps": ["field", "town", "castle", "cave"],
+  "maps": ["field", "town", "castle", "cave", "lair1", "lair2"],
   "looks": ["Warrior-Blue", "Mage-Cyan", "Soldier-Red", "Archer-Green",
             "Warrior-Red", "Soldier-Blue", "Soldier-Yellow", "Mage-Red",
             "Archer-Purple", "Character-Base"],
-  "start": {"map": "field", "x": 17, "y": 6, "dir": "down"},
-  "home": {"map": "castle", "x": 9, "y": 12, "dir": "up"},
+  "start": {"map": "castle", "x": 12, "y": 3, "dir": "up"},
+  "home": {"map": "castle", "x": 12, "y": 16, "dir": "up"},
   "key_item": "銅のかぎ",
-  "party": ["yuu", "mina", "garo", "rita"]
+  "party": ["yuu"]
 }

@@ -32,4 +32,5 @@ n  o  tile   9,26       .  block
 m  o  tile   4,26       .  block
 C  o  stamp  12,26,2,2  .  walk
 O  o  tile   20,4       .  walk
+P  o  tile   19,4       .  walk
 w  o  tile   2,28       .  block

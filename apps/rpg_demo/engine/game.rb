@@ -93,11 +93,29 @@ class RdGame
     end
     opened = {}
     @opened.each { |k, v| opened[k.to_s] = v }
-    {"version" => 1, "where" => where, "home" => @home, "gold" => @gold,
+    {"version" => 2, "where" => where, "home" => @home, "gold" => @gold,
      "flags" => @flags.keys, "bag" => @bag, "opened" => opened, "members" => members}
   end
 
-  def load(d)
+  # Who walks in the party, by id.
+  def member?(id) = @party.any? { |m| m.id == id }
+
+  # A member joins at the end of the line, as strong as the weakest already
+  # in it (its level, not its experience points' worth of luck).
+  def join(m)
+    low = @party.map { |p| p.level }.min || 1
+    while m.level < low
+      m.exp = m.next_exp
+      m.level_up
+    end
+    m.hp = m.max_hp
+    m.mp = m.max_mp
+    @party << m
+  end
+
+  # d: what save gave. make: a block that makes the RdMember of an id (the
+  # party is the save's, in its order).
+  def load(d, &make)
     @home = d["home"]
     @gold = d["gold"]
     @flags = {}
@@ -106,10 +124,12 @@ class RdGame
     @opened = {}
     d["opened"].each { |k, v| @opened[k.to_i] = v }
     list = d["members"]
+    @party = []
     i = 0
     while i < list.size
-      m = @party.find { |p| p.id == list[i]["id"] }
-      m.load(list[i]) if m
+      m = make.call(list[i]["id"])
+      m.load(list[i])
+      @party << m
       i += 1
     end
   end

@@ -14,6 +14,8 @@
 #                                      # in `every` steps, 1 to `most` of them
 #   outside :field, 8, 22, :down       # a dungeon: where ヌケミチ leads (and
 #                                      # カエリミチ cannot be cast in it)
+#   arrive do ... end                  # runs on entering the map on foot (not
+#                                      # when an event or a spell moved the party)
 #
 # Places are the map's own coordinates. walk: how far from home a person
 # wanders (0: stands). The blocks run with an RdScript as self, from the top
@@ -23,7 +25,7 @@
 # What a map's events file is evaluated with: it collects the map's events
 # as plain data (RdWorld places them).
 class RdMapDsl
-  attr_reader :people, :chests, :searches, :steps, :foes, :way_out
+  attr_reader :people, :chests, :searches, :steps, :foes, :way_out, :on_arrive
 
   def initialize
     @people = []                 # [id, look, x, y, dir, walk, block]
@@ -32,6 +34,11 @@ class RdMapDsl
     @steps = []                  # [x, y, block]
     @foes = nil                  # what `encounter` said: [every, [monster id, ...], most]
     @way_out = nil               # what `outside` said: [map, x, y, dir]
+    @on_arrive = nil
+  end
+
+  def arrive(&block)
+    @on_arrive = block
   end
 
   def outside(map, x, y, dir = :down)
@@ -68,6 +75,11 @@ end
 #   flag?(:f) set(:f) clear(:f)
 #   give "item"  take "item"  has?("item")  gold(n)  gold?(n)
 #   warp :map, x, y, :dir  go to another map (the event goes on there)
+#   join :id               a member (members.json) joins the party, as strong
+#                          as its weakest; the person of that id on the map goes
+#                          with it (a person whose id walks in the party is
+#                          not put on its map)
+#   in_party?(:id)
 #   battle :id, .. [boss: true]
 #                          fight these monsters (a boss cannot be fled):
 #                          true if won. A wipe-out ends the event there.
@@ -75,6 +87,7 @@ end
 #   inn 5                  an inn: gold a person for the night; it becomes
 #                          where the party wakes after a wipe-out
 #   church                 bring the fallen back, for gold
+#   recover                everyone standing gets HP and MP back (for nothing)
 class RdScript
   def initialize(runner, game, world)
     @runner = runner
@@ -98,6 +111,13 @@ class RdScript
     @game.gold += amount
   end
 
+  def in_party?(id) = @game.member?(id.to_s)
+
+  def join(id)
+    m = @world.join(id.to_s)
+    say "#{m.name}が なかまに くわわった！"
+  end
+
   def warp(map, x, y, dir = :keep)
     @world.warp(map.to_s, x, y, dir == :keep ? RdWalk::KEEP : RdWalk::DIR_NAMES[dir.to_s])
   end
@@ -109,6 +129,15 @@ class RdScript
   def shop(*goods) = @world.shop.shop(goods)
   def inn(price) = @world.shop.inn(price)
   def church = @world.shop.church
+
+  def recover
+    party = @game.party
+    i = 0
+    while i < party.size
+      party[i].restore if party[i].alive?
+      i += 1
+    end
+  end
   def menu = @world.menu
 end
 

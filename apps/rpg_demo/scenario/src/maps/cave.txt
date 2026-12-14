@@ -1,4 +1,6 @@
-# A cave (test map for step 1): stairs up at both ends lead back to the field.
+# The cave of the seal. Rita is stuck in the first hall; the seal stone lies
+# at the end of the eastern passage, behind its stone guardian. Stairs up at
+# both ends lead back to the field; the eastern ones come out by the town.
 tiles dungeon
 border _
 ---
@@ -9,11 +11,11 @@ _#.....#######________#......#
 _#...........#________###..###
 _###.###.....##########.....#_
 ___#.#_#.....................#
-___#.#_#####.######.......$..#
-___#.#_____#.#____#.......#..#
-___#.#######.#____#########..#
-___#.........#____________#..#
-___###########____________####
+___#.#_#####.######.......##.#
+___#.#_____#.#____#.......##.#
+___#$#######.#____##########.#
+___#.........#_____________#$#
+___###########_____________###
 ---
-exit 3 2 field 8 22 down
-exit 27 2 field 32 18 right
+exit 3 2 field 8 27 down
+exit 27 2 field 13 19 down

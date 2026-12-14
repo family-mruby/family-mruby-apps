@@ -271,7 +271,12 @@ class RdBattle
     end
     i = 0
     while i < @foes.size
-      queue << [@foes[i], nil, initiative(@foes[i])] if @foes[i].alive?
+      f = @foes[i]
+      n = f.alive? ? f.kind["acts"] || 1 : 0     # a boss may act twice a round
+      while n > 0
+        queue << [f, nil, initiative(f)]
+        n -= 1
+      end
       i += 1
     end
     queue = queue.sort_by { |e| -e[2] }

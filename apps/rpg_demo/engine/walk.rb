@@ -49,6 +49,17 @@ class RdWalk
 
   def moving? = @moving
 
+  # One more at the end of the line, on the last one's square.
+  def grow
+    i = @size - 1
+    @xs << @xs[i]
+    @ys << @ys[i]
+    @fx << @fx[i]
+    @fy << @fy[i]
+    @dirs << @dirs[i]
+    @size += 1
+  end
+
   # The square in front of the leader, facing dir (default: as it faces).
   def ahead_x(dir = @dirs[0]) = @xs[0] + DX[dir]
   def ahead_y(dir = @dirs[0]) = @ys[0] + DY[dir]

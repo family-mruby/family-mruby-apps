@@ -26,14 +26,6 @@ class RdWorld
     @stage = RdStage.new(app, @runner, scenario)
     @shop = RdShop.new(@runner, @game, scenario.items, self)
     @fighting = false
-    party = @game.party
-    @walk = RdWalk.new(party.size)
-    @party = []
-    i = 0
-    while i < party.size
-      @party << @view.person(scenario.look_row(party[i].look))
-      i += 1
-    end
     @people = nil
     @anim = -1
     @want_ok = false
@@ -42,10 +34,13 @@ class RdWorld
     s = scenario.start
     d = @save.read
     if d
-      @game.load(d)
+      @game.load(d) { |id| scenario.member(id) }
       s = d["where"]
       puts "rpg_demo: save read"
     end
+    party = @game.party
+    @walk = RdWalk.new(party.size)
+    @party = party.map { |m| @view.person(scenario.look_row(m.look)) }
     go_to(scenario.map_index(s["map"]), s["x"], s["y"], RdWalk::DIR_NAMES[s["dir"]])
   end
 
@@ -115,6 +110,18 @@ class RdWorld
      "y" => @walk.ys[0] - @map.pad_y, "dir" => RdWalk::DIR_NAMES.key(@walk.dirs[0])}
   end
 
+  # The member of this id joins the party (for RdScript#join): the person
+  # of the same id on this map walks off with it. The new RdMember.
+  def join(id)
+    m = @sc.member(id)
+    @game.join(m)
+    @walk.grow
+    @party << @view.person(@sc.look_row(m.look))
+    @people.leave(id.to_sym)
+    @dirty = true
+    m
+  end
+
   # The menu (for RdScript#menu, in the event's fiber).
   def menu = RdMenu.new(@runner, @game, @sc.items, self).run
 
@@ -166,7 +173,7 @@ class RdWorld
     @people&.destroy
     @people = nil
     @map = nil
-    @searches = @steps = @chests = @encounter = @outside = nil
+    @searches = @steps = @chests = @encounter = @outside = @arrive = nil
     GC.start
     @map = RdMap.new(index, @sc.map_path(index))
     opened = @game.opened(index)
@@ -185,9 +192,11 @@ class RdWorld
     @settle = true
     @want_ok = false
     @want_menu = false
+    @runner.start(@arrive) if @arrive && !@runner.running?
   end
 
-  # The map's people, chests, searches and steps, in squares.
+  # The map's people (but not those who walk with the party now), chests,
+  # searches and steps, in squares.
   def load_events(dsl)
     list = []
     @chests = []
@@ -197,8 +206,10 @@ class RdWorld
       i = 0
       while i < dsl.people.size
         p = dsl.people[i]
-        sq = @map.to_square(p[2], p[3])
-        list << [@sc.look_row(p[1]), sq[0], sq[1], p[4], p[5], p[6]]
+        unless @game.member?(p[0].to_s)
+          sq = @map.to_square(p[2], p[3])
+          list << [@sc.look_row(p[1]), sq[0], sq[1], p[4], p[5], p[6], p[0]]
+        end
         i += 1
       end
       squares(dsl.chests, @chests)
@@ -206,6 +217,7 @@ class RdWorld
       squares(dsl.steps, @steps)
       @encounter = dsl.foes
       @outside = dsl.way_out
+      @arrive = dsl.on_arrive
     end
     @people = RdPeople.new(@view, @map, list)
   end

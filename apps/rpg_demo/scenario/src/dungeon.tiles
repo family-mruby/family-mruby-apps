@@ -4,6 +4,7 @@ art dungeon/punyworld-dungeon-tileset.png
 
 _  g  tile   3,11       -  block
 .  g  tile   4,0        -  walk
+,  g  tile   8,0        -  walk
 #  g  wall   0,0        -  block
 <  o  tile   20,19      .  walk
 >  o  tile   20,17      .  walk
@@ -11,3 +12,5 @@ $  o  tile   21,18      .  chest:22,18
 D  o  tile   16,17      .  door
 L  o  tile   17,17      .  lock
 i  o  tile   16,0       #  block
+o  o  tile   16,13      ,  block
+S  o  tile   16,11      ,  walk
