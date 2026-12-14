@@ -5,6 +5,14 @@
 # set_viewport slides the shown part over the ring, so walking redraws almost
 # nothing. People are sprites on that canvas, placed relative to the view.
 #
+# A frame is: look_at (stamp the squares coming into sight), place the
+# people, show (slide the viewport, present). The screen's compositor runs on
+# its own (every 33 ms at most, firmware display_local) whenever a present or
+# a viewport change asks it, even between two commands of a frame; a sprite
+# move does not ask. In this order a composite caught mid-frame shows the
+# last frame whole (new squares are on the hidden side), never the map
+# slid with the people still where they were.
+#
 # See-through pixels of the baked PNGs load as RGB332 0x01 (tools/rgb332.rb),
 # so every image here is keyed on KEY.
 class RdView
@@ -14,7 +22,7 @@ class RdView
   RING_W = W / TILE + 2          # 28 squares: the screen's 26.6 and one to spare
   RING_H = H / TILE + 1          # 16
   PERSON_W = 16
-  PERSON_H = 24                  # a person's head pokes 8 px above the square
+  PERSON_H = 24                  # a person's head pokes up to 8 px above the square
   FRAMES = 8                     # cells of a look: down, up, left, right; two steps each
   KEY = 0x01
 
@@ -42,12 +50,13 @@ class RdView
     @ring = TileRing.new(map.tiles, sheet(map.tileset), tiles_w: RING_W, tiles_h: RING_H)
   end
 
-  # Put the view's top-left at map pixel (x, y) and slide the ring there.
+  # The view's top-left goes to map pixel (x, y) at the next show: stamp
+  # the squares that come into sight (people placed after this are placed
+  # for this view).
   def look_at(x, y)
     @view_x = x
     @view_y = y
     @canvas.present(0, 0) if @ring.ensure_view(x, y, W, H)
-    @canvas.set_viewport(x % (RING_W * TILE), y % (RING_H * TILE), W, H)
   end
 
   # Square (x, y) of the map changed (a door or chest opened): stamp it
@@ -56,8 +65,10 @@ class RdView
     @ring.invalidate(x, y)
   end
 
-  # Composite the screen (after people moved).
+  # Slide the viewport to the view and composite the screen (after the
+  # people were placed).
   def show
+    @canvas.set_viewport(@view_x % (RING_W * TILE), @view_y % (RING_H * TILE), W, H)
     @gfx.present
   end
 

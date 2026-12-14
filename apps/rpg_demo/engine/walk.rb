@@ -9,7 +9,7 @@
 # On entering a map the party stands on one square and spreads out as it walks.
 # No drawing here: RdView draws what px / py / dirs say.
 class RdWalk
-  STEP_MS = 240                  # 8 frames of RdWorld::FRAME_MS: 2 px each
+  STEP_MS = 272                  # 8 frames of RdWorld::FRAME_MS: 2 px each
   TILE = 16
   DOWN = 0
   UP = 1

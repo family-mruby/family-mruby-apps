@@ -6,7 +6,8 @@
 # how soon to call again. It starts at the title (RdTitle, over the title
 # map drifting by), and goes back there after the ending.
 class RdWorld
-  FRAME_MS = 30                  # while anything moves or types
+  FRAME_MS = 34                  # while anything moves or types: over the compositor's 33 ms,
+                                 # so each frame is composited once
   IDLE_MS = 50                   # standing: how soon a key is noticed
   ANIM_MS = 260                  # everyone marks time, a foot at a time
   LEAD_X = 205                   # where the leader's square is on the screen
