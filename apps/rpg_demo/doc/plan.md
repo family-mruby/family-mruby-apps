@@ -28,6 +28,9 @@ Family mruby（Modern、426x240）で遊べる、見下ろし型の JRPG のデ�
 - 2026-12-14: Modern 前提（`app_env = ["modern"]`、`large_memory = 1`）。Retro はやめる
 - 2026-12-14: 世界観は剣と魔法
 - 2026-12-14: エンジン部分と、シナリオ・設定部分を分ける
+- 2026-12-14: モンスターは 50+ Monsters Pack 2D だけで揃える。剣と魔法に合うものを選び、
+  強い版は同じ絵の色違い（`mNN_alt`）で作る。ボスは 2 倍に拡大。DCSS は混ぜない
+- 2026-12-14: 仲間と町の人は Puny Characters（16×24、頭がタイルから少しはみ出す）。8-bit の組は使わない
 
 ## 素材（CC0 の候補。2026-12-14 に各ページのライセンス欄が CC0 であることを確かめた）
 
@@ -37,18 +40,27 @@ Family mruby（Modern、426x240）で遊べる、見下ろし型の JRPG のデ�
 | ダンジョン | 16x16 Puny Dungeon Tileset | Shade | 16×16。壁・床・水（動く）・松明・罠・宝箱・鍵 | https://opengameart.org/content/16x16-puny-dungeon-tileset |
 | 仲間・町の人 | Puny Characters | Shade | 32×32 の枠に 16×16 に収まる人。8方向の歩き・攻撃・倒れ | https://opengameart.org/content/puny-characters |
 | 戦闘のモンスター | 50+ Monsters Pack 2D | isaiah658 | 正面と背面の 64×64、56種。黒と4色だけ、色違いつき | https://opengameart.org/node/167826 |
-| 予備（仲間） | 16x16 8-bit RPG character set | devurandom | ファミコン風の 16×16、7人分の立ちと歩き | https://opengameart.org/node/11849 |
 | 予備（町・小物） | Tiny Town / Tiny Dungeon | Kenney | 16×16、各130点。家具・宝箱・小物 | https://kenney.nl/assets/tiny-town 、https://kenney.nl/assets/tiny-dungeon |
-| 予備（モンスター） | Dungeon Crawl 32x32 tiles | 多数（DCSS） | 32×32 の魔物。dungeon_tale で使用中 | https://opengameart.org/content/dungeon-crawl-32x32-tiles |
 
+- 上の4つ（予備を除く）は第0段で `art/` に取り込み済み。出どころは `art/CREDITS.md`
 - Puny の3つは同じ作者なので絵柄がそろう。これを軸にする
-- Puny Dungeon は itch.io 側の表示に CC BY 4.0 とあるが、OpenGameArt 側と同梱の LICENSE は CC0。
-  取り込むときに zip の中の LICENSE を確かめ、CREDITS.md に書く
-- 画面は RGB332（256色）。PC で色を落として試したところ、Puny World とモンスターは崩れずに見えた
-  （ディザなしの最も近い色で焼く。dungeon_tale の `tools/rgb332.rb` と同じやり方）
-- モンスターは丸っこい生き物が多い。剣と魔法らしい敵（骸骨・ゴブリンなど）が足りなければ、
-  DCSS の魔物を 2 倍にして混ぜるか、色違いで種類を増やす（第0段で決める）
+- Puny の zip には LICENSE が入っていない。OpenGameArt のページは CC0、itch.io の表示は CC BY 4.0。
+  OpenGameArt の配布（CC0）に従い、どちらでも足りるよう Shade の名をクレジットに出す
+- 画面は RGB332（256色）。`tools/bake_gfx.rb` がディザなしの最も近い色で焼く。
+  実行環境で見て、地図・人・モンスターとも崩れていない
 - 曲と効果音はオリジナルの MML で作る（ノヴァ戦線と同じ作り）
+
+### 焼いた絵（scenario/gfx/、`ruby apps/rpg_demo/tools/bake_gfx.rb` で作る）
+
+| ファイル | 大きさ | 中身 |
+|---|---|---|
+| `world.png` | 432×608 | Puny World の全タイル（16×16、下の空き行は切る） |
+| `dungeon.png` | 416×320 | Puny Dungeon の全タイル（16×16） |
+| `chars.png` | 256×240 | 1行に1人（10人）。16×24 の枠が 下・上・左・右 × 歩き4コマ |
+| `monsters.png` | 512×448 | モンスターの正面 64×64、1行8体、m01 から |
+
+- 今は全タイルを持っている。第1段で地図ができたら、使うタイルだけに詰める
+- 絵は描画側に置かれ、VM のメモリは使わない（4枚読んで VM は約 490 KB = 空のアプリ並み）
 
 ## 作り（案。各段で確かめて決めたら更新する）
 
@@ -118,7 +130,7 @@ dungeon_tale のイベント（Fiber）・戦闘の計算・パーティ・セ�
 
 | 段 | 中身 | 状態 |
 |---|---|---|
-| 0 | 素材の取り込み: zip を取り、LICENSE を確かめて CREDITS.md に。RGB332 に焼いて実行環境で見る。モンスターの組み合わせを決める | 予定 |
+| 0 | 素材の取り込み: zip を取り、LICENSE を確かめて CREDITS.md に。RGB332 に焼いて実行環境で見る。モンスターの組み合わせを決める | 済 |
 | 1 | 地図を歩く: 地図の形式と変換ツール、スクロール、滑らかな移動、隊列、通れる所、地図の移り変わり（フィールド↔町↔ダンジョン） | 予定 |
 | 2 | 会話とイベント: 人、メッセージウィンドウ、Fiber のイベント、宝箱、扉、フラグ | 予定 |
 | 3 | 戦闘: 出会い、正面の戦闘、たたかう・にげる、経験値・お金・レベル | 予定 |
@@ -136,4 +148,4 @@ dungeon_tale のイベント（Fiber）・戦闘の計算・パーティ・セ�
 - 仲間を最初から全員そろえるか、旅の途中で加わるか。職業の組み合わせ
 - 出会いの頻度、逃げやすさ、全滅したときの扱い（お金が半分で城へ、など）
 - 昼と夜を入れるか（入れない案が軽い）
-- モンスターの絵の足し方（DCSS を混ぜるか、色違いで増やすか）
+- どのモンスターを使うか（第3段・第6段で、敵の名前と一緒に案を出す）
