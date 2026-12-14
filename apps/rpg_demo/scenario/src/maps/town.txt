@@ -1,0 +1,26 @@
+# A town (test map for step 1). Walking off its edge returns to the field.
+tiles world
+border .
+---
+TTTTTTTTTTTTTTTTTTTTTTTTT
+T.......................T
+T..h.n...m.......h..n...T
+T..,.,...,.......,..,...T
+T..,,,,,,,,,,,,,,,,,,...T
+T...........,...........T
+T..w....:...,.....t.....T
+T...........,...........T
+T..n.h..,,,,,,,,,..h.n..T
+T..,.,..,.......,..,.,..T
+T..,,,,,,..~~~..,,,,,,..T
+T.......,..~~~..,.......T
+T.......,.......,.......T
+T..t....,,,,,,,,,....t..T
+T...........,...........T
+T...........,...........T
+T...........,...........T
+T...........,...........T
+TTTTTTTTTTTT,TTTTTTTTTTTT
+---
+# edge MAP X Y [DIR]: walking off the edge takes the party there
+edge field 16 14 down

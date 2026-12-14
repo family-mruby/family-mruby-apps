@@ -11,8 +11,13 @@ app_author = "Family mruby"
 app_description = "Walk a tile map with music (a sample of tiles and sprites)"
 app_description_ja = "音楽つきでタイルの地図を歩く (タイルとスプライトの見本)"
 app_category = "game"
-app_env = ["retro", "modern"]
+app_env = ["modern"]
+app_min_width = 426
+app_min_height = 240
 app_min_os = "3.5.2"
 app_license = "MIT"
 app_source = "https://github.com/family-mruby/family-mruby-apps"
-app_files = ["bgm.fmsq", "player_down_0.png", "player_down_1.png", "player_left_0.png", "player_left_1.png", "player_right_0.png", "player_right_1.png", "player_up_0.png", "player_up_1.png", "world.map.bin", "world.map.json", "world.png"]
+# Being rebuilt (doc/plan.md): a store lists it only with Show apps in development on.
+stage = "dev"
+# scenario/src/ (the maps' sources) stays on the PC.
+app_files = ["engine/", "scenario/game.json", "scenario/maps/", "scenario/gfx/"]

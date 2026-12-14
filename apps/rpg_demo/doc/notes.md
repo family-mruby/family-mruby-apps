@@ -32,3 +32,36 @@
   #43 野牛、#44 竜、#52 スライム風、#53 クモ。決めるのは第3段・第6段
 - 罠: runtime_up が「Boot complete が来ない」と失敗したが、前から動いていたコンテナがそのまま使え、
   app_run は通った
+
+## 第1段: 地図を歩く（2026-12-14）
+
+- 本体の地図の仕組みは `fmruby-core/lib/gems/picoruby-fmrb-app/mrblib/fmrb-tilemap.rb`（Ruby で書かれている）。
+  TileMap の詰めた形（"FMAP"、タイル1バイト、0xFF が空、層を順に並べる）は、そのファイルの頭に書いてある。
+  PC の試験でもこのファイルを load して使える（`.work/test_rpg_walk.rb`）
+- RdBin の中の FMAP 区画は `byteslice` で切り出し、`RdTileMap < TileMap` が TileMap の private の
+  `load_packed` を呼んで読む
+- 試作 `.work/rpg_probe2` で確かめたこと:
+  - 実行環境の `FmrbConst::CHIP_MODEL` は "linux"。それでも `set_viewport` と TileRing は効く（Modern 専用の機能）
+  - `create_canvas_gfx(z_offset: 2, transparent: true, transparent_color: 0x01)` の canvas は 0x01 が透け、地図の上に重なる。
+    第2段のウィンドウはこれで重ねる
+  - 地図の canvas は 448×256（画面 + 1マス）。歩いている間の1コマは約 1 ms、地図に入った直後に
+    全面を押すのが約 22 ms
+- 罠と回り道:
+  - **SpriteInstance は8コマまで**（`FMRB_SPRITE_MAX_FRAMES` = 8）。9コマ以上は ArgumentError。
+    人は 4向き × 2歩 にした（Puny の歩きの列 1 と 3）
+  - **スプライトは色 0 しか抜かない**。透過色 0x01 で作った絵でも、0x01 の所は濃い青で見えた（load_bmp で読んでも、
+    set_transparent しても同じ）。0 で作った絵は抜ける。そこで「0 が透ける色」に揃え、元の黒は (36,0,0) に焼く
+  - TileSheet は透過色 0 で絵を作る（`fmrb-tilemap.rb`）。上の約束のおかげで本体の TileSheet をそのまま使える
+  - 黒の代わりの色は、初め (36,36,0) にしたら洞窟の外がオリーブ色に見えた。いちばん暗い (36,0,0) にした
+  - `.tiles` の `#` で始まる行を注釈として読み飛ばし、壁の文字 `#` が消えた。6項目で2つ目が g/o の行は注釈にしない
+  - 町に入った直後、押したままの↓で縁から出てしまった。地図を移ったら、押したままのキーは離すまで数えない
+  - キーをすぐ離すと on_update の前に押下が消え、歩かないことがあった。押した向きを `@tap` に残して1歩歩く
+  - screenshot は遅れることがある。地図の移り変わりは log（`rpg_demo: map ...`）で確かめた
+- 試験用の地図（本番は第6段）: フィールド 40×26、町 25×19、城の中 19×15、洞窟 30×12。
+  フィールド ↔ 町（入口と縁）・城（入口と縁）・洞窟（入口2つと階段2つ）を実行環境で行き来した
+- メモリ: 実行環境（64ビット）で VM 約 570 KB（空のアプリ約 460 KB）。端末ではおよそ半分の見込み
+- 本体の拡張の候補（今は回り道で済んでいる）:
+  - `TileMap.from_bytes(str)`（今は private の load_packed を呼んでいる）
+  - スプライトが絵の透過色（0x01 など）を使う、または8コマより多く持てる
+  - TileSheet の透過色を選べる
+  - TileMap の walkable_tiles は 30番未満のタイルしか速く引けない（今は使わず CELL 区画で持つ）

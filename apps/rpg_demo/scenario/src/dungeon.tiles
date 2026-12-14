@@ -1,0 +1,11 @@
+# Tile set "dungeon": caves and castle insides (Puny Dungeon).
+# The format is in world.tiles.
+art dungeon/punyworld-dungeon-tileset.png
+
+_  g  tile   3,11       -  block
+.  g  tile   4,0        -  walk
+#  g  wall   0,0        -  block
+<  o  tile   20,19      .  walk
+>  o  tile   20,17      .  walk
+$  o  tile   21,18      .  block
+i  o  tile   16,0       #  block

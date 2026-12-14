@@ -1,0 +1,15 @@
+{
+  "title": "RPG Demo",
+  "tilesets": ["world", "dungeon"],
+  "maps": ["field", "town", "castle", "cave"],
+  "looks": ["Warrior-Blue", "Mage-Cyan", "Soldier-Red", "Archer-Green",
+            "Warrior-Red", "Soldier-Blue", "Soldier-Yellow", "Mage-Red",
+            "Archer-Purple", "Character-Base"],
+  "start": {"map": "field", "x": 17, "y": 6, "dir": "down"},
+  "party": [
+    {"look": "Warrior-Blue"},
+    {"look": "Mage-Cyan"},
+    {"look": "Soldier-Red"},
+    {"look": "Archer-Green"}
+  ]
+}
