@@ -1,5 +1,5 @@
 # rpg_demo engine: RdWorld, walking the maps -- the party, the map it is
-# on, its people, doors, chests and events, and the drawing of it all.
+# on, its people, doors, chests, events and monsters, and the drawing of it all.
 #
 # The app hands it the player's keys each frame (update); it walks, talks,
 # opens and runs events (RdEventRunner), and says how soon to call again.
@@ -11,19 +11,22 @@ class RdWorld
   LEAD_Y = 112
   OPPOSITE = [RdWalk::UP, RdWalk::DOWN, RdWalk::RIGHT, RdWalk::LEFT]
   NOTHING = proc { say "とくに 変わったものは ない。" }
+  GRACE = 4                      # steps on a map before monsters can turn up
 
   def initialize(app, gfx, scenario)
     @sc = scenario
-    @game = RdGame.new
+    @game = RdGame.new(scenario.members)
     @view = RdView.new(app, gfx, scenario)
     @window = RdWindow.new(app)
     @runner = RdEventRunner.new(@window, @game, self)
-    party = scenario.party
+    @stage = RdStage.new(gfx, @view, @runner, scenario)
+    @fighting = false
+    party = @game.party
     @walk = RdWalk.new(party.size)
     @party = []
     i = 0
     while i < party.size
-      @party << @view.person(scenario.look_row(party[i]["look"]), party.size - i)
+      @party << @view.person(scenario.look_row(party[i].look), party.size - i)
       i += 1
     end
     @people = nil
@@ -71,6 +74,7 @@ class RdWorld
         end
       end
     end
+    return FRAME_MS if @fighting   # the battle draws itself
     @dirty = true if @people.update(now, @walk, @runner.running?)
     anim = (now / ANIM_MS) % 2
     if @walk.moving? || anim != @anim || @dirty
@@ -86,6 +90,28 @@ class RdWorld
     go_to(@sc.map_index(name), x, y, dir)
   end
 
+  # Fight the monsters of these ids (for RdScript#battle, in the event's
+  # fiber): RdBattle::WON, FLED, or LOST -- then the party wakes at home and
+  # the event stops (RdWipedOut).
+  def battle(ids, boss)
+    kinds = ids.map { |id| @sc.monster(id) }
+    show_map(false)
+    @fighting = true
+    result = RdBattle.new(@game, @runner, @stage, kinds, boss).run
+    @stage.close
+    @fighting = false
+    @runner.char_ms = RdWindow::CHAR_MS
+    @runner.clear
+    @countdown = calm
+    if result == RdBattle::LOST
+      wiped_out
+    else
+      @view.restore
+      show_map(true)
+    end
+    result
+  end
+
   private
 
   # Go to map index's (x, y) in its own coordinates, facing dir.
@@ -93,7 +119,7 @@ class RdWorld
     @people&.destroy
     @people = nil
     @map = nil
-    @searches = @steps = @chests = nil
+    @searches = @steps = @chests = @encounter = nil
     GC.start
     @map = RdMap.new(index, @sc.map_path(index))
     opened = @game.opened(index)
@@ -103,6 +129,7 @@ class RdWorld
       i += 1
     end
     load_events(@sc.events(index))
+    @countdown = @encounter ? GRACE + calm : 0
     @view.map = @map
     sq = @map.to_square(x, y)
     @walk.enter(@map, sq[0], sq[1], dir)
@@ -129,6 +156,7 @@ class RdWorld
       squares(dsl.chests, @chests)
       squares(dsl.searches, @searches)
       squares(dsl.steps, @steps)
+      @encounter = dsl.foes
     end
     @people = RdPeople.new(@view, @map, list)
   end
@@ -184,7 +212,55 @@ class RdWorld
       return
     end
     e = find(@steps, x, y)
-    @runner.start(e[2]) if e
+    if e
+      @runner.start(e[2])
+    elsif @encounter
+      @countdown -= 1
+      if @countdown <= 0
+        ids = foes
+        @runner.start(proc { battle(*ids) })
+      end
+    end
+  end
+
+  # Steps until the next monsters: about @encounter's every, on average.
+  def calm = @encounter ? 1 + rand(@encounter[0] * 2 - 1) : 0
+
+  # The ids of 1 to most monsters of this map's list.
+  def foes
+    list = @encounter[1]
+    n = 1 + rand(@encounter[2])
+    ids = []
+    while ids.size < n
+      ids << list[rand(list.size)]
+    end
+    ids
+  end
+
+  # The party fell: it wakes at home with everyone well and half the gold.
+  def wiped_out
+    i = 0
+    while i < @game.party.size
+      @game.party[i].restore
+      i += 1
+    end
+    @game.gold /= 2
+    h = @sc.home
+    go_to(@sc.map_index(h["map"]), h["x"], h["y"], RdWalk::DIR_NAMES[h["dir"]])
+    show_map(true)
+    @runner.say("……きがつくと しろの なかに いた。\nおかねが はんぶんに なっている。")
+    raise RdWipedOut
+  end
+
+  # Show or hide the map's sprites (a battle is drawn over the map).
+  def show_map(on)
+    i = 0
+    while i < @party.size
+      @party[i].visible = on
+      i += 1
+    end
+    @people.visible = on
+    draw(Machine.board_millis) if on
   end
 
   # The action key: talk to whoever is in front, open a chest there, or

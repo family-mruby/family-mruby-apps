@@ -89,6 +89,15 @@ class RdPeople
     end
   end
 
+  # Show or hide them all (a battle is drawn over the map).
+  def visible=(on)
+    i = 0
+    while i < @sprites.size
+      @sprites[i].visible = on
+      i += 1
+    end
+  end
+
   def destroy
     i = 0
     while i < @size

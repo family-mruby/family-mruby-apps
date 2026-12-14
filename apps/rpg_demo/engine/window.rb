@@ -10,6 +10,8 @@
 #   typed?       all of it shown
 #   finish_line  show the rest of the line being typed (the player pressed)
 #   waiting=     blink the "read on" mark while true
+#   clear_text   empty the box, keep it up
+#   char_ms=     typing speed (back to CHAR_MS on close)
 #   choose(labels) / move(d) / choice / hide_choice
 #   update(now)  type and blink; true when the screen changed
 class RdWindow
@@ -40,6 +42,7 @@ class RdWindow
     @cur = nil                   # the line being typed
     @pos = 0                     # bytes of it shown
     @t = 0                       # when the next character is due
+    @char_ms = CHAR_MS
     @waiting = false
     @blink = false
     @labels = nil
@@ -68,7 +71,21 @@ class RdWindow
     @blink = false
   end
 
+  # Empty the box but keep it up (a battle starts each turn afresh).
+  def clear_text
+    @lines = []
+    @queue = []
+    @cur = nil
+    draw
+  end
+
+  # How fast text types: ms a character.
+  def char_ms=(ms)
+    @char_ms = ms
+  end
+
   def close
+    @char_ms = CHAR_MS
     @lines = []
     @queue = []
     @cur = nil
@@ -116,7 +133,7 @@ class RdWindow
         else
           @pos = next_char(@cur, @pos)
         end
-        @t += CHAR_MS
+        @t += @char_ms
         drew = true
       end
       @t = now if @cur.nil?
@@ -193,9 +210,16 @@ class RdWindow
   # Right-aligned just above the message box.
   def draw_choice
     h = @labels.size * MENU_ROW + 14
-    x = W - MENU_W - 8
+    w = MENU_W                   # wider for long names (a monster's)
+    i = 0
+    while i < @labels.size
+      lw = @c.text_width(@labels[i], :ja, 12) + 36
+      w = lw if lw > w
+      i += 1
+    end
+    x = W - w - 8
     y = BOX_Y - 2 - h
-    frame(x, y, MENU_W, h)
+    frame(x, y, w, h)
     i = 0
     while i < @labels.size
       ty = y + 7 + i * MENU_ROW

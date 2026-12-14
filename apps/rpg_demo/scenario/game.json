@@ -6,11 +6,7 @@
             "Warrior-Red", "Soldier-Blue", "Soldier-Yellow", "Mage-Red",
             "Archer-Purple", "Character-Base"],
   "start": {"map": "field", "x": 17, "y": 6, "dir": "down"},
+  "home": {"map": "castle", "x": 9, "y": 12, "dir": "up"},
   "key_item": "銅のかぎ",
-  "party": [
-    {"look": "Warrior-Blue"},
-    {"look": "Mage-Cyan"},
-    {"look": "Soldier-Red"},
-    {"look": "Archer-Green"}
-  ]
+  "party": ["yuu", "mina", "garo", "rita"]
 }

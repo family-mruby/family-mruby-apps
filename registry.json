@@ -1418,7 +1418,7 @@
       "min_os": "3.5.2",
       "stage": "dev",
       "base": "apps/rpg_demo/",
-      "sha256": "41d0ababebc93c023ea992cf3f9ba982ce84adf2be1ca455708eb0aec78ec3a7",
+      "sha256": "1cf77efb5c780d6046f3c28c536a7bc8098d9db8824f6c6e015ad10f1e89c166",
       "image": {
         "path": "rpg_demo.png",
         "size": 3411
@@ -1430,11 +1430,15 @@
       "files": [
         {
           "path": "rpg_demo.app.toml",
-          "size": 1021
+          "size": 1072
         },
         {
           "path": "rpg_demo.app.rb",
-          "size": 2490
+          "size": 2509
+        },
+        {
+          "path": "engine/battle.rb",
+          "size": 8680
         },
         {
           "path": "engine/bin.rb",
@@ -1442,11 +1446,11 @@
         },
         {
           "path": "engine/event.rb",
-          "size": 4751
+          "size": 6313
         },
         {
           "path": "engine/game.rb",
-          "size": 871
+          "size": 1112
         },
         {
           "path": "engine/json.rb",
@@ -1457,16 +1461,24 @@
           "size": 3037
         },
         {
+          "path": "engine/party.rb",
+          "size": 1830
+        },
+        {
           "path": "engine/people.rb",
-          "size": 3532
+          "size": 3708
         },
         {
           "path": "engine/scenario.rb",
-          "size": 1623
+          "size": 2688
+        },
+        {
+          "path": "engine/stage.rb",
+          "size": 4242
         },
         {
           "path": "engine/view.rb",
-          "size": 3056
+          "size": 3204
         },
         {
           "path": "engine/walk.rb",
@@ -1474,15 +1486,23 @@
         },
         {
           "path": "engine/window.rb",
-          "size": 5187
+          "size": 5760
         },
         {
           "path": "engine/world.rb",
-          "size": 7115
+          "size": 9263
         },
         {
           "path": "scenario/game.json",
-          "size": 526
+          "size": 496
+        },
+        {
+          "path": "scenario/members.json",
+          "size": 1003
+        },
+        {
+          "path": "scenario/monsters.json",
+          "size": 1632
         },
         {
           "path": "scenario/maps/castle.rdb",
@@ -1501,12 +1521,16 @@
           "size": 5924
         },
         {
+          "path": "scenario/gfx/big.png",
+          "size": 719
+        },
+        {
           "path": "scenario/gfx/chars.png",
           "size": 3970
         },
         {
           "path": "scenario/gfx/monsters.png",
-          "size": 26930
+          "size": 5161
         },
         {
           "path": "scenario/gfx/tiles_dungeon.png",
@@ -1519,6 +1543,14 @@
         {
           "path": "scenario/events/castle.rb",
           "size": 1653
+        },
+        {
+          "path": "scenario/events/cave.rb",
+          "size": 420
+        },
+        {
+          "path": "scenario/events/field.rb",
+          "size": 132
         },
         {
           "path": "scenario/events/town.rb",

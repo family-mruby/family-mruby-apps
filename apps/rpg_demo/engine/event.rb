@@ -9,6 +9,9 @@
 #   chest at: [13, 2], gold: 120
 #   search at: [16, 5] do ... end      # the action key on or before it
 #   step at: [9, 13] do ... end        # walking onto it
+#   encounter every: 20, foes: [:jelly, :bat], most: 3
+#                                      # monsters met on this map: about once
+#                                      # in `every` steps, 1 to `most` of them
 #
 # Places are the map's own coordinates. walk: how far from home a person
 # wanders (0: stands). The blocks run with an RdScript as self, from the top
@@ -18,13 +21,18 @@
 # What a map's events file is evaluated with: it collects the map's events
 # as plain data (RdWorld places them).
 class RdMapDsl
-  attr_reader :people, :chests, :searches, :steps
+  attr_reader :people, :chests, :searches, :steps, :foes
 
   def initialize
     @people = []                 # [id, look, x, y, dir, walk, block]
     @chests = []                 # [x, y, item or nil, gold]
     @searches = []               # [x, y, block]
     @steps = []                  # [x, y, block]
+    @foes = nil                  # what `encounter` said: [every, [monster id, ...], most]
+  end
+
+  def encounter(every:, foes:, most: 3)
+    @foes = [every, foes.map { |f| f.to_s }, most]
   end
 
   def person(id, look:, at:, dir: :down, walk: 0, &block)
@@ -53,6 +61,9 @@ end
 #   flag?(:f) set(:f) clear(:f)
 #   give "item"  take "item"  has?("item")  gold(n)  gold?(n)
 #   warp :map, x, y, :dir  go to another map (the event goes on there)
+#   battle :id, .. [boss: true]
+#                          fight these monsters (a boss cannot be fled):
+#                          true if won. A wipe-out ends the event there.
 class RdScript
   def initialize(runner, game, world)
     @runner = runner
@@ -79,24 +90,39 @@ class RdScript
   def warp(map, x, y, dir = :keep)
     @world.warp(map.to_s, x, y, dir == :keep ? RdWalk::KEEP : RdWalk::DIR_NAMES[dir.to_s])
   end
+
+  def battle(*ids, boss: false)
+    @world.battle(ids.map { |id| id.to_s }, boss) == RdBattle::WON
+  end
+end
+
+# Raised in an event's fiber when the party was wiped out: the event stops.
+class RdWipedOut < StandardError
 end
 
 # Runs one event at a time in a Fiber. The app passes the player's keys in
 # (ok, move, cancel) and calls update every frame.
 class RdEventRunner
+  PAUSE_MS = 350                 # a line of a battle stays this long once typed
+
   def initialize(window, game, world)
     @window = window
     @script = RdScript.new(self, game, world)
     @fiber = nil
-    @wait = nil                  # :read (say), :typing (before a choice), :choice
+    @wait = nil                  # :read (say), :typing (before a choice), :choice,
+                                 # :pause (a line that goes on by itself), :sleep
     @cancel_to = nil
+    @due = nil
   end
 
   def running? = !@fiber.nil?
 
   def start(block)
     @fiber = Fiber.new do
-      @script.instance_eval(&block)
+      begin
+        @script.instance_eval(&block)
+      rescue RdWipedOut
+      end
       nil
     end
     go(nil)
@@ -106,7 +132,7 @@ class RdEventRunner
 
   def ok
     case @wait
-    when :read
+    when :read, :pause
       if @window.typed?
         go(nil)
       else
@@ -133,6 +159,12 @@ class RdEventRunner
       @wait = :choice
       @window.choose(@labels)
       drew = true
+    elsif @wait == :pause && @window.typed?
+      @due ||= now + PAUSE_MS
+      go(nil) if now >= @due
+    elsif @wait == :sleep
+      @due ||= now + @sleep_ms
+      go(nil) if now >= @due
     end
     drew
   end
@@ -153,6 +185,23 @@ class RdEventRunner
     wait(:typing)
   end
 
+  # Show text; go on by itself a moment after it is typed (or on a press).
+  def pause(text)
+    @window.say(text)
+    wait(:pause)
+  end
+
+  # Wait ms, showing nothing new.
+  def sleep(ms)
+    @sleep_ms = ms
+    wait(:sleep)
+  end
+
+  def clear = @window.clear_text
+  def char_ms=(ms)
+    @window.char_ms = ms
+  end
+
   private
 
   def wait(what)
@@ -164,6 +213,7 @@ class RdEventRunner
     fiber = @fiber
     return unless fiber
     @wait = nil
+    @due = nil
     @window.waiting = false
     @window.hide_choice if @labels
     @labels = nil

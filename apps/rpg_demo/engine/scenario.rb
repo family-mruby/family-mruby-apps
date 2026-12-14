@@ -5,8 +5,13 @@
 # starts, who is in the party and the item that opens locked doors.
 # scenario/events/<map>.rb holds a map's people and events (engine/event.rb).
 # Replacing scenario/ makes another story.
+#
+# members.json: the party's members and the experience each level needs.
+# monsters.json: the monsters; each one's picture is a cell of
+# gfx/monsters.png, or of gfx/big.png if it is "big" (tools/bake_gfx.rb lays
+# them out in this order), and "cell" is added here saying which.
 class RdScenario
-  attr_reader :title, :start, :party, :key_item
+  attr_reader :title, :start, :home, :key_item
 
   # dir: the scenario's directory, ending in "/".
   def initialize(dir)
@@ -17,9 +22,41 @@ class RdScenario
     @maps = g["maps"]
     @looks = g["looks"]
     @start = g["start"]
+    @home = g["home"]
     @party = g["party"]
     @key_item = g["key_item"]
+    @monsters = RdJson.parse(File.read(dir + "monsters.json"))["monsters"]
+    small = 0
+    big = 0
+    i = 0
+    while i < @monsters.size
+      m = @monsters[i]
+      if m["big"]
+        m["cell"] = big
+        big += 1
+      else
+        m["cell"] = small
+        small += 1
+      end
+      i += 1
+    end
   end
+
+  # The party at the start: RdMembers, in walking order.
+  def members
+    t = RdJson.parse(File.read(@dir + "members.json"))
+    list = t["members"]
+    party = []
+    i = 0
+    while i < @party.size
+      e = list.find { |m| m["id"] == @party[i] } || raise("no member #{@party[i]}")
+      party << RdMember.new(e, t["levels"])
+      i += 1
+    end
+    party
+  end
+
+  def monster(id) = @monsters.find { |m| m["id"] == id } || raise("no monster #{id}")
 
   def map_index(name) = @maps.index(name) || raise("no map #{name}")
   def map_name(index) = @maps[index]

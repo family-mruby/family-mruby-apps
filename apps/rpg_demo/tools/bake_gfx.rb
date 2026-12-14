@@ -9,7 +9,9 @@
 #                 The game loads it as one image and shows a cell of it per
 #                 sprite (SpriteInstance#source_rect=). The figure stands on
 #                 the cell's bottom; its head pokes above its square.
-#   monsters.png  the monsters' fronts, 64x64, MON_COLS to a row, m01 first
+#   monsters.png  the fronts of scenario/monsters.json's monsters, 64x64,
+#                 MON_COLS to a row, in its order (the big ones left out)
+#   big.png       its big ones (bosses), drawn twice the size, 128x128, in a row
 #
 # Colours and see-through pixels are rgb332.rb's. PC only (chunky_png).
 require "json"
@@ -26,7 +28,6 @@ CHAR_W = 16
 CHAR_H = 24
 CHAR_X = 8                 # the figure's columns within a cell (x 8..23)
 MON = 64
-MON_COUNT = 56
 MON_COLS = 8
 
 def png(path) = ChunkyPNG::Image.from_file(path)
@@ -51,18 +52,33 @@ def bake_chars(looks)
   save(out, "chars.png")
 end
 
-def bake_monsters
-  rows = (MON_COUNT + MON_COLS - 1) / MON_COLS
+def monster_png(pic)
+  src = png(File.join(ART, "monsters", "#{pic}.png"))
+  abort "#{pic} is not #{MON}x#{MON}" unless src.width == MON && src.height == MON
+  src
+end
+
+# The monsters of scenario/monsters.json, in its order: the small ones to
+# monsters.png, the big ones (bosses) at twice the size to big.png, a row each.
+def bake_monsters(list)
+  small = list.reject { |m| m["big"] }
+  big = list.select { |m| m["big"] }
+  rows = (small.size + MON_COLS - 1) / MON_COLS
   out = RGB332.sheet(MON * MON_COLS, MON * rows)
-  MON_COUNT.times do |i|
-    src = png(File.join(ART, "monsters", format("m%02d.png", i + 1)))
-    abort "m#{i + 1} is not #{MON}x#{MON}" unless src.width == MON && src.height == MON
-    RGB332.blit(src, 0, 0, MON, MON, out, (i % MON_COLS) * MON, (i / MON_COLS) * MON)
+  small.each_with_index do |m, i|
+    RGB332.blit(monster_png(m["pic"]), 0, 0, MON, MON, out, (i % MON_COLS) * MON, (i / MON_COLS) * MON)
   end
   save(out, "monsters.png")
+  return if big.empty?
+  out = RGB332.sheet(MON * 2 * big.size, MON * 2)
+  big.each_with_index do |m, i|
+    twice = monster_png(m["pic"]).resample_nearest_neighbor(MON * 2, MON * 2)
+    RGB332.blit(twice, 0, 0, MON * 2, MON * 2, out, i * MON * 2, 0)
+  end
+  save(out, "big.png")
 end
 
 game = JSON.parse(File.read(File.join(APP, "scenario", "game.json")))
 Dir.mkdir(OUT) unless Dir.exist?(OUT)
 bake_chars(game["looks"])
-bake_monsters
+bake_monsters(JSON.parse(File.read(File.join(APP, "scenario", "monsters.json")))["monsters"])

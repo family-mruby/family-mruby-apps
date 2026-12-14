@@ -18,7 +18,7 @@ class RdView
   FRAMES = 8                     # cells of a look: down, up, left, right; two steps each
   KEY = 0x01
 
-  attr_reader :view_x, :view_y
+  attr_reader :view_x, :view_y, :canvas
 
   # app: the FmrbApp (it makes the canvas); gfx: its own, presented to
   # composite the screen.
@@ -54,6 +54,12 @@ class RdView
   # again on the next look_at.
   def refresh(x, y)
     @ring.invalidate(x, y)
+  end
+
+  # After a battle drew over the canvas: stamp the whole view again on the
+  # next look_at.
+  def restore
+    @ring.invalidate_all
   end
 
   # Composite the screen (after people moved).

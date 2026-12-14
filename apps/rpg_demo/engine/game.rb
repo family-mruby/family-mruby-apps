@@ -1,17 +1,29 @@
-# rpg_demo engine: RdGame, what the story has come to -- flags, the bag,
-# the gold, and the doors and chests opened on each map.
+# rpg_demo engine: RdGame, what the story has come to -- the party, flags,
+# the bag, the gold, and the doors and chests opened on each map.
 #
 # Plain data: the save (step 4) writes it as it is. Items are names for now;
 # step 4 gives them a table.
 class RdGame
-  attr_reader :bag
+  attr_reader :bag, :party
   attr_accessor :gold
 
-  def initialize
+  # party: the RdMembers, in walking order.
+  def initialize(party)
+    @party = party
     @flags = {}
     @bag = []
     @gold = 0
     @opened = {}        # map index => squares opened (y * width + x)
+  end
+
+  # Anyone still standing.
+  def alive?
+    i = 0
+    while i < @party.size
+      return true if @party[i].alive?
+      i += 1
+    end
+    false
   end
 
   def flag?(name) = @flags[name] == true
