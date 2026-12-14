@@ -1401,11 +1401,11 @@
     },
     {
       "id": "rpg_demo",
-      "version": "1.0.0",
+      "version": "2.0.0",
       "name": "RPG Demo",
       "name_ja": "RPGデモ",
-      "description": "Walk a tile map with music (a sample of tiles and sprites)",
-      "description_ja": "音楽つきでタイルの地図を歩く (タイルとスプライトの見本)",
+      "description": "The Waking Dragon: a short original RPG. Travel the field, a town, a castle and two caves with up to four companions, and seal the dragon (30-60 min)",
+      "description_ja": "目覚めた竜: フィールド・町・城・ほら穴2つを4人までの仲間と旅して、竜を封じる短いRPG (30〜60分)",
       "category": "game",
       "author": "Family mruby",
       "license": "MIT",
@@ -1418,19 +1418,19 @@
       "min_os": "3.5.2",
       "stage": "dev",
       "base": "apps/rpg_demo/",
-      "sha256": "b04e3cae8039b93e25a2d73cbcf133be70f97bc949d0533ae6b6d904dc539461",
+      "sha256": "fcf046ad410a5ac9e2810b00c4c3da2f15583cbb30e11faa09a5003be504070b",
       "image": {
         "path": "rpg_demo.png",
-        "size": 3411
+        "size": 6416
       },
       "thumb": {
         "path": "rpg_demo.thumb.png",
-        "size": 506
+        "size": 870
       },
       "files": [
         {
           "path": "rpg_demo.app.toml",
-          "size": 1139
+          "size": 1444
         },
         {
           "path": "rpg_demo.app.rb",

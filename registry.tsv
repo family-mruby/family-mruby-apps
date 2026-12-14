@@ -186,8 +186,8 @@ F	my_pilot.rb	2855
 F	my_pilot.py	3224
 F	README.md	1114
 F	README.ja.md	2682
-A	rpg_demo	1.0.0	RPG Demo	RPGデモ	Walk a tile map with music (a sample of tiles and sprites)	音楽つきでタイルの地図を歩く (タイルとスプライトの見本)	game	Family mruby	modern	426	240			b04e3cae8039b93e25a2d73cbcf133be70f97bc949d0533ae6b6d904dc539461	apps/rpg_demo/	rpg_demo.thumb.png	506		3.5.2	dev
-F	rpg_demo.app.toml	1139
+A	rpg_demo	2.0.0	RPG Demo	RPGデモ	The Waking Dragon: a short original RPG. Travel the field, a town, a castle and two caves with up to four companions, and seal the dragon (30-60 min)	目覚めた竜: フィールド・町・城・ほら穴2つを4人までの仲間と旅して、竜を封じる短いRPG (30〜60分)	game	Family mruby	modern	426	240			fcf046ad410a5ac9e2810b00c4c3da2f15583cbb30e11faa09a5003be504070b	apps/rpg_demo/	rpg_demo.thumb.png	870		3.5.2	dev
+F	rpg_demo.app.toml	1444
 F	rpg_demo.app.rb	2555
 F	engine/battle.rb	16571
 F	engine/bin.rb	1431
