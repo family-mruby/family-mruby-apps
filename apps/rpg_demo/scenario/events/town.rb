@@ -1,4 +1,5 @@
 # The town of Kona: Mina joins here. The shops stand before their houses.
+music :town
 
 person :mina, look: "Mage-Cyan", at: [14, 12], dir: :down do
   say "ミナ「あなたたち、お城の 人？\n竜を 封じに いくのね。」"

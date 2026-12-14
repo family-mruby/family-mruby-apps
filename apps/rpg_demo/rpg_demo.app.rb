@@ -3,7 +3,7 @@
 # This file is the app: the screen and the input. The engine is in engine/,
 # the story, its maps and pictures in scenario/ (game.json says what is where).
 RD_ROOT = "/app/usr/rpg_demo/"
-%w[json bin items spells scenario party game save map view window panes walk people event battle stage menu shop world].each do |name|
+%w[json bin items spells scenario party game save map view window panes walk people event battle stage menu shop sound title world].each do |name|
   require RD_ROOT + "engine/" + name
 end
 

@@ -1,0 +1,14 @@
+# The Waking Dragon - a boss. Our own tune (MIT). 8 bars of 4/4 in C minor,
+# fast, looping. Chords: Cm Ab Bb G | Cm Ab Fm-G Cm.
+bpm 172
+loop on
+
+o5c8 c8 e-8 g8 o6c4 o5b4 a-8 a-8 o6c8 e-8 d4 c4 o5b-8 b-8 o6d8 f8 e-4 d4 d4 o5b4 g4 b4 o6c8 o5g8 e-8 g8 o6c8 d8 e-4 e-8 d8 c8 o5a-8 o6c4 o5a-4 a-4 f4 g4 b4 o6c2 r4 o5g4
+
+velocity 45
+
+o4g8 e-8 g8 e-8 g8 e-8 g8 e-8 a-8 e-8 a-8 e-8 a-8 e-8 a-8 e-8 f8 d8 f8 d8 f8 d8 f8 d8 g8 d8 g8 d8 g8 b8 g8 b8 g8 e-8 g8 e-8 g8 e-8 g8 e-8 a-8 e-8 a-8 e-8 a-8 e-8 a-8 e-8 a-8 f8 a-8 f8 g8 d8 g8 b8 g8 e-8 g8 e-8 g4 r4
+
+velocity 90
+
+o2c8 c8 >c8 <c8 c8 c8 >c8 <c8 o1a-8 a-8 >a-8 <a-8 a-8 a-8 >a-8 <a-8 o1b-8 b-8 >b-8 <b-8 b-8 b-8 >b-8 <b-8 o1g8 g8 >g8 <g8 g8 g8 >g8 <g8 o2c8 c8 >c8 <c8 c8 c8 >c8 <c8 o1a-8 a-8 >a-8 <a-8 a-8 a-8 >a-8 <a-8 o1f8 f8 >f8 <f8 o1g8 g8 >g8 <g8 o2c8 c8 >c8 <c8 c4 r4

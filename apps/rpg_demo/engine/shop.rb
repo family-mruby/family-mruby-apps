@@ -51,9 +51,11 @@ class RdShop
     @io.say("ごゆっくり おやすみください。")
     @io.hush
     @panes.remove(@gold)
-    dark = @panes.dark          # the night passes
-    @io.sleep(1200)
+    dark = @panes.dark          # the night passes, as long as its tune
+    @world.sound.jingle(:inn)
+    @io.sleep(RdSound::LENGTH[:inn])
     @panes.remove(dark)
+    @world.resume_music
     i = 0
     while i < @game.party.size
       m = @game.party[i]

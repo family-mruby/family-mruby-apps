@@ -64,7 +64,9 @@ class RdView
   # A sprite for a person of the given look, out of sight until placed
   # (which sets its z).
   def person(look_row)
-    s = SpriteInstance.new(@canvas, @chars, x: -PERSON_W, y: -PERSON_H, z: 0)
+    # Far off the screen: until source_rect is set it shows the whole sheet,
+    # and the screen may be drawn before that (while a map loads).
+    s = SpriteInstance.new(@canvas, @chars, x: -1024, y: -1024, z: 0)
     s.source_rect = [0, look_row * PERSON_H, PERSON_W, PERSON_H]
     s
   end

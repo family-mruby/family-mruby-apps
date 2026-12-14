@@ -1,6 +1,7 @@
 # Milde castle: the king's hall (the opening and the ending), the store
 # room behind the locked door, the sage, the merchant and the healer.
 # The language is in engine/event.rb.
+music :town
 
 # The opening: Yuu stands before the king when the game starts.
 # The ending: back in the castle after the dragon is sealed.
@@ -21,7 +22,7 @@ arrive do
     say "王「ゆれが おさまった。\nよくぞ 竜を 封じてくれた！」"
     say "王「ミルデの くには そなたたちを\nわすれぬ。ほんとうに ありがとう。」"
     say "こうして ミルデの くにに\nしずかな 日々が もどった。"
-    say "― おしまい ―"
+    ending
   end
 end
 

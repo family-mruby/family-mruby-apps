@@ -1418,7 +1418,7 @@
       "min_os": "3.5.2",
       "stage": "dev",
       "base": "apps/rpg_demo/",
-      "sha256": "3f56a9f51425e08bf6dd3729a283f19b05d77d3d609e4295963e3106bec1b04f",
+      "sha256": "b04e3cae8039b93e25a2d73cbcf133be70f97bc949d0533ae6b6d904dc539461",
       "image": {
         "path": "rpg_demo.png",
         "size": 3411
@@ -1430,15 +1430,15 @@
       "files": [
         {
           "path": "rpg_demo.app.toml",
-          "size": 1119
+          "size": 1139
         },
         {
           "path": "rpg_demo.app.rb",
-          "size": 2543
+          "size": 2555
         },
         {
           "path": "engine/battle.rb",
-          "size": 16257
+          "size": 16571
         },
         {
           "path": "engine/bin.rb",
@@ -1446,11 +1446,11 @@
         },
         {
           "path": "engine/event.rb",
-          "size": 8921
+          "size": 9628
         },
         {
           "path": "engine/game.rb",
-          "size": 3291
+          "size": 3424
         },
         {
           "path": "engine/items.rb",
@@ -1470,7 +1470,7 @@
         },
         {
           "path": "engine/panes.rb",
-          "size": 4378
+          "size": 6722
         },
         {
           "path": "engine/party.rb",
@@ -1486,11 +1486,15 @@
         },
         {
           "path": "engine/scenario.rb",
-          "size": 3066
+          "size": 3360
         },
         {
           "path": "engine/shop.rb",
-          "size": 5880
+          "size": 5972
+        },
+        {
+          "path": "engine/sound.rb",
+          "size": 4516
         },
         {
           "path": "engine/spells.rb",
@@ -1498,11 +1502,15 @@
         },
         {
           "path": "engine/stage.rb",
-          "size": 4745
+          "size": 5057
+        },
+        {
+          "path": "engine/title.rb",
+          "size": 2620
         },
         {
           "path": "engine/view.rb",
-          "size": 3296
+          "size": 3432
         },
         {
           "path": "engine/walk.rb",
@@ -1514,11 +1522,11 @@
         },
         {
           "path": "engine/world.rb",
-          "size": 11354
+          "size": 13855
         },
         {
           "path": "scenario/game.json",
-          "size": 490
+          "size": 1274
         },
         {
           "path": "scenario/members.json",
@@ -1582,27 +1590,67 @@
         },
         {
           "path": "scenario/events/castle.rb",
-          "size": 3867
+          "size": 3859
         },
         {
           "path": "scenario/events/cave.rb",
-          "size": 1052
+          "size": 1067
         },
         {
           "path": "scenario/events/field.rb",
-          "size": 562
+          "size": 575
         },
         {
           "path": "scenario/events/lair1.rb",
-          "size": 210
+          "size": 225
         },
         {
           "path": "scenario/events/lair2.rb",
-          "size": 1072
+          "size": 1087
         },
         {
           "path": "scenario/events/town.rb",
-          "size": 1972
+          "size": 1984
+        },
+        {
+          "path": "scenario/sounds/battle.fmsq",
+          "size": 1437
+        },
+        {
+          "path": "scenario/sounds/boss.fmsq",
+          "size": 1445
+        },
+        {
+          "path": "scenario/sounds/dungeon.fmsq",
+          "size": 540
+        },
+        {
+          "path": "scenario/sounds/ending.fmsq",
+          "size": 900
+        },
+        {
+          "path": "scenario/sounds/field.fmsq",
+          "size": 1408
+        },
+        {
+          "path": "scenario/sounds/inn.fmsq",
+          "size": 149
+        },
+        {
+          "path": "scenario/sounds/level.fmsq",
+          "size": 199
+        },
+        {
+          "path": "scenario/sounds/title.fmsq",
+          "size": 948
+        },
+        {
+          "path": "scenario/sounds/town.fmsq",
+          "size": 822
+        },
+        {
+          "path": "scenario/sounds/win.fmsq",
+          "size": 235
         }
       ]
     },

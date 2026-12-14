@@ -1,0 +1,15 @@
+# The Waking Dragon - title. Our own tune (MIT, as the app).
+# 8 bars of 4/4 in D minor, looping. Chords: Dm Bb C A | Dm Bb Gm-A Dm.
+# pulse1: melody, pulse2: arpeggio, triangle: bass.
+bpm 96
+loop on
+
+o5d4 a4 o6d4. c8 o5b-2 a4 g4 a4. g8 f4 e4 e2. r4 d4 a4 o6d4 f4 e4. d8 c4 o5b-4 a4 b-4 o6c+4 e4 d1
+
+velocity 50
+
+o4d8 f8 a8 f8 d8 f8 a8 f8 o3b-8 o4d8 f8 d8 o3b-8 o4d8 f8 d8 o4c8 e8 g8 e8 c8 e8 g8 e8 o3a8 o4c+8 e8 c+8 o3a8 o4c+8 e8 c+8 o4d8 f8 a8 f8 d8 f8 a8 f8 o3b-8 o4d8 f8 d8 o3b-8 o4d8 f8 d8 o3g8 b-8 o4d8 o3b-8 a8 o4c+8 e8 c+8 o4d8 f8 a8 f8 d4 r4
+
+velocity 90
+
+o2d2 a2 o1b-2 o2f2 o2c2 g2 o1a2 o2e2 o2d2 a2 o1b-2 o2f2 o1g2 a2 o2d1

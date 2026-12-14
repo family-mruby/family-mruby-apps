@@ -1,8 +1,10 @@
 # rpg_demo engine: RdScenario, the scenario directory's tables and paths.
 #
-# scenario/game.json names the tile sets, the maps (in the order the made
-# map files number them), the looks (rows of gfx/chars.png), where the game
-# starts, who is in the party and the item that opens locked doors.
+# scenario/game.json names the title (and the line under it, the map that
+# drifts under it, the opening's pages and the credits' lines), the tile
+# sets, the maps (in the order the made map files number them), the looks
+# (rows of gfx/chars.png), where the game starts, who is in the party and
+# the item that opens locked doors.
 # scenario/events/<map>.rb holds a map's people and events (engine/event.rb).
 # Replacing scenario/ makes another story.
 #
@@ -14,13 +16,18 @@
 # gfx/monsters.png, or of gfx/big.png if it is "big" (tools/bake_gfx.rb lays
 # them out in this order), and "cell" is added here saying which.
 class RdScenario
-  attr_reader :title, :start, :home, :key_item, :items, :spells
+  attr_reader :title, :subtitle, :title_map, :opening, :credits, :start, :home, :key_item, :items, :spells,
+              :dir
 
   # dir: the scenario's directory, ending in "/".
   def initialize(dir)
     @dir = dir
     g = RdJson.parse(File.read(dir + "game.json"))
     @title = g["title"]
+    @subtitle = g["subtitle"]
+    @title_map = g["title_map"]
+    @opening = g["opening"]
+    @credits = g["credits"]
     @tilesets = g["tilesets"]
     @maps = g["maps"]
     @looks = g["looks"]

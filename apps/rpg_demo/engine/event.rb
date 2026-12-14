@@ -16,6 +16,7 @@
 #                                      # カエリミチ cannot be cast in it)
 #   arrive do ... end                  # runs on entering the map on foot (not
 #                                      # when an event or a spell moved the party)
+#   music :field                       # the map's tune (scenario/sounds/field.fmsq)
 #
 # Places are the map's own coordinates. walk: how far from home a person
 # wanders (0: stands). The blocks run with an RdScript as self, from the top
@@ -25,7 +26,7 @@
 # What a map's events file is evaluated with: it collects the map's events
 # as plain data (RdWorld places them).
 class RdMapDsl
-  attr_reader :people, :chests, :searches, :steps, :foes, :way_out, :on_arrive
+  attr_reader :people, :chests, :searches, :steps, :foes, :way_out, :on_arrive, :tune
 
   def initialize
     @people = []                 # [id, look, x, y, dir, walk, block]
@@ -35,6 +36,11 @@ class RdMapDsl
     @foes = nil                  # what `encounter` said: [every, [monster id, ...], most]
     @way_out = nil               # what `outside` said: [map, x, y, dir]
     @on_arrive = nil
+    @tune = nil                  # what `music` said: a scenario/sounds name
+  end
+
+  def music(name)
+    @tune = name
   end
 
   def arrive(&block)
@@ -88,6 +94,7 @@ end
 #                          where the party wakes after a wipe-out
 #   church                 bring the fallen back, for gold
 #   recover                everyone standing gets HP and MP back (for nothing)
+#   ending                 the credits, then the title (the event's last word)
 class RdScript
   def initialize(runner, game, world)
     @runner = runner
@@ -130,6 +137,10 @@ class RdScript
   def inn(price) = @world.shop.inn(price)
   def church = @world.shop.church
 
+  # The game's end: the credits roll, then the title (the event's last word).
+  def ending = @world.ending
+  def title_screen = @world.title_screen
+
   def recover
     party = @game.party
     i = 0
@@ -152,9 +163,11 @@ class RdEventRunner
 
   attr_reader :panes
 
-  def initialize(window, panes, game, world)
+  # sound: the RdSound (a choice clicks as its cursor moves).
+  def initialize(window, panes, game, world, sound)
     @window = window
     @panes = panes
+    @sound = sound
     @script = RdScript.new(self, game, world)
     @fiber = nil
     @wait = nil                  # :read (say), :typing (before a choice), :choice,
@@ -189,23 +202,39 @@ class RdEventRunner
         @window.finish_line
       end
     when :typing then @window.finish_line
-    when :choice then go(@window.choice)
-    when :pick then go(@pane.index) if @pane.size > 0 && @pane.enabled?(@pane.index)
+    when :choice
+      @sound.se(:ok)
+      go(@window.choice)
+    when :pick
+      if @pane.size > 0 && @pane.enabled?(@pane.index)
+        @sound.se(:ok)
+        go(@pane.index)
+      end
     when :key then go(nil)
     end
   end
 
   def move(d)
     case @wait
-    when :choice then @window.move(d)
-    when :pick then @pane.move(d)
+    when :choice
+      @sound.se(:move)
+      @window.move(d)
+    when :pick
+      @sound.se(:move)
+      @pane.move(d)
     end
   end
 
   def cancel
     case @wait
-    when :choice then go(@cancel_to) if @cancel_to
-    when :pick then go(-1)
+    when :choice
+      if @cancel_to
+        @sound.se(:back)
+        go(@cancel_to)
+      end
+    when :pick
+      @sound.se(:back)
+      go(-1)
     when :key then go(nil)
     end
   end

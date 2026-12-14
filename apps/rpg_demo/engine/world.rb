@@ -3,7 +3,8 @@
 #
 # The app hands it the player's keys each frame (update); it walks, talks,
 # opens and runs events (RdEventRunner), opens the menu (cancel), and says
-# how soon to call again. It starts where the save left off, if there is one.
+# how soon to call again. It starts at the title (RdTitle, over the title
+# map drifting by), and goes back there after the ending.
 class RdWorld
   FRAME_MS = 33                  # while anything moves or types
   IDLE_MS = 50                   # standing: how soon a key is noticed
@@ -13,35 +14,33 @@ class RdWorld
   OPPOSITE = [RdWalk::UP, RdWalk::DOWN, RdWalk::RIGHT, RdWalk::LEFT]
   NOTHING = proc { say "とくに 変わったものは ない。" }
   GRACE = 4                      # steps on a map before monsters can turn up
+  PAN_MS = 60                    # the title's map moves a pixel this often
 
-  attr_reader :shop
+  attr_reader :shop, :sound
 
   def initialize(app, gfx, scenario)
     @sc = scenario
     @game = RdGame.new(scenario.members, scenario.home)
     @save = RdSave.new("/home/" + app.app_handle_name + ".save.json")
+    @settings = RdSave.new("/home/" + app.app_handle_name + ".settings.json")
+    set = @settings.read
+    @sound = RdSound.new(app, gfx, scenario.dir, set.nil? || set["sound"] != false)
     @view = RdView.new(app, gfx, scenario)
     @window = RdWindow.new(app)
-    @runner = RdEventRunner.new(@window, RdPanes.new(app), @game, self)
-    @stage = RdStage.new(app, @runner, scenario)
+    @runner = RdEventRunner.new(@window, RdPanes.new(app), @game, self, @sound)
+    @stage = RdStage.new(app, @runner, scenario, @sound)
     @shop = RdShop.new(@runner, @game, scenario.items, self)
     @fighting = false
     @people = nil
+    @party = []
+    @walk = RdWalk.new(0)
     @anim = -1
     @want_ok = false
     @want_menu = false
     @settle = false
-    s = scenario.start
-    d = @save.read
-    if d
-      @game.load(d) { |id| scenario.member(id) }
-      s = d["where"]
-      puts "rpg_demo: save read"
-    end
-    party = @game.party
-    @walk = RdWalk.new(party.size)
-    @party = party.map { |m| @view.person(scenario.look_row(m.look)) }
-    go_to(scenario.map_index(s["map"]), s["x"], s["y"], RdWalk::DIR_NAMES[s["dir"]])
+    @to_title = false
+    @arrive_after = false
+    title
   end
 
   # An event is running: arrows move its choice, not the party.
@@ -61,6 +60,7 @@ class RdWorld
   # dir: an arrow (walking: held; in an event: just pressed) or nil; ok,
   # cancel: pressed since the last call. Returns ms until the next call.
   def update(now, dir, ok, cancel)
+    @sound.tick(now)
     if @runner.running?
       @runner.ok if ok
       @runner.cancel if cancel
@@ -68,6 +68,7 @@ class RdWorld
       @dirty = true if @runner.update(now)
       unless @runner.running?   # an event, a battle or the menu is over: a pause
         @settle = true
+        after_event
         GC.start
       end
     else
@@ -89,6 +90,10 @@ class RdWorld
       end
     end
     return FRAME_MS if @fighting   # the battle draws itself
+    if @titling
+      draw_title(now)
+      return FRAME_MS
+    end
     @dirty = true if @people.update(now, @walk, @runner.running?)
     anim = (now / ANIM_MS) % 2
     if @walk.moving? || anim != @anim || @dirty
@@ -122,6 +127,35 @@ class RdWorld
     m
   end
 
+  # The title until the player starts, then the game from the start or the
+  # save (for RdScript#title_screen, in the event's fiber).
+  def title_screen
+    d = @save.read
+    if RdTitle.new(@runner, @sc, @sound, @settings).run(!d.nil?) == RdTitle::CONTINUE
+      @game.load(d) { |id| @sc.member(id) }
+      s = d["where"]
+    else
+      @game.reset(@sc.members, @sc.home)
+      s = @sc.start
+    end
+    d = nil
+    @titling = false
+    make_party
+    go_to(@sc.map_index(s["map"]), s["x"], s["y"], RdWalk::DIR_NAMES[s["dir"]])
+    @arrive_after = true          # the map's arrive runs once the title's event is over
+  end
+
+  # The credits, then back to the title (for RdScript#ending).
+  def ending
+    RdTitle.new(@runner, @sc, @sound, @settings).credits
+    @to_title = true
+  end
+
+  # The map's tune again (after a jingle).
+  def resume_music
+    @sound.bgm(@tune)
+  end
+
   # The menu (for RdScript#menu, in the event's fiber).
   def menu = RdMenu.new(@runner, @game, @sc.items, self).run
 
@@ -151,8 +185,10 @@ class RdWorld
   def battle(ids, boss)
     kinds = ids.map { |id| @sc.monster(id) }
     @fighting = true
+    @sound.bgm(boss ? :boss : :battle)
     result = RdBattle.new(@game, @runner, @stage, kinds, boss, @sc.items, @sc.spells).run
     home if result == RdBattle::LOST   # under the battle, so the old map does not flash
+    resume_music
     @stage.close
     @fighting = false
     @dirty = true
@@ -168,14 +204,63 @@ class RdWorld
 
   private
 
-  # Go to map index's (x, y) in its own coordinates, facing dir.
-  def go_to(index, x, y, dir)
+  # The title over the title map, which drifts by (the party is not on it).
+  def title
+    @titling = true
+    @party.each { |p| p.destroy }
+    @party = []
+    @walk = RdWalk.new(0)
+    show_map(@sc.map_index(@sc.title_map))
+    @people = RdPeople.new(@view, @map, [])
+    @title_y = (@map.height * RdView::TILE - RdView::H) / 2
+    @pan_x = -1
+    @runner.start(proc { title_screen })
+  end
+
+  # After an event: the title, or the map's own event once the title's is over.
+  def after_event
+    if @to_title
+      @to_title = false
+      title
+    elsif @arrive_after
+      @arrive_after = false
+      @runner.start(@arrive) if @arrive
+    end
+  end
+
+  # The map pans to and fro under the title.
+  def draw_title(now)
+    span = @map.width * RdView::TILE - RdView::W
+    t = (now / PAN_MS) % (span * 2)
+    x = t < span ? t : span * 2 - t
+    return if x == @pan_x
+    @pan_x = x
+    @view.look_at(x, @title_y)
+    @view.show
+  end
+
+  # A sprite and a place in the line for each member.
+  def make_party
+    @party.each { |p| p.destroy }
+    party = @game.party
+    @walk = RdWalk.new(party.size)
+    @party = party.map { |m| @view.person(@sc.look_row(m.look)) }
+  end
+
+  # Load map index with its opened doors and chests (and nothing on it yet).
+  def show_map(index)
     @people&.destroy
     @people = nil
     @map = nil
-    @searches = @steps = @chests = @encounter = @outside = @arrive = nil
+    @searches = @steps = @chests = @encounter = @outside = @arrive = @tune = nil
     GC.start
     @map = RdMap.new(index, @sc.map_path(index))
+    @view.map = @map
+  end
+
+  # Go to map index's (x, y) in its own coordinates, facing dir.
+  def go_to(index, x, y, dir)
+    show_map(index)
     opened = @game.opened(index)
     i = 0
     while i < opened.size
@@ -183,8 +268,8 @@ class RdWorld
       i += 1
     end
     load_events(@sc.events(index))
+    @sound.bgm(@tune)
     @countdown = @encounter ? GRACE + calm : 0
-    @view.map = @map
     sq = @map.to_square(x, y)
     @walk.enter(@map, sq[0], sq[1], dir)
     puts "rpg_demo: map #{@sc.map_name(index)} (#{x}, #{y})"
@@ -218,6 +303,7 @@ class RdWorld
       @encounter = dsl.foes
       @outside = dsl.way_out
       @arrive = dsl.on_arrive
+      @tune = dsl.tune
     end
     @people = RdPeople.new(@view, @map, list)
   end
@@ -347,12 +433,14 @@ class RdWorld
       return
     end
     locked = @map.locked?(x, y)
+    @sound.se(:door)
     opened(x, y)
     @runner.start(proc { say "#{key}で 扉を開けた。" }) if locked
   end
 
   def open_chest(x, y)
     e = find(@chests, x, y)
+    @sound.se(:chest)
     opened(x, y)
     if e.nil? || (e[2].nil? && e[3] == 0)
       text = "宝箱を開けた。\nしかし、からっぽだった。"

@@ -1,5 +1,6 @@
 # The field: weak monsters roam it. The dragon's lair opens in the northern
 # mountains, but lets the party in only with the seal stone.
+music :field
 encounter every: 20, foes: [:jelly, :bat, :fox, :snail, :bee, :snake]
 
 step at: [30, 3] do

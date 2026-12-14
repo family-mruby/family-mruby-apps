@@ -1,0 +1,14 @@
+# The Waking Dragon - a night at the inn. Our own tune (MIT). 2 bars in F
+# major, once (the night lasts as long as it does).
+bpm 132
+loop off
+
+o5c4 a4 g4 f4 e4 g4 f2
+
+velocity 45
+
+o4a2 f2 g2 a2
+
+velocity 90
+
+o2f2 c2 c2 f2

@@ -1,4 +1,5 @@
 # The dragon's lair, the deep floor: the dragon waits in its hall.
+music :dungeon
 outside :field, 30, 4, :down
 encounter every: 14, foes: [:lizard, :venom, :bison, :knight, :wyrm]
 

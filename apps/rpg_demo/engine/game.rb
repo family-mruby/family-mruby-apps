@@ -14,6 +14,11 @@ class RdGame
 
   # party: the RdMembers, in walking order; home: {"map", "x", "y", "dir"}.
   def initialize(party, home)
+    reset(party, home)
+  end
+
+  # A new game, in this same object (the event runner and the shops hold it).
+  def reset(party, home)
     @party = party
     @home = home
     @flags = {}

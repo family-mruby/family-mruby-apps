@@ -26,10 +26,12 @@ class RdStage
   LINE_H = 14
   CHOICE_W = 110                 # what the choice box of monster names takes at the right
 
-  def initialize(app, io, scenario)
+  # sound: the RdSound (the battle's effects and jingles go through here).
+  def initialize(app, io, scenario, sound)
     @app = app
     @io = io
     @sc = scenario
+    @sound = sound
     @c = nil
     @images = []
     @sprites = []
@@ -49,8 +51,13 @@ class RdStage
     show
   end
 
+  # A sound effect (RdSound::SE) or a short tune (nil: the battle's tune stops).
+  def cue(name) = @sound.se(name)
+  def jingle(name) = name ? @sound.jingle(name) : @sound.bgm(nil)
+
   # Monster i was struck: it blinks.
   def foe_hit(i)
+    cue(:hit)
     s = @sprites[i]
     n = 0
     while n < 2
@@ -71,6 +78,7 @@ class RdStage
 
   # A member was struck: the strengths change and the screen shakes.
   def party_hit
+    cue(:hurt)
     draw_party
     shake = [SHAKE, -SHAKE, 3, -3, 0]
     i = 0

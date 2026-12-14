@@ -255,7 +255,10 @@ class RdBattle
       return false
     end
     chance = 50 + (average_speed(@members) - average_speed(@foes)) * 4
-    return true if rand(100) < chance.clamp(15, 90)
+    if rand(100) < chance.clamp(15, 90)
+      @stage.cue(:run)
+      return true
+    end
     @io.pause("しかし にげきれなかった！")
     false
   end
@@ -351,6 +354,7 @@ class RdBattle
   # A spell or a monster's skill, on target (nil: a whole side, or none).
   def cast(who, s, target)
     member = who.is_a?(RdMember)
+    @stage.cue(:spell)
     @io.pause(label(who) + (s["line"] || "は #{s["name"]}を となえた！"))
     if member
       if who.mp < s["mp"]
@@ -412,6 +416,7 @@ class RdBattle
       return
     end
     n = t.heal(n)
+    @stage.cue(:heal)
     @stage.show_party if t.is_a?(RdMember)
     @io.pause("#{label(t)}の HPが #{n} かいふくした！")
   end
@@ -420,6 +425,7 @@ class RdBattle
     if !m.alive?
       @io.pause("しかし #{m.name}は たおれている！")
     elsif m.cure
+      @stage.cue(:heal)
       @stage.show_party
       @io.pause("#{m.name}の どくが きえた！")
     else
@@ -540,6 +546,8 @@ class RdBattle
     if result == WON
       win
     else
+      @stage.jingle(nil)
+      @stage.cue(:fall)
       @io.clear
       @io.say("#{@members[0].name}たちは ぜんめつしてしまった……")
     end
@@ -572,9 +580,15 @@ class RdBattle
       end
       i += 1
     end
+    @stage.jingle(:win)
     @io.clear
+    leveled = false
     i = 0
     while i < lines.size - 1
+      if lines[i].include?("レベル") && !leveled
+        leveled = true
+        @stage.jingle(:level)
+      end
       @io.pause(lines[i])
       @stage.show_party if lines[i].include?("レベル")
       i += 1

@@ -1,6 +1,7 @@
 # The cave of the seal: Rita is beset in the first hall; the seal stone lies
 # at the end of the eastern passage, and its stone guardian wakes on the
 # way in.
+music :dungeon
 outside :field, 8, 27, :down
 encounter every: 16, foes: [:candle, :spider, :spikes, :bloodbat, :golem]
 

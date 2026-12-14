@@ -8,6 +8,8 @@
 #
 #   list = panes.list(x, y, w, labels, enabled = nil, rows: 8)
 #   text = panes.text(x, y, w, lines)
+#   card = panes.card(lines)        the screen black, lines centred (scroll=)
+#   panes.title(text, sub, y)       a big title, outlined, over what is below
 #   panes.remove(pane)  panes.close
 #
 # A label or line is a String, or [left, right] with right set flush right.
@@ -38,6 +40,9 @@ class RdPanes
 
   # The whole screen black (a night at the inn).
   def dark = push(RdPaneDark.new)
+
+  def card(lines) = push(RdPaneCard.new(self, lines))
+  def title(text, sub, y) = push(RdPaneTitle.new(text, sub, y))
 
   def remove(pane)
     @stack.delete(pane)
@@ -127,6 +132,11 @@ class RdPaneList < RdPane
 
   def size = @labels.size
   def enabled?(i) = @enabled.nil? || @enabled[i]
+
+  def set_label(i, label)
+    @labels[i] = label
+    @panes.draw
+  end
   def height = (size < @rows ? size : @rows) * RdPanes::ROW + RdPanes::PAD * 2
 
   def move(d)
@@ -184,5 +194,87 @@ end
 class RdPaneDark
   def draw(c, _active)
     c.fill_rect(0, 0, RdPanes::W, RdPanes::H, FmrbGfx::BLACK)
+  end
+end
+
+# The screen black, with lines centred on it from the top (scroll moves
+# them up by that many pixels: the credits).
+class RdPaneCard
+  LINE = 18
+
+  attr_reader :lines
+
+  def initialize(panes, lines)
+    @panes = panes
+    @lines = lines
+    @scroll = 0
+  end
+
+  # The pixels the lines take, from the first to the last.
+  def height = @lines.size * LINE
+
+  # Where the first line is when not scrolled: centred, or at the top if
+  # they do not fit.
+  def top
+    t = (RdPanes::H - height) / 2
+    t < 0 ? 0 : t
+  end
+
+  def lines=(lines)
+    @lines = lines
+    @panes.draw
+  end
+
+  def scroll=(y)
+    @scroll = y
+    @panes.draw
+  end
+
+  def draw(c, _active)
+    c.fill_rect(0, 0, RdPanes::W, RdPanes::H, FmrbGfx::BLACK)
+    y0 = top - @scroll
+    i = 0
+    while i < @lines.size
+      y = y0 + i * LINE
+      if y > -LINE && y < RdPanes::H
+        t = @lines[i]
+        c.draw_text((RdPanes::W - @panes.text_width(t)) / 2, y, t, FmrbGfx::WHITE)
+      end
+      i += 1
+    end
+  end
+end
+
+# A title in big letters (the 16 px face at twice its size), outlined in
+# black so it reads over the map, and a line under it.
+class RdPaneTitle
+  SIZE = 2
+  GOLD = 0xFC                    # RGB332 yellow-orange
+
+  def initialize(text, sub, y)
+    @text = text
+    @sub = sub
+    @y = y
+  end
+
+  def draw(c, _active)
+    c.set_font(:ja, 16)
+    c.set_text_size(SIZE)
+    x = (RdPanes::W - c.text_width(@text)) / 2
+    d = -2
+    while d <= 2                 # the outline: the text in black around it
+      c.draw_text(x + d, @y - 2, @text, FmrbGfx::BLACK)
+      c.draw_text(x + d, @y + 2, @text, FmrbGfx::BLACK)
+      c.draw_text(x - 2, @y + d, @text, FmrbGfx::BLACK)
+      c.draw_text(x + 2, @y + d, @text, FmrbGfx::BLACK)
+      d += 2
+    end
+    c.draw_text(x, @y, @text, GOLD)
+    c.set_font(:ja, 12)
+    c.set_text_size(1)
+    w = c.text_width(@sub)
+    sx = (RdPanes::W - w) / 2
+    c.fill_rect(sx - 4, @y + 38, w + 8, 16, FmrbGfx::BLACK)
+    c.draw_text(sx, @y + 40, @sub, FmrbGfx::WHITE)
   end
 end
