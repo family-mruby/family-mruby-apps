@@ -65,5 +65,9 @@
   - スプライトが絵の透過色（0x01 など）を使う、または8コマより多く持てる
   - TileSheet の透過色を選べる
   - TileMap の walkable_tiles は 30番未満のタイルしか速く引けない（今は使わず CELL 区画で持つ）
-  - スプライトの絵は全アプリ合わせて 64 枚まで（`SPRITE_MAX_IMAGES`）。第2段で人を増やすときに効く
+  - スプライトの絵の上限は描画の実装ごとに違う。実行環境（sim）と Retro は全アプリ合わせて 64 枚
+    （graphics-audio の `SPRITE_MAX_IMAGES`）、P4 は 160 枚（`DISPLAY_LOCAL_MAX_SPRITE_IMAGES`）。
+    作るのは実行環境なので、第2段で人を増やすときは 64 枚に収める
+  - 透過色の不具合も実装ごとに原因が違う。P4 は鍵を RGB888 と読むので、鍵 0x01 だと真っ黒が抜ける見込み。
+    鍵 0 は sim でも P4 でも効くので、今の約束（色 0 が透ける、黒は (36,0,0)）のままでよい
   - 改善案は family-mruby 側に書いた: `fmruby-core/doc/game_tiles_sprites/plan.md`（2026-12-14、構想）
