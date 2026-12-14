@@ -1,9 +1,8 @@
 # rpg_demo engine: RdWindow, the message box at the foot of the screen and
 # the choice box above it.
 #
-# Both are drawn on one see-through canvas laid over the map (an app has at
-# most two extra canvases: the map's and this), so opening, typing and
-# closing never touch the map. Text is typed a character at a time;
+# Both are drawn on one see-through canvas laid over the map and a battle
+# (RdStage), so opening, typing and closing never touch what is below. Text is typed a character at a time;
 # RdEventRunner says what to show and when the player read on.
 #
 #   say(text)    queue text ("\n" breaks a line; long lines wrap)
@@ -16,6 +15,7 @@
 #   update(now)  type and blink; true when the screen changed
 class RdWindow
   KEY = 0x01                     # the canvas's see-through colour
+  Z_OFFSET = 3                   # over the map (1) and a battle (2)
   W = 426
   BOX_H = 66                     # the message box
   LINES = 3
@@ -34,7 +34,7 @@ class RdWindow
   Y = 240 - H - 4                # where the canvas sits on the screen
 
   def initialize(app)
-    @c = app.create_canvas_gfx(width: W, height: H, z_offset: 2, transparent: true, transparent_color: KEY)
+    @c = app.create_canvas_gfx(width: W, height: H, z_offset: Z_OFFSET, transparent: true, transparent_color: KEY)
     @c.set_font(:ja, 12)
     @shown = false
     @lines = []                  # lines typed, at most LINES (the last may be the one typing)

@@ -1418,7 +1418,7 @@
       "min_os": "3.5.2",
       "stage": "dev",
       "base": "apps/rpg_demo/",
-      "sha256": "1cf77efb5c780d6046f3c28c536a7bc8098d9db8824f6c6e015ad10f1e89c166",
+      "sha256": "1bc3b5efe5956dc1b640efb1f56979eced3b1ce9025d517816d2357d6235ff2e",
       "image": {
         "path": "rpg_demo.png",
         "size": 3411
@@ -1466,7 +1466,7 @@
         },
         {
           "path": "engine/people.rb",
-          "size": 3708
+          "size": 3529
         },
         {
           "path": "engine/scenario.rb",
@@ -1474,11 +1474,11 @@
         },
         {
           "path": "engine/stage.rb",
-          "size": 4242
+          "size": 4692
         },
         {
           "path": "engine/view.rb",
-          "size": 3204
+          "size": 3296
         },
         {
           "path": "engine/walk.rb",
@@ -1486,11 +1486,11 @@
         },
         {
           "path": "engine/window.rb",
-          "size": 5760
+          "size": 5803
         },
         {
           "path": "engine/world.rb",
-          "size": 9263
+          "size": 9045
         },
         {
           "path": "scenario/game.json",

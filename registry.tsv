@@ -186,7 +186,7 @@ F	my_pilot.rb	2855
 F	my_pilot.py	3224
 F	README.md	1114
 F	README.ja.md	2682
-A	rpg_demo	1.0.0	RPG Demo	RPGデモ	Walk a tile map with music (a sample of tiles and sprites)	音楽つきでタイルの地図を歩く (タイルとスプライトの見本)	game	Family mruby	modern	426	240			1cf77efb5c780d6046f3c28c536a7bc8098d9db8824f6c6e015ad10f1e89c166	apps/rpg_demo/	rpg_demo.thumb.png	506		3.5.2	dev
+A	rpg_demo	1.0.0	RPG Demo	RPGデモ	Walk a tile map with music (a sample of tiles and sprites)	音楽つきでタイルの地図を歩く (タイルとスプライトの見本)	game	Family mruby	modern	426	240			1bc3b5efe5956dc1b640efb1f56979eced3b1ce9025d517816d2357d6235ff2e	apps/rpg_demo/	rpg_demo.thumb.png	506		3.5.2	dev
 F	rpg_demo.app.toml	1072
 F	rpg_demo.app.rb	2509
 F	engine/battle.rb	8680
@@ -196,13 +196,13 @@ F	engine/game.rb	1112
 F	engine/json.rb	5060
 F	engine/map.rb	3037
 F	engine/party.rb	1830
-F	engine/people.rb	3708
+F	engine/people.rb	3529
 F	engine/scenario.rb	2688
-F	engine/stage.rb	4242
-F	engine/view.rb	3204
+F	engine/stage.rb	4692
+F	engine/view.rb	3296
 F	engine/walk.rb	3577
-F	engine/window.rb	5760
-F	engine/world.rb	9263
+F	engine/window.rb	5803
+F	engine/world.rb	9045
 F	scenario/game.json	496
 F	scenario/members.json	1003
 F	scenario/monsters.json	1632

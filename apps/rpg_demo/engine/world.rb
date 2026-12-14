@@ -19,14 +19,14 @@ class RdWorld
     @view = RdView.new(app, gfx, scenario)
     @window = RdWindow.new(app)
     @runner = RdEventRunner.new(@window, @game, self)
-    @stage = RdStage.new(gfx, @view, @runner, scenario)
+    @stage = RdStage.new(app, @runner, scenario)
     @fighting = false
     party = @game.party
     @walk = RdWalk.new(party.size)
     @party = []
     i = 0
     while i < party.size
-      @party << @view.person(scenario.look_row(party[i].look), party.size - i)
+      @party << @view.person(scenario.look_row(party[i].look))
       i += 1
     end
     @people = nil
@@ -95,19 +95,18 @@ class RdWorld
   # the event stops (RdWipedOut).
   def battle(ids, boss)
     kinds = ids.map { |id| @sc.monster(id) }
-    show_map(false)
     @fighting = true
     result = RdBattle.new(@game, @runner, @stage, kinds, boss).run
+    home if result == RdBattle::LOST   # under the battle, so the old map does not flash
     @stage.close
     @fighting = false
+    @dirty = true
     @runner.char_ms = RdWindow::CHAR_MS
     @runner.clear
     @countdown = calm
     if result == RdBattle::LOST
-      wiped_out
-    else
-      @view.restore
-      show_map(true)
+      @runner.say("……きがつくと しろの なかに いた。\nおかねが はんぶんに なっている。")
+      raise RdWipedOut
     end
     result
   end
@@ -238,7 +237,7 @@ class RdWorld
   end
 
   # The party fell: it wakes at home with everyone well and half the gold.
-  def wiped_out
+  def home
     i = 0
     while i < @game.party.size
       @game.party[i].restore
@@ -247,20 +246,7 @@ class RdWorld
     @game.gold /= 2
     h = @sc.home
     go_to(@sc.map_index(h["map"]), h["x"], h["y"], RdWalk::DIR_NAMES[h["dir"]])
-    show_map(true)
-    @runner.say("……きがつくと しろの なかに いた。\nおかねが はんぶんに なっている。")
-    raise RdWipedOut
-  end
-
-  # Show or hide the map's sprites (a battle is drawn over the map).
-  def show_map(on)
-    i = 0
-    while i < @party.size
-      @party[i].visible = on
-      i += 1
-    end
-    @people.visible = on
-    draw(Machine.board_millis) if on
+    draw(Machine.board_millis)
   end
 
   # The action key: talk to whoever is in front, open a chest there, or
@@ -320,7 +306,7 @@ class RdWorld
     @view.look_at(@walk.px(0, now) - LEAD_X, @walk.py(0, now) - LEAD_Y)
     i = @walk.size - 1
     while i >= 0
-      @view.place(@party[i], @walk.px(i, now), @walk.py(i, now), @walk.dirs[i] * 2 + @anim)
+      @view.place(@party[i], @walk.px(i, now), @walk.py(i, now), @walk.dirs[i] * 2 + @anim, @walk.size - i)
       i -= 1
     end
     @people.draw(now, @anim)

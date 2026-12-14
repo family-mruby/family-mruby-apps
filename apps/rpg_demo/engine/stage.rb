@@ -1,14 +1,18 @@
 # rpg_demo engine: RdStage, what a battle shows -- black ground, the
 # monsters' fronts in a row and the party's strengths in boxes along the top.
 #
-# It borrows the map's canvas (an app has only two extra ones: the map's
-# and the message window's): the map sprites are hidden while it is up, and
-# the map is stamped afresh after (RdView#restore). The monsters are sprites
-# of gfx/monsters.png (64x64 cells) or gfx/big.png (128x128, bosses).
-# Its little waits (a flash, a blink) are the event fiber's (io.sleep).
+# It is a canvas of its own, made when a battle opens and let go when it
+# closes, between the map's canvas and the message window's: the map is not
+# touched, and shows again as it was. The canvas is a little wider than the
+# screen so the shake never bares the map at an edge. The monsters are
+# sprites of gfx/monsters.png (64x64 cells) or gfx/big.png (128x128,
+# bosses), loaded for each battle. Its little waits (a flash, a blink) are
+# the event fiber's (io.sleep).
 class RdStage
   W = 426
   H = 240
+  SHAKE = 4                      # the most the canvas moves aside
+  Z_OFFSET = 2                   # over the map (1), under the window (3)
   MON = 64
   BIG = 128
   MON_COLS = 8                   # cells to a row of monsters.png
@@ -21,27 +25,25 @@ class RdStage
   BOX_GAP = 4
   LINE_H = 14
   CHOICE_W = 110                 # what the choice box of monster names takes at the right
-  Z = 50                         # in front of every map sprite
 
-  def initialize(gfx, view, io, scenario)
-    @gfx = gfx
-    @view = view
-    @c = view.canvas
+  def initialize(app, io, scenario)
+    @app = app
     @io = io
     @sc = scenario
-    @small = nil
-    @big = nil
+    @c = nil
+    @images = []
     @sprites = []
     @members = nil
   end
 
   def open(foes, members)
     @members = members
-    @c.set_viewport(0, 0, W, H)
+    @c = @app.create_canvas_gfx(width: W + SHAKE * 2, height: H, z_offset: Z_OFFSET)
+    @c.set_font(:ja, 12)
     flash(FmrbGfx::WHITE)
     flash(FmrbGfx::BLACK)
     flash(FmrbGfx::WHITE)
-    @c.fill_rect(0, 0, W, H, FmrbGfx::BLACK)
+    @c.clear(FmrbGfx::BLACK)
     draw_party
     place(foes)
     show
@@ -70,11 +72,10 @@ class RdStage
   # A member was struck: the strengths change and the screen shakes.
   def party_hit
     draw_party
-    shake = [4, -4, 3, -3, 0]
+    shake = [SHAKE, -SHAKE, 3, -3, 0]
     i = 0
     while i < shake.size
-      @c.present(shake[i], 0)
-      @gfx.present
+      show(shake[i])
       @io.sleep(30)
       i += 1
     end
@@ -85,25 +86,34 @@ class RdStage
     show
   end
 
+  # Let go of the sprites, their pictures and the canvas: the map shows.
   def close
     i = 0
     while i < @sprites.size
       @sprites[i].destroy
       i += 1
     end
+    i = 0
+    while i < @images.size
+      @images[i].destroy
+      i += 1
+    end
     @sprites = []
+    @images = []
+    @app.delete_canvas_gfx(@c)   # (FmrbGfx#destroy only lets go of the handle)
+    @c = nil
     @members = nil
   end
 
   private
 
-  def show
-    @c.present(0, 0)
-    @gfx.present
+  # dx: how far aside (a shake).
+  def show(dx = 0)
+    @c.present(dx - SHAKE, 0)
   end
 
   def flash(color)
-    @c.fill_rect(0, 0, W, H, color)
+    @c.clear(color)
     show
     @io.sleep(50)
   end
@@ -111,21 +121,20 @@ class RdStage
   # The monsters in a row across the middle (a big one alone).
   def place(foes)
     if foes.size == 1 && foes[0].kind["big"]
-      @big ||= image("big.png")
       cell = foes[0].kind["cell"]
-      s = SpriteInstance.new(@c, @big, x: (W - BIG) / 2, y: BIG_Y, z: Z)
+      s = SpriteInstance.new(@c, image("big.png"), x: SHAKE + (W - BIG) / 2, y: BIG_Y, z: 0)
       s.source_rect = [cell * BIG, 0, BIG, BIG]
       @sprites << s
       return
     end
-    @small ||= image("monsters.png")
+    img = image("monsters.png")
     # Three leave the choice box (at the right) no room: they sit left of it.
     room = foes.size >= 3 ? W - CHOICE_W : W
-    x = (room - foes.size * MON - (foes.size - 1) * GAP) / 2
+    x = SHAKE + (room - foes.size * MON - (foes.size - 1) * GAP) / 2
     i = 0
     while i < foes.size
       cell = foes[i].kind["cell"]
-      s = SpriteInstance.new(@c, @small, x: x, y: MON_Y, z: Z)
+      s = SpriteInstance.new(@c, img, x: x, y: MON_Y, z: i)
       s.source_rect = [(cell % MON_COLS) * MON, (cell / MON_COLS) * MON, MON, MON]
       @sprites << s
       x += MON + GAP
@@ -139,12 +148,12 @@ class RdStage
     img = SpriteImage.new(@c, width: size[0], height: size[1],
                           transparent_color: RdView::KEY, use_transparent: true)
     img.load_bmp(path)
+    @images << img
     img
   end
 
   def draw_party
-    @c.set_font(:ja, 12)
-    x = (W - @members.size * BOX_W - (@members.size - 1) * BOX_GAP) / 2
+    x = SHAKE + (W - @members.size * BOX_W - (@members.size - 1) * BOX_GAP) / 2
     i = 0
     while i < @members.size
       m = @members[i]

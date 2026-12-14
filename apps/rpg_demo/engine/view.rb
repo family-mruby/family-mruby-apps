@@ -18,7 +18,7 @@ class RdView
   FRAMES = 8                     # cells of a look: down, up, left, right; two steps each
   KEY = 0x01
 
-  attr_reader :view_x, :view_y, :canvas
+  attr_reader :view_x, :view_y
 
   # app: the FmrbApp (it makes the canvas); gfx: its own, presented to
   # composite the screen.
@@ -56,30 +56,28 @@ class RdView
     @ring.invalidate(x, y)
   end
 
-  # After a battle drew over the canvas: stamp the whole view again on the
-  # next look_at.
-  def restore
-    @ring.invalidate_all
-  end
-
   # Composite the screen (after people moved).
   def show
     @gfx.present
   end
 
-  # A sprite for a person of the given look, out of sight until placed.
-  # z: higher is in front.
-  def person(look_row, z)
-    s = SpriteInstance.new(@canvas, @chars, x: -PERSON_W, y: -PERSON_H, z: z)
+  # A sprite for a person of the given look, out of sight until placed
+  # (which sets its z).
+  def person(look_row)
+    s = SpriteInstance.new(@canvas, @chars, x: -PERSON_W, y: -PERSON_H, z: 0)
     s.source_rect = [0, look_row * PERSON_H, PERSON_W, PERSON_H]
     s
   end
 
   # Move a person's sprite to map pixel (x, y) (the top-left of its square)
-  # showing the given cell of its look.
-  def place(sprite, x, y, frame)
+  # showing the given cell of its look. The lower on the map, the nearer:
+  # a head that pokes above its square goes behind the feet of the one
+  # below. tie (0..7) orders those on the same row (the party's leader first).
+  def place(sprite, x, y, frame, tie = 0)
     r = sprite.source_rect
     sprite.source_rect = [frame * PERSON_W, r[1], PERSON_W, PERSON_H] if r[0] != frame * PERSON_W
+    z = y * 8 + tie
+    sprite.z = z if sprite.z != z
     sprite.move(x - @view_x, y - (PERSON_H - TILE) - @view_y)
   end
 

@@ -40,7 +40,7 @@ class RdPeople
       @reach[i] = p[4]
       @next[i] = now + rest
       @blocks << p[5]
-      @sprites << view.person(p[0], 0)
+      @sprites << view.person(p[0])
       i += 1
     end
   end
@@ -85,15 +85,6 @@ class RdPeople
     while i < @size
       @view.place(@sprites[i], slide(@fx[i], @xs[i], i, now), slide(@fy[i], @ys[i], i, now),
                   @dirs[i] * 2 + frame_step)
-      i += 1
-    end
-  end
-
-  # Show or hide them all (a battle is drawn over the map).
-  def visible=(on)
-    i = 0
-    while i < @sprites.size
-      @sprites[i].visible = on
       i += 1
     end
   end
