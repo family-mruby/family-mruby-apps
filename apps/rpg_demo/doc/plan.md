@@ -122,7 +122,7 @@ apps/rpg_demo/
 | `view.rb` | 済。RdView: 地図用の canvas（画面より1マス大きい輪）に TileRing で押し、set_viewport でずらす。人はその canvas のスプライト（`chars.png` 1枚から `source_rect=` で枠を選ぶ）。z は 地図の y×8 + 同じ行の順（仲間は先頭が手前）で、変わったときだけ `z=` を送る。下にいる人ほど手前 |
 | `walk.rb` | 済。RdWalk: 一行の歩き。先頭が1マス進むと、後ろは前の人がいたマスへ。時間で位置を出す（1マス 220 ms） |
 | `game.rb` | 済。RdGame: 物語の状態。仲間（RdMember の並び）、フラグ、袋（`[名前, 数]` の並び、種類ごとに 99 まで）、お金、地図ごとの開けた扉・宝箱、home（全滅で戻る所。宿に泊まると替わる）。`save(where)` でハッシュに、`load` で戻す |
-| `window.rb` | 済。RdWindow: 白い枠の黒いウィンドウ。メッセージ（1文字ずつ、3行で上へ流れる、長い行は折り返す）と、その右上の選択の窓。地図の上の透ける canvas 1枚に両方描く |
+| `window.rb` | 済。RdWindow: 白い枠の黒いウィンドウ。メッセージ（1文字ずつ、3行で上へ流れる、長い行は折り返す）と、その右上の選択の窓。地図の上の透ける canvas 1枚に両方描く。どちらも無いときは canvas を隠す（`set_visible`、合成されない） |
 | `event.rb` | 済。RdMapDsl（地図のイベントのファイルを読む。`encounter` で地図ごとの出会い）、RdScript（シナリオの言葉: `say`・`ask`・`choose`・`flag?`・`set`・`clear`・`give`・`take`・`has?`・`gold`・`gold?`・`warp`・`battle`）、RdEventRunner（イベントを Fiber で走らせ、読み進め・答えで再開する。戦闘のための `pause`（自分で進む1行）と `sleep`、メニューと店のための `pick`（窓のリストから選ぶ）・`show`（待たない1行）・`wait_key`・`hush`。終わると窓（RdPanes）を閉じる。dungeon_tale の作りを借りた）。店の言葉 `shop`・`inn`・`church` |
 | `people.rb` | 済。RdPeople: 地図の人。立つ人と、家から `walk` マス以内を歩き回る人。話しかけるとこちらを向く |
 | `world.rb` | 済。RdWorld: 地図を歩く場面のまとめ。地図の出入り（GC → 地図 → 開けた所 → イベント）、話す・調べる・宝箱・扉、踏むイベント、出会い（歩数を数える）、戦闘の前後、全滅（お金半分・全員元気で home へ。戦闘の canvas の下で地図を移ってから戦闘を閉じる）、描画 |

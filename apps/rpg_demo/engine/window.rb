@@ -47,8 +47,8 @@ class RdWindow
     @blink = false
     @labels = nil
     @choice = 0
-    @c.fill_rect(0, 0, W, H, KEY)
-    @c.present(0, Y)
+    @visible = true
+    blank
   end
 
   def open? = @shown
@@ -92,8 +92,7 @@ class RdWindow
     @waiting = false
     @labels = nil
     @shown = false
-    @c.fill_rect(0, 0, W, H, KEY)
-    @c.present(0, Y)
+    blank
   end
 
   # ---- the choice box ----
@@ -205,6 +204,23 @@ class RdWindow
     end
     draw_choice if @labels
     @c.present(0, Y)
+    show(@shown || !@labels.nil?)
+  end
+
+  # An empty window is hidden, so the screen does not blend it in each
+  # frame while walking.
+  def show(on)
+    return if on == @visible
+    @visible = on
+    @c.set_visible(on)
+  end
+
+  # Empty and hidden. It is emptied first: when it shows again, the screen
+  # may show what was last presented for a frame before the new drawing.
+  def blank
+    @c.fill_rect(0, 0, W, H, KEY)
+    @c.present(0, Y)
+    show(false)
   end
 
   # Right-aligned just above the message box.

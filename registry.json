@@ -1418,7 +1418,7 @@
       "min_os": "3.5.2",
       "stage": "dev",
       "base": "apps/rpg_demo/",
-      "sha256": "cd8425dc56612961958aef9a6dbc5e605ac3615aae6a55a9c29510872bbe6aef",
+      "sha256": "f39a521bbd27111996141b6efc02f01586dcd80abd0c869206d15470c9351e3d",
       "image": {
         "path": "rpg_demo.png",
         "size": 3411
@@ -1506,7 +1506,7 @@
         },
         {
           "path": "engine/window.rb",
-          "size": 5803
+          "size": 6193
         },
         {
           "path": "engine/world.rb",
