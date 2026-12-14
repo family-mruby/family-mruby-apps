@@ -251,6 +251,30 @@ end
 - Files: `File.open(path, "r")` / `"w"` with `read` / `write`; check paths
   with `File.exist?`. The user's files are under `/home`.
 
+## Sprites and tiles traps
+
+Limits of the current firmware. Each item names its entry in fmruby-core
+`doc/game_tiles_sprites/plan.md`; when that is fixed, the item goes.
+
+- A sprite only lets colour 0 through (S1). `SpriteImage` with
+  `transparent_color: 0x01` (what a PNG's see-through pixels load as) shows
+  those pixels dark blue. Until it is fixed, bake the picture so that the
+  see-through pixels are pure black and the pixels that really are black are
+  a near-black such as (36,0,0), and use `transparent_color: 0`.
+  `draw_tile_raw` and a transparent canvas do honour 0x01.
+- Sprite images are limited and shared by every app and the desktop (S2):
+  64 on the simulator and Retro, 160 on the ESP32-P4. A sprite instance takes
+  at most 8 frames; a 9th gives only `argument out of range`.
+- `TileSheet` always keys colour 0 (T2).
+- `TileRing` stamps the cells that come into view without clearing them
+  first, and has no way to redraw a cell whose tile changed (T3). Make sure
+  every visible cell has an opaque tile (pad the map's edge), and do not
+  count on changing the map in place.
+- `TileMap#walkable?` is fast only for tile numbers below 30 (T4); with
+  larger numbers keep your own table.
+- `set_viewport` works on the simulator too, not only on the ESP32-P4, so
+  do not gate it on `CHIP_MODEL == "ESP32-P4"` (D1).
+
 ## picoruby traps
 
 The device's Ruby is small. The PC's Ruby will run things it will not.
