@@ -331,23 +331,27 @@ copies of the same keys drift apart without anyone noticing.
 ### Picture
 
 Commit one PNG that shows what your app is: `<app_id>.png`. A capture of your
-app's **window** is the obvious choice, but it does not have to be one --
-drawn artwork or a title card is just as good, and often reads better small.
+app's window, or of the whole screen, is the obvious choice, but it does not
+have to be one -- drawn artwork or a title card is just as good.
 
-`rake registry` makes the small one -- `<app_id>.thumb.png`, 32x24 -- from
-what you committed. You never make that file yourself, but you do commit what
-the command produces.
+The store shows no pictures in its list. When someone selects your app and
+presses Space or **Pictures**, the store fetches your picture and shows it
+over its window, at its own size, or shrunk to fit when the window is
+smaller. Retro's store shows no pictures at all.
 
-Two things to know, both about being shrunk eight times over:
+Up to four pictures, shown in order and turned with the left and right keys:
 
-- **Areas of colour and large shapes survive; single-pixel lines mostly
-  disappear.** If your app draws thin lines, catch it when there is something
-  solid on screen, or draw something for it instead.
-- **A capture of the whole desktop becomes a picture of the wallpaper.**
-  `rake validate` stops a picture that is exactly the size of a screen,
-  because that is nearly always a capture that was never cropped. If yours is
-  that size on purpose -- the app runs fullscreen, or the artwork just is --
-  say `default_window_mode = "fullscreen"` or `app_image_full_size = true`.
+```toml
+app_images = ["paint_pad.png", "paint_pad_menu.png"]
+```
+
+Leave `app_images` out and the store shows `app_image` (one file name), or
+`<app_id>.png` when neither is written. `app_images` wins when both are there.
+
+Each picture is a PNG of at most **640x480 pixels and 65,536 bytes**, which
+takes a capture of any Modern screen (426x240, 640x360, 480x480). `rake
+validate` stops one that is larger. `app_image_full_size`, which older
+manifests may still carry, is read and ignored.
 
 ### Stack
 
@@ -488,7 +492,7 @@ its licence (below), like everything else in `apps/`.
 rake            # selftest + validate + registry, exactly what CI runs
 ```
 
-`registry.json`, `registry.tsv` and the `*.thumb.png` files are generated. Run
+`registry.json` and `registry.tsv` are generated. Run
 `rake registry` and commit the result along with your app -- CI regenerates
 them and fails if what you committed is not what the tools produce.
 
@@ -508,7 +512,7 @@ keeps their original. **Fix them there**, then copy them over:
 ```
 FMRB_CORE=/path/to/fmruby-core rake from_core:check   # what differs; changes nothing
 FMRB_CORE=/path/to/fmruby-core rake from_core         # rewrite apps/<id>/
-rake registry                                          # thumbnails and the lists
+rake registry                                          # the lists
 ```
 
 (`ruby tools/from_core.rb [--check] [--core DIR] [id ...]` does the same for

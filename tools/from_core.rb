@@ -24,7 +24,7 @@
 #   "# Keys the store reads." on in the existing apps/<id>/<id>.app.toml stays
 #   as it is (version, description, app_files, ...). A new app needs that
 #   block written by hand once.
-# - Files only the store has (the shop picture, its thumbnail, a README, the
+# - Files only the store has (the shop picture, a README, the
 #   `keep` list) are left alone. A file the copy does not produce and nobody
 #   listed is reported, not deleted.
 #
@@ -49,7 +49,7 @@ module FromCore
   #   skip:   files of `dir` not to copy (globs, relative to dir)
   #   icon:   the launcher icon without .icon/.png, relative to flash/app
   #   subst:  [from, to] replacements, applied before the common ones
-  #   keep:   files only the store has, besides <id>.png and <id>.thumb.png
+  #   keep:   files only the store has, besides <id>.png
   # Apps that left the firmware's tree altogether (body_sound, stackchan,
   # stackchan_remote, walk_scroller) are not here: apps/<id>/ is the original.
   APPS = {
@@ -272,7 +272,7 @@ module FromCore
       files = plan(core, id)
       writes = files.to_h { |dest, src| [dest, convert(id, dest, src, store_dir)] }
       bad = writes.flat_map { |dest, data| non_ascii_comments(dest, data) }
-      keep = ["#{id}.png", "#{id}.thumb.png"] + (APPS[id][:keep] || [])
+      keep = ["#{id}.png"] + (APPS[id][:keep] || [])
       present = File.directory?(store_dir) ? Dir.glob("**/*", base: store_dir).select { |r| File.file?(File.join(store_dir, r)) } : []
       extra = present.sort - writes.keys - keep
       missing_keep = keep.reject { |k| present.include?(k) }
@@ -323,7 +323,7 @@ module FromCore
       puts "from_core: #{changed} file(s) differ -- run `rake from_core` (FMRB_CORE=...)"
       return 1
     else
-      puts "from_core: wrote #{changed} file(s); run `rake registry` for the thumbnails"
+      puts "from_core: wrote #{changed} file(s); run `rake registry` for the lists"
     end
     0
   end

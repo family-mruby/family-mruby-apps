@@ -273,9 +273,10 @@ and buses (`gpio.rbs`, `i2c.rbs`, `uart.rbs`) do nothing in the runtime.
    `out: "apps/<id>/<id>.png"`. The answer shows the cut-out; if it is off,
    take it again with the corrected rectangle. (Outside MCP:
    `ruby tools/fmrb_dev.rb crop X Y W H apps/<id>/<id>.png` cuts the last
-   `.work/screen.png`.) A picture exactly the size of a screen is refused
-   unless the app is fullscreen. Thin lines vanish at the store's 32x24
-   thumbnail; catch the app with something solid on screen.
+   `.work/screen.png`.) The store shows it at its size when asked (Space or
+   Pictures), shrunk to fit its window; a capture of the whole screen is
+   fine. At most 640x480 and 65,536 bytes; up to four pictures with
+   `app_images = ["<id>.png", ...]`.
 2. **Manifest**: `app_id`, `app_version` (`1.0.0`), `app_author` (ask the
    user; when you cannot ask, use `git config user.name` and say so in your
    summary; never invent a name), `app_description` (+ `_ja`), `app_category`,
@@ -292,8 +293,8 @@ and buses (`gpio.rbs`, `i2c.rbs`, `uart.rbs`) do nothing in the runtime.
    table in the README's "Category and where it ran".
 3. `validate` with the id, until it says `ok: true`.
 4. `rake registry` at the top of the checkout: validates every app and
-   regenerates `registry.json`, `registry.tsv` and
-   `apps/<id>/<id>.thumb.png`; those belong in the same commit as the app.
+   regenerates `registry.json` and `registry.tsv`; those belong in the same
+   commit as the app.
    Plain `rake` (what CI runs) also fails while any of that is uncommitted
    ("not what apps/ generates") -- expected before the commit; after
    committing, `rake` must pass.

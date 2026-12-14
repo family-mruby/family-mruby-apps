@@ -176,6 +176,21 @@ module FmrbPng
     rows # colour type 2 (plain RGB) passes through untouched
   end
 
+  # Write pixels (rows of [r, g, b]) as a PNG: a signature and three chunks,
+  # the pixels one filter byte per row followed by RGB triples, deflated in
+  # one go. Not in the fmruby-core original; this repository writes the
+  # pictures authors cut out of a screenshot (fmrb_dev/crop.rb).
+  def self.write_rgb(path, pixels)
+    w = pixels[0].size
+    raw = pixels.map { |row| "\0".b + row.flatten.pack("C*") }.join
+    ihdr = [w, pixels.size].pack("NN") + [8, 2, 0, 0, 0].pack("C5")
+    File.binwrite(path, SIGNATURE + chunk("IHDR", ihdr) +
+                        chunk("IDAT", Zlib::Deflate.deflate(raw)) + chunk("IEND", ""))
+  end
 
-  private_class_method :read_png, :unfilter, :to_rgb
+  def self.chunk(type, data)
+    [data.bytesize].pack("N") + type + data + [Zlib.crc32(type + data)].pack("N")
+  end
+
+  private_class_method :read_png, :unfilter, :to_rgb, :chunk
 end

@@ -5,7 +5,7 @@
 # `fmrb_dev.rb crop` and the MCP screenshot tool. Standard library only.
 
 require "fileutils"
-require_relative "../gen_thumb"
+require_relative "../fmrb_png"
 
 module FmrbDev
   module Crop
@@ -18,7 +18,7 @@ module FmrbDev
       end
       px = (y...(y + h)).map { |r| rows[r].byteslice(x * 3, w * 3).unpack("C*").each_slice(3).to_a }
       FileUtils.mkdir_p(File.dirname(out))
-      GenThumb.write_png(out, px)
+      FmrbPng.write_rgb(out, px)
       [w, h, sw, sh]
     end
   end
