@@ -251,6 +251,45 @@ end
 - Files: `File.open(path, "r")` / `"w"` with `read` / `write`; check paths
   with `File.exist?`. The user's files are under `/home`.
 
+## Sprites and tiles traps
+
+Limits of Family mruby 3.5.3, the runtime's release. The release after
+3.5.3 fixes each one; an app that relies on a fix needs `app_min_os` set to
+that release. Each item names its entry in fmruby-core
+`doc/game_tiles_sprites/plan.md`.
+
+The runtime is the Linux build of the Modern machine: it draws like the
+ESP32-P4, even when started at Retro's 320x240. What works in the runtime
+can still fail on a Retro board.
+
+- A sprite only lets colour 0 through on the ESP32-P4 and in the runtime
+  (S1). `SpriteImage` with `transparent_color: 0x01` (what a PNG's
+  see-through pixels load as) shows those pixels dark blue and lets black
+  through instead. Bake the picture so that the see-through pixels are pure
+  black and the pixels that really are black are a near-black such as
+  (36,0,0), and use `transparent_color: 0`. Fixed after 3.5.3.
+- Sprite images are shared by every app and the desktop (S2): 160 on the
+  ESP32-P4 and in the runtime, 64 on Retro. A sprite instance takes at most
+  8 frames; a 9th gives only `argument out of range`. After 3.5.3: 256
+  images and 16 frames on Modern (Retro stays at 64 and 8), errors that
+  give the limit, and `SpriteInstance#source_rect=` to show one cell of a
+  character sheet held in one image.
+- `TileSheet` always keys colour 0 (T2). After 3.5.3:
+  `TileSheet.new(..., transparent_color:)`.
+- `TileRing` stamps the cells that come into view without clearing them
+  first, and has no way to redraw a cell whose tile changed (T3). Make sure
+  every visible cell has an opaque tile (pad the map's edge), and do not
+  count on changing the map in place. After 3.5.3 it clears each cell first
+  (`clear_color:`, 0 by default), and `TileMap#set_tile` with
+  `TileRing#invalidate` redraws a changed cell; `TileMap.from_bytes` makes
+  a map from a String (T1).
+- `TileMap#walkable?` is fast only for tile numbers below 30 (T4); with
+  larger numbers keep your own table. Fixed after 3.5.3.
+- `set_viewport` works on the ESP32-P4, in the runtime and in the browser
+  build; Retro ignores it. Do not gate it on `CHIP_MODEL == "ESP32-P4"`
+  (the runtime would be left out): use
+  `FmrbConst::HW_FAMILY == "modern"` (D1).
+
 ## picoruby traps
 
 The device's Ruby is small. The PC's Ruby will run things it will not.
