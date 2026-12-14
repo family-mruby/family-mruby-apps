@@ -12,8 +12,11 @@
 #           border), u8 tileset index, u8 edge map index (255: none),
 #           u16 edge x, edge y, u8 edge direction
 #     FMAP  the board's TileMap packed form: 2 layers (ground, over), 0xFF empty
-#     CELL  one byte a square of the bordered map: bit 0 blocked, bit 1 border
+#     CELL  one byte a square of the bordered map: bit 0 blocked, bit 1 border,
+#           bit 2 door, bit 3 locked (a door), bit 4 chest
 #     EXIT  10 bytes an exit: u16 x, y, u8 map, u16 x, y, u8 direction
+#     OPEN  256 bytes: for each over tile id, the over tile once opened
+#           (a door: 0xFF, nothing; a chest: the open chest)
 #
 # The map is surrounded by PAD_X / PAD_Y squares of its border so the camera
 # can always keep the leader in the middle. Coordinates in the sources, the
@@ -33,6 +36,9 @@ EMPTY = 0xFF
 DIRS = { "down" => 0, "up" => 1, "left" => 2, "right" => 3 }.freeze
 BLOCK = 1
 BORDER = 2
+DOOR = 4
+LOCK = 8
+CHEST = 16
 
 # Neighbour mask bits.
 N = 1
@@ -74,7 +80,7 @@ def blob3_tile(x0, y0, m)
    y0 + ((m & N).zero? ? 0 : (m & S).zero? ? 2 : 1)]
 end
 
-Entry = Struct.new(:char, :layer, :how, :x, :y, :w, :h, :on, :walk)
+Entry = Struct.new(:char, :layer, :how, :x, :y, :w, :h, :on, :walk, :opened)
 
 def read_tiles(name)
   path = File.join(SRC, "#{name}.tiles")
@@ -91,7 +97,15 @@ def read_tiles(name)
     abort "#{path}:#{i + 1}: expected CHAR LAYER HOW X,Y ON WALK" unless f.size == 6 && f[0].size == 1
     xy = f[3].split(",").map { |s| Integer(s) }
     w, h = f[2] == "stamp" ? xy[2, 2] : [1, 1]
-    entries[f[0]] = Entry.new(f[0], f[1], f[2], xy[0], xy[1], w, h, f[4] == "-" ? nil : f[4], f[5])
+    walk = f[5]
+    opened = nil
+    if walk.start_with?("chest:")
+      opened = walk.delete_prefix("chest:").split(",").map { |s| Integer(s) }
+      walk = "chest"
+    end
+    abort "#{path}:#{i + 1}: WALK is walk, block, door, lock or chest:X,Y" unless %w[walk block door lock chest].include?(walk)
+    abort "#{path}:#{i + 1}: a #{walk} must be an over tile" if %w[door lock chest].include?(walk) && f[1] != "o"
+    entries[f[0]] = Entry.new(f[0], f[1], f[2], xy[0], xy[1], w, h, f[4] == "-" ? nil : f[4], walk, opened)
   end
   abort "#{path}: no art line" unless art
   { art: art, entries: entries }
@@ -172,7 +186,13 @@ def build_cells(map, set)
       g = ground_of.call(c)
       ground = pick.call(ent[g], x, y, true)
       over = e.layer == "o" ? pick.call(e, x, y, false) : nil
-      flags = e.walk == "block" ? BLOCK : 0
+      flags = case e.walk
+              when "block" then BLOCK
+              when "door" then BLOCK | DOOR
+              when "lock" then BLOCK | DOOR | LOCK
+              when "chest" then BLOCK | CHEST
+              else 0
+              end
       inside = x >= PAD_X && y >= PAD_Y && x < PAD_X + rows[0].size && y < PAD_Y + rows.size
       flags |= BORDER | BLOCK unless inside
       [ground, over, flags]
@@ -201,6 +221,19 @@ ids = tilesets.to_h { |t| [t, {}] }
 maps.each do |m|
   reg = ids[m[:tiles]]
   cells[m[:name]].each { |row| row.each { |g, o, _| [g, o].compact.each { |t| reg[t] ||= reg.size } } }
+end
+# What an opened door or chest turns into, by over tile id (0xFF: nothing).
+opens = {}
+tilesets.each do |t|
+  reg = ids[t]
+  table = Array.new(256, EMPTY)
+  sets[t][:entries].each_value do |e|
+    next unless %w[door lock chest].include?(e.walk)
+    abort "#{t}.tiles: #{e.char}: a #{e.walk} must be a single tile" unless e.how == "tile"
+    closed = reg[[e.x, e.y]] or next
+    table[closed] = e.walk == "chest" ? (reg[e.opened] ||= reg.size) : EMPTY
+  end
+  opens[t] = table.pack("C*")
 end
 tilesets.each do |t|
   reg = ids[t]
@@ -249,7 +282,8 @@ maps.each do |m|
          ground.pack("C*") + over.pack("C*")
   cell = grid.flatten(1).map { |_, _, f| f }.pack("C*")
   path = File.join(APP, "scenario", "maps", "#{m[:name]}.rdb")
-  RdBinWriter.write(path, { "INFO" => info, "FMAP" => fmap, "CELL" => cell, "EXIT" => exits })
+  RdBinWriter.write(path, { "INFO" => info, "FMAP" => fmap, "CELL" => cell, "EXIT" => exits,
+                            "OPEN" => opens[m[:tiles]] })
   puts "wrote #{path} (#{w}x#{h}, bordered #{bw}x#{bh}, #{exits.bytesize / 10} exits, #{File.size(path)} bytes)"
 end
 

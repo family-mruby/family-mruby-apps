@@ -7,5 +7,7 @@ _  g  tile   3,11       -  block
 #  g  wall   0,0        -  block
 <  o  tile   20,19      .  walk
 >  o  tile   20,17      .  walk
-$  o  tile   21,18      .  block
+$  o  tile   21,18      .  chest:22,18
+D  o  tile   16,17      .  door
+L  o  tile   17,17      .  lock
 i  o  tile   16,0       #  block

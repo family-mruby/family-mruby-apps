@@ -49,6 +49,26 @@ class RdWalk
 
   def moving? = @moving
 
+  # The square in front of the leader, facing dir (default: as it faces).
+  def ahead_x(dir = @dirs[0]) = @xs[0] + DX[dir]
+  def ahead_y(dir = @dirs[0]) = @ys[0] + DY[dir]
+
+  # Turn the leader without stepping.
+  def face(dir)
+    @dirs[0] = dir
+  end
+
+  # Is a member on square (x, y), or stepping off it?
+  def on?(x, y)
+    i = 0
+    while i < @size
+      return true if @xs[i] == x && @ys[i] == y
+      return true if @moving && @fx[i] == x && @fy[i] == y
+      i += 1
+    end
+    false
+  end
+
   # The leader tries a step in dir at time now (ms). Returns :moved,
   # :blocked, or the map's edge exit [map, x, y, dir] when the step would
   # leave the map (there is no slide then).

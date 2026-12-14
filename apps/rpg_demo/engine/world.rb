@@ -1,0 +1,255 @@
+# rpg_demo engine: RdWorld, walking the maps -- the party, the map it is
+# on, its people, doors, chests and events, and the drawing of it all.
+#
+# The app hands it the player's keys each frame (update); it walks, talks,
+# opens and runs events (RdEventRunner), and says how soon to call again.
+class RdWorld
+  FRAME_MS = 33                  # while anything moves or types
+  IDLE_MS = 50                   # standing: how soon a key is noticed
+  ANIM_MS = 260                  # everyone marks time, a foot at a time
+  LEAD_X = 205                   # where the leader's square is on the screen
+  LEAD_Y = 112
+  OPPOSITE = [RdWalk::UP, RdWalk::DOWN, RdWalk::RIGHT, RdWalk::LEFT]
+  NOTHING = proc { say "とくに 変わったものは ない。" }
+
+  def initialize(app, gfx, scenario)
+    @sc = scenario
+    @game = RdGame.new
+    @view = RdView.new(app, gfx, scenario)
+    @window = RdWindow.new(app)
+    @runner = RdEventRunner.new(@window, @game, self)
+    party = scenario.party
+    @walk = RdWalk.new(party.size)
+    @party = []
+    i = 0
+    while i < party.size
+      @party << @view.person(scenario.look_row(party[i]["look"]), party.size - i)
+      i += 1
+    end
+    @people = nil
+    @anim = -1
+    @want_ok = false
+    @settle = false
+    s = scenario.start
+    go_to(scenario.map_index(s["map"]), s["x"], s["y"], RdWalk::DIR_NAMES[s["dir"]])
+  end
+
+  # An event is running: arrows move its choice, not the party.
+  def busy? = @runner.running?
+
+  # The party is mid-step (a new step waits for it).
+  def walking? = @walk.moving?
+
+  # True once after the party came onto a map or an event ended: keys held
+  # through it should not walk (the app waits for them to be let go).
+  def settle
+    s = @settle
+    @settle = false
+    s
+  end
+
+  # dir: an arrow (walking: held; in an event: just pressed) or nil; ok,
+  # cancel: pressed since the last call. Returns ms until the next call.
+  def update(now, dir, ok, cancel)
+    if @runner.running?
+      @runner.ok if ok
+      @runner.cancel if cancel
+      @runner.move(dir == RdWalk::UP ? -1 : 1) if dir == RdWalk::UP || dir == RdWalk::DOWN
+      @dirty = true if @runner.update(now)
+      @settle = true unless @runner.running?
+    else
+      @want_ok ||= ok
+      if @walk.update(now)
+        arrived
+      end
+      unless @walk.moving? || @runner.running?
+        if @want_ok
+          @want_ok = false
+          interact
+        elsif dir
+          try_step(dir, now)
+        end
+      end
+    end
+    @dirty = true if @people.update(now, @walk, @runner.running?)
+    anim = (now / ANIM_MS) % 2
+    if @walk.moving? || anim != @anim || @dirty
+      @anim = anim
+      @dirty = false
+      draw(now)
+    end
+    @walk.moving? || @runner.running? ? FRAME_MS : IDLE_MS
+  end
+
+  # Go to the map named, at its own (x, y), facing dir (for RdScript#warp).
+  def warp(name, x, y, dir)
+    go_to(@sc.map_index(name), x, y, dir)
+  end
+
+  private
+
+  # Go to map index's (x, y) in its own coordinates, facing dir.
+  def go_to(index, x, y, dir)
+    @people&.destroy
+    @people = nil
+    @map = nil
+    @searches = @steps = @chests = nil
+    GC.start
+    @map = RdMap.new(index, @sc.map_path(index))
+    opened = @game.opened(index)
+    i = 0
+    while i < opened.size
+      @map.open(opened[i] % @map.width, opened[i] / @map.width)
+      i += 1
+    end
+    load_events(@sc.events(index))
+    @view.map = @map
+    sq = @map.to_square(x, y)
+    @walk.enter(@map, sq[0], sq[1], dir)
+    puts "rpg_demo: map #{@sc.map_name(index)} (#{x}, #{y})"
+    @dirty = true
+    @settle = true
+    @want_ok = false
+  end
+
+  # The map's people, chests, searches and steps, in squares.
+  def load_events(dsl)
+    list = []
+    @chests = []
+    @searches = []
+    @steps = []
+    if dsl
+      i = 0
+      while i < dsl.people.size
+        p = dsl.people[i]
+        sq = @map.to_square(p[2], p[3])
+        list << [@sc.look_row(p[1]), sq[0], sq[1], p[4], p[5], p[6]]
+        i += 1
+      end
+      squares(dsl.chests, @chests)
+      squares(dsl.searches, @searches)
+      squares(dsl.steps, @steps)
+    end
+    @people = RdPeople.new(@view, @map, list)
+  end
+
+  # Copy [x, y, ...] entries to out with x, y turned into squares.
+  def squares(from, out)
+    i = 0
+    while i < from.size
+      e = from[i].dup
+      sq = @map.to_square(e[0], e[1])
+      e[0] = sq[0]
+      e[1] = sq[1]
+      out << e
+      i += 1
+    end
+  end
+
+  # The entry of list on square (x, y), or nil.
+  def find(list, x, y)
+    i = 0
+    while i < list.size
+      e = list[i]
+      return e if e[0] == x && e[1] == y
+      i += 1
+    end
+    nil
+  end
+
+  def try_step(dir, now)
+    x = @walk.ahead_x(dir)
+    y = @walk.ahead_y(dir)
+    if @people.at(x, y)
+      @walk.face(dir)
+      @dirty = true
+      return
+    end
+    r = @walk.step(dir, now)
+    if r.is_a?(Array)
+      go_to(r[0], r[1], r[2], r[3])
+    elsif r == :blocked
+      @dirty = true
+      open_door(x, y) if @map.door?(x, y)
+    end
+  end
+
+  # The leader's step ended: an exit, or a spot that runs when stepped on.
+  def arrived
+    x = @walk.xs[0]
+    y = @walk.ys[0]
+    ex = @map.exit_at(x, y)
+    if ex
+      go_to(ex[0], ex[1], ex[2], ex[3])
+      return
+    end
+    e = find(@steps, x, y)
+    @runner.start(e[2]) if e
+  end
+
+  # The action key: talk to whoever is in front, open a chest there, or
+  # look at the square in front, then the one underfoot.
+  def interact
+    x = @walk.ahead_x
+    y = @walk.ahead_y
+    i = @people.at(x, y)
+    if i
+      @people.face(i, OPPOSITE[@walk.dirs[0]])
+      @dirty = true
+      @runner.start(@people.block(i) || NOTHING)
+    elsif @map.chest?(x, y)
+      open_chest(x, y)
+    else
+      e = find(@searches, x, y) || find(@searches, @walk.xs[0], @walk.ys[0])
+      @runner.start(e ? e[2] : NOTHING)
+    end
+  end
+
+  def open_door(x, y)
+    key = @sc.key_item
+    if @map.locked?(x, y) && !@game.has?(key)
+      @runner.start(proc { say "鍵が かかっている。" })
+      return
+    end
+    locked = @map.locked?(x, y)
+    opened(x, y)
+    @runner.start(proc { say "#{key}で 扉を開けた。" }) if locked
+  end
+
+  def open_chest(x, y)
+    e = find(@chests, x, y)
+    opened(x, y)
+    if e.nil? || (e[2].nil? && e[3] == 0)
+      text = "宝箱を開けた。\nしかし、からっぽだった。"
+    elsif e[2]
+      @game.give(e[2])
+      text = "宝箱を開けた。\n#{e[2]}を 手に入れた！"
+    else
+      @game.gold += e[3]
+      text = "宝箱を開けた。\n#{e[3]}ゴールドを 手に入れた！"
+    end
+    @runner.start(proc { say text })
+  end
+
+  # Open the door or chest on square (x, y), and remember it for this map.
+  def opened(x, y)
+    @map.open(x, y)
+    @game.opened(@map.index) << y * @map.width + x
+    @view.refresh(x, y)
+    @dirty = true
+  end
+
+  def draw(now)
+    t0 = Machine.board_millis
+    @view.look_at(@walk.px(0, now) - LEAD_X, @walk.py(0, now) - LEAD_Y)
+    i = @walk.size - 1
+    while i >= 0
+      @view.place(@party[i], @walk.px(i, now), @walk.py(i, now), @walk.dirs[i] * 2 + @anim)
+      i -= 1
+    end
+    @people.draw(now, @anim)
+    @view.show
+    t = Machine.board_millis - t0
+    puts "rpg_demo: draw #{t} ms" if t > 20
+  end
+end

@@ -186,24 +186,31 @@ F	my_pilot.rb	2855
 F	my_pilot.py	3224
 F	README.md	1114
 F	README.ja.md	2682
-A	rpg_demo	1.0.0	RPG Demo	RPGデモ	Walk a tile map with music (a sample of tiles and sprites)	音楽つきでタイルの地図を歩く (タイルとスプライトの見本)	game	Family mruby	modern	426	240			b95caefa1f23e97b4d0d9838f71b2de9ae0f1a903da9830435fc9b75eebef129	apps/rpg_demo/	rpg_demo.thumb.png	506		3.5.2	dev
-F	rpg_demo.app.toml	847
-F	rpg_demo.app.rb	3631
+A	rpg_demo	1.0.0	RPG Demo	RPGデモ	Walk a tile map with music (a sample of tiles and sprites)	音楽つきでタイルの地図を歩く (タイルとスプライトの見本)	game	Family mruby	modern	426	240			41d0ababebc93c023ea992cf3f9ba982ce84adf2be1ca455708eb0aec78ec3a7	apps/rpg_demo/	rpg_demo.thumb.png	506		3.5.2	dev
+F	rpg_demo.app.toml	1021
+F	rpg_demo.app.rb	2490
 F	engine/bin.rb	1431
+F	engine/event.rb	4751
+F	engine/game.rb	871
 F	engine/json.rb	5060
-F	engine/map.rb	2152
-F	engine/scenario.rb	1046
-F	engine/view.rb	2899
-F	engine/walk.rb	3079
-F	scenario/game.json	496
-F	scenario/maps/castle.rdb	4462
-F	scenario/maps/cave.rdb	4983
-F	scenario/maps/field.rdb	8709
-F	scenario/maps/town.rdb	5656
+F	engine/map.rb	3037
+F	engine/people.rb	3532
+F	engine/scenario.rb	1623
+F	engine/view.rb	3056
+F	engine/walk.rb	3577
+F	engine/window.rb	5187
+F	engine/world.rb	7115
+F	scenario/game.json	526
+F	scenario/maps/castle.rdb	4730
+F	scenario/maps/cave.rdb	5251
+F	scenario/maps/field.rdb	8977
+F	scenario/maps/town.rdb	5924
 F	scenario/gfx/chars.png	3970
 F	scenario/gfx/monsters.png	26930
-F	scenario/gfx/tiles_dungeon.png	556
+F	scenario/gfx/tiles_dungeon.png	858
 F	scenario/gfx/tiles_world.png	3101
+F	scenario/events/castle.rb	1653
+F	scenario/events/town.rb	741
 A	shooter	1.0.0	Shooter	シューター	A side-scrolling shooting game	横スクロールのシューティング	game	Family mruby	retro,modern					292a53e52b8262669d6f947c05c6bcb040189d919aca10c6f6990e901317cc75	apps/shooter/	shooter.thumb.png	413		3.5.2
 F	shooter.app.toml	996
 F	shooter.app.rb	34003

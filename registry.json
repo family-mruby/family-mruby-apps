@@ -1418,7 +1418,7 @@
       "min_os": "3.5.2",
       "stage": "dev",
       "base": "apps/rpg_demo/",
-      "sha256": "b95caefa1f23e97b4d0d9838f71b2de9ae0f1a903da9830435fc9b75eebef129",
+      "sha256": "41d0ababebc93c023ea992cf3f9ba982ce84adf2be1ca455708eb0aec78ec3a7",
       "image": {
         "path": "rpg_demo.png",
         "size": 3411
@@ -1430,15 +1430,23 @@
       "files": [
         {
           "path": "rpg_demo.app.toml",
-          "size": 847
+          "size": 1021
         },
         {
           "path": "rpg_demo.app.rb",
-          "size": 3631
+          "size": 2490
         },
         {
           "path": "engine/bin.rb",
           "size": 1431
+        },
+        {
+          "path": "engine/event.rb",
+          "size": 4751
+        },
+        {
+          "path": "engine/game.rb",
+          "size": 871
         },
         {
           "path": "engine/json.rb",
@@ -1446,39 +1454,51 @@
         },
         {
           "path": "engine/map.rb",
-          "size": 2152
+          "size": 3037
+        },
+        {
+          "path": "engine/people.rb",
+          "size": 3532
         },
         {
           "path": "engine/scenario.rb",
-          "size": 1046
+          "size": 1623
         },
         {
           "path": "engine/view.rb",
-          "size": 2899
+          "size": 3056
         },
         {
           "path": "engine/walk.rb",
-          "size": 3079
+          "size": 3577
+        },
+        {
+          "path": "engine/window.rb",
+          "size": 5187
+        },
+        {
+          "path": "engine/world.rb",
+          "size": 7115
         },
         {
           "path": "scenario/game.json",
-          "size": 496
+          "size": 526
         },
         {
           "path": "scenario/maps/castle.rdb",
-          "size": 4462
+          "size": 4730
         },
         {
           "path": "scenario/maps/cave.rdb",
-          "size": 4983
+          "size": 5251
         },
         {
           "path": "scenario/maps/field.rdb",
-          "size": 8709
+          "size": 8977
         },
         {
           "path": "scenario/maps/town.rdb",
-          "size": 5656
+          "size": 5924
         },
         {
           "path": "scenario/gfx/chars.png",
@@ -1490,11 +1510,19 @@
         },
         {
           "path": "scenario/gfx/tiles_dungeon.png",
-          "size": 556
+          "size": 858
         },
         {
           "path": "scenario/gfx/tiles_world.png",
           "size": 3101
+        },
+        {
+          "path": "scenario/events/castle.rb",
+          "size": 1653
+        },
+        {
+          "path": "scenario/events/town.rb",
+          "size": 741
         }
       ]
     },

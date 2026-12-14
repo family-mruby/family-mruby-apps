@@ -13,7 +13,11 @@
 #                   (X,Y,W,H); the map must hold a WxH block of CHAR
 #     ON     the ground under an over tile, or - for a ground tile. To its
 #            neighbours an over square counts as ON (a torch keeps a wall whole)
-#     WALK   walk or block
+#     WALK   walk or block; for an over tile also
+#            door         opens when walked into (and stays open)
+#            lock         a door that opens only with the key (game.json "key_item")
+#            chest:X,Y    a chest; X,Y is the open chest's tile. What is in it is
+#                         in the map's events file
 art world/punyworld-overworld-tileset.png
 
 .  g  tile   0,0        -  walk

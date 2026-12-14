@@ -6,6 +6,7 @@
             "Warrior-Red", "Soldier-Blue", "Soldier-Yellow", "Mage-Red",
             "Archer-Purple", "Character-Base"],
   "start": {"map": "field", "x": 17, "y": 6, "dir": "down"},
+  "key_item": "銅のかぎ",
   "party": [
     {"look": "Warrior-Blue"},
     {"look": "Mage-Cyan"},

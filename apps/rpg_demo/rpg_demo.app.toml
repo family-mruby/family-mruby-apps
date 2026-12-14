@@ -3,6 +3,9 @@ app_screen_name = "RPG Demo"
 app_screen_name_ja = "RPGデモ"
 default_window_mode = "fullscreen"
 large_memory = 1
+# Map events are compiled (eval) as the party enters a map: the compiler
+# recurses on the C stack, more than the default 16 KB holds.
+task_stack_kb = 32
 
 # Keys the store reads.
 app_id = "rpg_demo"
@@ -20,4 +23,4 @@ app_source = "https://github.com/family-mruby/family-mruby-apps"
 # Being rebuilt (doc/plan.md): a store lists it only with Show apps in development on.
 stage = "dev"
 # scenario/src/ (the maps' sources) stays on the PC.
-app_files = ["engine/", "scenario/game.json", "scenario/maps/", "scenario/gfx/"]
+app_files = ["engine/", "scenario/game.json", "scenario/maps/", "scenario/gfx/", "scenario/events/"]

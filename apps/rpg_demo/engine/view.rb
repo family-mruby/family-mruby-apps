@@ -50,6 +50,12 @@ class RdView
     @canvas.set_viewport(x % (RING_W * TILE), y % (RING_H * TILE), W, H)
   end
 
+  # Square (x, y) of the map changed (a door or chest opened): stamp it
+  # again on the next look_at.
+  def refresh(x, y)
+    @ring.invalidate(x, y)
+  end
+
   # Composite the screen (after people moved).
   def show
     @gfx.present

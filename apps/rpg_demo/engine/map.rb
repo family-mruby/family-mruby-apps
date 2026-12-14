@@ -2,18 +2,22 @@
 #
 # The file is an RdBin (tools/make_maps.rb writes it; the chunks are listed
 # there). The tiles go to the board's TileMap, which draws them; what each
-# square is (blocked, border) and the exits are read straight from the file's
-# String.
+# square is (blocked, border, door, chest) and the exits are read straight
+# from the file's String.
 #
 # Two kinds of coordinates:
 #   squares   the bordered map the engine moves in (0, 0 is the border's corner)
 #   map's own the map as its source writes it; the scenario and the exits use these
-# to_square / from_square turn one into the other.
-
+# to_square turns one into the other.
 class RdMap
   BLOCK = 1
   BORDER = 2
+  DOOR = 4
+  LOCK = 8
+  CHEST = 16
   NO_MAP = 255
+  NO_TILE = 255
+  OVER = 1                       # the TileMap layer doors and chests are on
 
   attr_reader :index, :tiles, :tileset, :width, :height, :pad_x, :pad_y
 
@@ -31,18 +35,32 @@ class RdMap
     @cell = @bin.offset("CELL")
     @exits = @bin.offset("EXIT")
     @exit_count = @bin.length("EXIT") / 10
+    @open = @bin.offset("OPEN")
   end
 
   def to_square(x, y) = [x + @pad_x, y + @pad_y]
 
-  def blocked?(x, y)
-    return true if x < 0 || y < 0 || x >= @width || y >= @height
-    (@bin.u8(@cell + y * @width + x) & BLOCK) != 0
-  end
+  def blocked?(x, y) = (cell(x, y) & BLOCK) != 0
+  def border?(x, y) = (cell(x, y) & BORDER) != 0
+  def door?(x, y) = (cell(x, y) & DOOR) != 0
+  def locked?(x, y) = (cell(x, y) & LOCK) != 0
+  def chest?(x, y) = (cell(x, y) & CHEST) != 0
 
-  def border?(x, y)
-    return true if x < 0 || y < 0 || x >= @width || y >= @height
-    (@bin.u8(@cell + y * @width + x) & BORDER) != 0
+  # Open the door or chest on square (x, y): its tile becomes the opened one
+  # and it is a door or chest no more (a door can be walked through; a chest
+  # still blocks). The caller redraws the square.
+  def open(x, y)
+    c = cell(x, y)
+    return if (c & (DOOR | CHEST)) == 0
+    t = @tiles.tile_at(x, y, layer: OVER)
+    if t
+      to = @bin.u8(@open + t)
+      @tiles.set_tile(x, y, to == NO_TILE ? nil : to, layer: OVER)
+    end
+    door = (c & DOOR) != 0
+    c &= ~(DOOR | LOCK | CHEST)
+    c &= ~BLOCK if door
+    @bin.set_u8(@cell + y * @width + x, c)
   end
 
   # The exit on square (x, y): [map index, x, y, direction] with x, y in the
@@ -66,5 +84,13 @@ class RdMap
     to = @bin.u8(@edge)
     return nil if to == NO_MAP
     [to, @bin.u16(@edge + 1), @bin.u16(@edge + 3), @bin.u8(@edge + 5)]
+  end
+
+  private
+
+  # Outside the bordered map counts as border (and blocked).
+  def cell(x, y)
+    return BLOCK | BORDER if x < 0 || y < 0 || x >= @width || y >= @height
+    @bin.u8(@cell + y * @width + x)
   end
 end
