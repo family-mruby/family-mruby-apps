@@ -12,6 +12,8 @@
 #   encounter every: 20, foes: [:jelly, :bat], most: 3
 #                                      # monsters met on this map: about once
 #                                      # in `every` steps, 1 to `most` of them
+#   outside :field, 8, 22, :down       # a dungeon: where ヌケミチ leads (and
+#                                      # カエリミチ cannot be cast in it)
 #
 # Places are the map's own coordinates. walk: how far from home a person
 # wanders (0: stands). The blocks run with an RdScript as self, from the top
@@ -21,7 +23,7 @@
 # What a map's events file is evaluated with: it collects the map's events
 # as plain data (RdWorld places them).
 class RdMapDsl
-  attr_reader :people, :chests, :searches, :steps, :foes
+  attr_reader :people, :chests, :searches, :steps, :foes, :way_out
 
   def initialize
     @people = []                 # [id, look, x, y, dir, walk, block]
@@ -29,6 +31,11 @@ class RdMapDsl
     @searches = []               # [x, y, block]
     @steps = []                  # [x, y, block]
     @foes = nil                  # what `encounter` said: [every, [monster id, ...], most]
+    @way_out = nil               # what `outside` said: [map, x, y, dir]
+  end
+
+  def outside(map, x, y, dir = :down)
+    @way_out = [map.to_s, x, y, dir.to_s]
   end
 
   def encounter(every:, foes:, most: 3)

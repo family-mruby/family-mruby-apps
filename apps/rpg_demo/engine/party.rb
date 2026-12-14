@@ -5,18 +5,24 @@
 # level 1, what it wears at the start, and under "grow" what each level adds:
 # [fewest, most]); the levels table there is the experience each level needs.
 # power and armor are its own plus what it wears (RdItems). save / load give
-# and take plain data for the save file.
+# and take plain data for the save file. Its spells come with its level
+# (RdSpells). Poison stays until cured (it is saved); sleep lasts a battle.
 class RdMember
   STATS = ["hp", "mp", "power", "armor", "speed"]
 
   attr_reader :id, :name, :look, :level, :max_hp, :max_mp, :speed, :equip
   attr_accessor :hp, :mp, :exp
+  attr_accessor :sleep           # rounds it sleeps on (a battle's; 0: awake)
 
-  # entry: the member's members.json entry; levels: the table; items: RdItems.
-  def initialize(entry, levels, items)
+  # entry: the member's members.json entry; levels: the table; items: RdItems;
+  # spells: RdSpells.
+  def initialize(entry, levels, items, spells)
     @entry = entry
     @levels = levels
     @items = items
+    @book = spells
+    @poison = false
+    @sleep = 0
     @id = entry["id"]
     @name = entry["name"]
     @look = entry["look"]
@@ -31,6 +37,23 @@ class RdMember
   end
 
   def alive? = @hp > 0
+  def asleep? = @sleep > 0
+  def poisoned? = @poison
+
+  def poison
+    @poison = true
+  end
+
+  # True if it was poisoned.
+  def cure
+    was = @poison
+    @poison = false
+    was
+  end
+
+  # The spells it knows (spells.json entries).
+  def spells = @book.known(@id, @level)
+  def spells? = !spells.empty?
 
   # The strength of a blow: its own and its weapon's.
   def power
@@ -69,7 +92,10 @@ class RdMember
 
   def hurt(n)
     @hp -= n
-    @hp = 0 if @hp < 0
+    return if @hp > 0
+    @hp = 0
+    @poison = false              # the fallen carry nothing on
+    @sleep = 0
   end
 
   # HP back, not past the most: how much it took.
@@ -83,6 +109,8 @@ class RdMember
   def restore
     @hp = @max_hp
     @mp = @max_mp
+    @poison = false
+    @sleep = 0
   end
 
   # The experience the next level needs, or nil at the top.
@@ -115,7 +143,7 @@ class RdMember
   def save
     {"id" => @id, "level" => @level, "exp" => @exp, "hp" => @hp, "mp" => @mp,
      "max_hp" => @max_hp, "max_mp" => @max_mp, "power" => @base_power,
-     "armor" => @base_armor, "speed" => @speed, "equip" => @equip}
+     "armor" => @base_armor, "speed" => @speed, "equip" => @equip, "poison" => @poison}
   end
 
   def load(d)
@@ -129,5 +157,6 @@ class RdMember
     @base_armor = d["armor"]
     @speed = d["speed"]
     @equip = d["equip"]
+    @poison = d["poison"] == true
   end
 end

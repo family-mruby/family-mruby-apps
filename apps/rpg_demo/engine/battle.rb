@@ -5,30 +5,46 @@
 # then everyone acts, quickest first, each action told in the message box.
 # What the screen shows (the monsters, the party's strengths) is RdStage's.
 #
-# A round: each member able to fight chooses たたかう (and which monster),
-# どうぐ (a tool from the bag, and for whom) or にげる. にげる is tried at once: on success the battle ends; on failure
+# A round: each member able to act chooses たたかう (and which monster),
+# じゅもん (a spell, and on whom), どうぐ (a tool from the bag, and for whom)
+# or にげる. にげる is tried at once: on success the battle ends; on failure
 # only the monsters act that round. A boss cannot be fled.
+# Monsters strike, or now and then use one of their skills (spells.json).
+# A sleeper loses its turns until it wakes (waking takes a turn too); the
+# poisoned lose HP at the end of each round. Sleep ends with the battle.
 
 # One monster in a battle.
 class RdFoe
   attr_reader :kind, :hp
   attr_accessor :label           # its name, with A, B, .. if there are more of its kind
+  attr_accessor :sleep           # rounds it sleeps on (0: awake)
 
   def initialize(kind)
     @kind = kind
     @hp = kind["hp"]
     @label = kind["name"]
+    @sleep = 0
   end
 
   def name = @kind["name"]
+  def max_hp = @kind["hp"]
   def power = @kind["power"]
   def armor = @kind["armor"]
   def speed = @kind["speed"]
   def alive? = @hp > 0
+  def asleep? = @sleep > 0
 
   def hurt(n)
     @hp -= n
-    @hp = 0 if @hp < 0
+    return if @hp > 0
+    @hp = 0
+    @sleep = 0
+  end
+
+  def heal(n)
+    n = max_hp - @hp if @hp + n > max_hp
+    @hp += n
+    n
   end
 end
 
@@ -37,11 +53,12 @@ class RdBattle
   FLED = 1
   LOST = 2
   CHAR_MS = 15                   # battle text types faster than talk
-  COMMANDS = ["たたかう", "どうぐ", "にげる"]
+  COMMANDS = ["たたかう", "じゅもん", "どうぐ", "にげる"]
   FIGHT = 0
-  TOOL = 1
-  RUN = 2
-  TOOLS_SHOWN = 4                # the choice box's room
+  SPELL = 1
+  TOOL = 2
+  RUN = 3
+  SHOWN = 4                      # the choice box's room (spells, tools)
   BACK = -1                      # what cancel answers in a choice
   LETTERS = ["A", "B", "C", "D"]
   STATS = ["HP", "MP", "ちから", "まもり", "はやさ"]
@@ -50,10 +67,11 @@ class RdBattle
 
   # io: the RdEventRunner (say, pause, choose, clear); stage: an RdStage (or
   # anything with its methods); kinds: the monsters' monsters.json entries.
-  # items: RdItems.
-  def initialize(game, io, stage, kinds, boss, items)
+  # items: RdItems; spells: RdSpells.
+  def initialize(game, io, stage, kinds, boss, items, spells)
     @game = game
     @items = items
+    @spells = spells
     @io = io
     @stage = stage
     @members = game.party
@@ -72,6 +90,18 @@ class RdBattle
     @io.char_ms = CHAR_MS
     @stage.open(@foes, @members)
     @io.pause(@foes.size == 1 ? "#{@foes[0].label}が あらわれた！" : "まものの むれが あらわれた！")
+    result = fight
+    i = 0
+    while i < @members.size
+      @members[i].sleep = 0
+      i += 1
+    end
+    result
+  end
+
+  private
+
+  def fight
     while true
       orders = ask_orders
       if orders.nil?             # にげる
@@ -82,8 +112,6 @@ class RdBattle
       return finish(result) if result
     end
   end
-
-  private
 
   # A, B, .. after the names of kinds met more than once.
   def name_foes
@@ -96,8 +124,13 @@ class RdBattle
     end
   end
 
-  # Each member able to fight is asked in turn; cancel goes back one.
-  # Returns [[member, foe or [tool, member]], ...], or nil when にげる was chosen.
+  def label(who) = who.is_a?(RdMember) ? who.name : who.label
+  def able?(m) = m.alive? && !m.asleep?
+
+  # Each member able to act is asked in turn; cancel goes back one.
+  # Returns [[member, order], ...] -- an order is [:fight, foe],
+  # [:spell, spell, on whom], [:tool, tool, member] or [:sleep] (a sleeper)
+  # -- or nil when にげる was chosen.
   def ask_orders
     orders = Array.new(@members.size)
     i = next_member(-1)
@@ -111,7 +144,13 @@ class RdBattle
       elsif c == RUN
         return nil
       else
-        o = c == TOOL ? ask_tool : ask_target
+        o = case c
+            when FIGHT
+              f = ask_target
+              f && [:fight, f]
+            when SPELL then ask_spell(m)
+            else ask_tool
+            end
         if o
           orders[i] = o
           i = next_member(i)
@@ -121,13 +160,14 @@ class RdBattle
     list = []
     i = 0
     while i < @members.size
-      list << [@members[i], orders[i]] if orders[i]
+      m = @members[i]
+      list << [m, orders[i] || [:sleep]] if m.alive?
       i += 1
     end
     list
   end
 
-  # The monster to strike, or nil if the player went back.
+  # The monster to aim at, or nil if the player went back.
   def ask_target
     living = @foes.select { |f| f.alive? }
     return living[0] if living.size == 1
@@ -136,12 +176,44 @@ class RdBattle
     c == BACK ? nil : living[c]
   end
 
-  # [tool, member] to use it on, or nil if there is none or the player
-  # went back.
+  # The member to help, or nil if the player went back.
+  def ask_member
+    names = @members.map { |m| m.name }
+    w = @io.choose("だれに つかう？", names, BACK)
+    w == BACK ? nil : @members[w]
+  end
+
+  # [:spell, spell, on whom (nil: a side, or nobody)], or nil.
+  def ask_spell(m)
+    known = m.spells
+    list = []
+    i = 0
+    while i < known.size && list.size < SHOWN
+      list << known[i] if RdSpells.battle?(known[i])
+      i += 1
+    end
+    if list.empty?
+      @io.pause("#{m.name}は じゅもんを おぼえていない！")
+      return nil
+    end
+    c = @io.choose("どの じゅもんを つかう？", list.map { |s| s["name"] }, BACK)
+    return nil if c == BACK
+    s = list[c]
+    if m.mp < s["mp"]
+      @io.pause("MPが たりない！")
+      return nil
+    end
+    return [:spell, s, nil] unless RdSpells.aimed?(s)
+    to = s["kind"] == "heal" || s["kind"] == "cure" ? ask_member : ask_target
+    to && [:spell, s, to]
+  end
+
+  # [:tool, tool, member to use it on], or nil if there is none or the
+  # player went back.
   def ask_tool
     tools = []
     i = 0
-    while i < @game.bag.size && tools.size < TOOLS_SHOWN
+    while i < @game.bag.size && tools.size < SHOWN
       tools << @game.bag[i][0] if @items.tool?(@game.bag[i][0])
       i += 1
     end
@@ -151,15 +223,14 @@ class RdBattle
     end
     t = @io.choose("どれを つかう？", tools, BACK)
     return nil if t == BACK
-    names = @members.map { |m| m.name }
-    w = @io.choose("だれに つかう？", names, BACK)
-    w == BACK ? nil : [tools[t], @members[w]]
+    to = ask_member
+    to && [:tool, tools[t], to]
   end
 
   def next_member(i)
     i += 1
     while i < @members.size
-      return i if @members[i].alive?
+      return i if able?(@members[i])
       i += 1
     end
     nil
@@ -168,7 +239,7 @@ class RdBattle
   def prev_member(i)
     i -= 1
     while i >= 0
-      return i if @members[i].alive?
+      return i if able?(@members[i])
       i -= 1
     end
     nil
@@ -177,7 +248,7 @@ class RdBattle
   # True if the party got away.
   def try_run
     @io.clear
-    lead = @members[next_member(-1)]
+    lead = @members.find { |m| m.alive? }
     @io.pause("#{lead.name}たちは にげだした！")
     if @boss
       @io.pause("しかし この あいてからは にげられない！")
@@ -189,8 +260,8 @@ class RdBattle
     false
   end
 
-  # One round: everyone acts, quickest first. WON or LOST when it is over,
-  # else nil.
+  # One round: everyone acts, quickest first, then poison bites. WON or LOST
+  # when it is over, else nil.
   def play(orders)
     queue = []
     i = 0
@@ -209,20 +280,28 @@ class RdBattle
       who = queue[i][0]
       if who.alive?
         @io.clear
-        o = queue[i][1]
-        if o.is_a?(Array)
-          use_tool(who, o[0], o[1])
+        if who.asleep?
+          doze(who)
         elsif who.is_a?(RdMember)
-          strike(who, aim(o))
+          act(who, queue[i][1])
         else
-          bite(who, foe_target)
+          foe_turn(who)
         end
         return WON unless @foes.any? { |f| f.alive? }
         return LOST unless @game.alive?
       end
       i += 1
     end
-    nil
+    poison_bites
+    @game.alive? ? nil : LOST
+  end
+
+  def act(m, o)
+    case o[0]
+    when :fight then strike(m, aim(o[1]))
+    when :spell then cast(m, o[1], o[2])
+    when :tool then use_tool(m, o[1], o[2])
+    end
   end
 
   def initiative(who) = who.speed + rand(who.speed / 2 + 4)
@@ -230,6 +309,13 @@ class RdBattle
   # The foe chosen, or the first one standing if it fell already.
   def aim(foe)
     foe.alive? ? foe : @foes.find { |f| f.alive? }
+  end
+
+  # A sleeper's turn: it sleeps on, or wakes.
+  def doze(who)
+    who.sleep -= 1
+    @stage.show_party if who.is_a?(RdMember)
+    @io.pause(who.asleep? ? "#{label(who)}は ねむっている。" : "#{label(who)}は めを さました！")
   end
 
   # A member strikes a monster.
@@ -244,12 +330,7 @@ class RdBattle
       @io.pause("#{foe.label}に ダメージを あたえられない！")
       return
     end
-    @stage.foe_hit(@foes.index(foe))
-    foe.hurt(n)
-    @io.pause("#{foe.label}に #{n}の ダメージ！")
-    return if foe.alive?
-    @stage.foe_gone(@foes.index(foe))
-    @io.pause("#{foe.label}を たおした！")
+    harm(foe, n)
   end
 
   def use_tool(m, tool, to)
@@ -258,31 +339,166 @@ class RdBattle
       @io.pause("しかし #{tool}は もう なかった！")
       return
     end
-    unless to.alive?
-      @io.pause("しかし #{to.name}は たおれている！")
-      return
-    end
-    n = to.heal(@items[tool]["heal"])
-    @stage.show_party
-    @io.pause("#{to.name}の HPが #{n} かいふくした！")
+    it = @items[tool]
+    it["cure"] ? remedy(to) : mend(to, it["heal"])
   end
 
-  # A monster strikes a member.
-  def bite(foe, m)
-    @io.pause("#{foe.label}の こうげき！")
+  # A spell or a monster's skill, on target (nil: a whole side, or none).
+  def cast(who, s, target)
+    member = who.is_a?(RdMember)
+    @io.pause(label(who) + (s["line"] || "は #{s["name"]}を となえた！"))
+    if member
+      if who.mp < s["mp"]
+        @io.pause("しかし MPが たりない！")
+        return
+      end
+      who.mp -= s["mp"]
+      @stage.show_party
+    end
+    other = member ? @foes : @members
+    own = member ? @members : @foes
+    case s["kind"]
+    when "hurt" then each_on(s, target, other) { |t| harm(t, RdSpells.roll(s)) }
+    when "heal"                  # on all: only the hurt are named
+      each_on(s, target, own) { |t| mend(t, RdSpells.roll(s)) unless s["all"] && t.hp == t.max_hp }
+    when "sleep" then each_on(s, target, other) { |t| lull(t, s["chance"]) }
+    when "cure" then remedy(target)
+    when "poison" then venom(who, target, s["chance"])
+    end
+  end
+
+  # Yield each one a spell falls on: a side's standing, or the one aimed at
+  # (the first foe standing if it fell; a fallen member, to say so).
+  def each_on(s, target, side)
+    if s["all"]
+      list = side.select { |t| t.alive? }
+    elsif target.alive? || target.is_a?(RdMember)
+      list = [target]
+    else
+      list = [side.find { |t| t.alive? }]
+    end
+    i = 0
+    while i < list.size
+      yield list[i] if list[i].alive? || list[i].is_a?(RdMember)
+      i += 1
+    end
+  end
+
+  # n damage to a monster or a member.
+  def harm(t, n)
+    if t.is_a?(RdFoe)
+      @stage.foe_hit(@foes.index(t))
+      t.hurt(n)
+      @io.pause("#{t.label}に #{n}の ダメージ！")
+      return if t.alive?
+      @stage.foe_gone(@foes.index(t))
+      @io.pause("#{t.label}を たおした！")
+    else
+      t.hurt(n)
+      @stage.party_hit
+      @io.pause("#{t.name}は #{n}の ダメージを うけた！")
+      @io.pause("#{t.name}は たおれた！") unless t.alive?
+    end
+  end
+
+  def mend(t, n)
+    unless t.alive?
+      @io.pause("しかし #{label(t)}は たおれている！")
+      return
+    end
+    n = t.heal(n)
+    @stage.show_party if t.is_a?(RdMember)
+    @io.pause("#{label(t)}の HPが #{n} かいふくした！")
+  end
+
+  def remedy(m)
+    if !m.alive?
+      @io.pause("しかし #{m.name}は たおれている！")
+    elsif m.cure
+      @stage.show_party
+      @io.pause("#{m.name}の どくが きえた！")
+    else
+      @io.pause("#{m.name}は どくに おかされていない。")
+    end
+  end
+
+  def lull(t, chance)
+    if (@boss && t.is_a?(RdFoe)) || t.asleep? || rand(100) >= chance
+      @io.pause("#{label(t)}には きかなかった！")
+      return
+    end
+    t.sleep = 2 + rand(3)
+    @stage.show_party if t.is_a?(RdMember)
+    @io.pause("#{label(t)}は ねむってしまった！")
+  end
+
+  # A monster's turn: a skill now and then, else a blow.
+  def foe_turn(foe)
+    s = skill(foe)
+    if s.nil?
+      @io.pause("#{foe.label}の こうげき！")
+      blow(foe, foe_target)
+    elsif s["kind"] == "heal"
+      cast(foe, s, foe)
+    else
+      cast(foe, s, RdSpells.aimed?(s) ? foe_target : nil)
+    end
+  end
+
+  # The skill foe uses this turn, or nil. A healing one only when hurt.
+  def skill(foe)
+    list = foe.kind["skills"]
+    return nil unless list
+    i = 0
+    while i < list.size
+      if rand(100) < list[i][1]
+        s = @spells[list[i][0]]
+        return s unless s["kind"] == "heal" && foe.hp * 2 > foe.max_hp
+      end
+      i += 1
+    end
+    nil
+  end
+
+  # A monster strikes a member: true if it did damage.
+  def blow(foe, m)
     unless hits?(foe, m)
       @io.pause("#{m.name}は ひらりと みを かわした！")
-      return
+      return false
     end
     n = damage(foe.power, m.armor)
     if n == 0
       @io.pause("#{m.name}は ダメージを うけなかった！")
-      return
+      return false
     end
-    m.hurt(n)
-    @stage.party_hit
-    @io.pause("#{m.name}は #{n}の ダメージを うけた！")
-    @io.pause("#{m.name}は たおれた！") unless m.alive?
+    harm(m, n)
+    true
+  end
+
+  # A poisonous bite.
+  def venom(foe, m, chance)
+    return unless blow(foe, m) && m.alive? && !m.poisoned? && rand(100) < chance
+    m.poison
+    @stage.show_party
+    @io.pause("#{m.name}は どくに おかされた！")
+  end
+
+  # The end of a round: the poisoned lose a tenth of their HP.
+  def poison_bites
+    i = 0
+    while i < @members.size
+      m = @members[i]
+      if m.alive? && m.poisoned?
+        n = m.max_hp / 10
+        n = 1 if n < 1
+        @io.clear
+        m.hurt(n)
+        @stage.party_hit
+        @io.pause("#{m.name}は どくで #{n}の ダメージを うけた！")
+        @io.pause("#{m.name}は たおれた！") unless m.alive?
+      end
+      i += 1
+    end
   end
 
   def hits?(a, d) = rand(100) < (88 + (a.speed - d.speed) * 2).clamp(60, 98)
@@ -347,6 +563,7 @@ class RdBattle
       while (gains = m.level_up)
         lines << "#{m.name}は レベル#{m.level}に あがった！"
         lines << gains_text(gains)
+        @spells.learnt_at(m.id, m.level).each { |s| lines << "#{m.name}は #{s["name"]}を おぼえた！" }
       end
       i += 1
     end

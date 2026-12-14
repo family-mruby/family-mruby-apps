@@ -3,7 +3,7 @@
 # An item is known by its name: the scenario writes `give "やくそう"`.
 # Its entry: kind (tool, key, weapon, armor, shield, helmet), price (what a
 # shop asks; it buys back at half; none for a key), and by kind:
-#   tool    heal: HP it gives back
+#   tool    heal: HP it gives back, or cure: "poison" (takes it away)
 #   weapon  power: added to the strength of a blow
 #   armor, shield, helmet  armor: added to the defence
 # who: the member ids that can wear it.

@@ -27,7 +27,7 @@ person :smith, look: "Warrior-Red", at: [3, 3], dir: :down do
 end
 
 person :grocer, look: "Mage-Red", at: [5, 3], dir: :down do
-  shop "やくそう", "上やくそう"
+  shop "やくそう", "上やくそう", "どくけしそう"
 end
 
 person :innkeeper, look: "Soldier-Blue", at: [9, 3], dir: :down do

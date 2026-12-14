@@ -1,5 +1,6 @@
 # rpg_demo engine: RdMenu, the menu while walking (Esc): つよさ, どうぐ,
-# そうび, じゅもん (from step 5) and セーブ.
+# そうび, じゅもん (the spells for walking: healing, curing, and the two
+# that take the party elsewhere, which close the menu) and セーブ.
 #
 # Like an event, it runs in the event fiber from the top down: each list is
 # picked from through io.pick (RdEventRunner), cancel goes back a list.
@@ -30,7 +31,7 @@ class RdMenu
   end
 
   def run
-    cmd = @panes.list(LEFT, TOP, CMD_W, COMMANDS, [true, true, true, false, true])
+    cmd = @panes.list(LEFT, TOP, CMD_W, COMMANDS)
     @gold = @panes.text(LEFT, cmd.bottom + 4, CMD_W, [gold_line])
     while true
       c = @io.pick(cmd)
@@ -38,6 +39,7 @@ class RdMenu
       when STRENGTH then strength
       when BAG then bag
       when WEAR then wear
+      when SPELLS then break if spells   # the party went elsewhere
       when SAVE then save
       else break
       end
@@ -84,7 +86,8 @@ class RdMenu
     lines = [[m.name, "Lv #{m.level}"],
              ["HP", "#{m.hp}/#{m.max_hp}"], ["MP", "#{m.mp}/#{m.max_mp}"],
              ["こうげき", m.power], ["しゅび", m.armor], ["すばやさ", m.speed],
-             ["つぎのレベルまで", nxt ? nxt - m.exp : "-"]]
+             ["つぎのレベルまで", nxt ? nxt - m.exp : "-"],
+             ["じょうたい", !m.alive? ? "しに" : m.poisoned? ? "どく" : "ふつう"]]
     i = 0
     while i < RdItems::SLOTS.size
       lines << [RdItems::SLOT_NAMES[i], m.equip[i] || "-"]
@@ -147,8 +150,12 @@ class RdMenu
       return
     end
     @game.take(item)
-    n = m.heal(@items[item]["heal"])
-    say "#{item}を つかった。\n#{m.name}の HPが #{n} かいふくした！"
+    if @items[item]["cure"]
+      say(m.cure ? "#{item}を つかった。\n#{m.name}の どくが きえた！" : "#{item}を つかった。\nしかし なにも おこらなかった。")
+    else
+      n = m.heal(@items[item]["heal"])
+      say "#{item}を つかった。\n#{m.name}の HPが #{n} かいふくした！"
+    end
   end
 
   def drop(item)
@@ -227,6 +234,82 @@ class RdMenu
   end
 
   def sum_lines(m) = [["こうげき", m.power], ["しゅび", m.armor]]
+
+  # ---- じゅもん ----
+
+  # True if a spell took the party elsewhere (the menu closes).
+  def spells
+    able = @party.map { |m| m.alive? && m.spells? }
+    who = @panes.list(SIDE, TOP, NAME_W, names, able)
+    moved = false
+    while !moved && (i = @io.pick(who)) >= 0
+      moved = spell_list(@party[i])
+    end
+    @panes.remove(who)
+    moved
+  end
+
+  # A caster's spells (those for walking are bright) and its MP.
+  def spell_list(m)
+    list = m.spells
+    labels = list.map { |s| [s["name"], s["mp"]] }
+    box = @panes.list(RIGHT, TOP, RIGHT_W, labels, list.map { |s| RdSpells.field?(s) })
+    mp = @panes.text(RIGHT, box.bottom + 4, RIGHT_W, [mp_line(m)])
+    moved = false
+    while !moved && (k = @io.pick(box)) >= 0
+      moved = cast(m, list[k], mp.bottom + 4)
+      mp.lines = [mp_line(m)]
+    end
+    @panes.remove(box)
+    @panes.remove(mp)
+    moved
+  end
+
+  def mp_line(m) = ["MP", "#{m.mp}/#{m.max_mp}"]
+
+  # Cast s outside a battle; y: where a list of whom to cast it on goes.
+  # True if the party went elsewhere.
+  def cast(m, s, y)
+    if m.mp < s["mp"]
+      say "MPが たりない。"
+      return false
+    end
+    kind = s["kind"]
+    if kind == "exit" || kind == "home"
+      if (kind == "exit") != @world.dungeon?
+        say "ここでは つかえない。"
+        return false
+      end
+      m.mp -= s["mp"]
+      say "#{m.name}は #{s["name"]}を となえた！"
+      @panes.close
+      kind == "exit" ? @world.leave_dungeon : @world.return_home
+      return true
+    end
+    if s["all"]                  # heal everyone standing
+      m.mp -= s["mp"]
+      @party.each { |t| t.heal(RdSpells.roll(s)) if t.alive? }
+      say "#{m.name}は #{s["name"]}を となえた！\nみんなの HPが かいふくした！"
+      return false
+    end
+    who = @panes.list(RIGHT, y, NAME_W, names)
+    t = @io.pick(who)
+    @panes.remove(who)
+    return false if t < 0
+    t = @party[t]
+    unless t.alive?
+      say "#{t.name}は たおれている。\nきょうかいで いきかえらせよう。"
+      return false
+    end
+    m.mp -= s["mp"]
+    if kind == "cure"
+      say(t.cure ? "#{m.name}は #{s["name"]}を となえた！\n#{t.name}の どくが きえた！" :
+                   "#{m.name}は #{s["name"]}を となえた！\nしかし なにも おこらなかった。")
+    else
+      say "#{m.name}は #{s["name"]}を となえた！\n#{t.name}の HPが #{t.heal(RdSpells.roll(s))} かいふくした！"
+    end
+    false
+  end
 
   # ---- セーブ ----
 

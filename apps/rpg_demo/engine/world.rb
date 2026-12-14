@@ -118,6 +118,21 @@ class RdWorld
   # The menu (for RdScript#menu, in the event's fiber).
   def menu = RdMenu.new(@runner, @game, @sc.items, self).run
 
+  # A dungeon: a map whose events file says where its way `outside` is.
+  def dungeon? = !@outside.nil?
+
+  # Out of the dungeon, to the way outside (the spell ヌケミチ).
+  def leave_dungeon
+    o = @outside
+    go_to(@sc.map_index(o[0]), o[1], o[2], RdWalk::DIR_NAMES[o[3]])
+  end
+
+  # Back where the party last stayed (the spell カエリミチ, and a wipe-out).
+  def return_home
+    h = @game.home
+    go_to(@sc.map_index(h["map"]), h["x"], h["y"], RdWalk::DIR_NAMES[h["dir"]])
+  end
+
   def save_game
     @save.write(@game.save(where))
     puts "rpg_demo: saved"
@@ -129,7 +144,7 @@ class RdWorld
   def battle(ids, boss)
     kinds = ids.map { |id| @sc.monster(id) }
     @fighting = true
-    result = RdBattle.new(@game, @runner, @stage, kinds, boss, @sc.items).run
+    result = RdBattle.new(@game, @runner, @stage, kinds, boss, @sc.items, @sc.spells).run
     home if result == RdBattle::LOST   # under the battle, so the old map does not flash
     @stage.close
     @fighting = false
@@ -151,7 +166,7 @@ class RdWorld
     @people&.destroy
     @people = nil
     @map = nil
-    @searches = @steps = @chests = @encounter = nil
+    @searches = @steps = @chests = @encounter = @outside = nil
     GC.start
     @map = RdMap.new(index, @sc.map_path(index))
     opened = @game.opened(index)
@@ -190,6 +205,7 @@ class RdWorld
       squares(dsl.searches, @searches)
       squares(dsl.steps, @steps)
       @encounter = dsl.foes
+      @outside = dsl.way_out
     end
     @people = RdPeople.new(@view, @map, list)
   end
@@ -237,6 +253,7 @@ class RdWorld
 
   # The leader's step ended: an exit, or a spot that runs when stepped on.
   def arrived
+    poison_step
     x = @walk.xs[0]
     y = @walk.ys[0]
     ex = @map.exit_at(x, y)
@@ -253,6 +270,17 @@ class RdWorld
         ids = foes
         @runner.start(proc { battle(*ids) })
       end
+    end
+  end
+
+  # Walking, the poisoned lose 1 HP a step -- but never the last one.
+  def poison_step
+    party = @game.party
+    i = 0
+    while i < party.size
+      m = party[i]
+      m.hp -= 1 if m.poisoned? && m.hp > 1
+      i += 1
     end
   end
 
@@ -278,8 +306,7 @@ class RdWorld
       i += 1
     end
     @game.gold /= 2
-    h = @game.home
-    go_to(@sc.map_index(h["map"]), h["x"], h["y"], RdWalk::DIR_NAMES[h["dir"]])
+    return_home
     draw(Machine.board_millis)
   end
 

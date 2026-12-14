@@ -2,6 +2,7 @@
   "items": [
     {"name": "やくそう", "kind": "tool", "price": 8, "heal": 30},
     {"name": "上やくそう", "kind": "tool", "price": 40, "heal": 80},
+    {"name": "どくけしそう", "kind": "tool", "price": 10, "cure": "poison"},
     {"name": "銅のかぎ", "kind": "key"},
 
     {"name": "こんぼう", "kind": "weapon", "price": 30, "power": 4, "who": ["yuu", "garo", "rita"]},
