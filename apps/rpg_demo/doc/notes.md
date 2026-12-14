@@ -65,3 +65,5 @@
   - スプライトが絵の透過色（0x01 など）を使う、または8コマより多く持てる
   - TileSheet の透過色を選べる
   - TileMap の walkable_tiles は 30番未満のタイルしか速く引けない（今は使わず CELL 区画で持つ）
+  - スプライトの絵は全アプリ合わせて 64 枚まで（`SPRITE_MAX_IMAGES`）。第2段で人を増やすときに効く
+  - 改善案は family-mruby 側に書いた: `fmruby-core/doc/game_tiles_sprites/plan.md`（2026-12-14、構想）
