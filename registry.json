@@ -1418,7 +1418,7 @@
       "min_os": "3.5.2",
       "stage": "dev",
       "base": "apps/rpg_demo/",
-      "sha256": "f9d9f937af1ca4e7ff1a261e019d53632ccbf3a1d190f2dc63931429f4e2ef43",
+      "sha256": "b95caefa1f23e97b4d0d9838f71b2de9ae0f1a903da9830435fc9b75eebef129",
       "image": {
         "path": "rpg_demo.png",
         "size": 3411
@@ -1446,7 +1446,7 @@
         },
         {
           "path": "engine/map.rb",
-          "size": 2440
+          "size": 2152
         },
         {
           "path": "engine/scenario.rb",
@@ -1454,7 +1454,7 @@
         },
         {
           "path": "engine/view.rb",
-          "size": 3244
+          "size": 2899
         },
         {
           "path": "engine/walk.rb",
@@ -1482,19 +1482,19 @@
         },
         {
           "path": "scenario/gfx/chars.png",
-          "size": 3898
+          "size": 3970
         },
         {
           "path": "scenario/gfx/monsters.png",
-          "size": 26655
+          "size": 26930
         },
         {
           "path": "scenario/gfx/tiles_dungeon.png",
-          "size": 525
+          "size": 556
         },
         {
           "path": "scenario/gfx/tiles_world.png",
-          "size": 3032
+          "size": 3101
         }
       ]
     },

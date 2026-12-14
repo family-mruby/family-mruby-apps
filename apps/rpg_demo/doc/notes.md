@@ -65,9 +65,27 @@
   - スプライトが絵の透過色（0x01 など）を使う、または8コマより多く持てる
   - TileSheet の透過色を選べる
   - TileMap の walkable_tiles は 30番未満のタイルしか速く引けない（今は使わず CELL 区画で持つ）
-  - スプライトの絵の上限は描画の実装ごとに違う。実行環境（sim）と Retro は全アプリ合わせて 64 枚
-    （graphics-audio の `SPRITE_MAX_IMAGES`）、P4 は 160 枚（`DISPLAY_LOCAL_MAX_SPRITE_IMAGES`）。
-    作るのは実行環境なので、第2段で人を増やすときは 64 枚に収める
-  - 透過色の不具合も実装ごとに原因が違う。P4 は鍵を RGB888 と読むので、鍵 0x01 だと真っ黒が抜ける見込み。
-    鍵 0 は sim でも P4 でも効くので、今の約束（色 0 が透ける、黒は (36,0,0)）のままでよい
-  - 改善案は family-mruby 側に書いた: `fmruby-core/doc/game_tiles_sprites/plan.md`（2026-12-14、構想）
+  - 改善案は family-mruby 側に書いた: `fmruby-core/doc/game_tiles_sprites/plan.md`（2026-12-14）。
+    描画の実装は2つ（graphics-audio と display_local）あり、上限も不具合も別。
+    **この実行環境は Linux 版で、P4 と同じ display_local で描く**（fmruby-core の sim ではない）
+
+## 本体の改善を取り込み、回り道を外す（2026-12-14）
+
+- 本体（fmruby-core develop）に入ったもの: 透過色の直し（display_local が鍵を RGB888 と読んでいた）、
+  `SpriteInstance#source_rect=`、Modern の上限 256 枚・16 コマ、`TileMap.from_bytes`、TileSheet の
+  `transparent_color:`、TileRing の `clear_color`（既定 0）と `invalidate`。ユーザが develop の版を手で
+  実行環境に入れた。調べ用アプリ `.work/rpg_probe3` で、どれもあることを確かめた（版の表示は 3.5.3 のまま）
+- 外したもの:
+  - `RdTileMap < TileMap` → `TileMap.from_bytes(@bin.slice("FMAP"))`
+  - 人ごとに 8 枚の SpriteImage を切り出していたのをやめ、`chars.png` 1枚の SpriteImage を全員で使う。
+    `RdView#place` はコマが変わったときだけ `source_rect=` を送る。絵の数は人の数によらず1枚
+  - 「色 0 が透ける、黒は (36,0,0)」の約束 → 透ける所は PNG で透けたまま焼き、透過色 0x01 で読む。
+    実行環境で、人の縁取りの黒がそのまま黒く出て、透ける所に濃い青 (0,0,85) が残らないことを確かめた
+- 残したもの: 地図のまわりの水増し（見た目の決まり、ユーザ決定）。CELL 区画（縁と通れるかを持ち、
+  本体の歩ける表とは役目が違う）。RdJson（J1 は本体で解消済みだが、P4 で測ってから外す）
+- ついでに: ダンジョンの外の暗い灰色 (23,23,23) は、(36,36,0) のオリーブに丸まっていた（第1段から）。
+  黒を使えるようになったので、とても暗い色は黒に焼く
+- 測ったこと: 地図に入った直後の全面の押しが 22 ms → 約 37 ms（TileRing がマスごとに塗る分、
+  448 マス × 約 0.03 ms）。歩いている間は1列ぶんなので差は小さい。VM 約 563 KB（前と同じくらい）
+- フィールド ↔ 城を行き来し、4人の向き（下・上・左）と歩きのコマを見た
+- 公開の前に: 改善の入ったリリースを `runtime/release.env` に入れ、manifest に `app_min_os` を付ける

@@ -2,31 +2,32 @@
 #
 # Pixel art has few colours, so this rounds to the nearest (no dither).
 #
-# The see-through colour is 0x00, pure black: the board's sprites leave out
-# colour 0 whatever key their image was made with, and TileSheet makes its
-# images with key 0 as well. So a baked sheet is opaque everywhere: a
-# see-through pixel is written as pure black, and a pixel that really is
-# black becomes NEAR_BLACK (r1 g0 b0, the darkest colour left, which reads
-# as black). A ground tile must have no see-through pixel at all: TileRing
-# does not clear a square before stamping it.
+# A see-through pixel stays see-through in the baked PNG: the board loads it
+# as RGB332 0x01, and the game makes its images with key 0x01 (KEY in
+# engine/view.rb). So a colour that rounds to 0x01 itself (a dark navy) is
+# moved to the next one, NOT_KEY; black stays black.
 require "chunky_png"
 
 module RGB332
-  NEAR_BLACK = ChunkyPNG::Color.rgb(36, 0, 0)
-  CLEAR = ChunkyPNG::Color.rgb(0, 0, 0)
+  NOT_KEY = ChunkyPNG::Color.rgb(0, 36, 85)  # r0 g1 b1, beside the key's r0 g0 b1
+  BLACK = ChunkyPNG::Color.rgb(0, 0, 0)
+  CLEAR = ChunkyPNG::Color::TRANSPARENT
 
-  # A ChunkyPNG colour -> the nearest RGB332 colour (never pure black),
+  # A ChunkyPNG colour -> the nearest RGB332 colour (never the key 0x01),
   # or nil if see-through.
   def self.round(c)
     return nil if ChunkyPNG::Color.a(c) < 128
-    r = (ChunkyPNG::Color.r(c) * 7 / 255.0).round
+    # Near-black greys (the dungeon's void is 23,23,23) would round to an
+    # olive (36,36,0); black reads truer.
+    return BLACK if ChunkyPNG::Color.r(c) < 32 && ChunkyPNG::Color.g(c) < 32 && ChunkyPNG::Color.b(c) < 32
+    r =(ChunkyPNG::Color.r(c) * 7 / 255.0).round
     g = (ChunkyPNG::Color.g(c) * 7 / 255.0).round
     b = (ChunkyPNG::Color.b(c) * 3 / 255.0).round
-    return NEAR_BLACK if r == 0 && g == 0 && b <= 1
+    return NOT_KEY if r == 0 && g == 0 && b == 1
     ChunkyPNG::Color.rgb(r * 255 / 7, g * 255 / 7, b * 255 / 3)
   end
 
-  # A new sheet, see-through (black) everywhere.
+  # A new sheet, see-through everywhere.
   def self.sheet(w, h) = ChunkyPNG::Image.new(w, h, CLEAR)
 
   # Copy a w x h block of src at (sx, sy) to dst at (dx, dy), rounded.

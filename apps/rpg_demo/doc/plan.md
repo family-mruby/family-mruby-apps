@@ -36,9 +36,10 @@ Family mruby（Modern、426x240）で遊べる、見下ろし型の JRPG のデ�
 - 2026-12-14: 地図の描画とスクロールは本体の TileMap・TileSheet・TileRing（と set_viewport）を使う
 - 2026-12-14: 地図のまわりの水増し（端より外も水や森で埋める）は、本体の TileRing が地図の外を
   clear_color で塗れるようになっても残す。回り道ではなく見た目の決まりとし、縁から出る出口にも使う
-- 2026-12-14: 本体の改善（fmruby-core `doc/game_tiles_sprites/plan.md`）は develop に入ったが未リリース。
-  `TileMap.from_bytes`・`SpriteInstance#source_rect=`・0 以外の透過色を使う回り道の取り外しは、
-  入ったリリースが runtime に入ってから（いつ・どう外すかは未決）
+- 2026-12-14: 本体の改善（fmruby-core `doc/game_tiles_sprites/plan.md`）を使い、回り道を外した。
+  本体側は develop の版で、ユーザが手で実行環境に入れた（版の表示は 3.5.3 のまま、LINK_VERSION 9）。
+  **公開の前に**、改善の入ったリリースを `runtime/release.env` に入れ、manifest に `app_min_os` を付ける
+  （3.5.3 の端末では `TileMap.from_bytes` も `source_rect=` も無く、動かない）
 
 ## 素材（CC0 の候補。2026-12-14 に各ページのライセンス欄が CC0 であることを確かめた）
 
@@ -63,13 +64,14 @@ Family mruby（Modern、426x240）で遊べる、見下ろし型の JRPG のデ�
 | ファイル | 作るツール | 中身 |
 |---|---|---|
 | `tiles_world.png`・`tiles_dungeon.png` | `tools/make_maps.rb` | 地図が使うタイルだけ（1行16枚、255枚まで） |
-| `chars.png` | `tools/bake_gfx.rb` | game.json の looks の順に1行1人。16×24 の枠が 下・上・左・右 × 2歩 = 8コマ |
+| `chars.png` | `tools/bake_gfx.rb` | game.json の looks の順に1行1人。16×24 の枠が 下・上・左・右 × 2歩 = 8コマ。1枚の絵として読み、人ごとに枠を `source_rect=` で選ぶ |
 | `monsters.png` | `tools/bake_gfx.rb` | モンスターの正面 64×64、1行8体、m01 から |
 
-- **色 0（真っ黒）が透ける色**。本体のスプライトは絵の透過色の設定によらず 0 を抜き、TileSheet も 0 で作る。
-  そのため焼くときは、透ける所を真っ黒に、元から黒い所を (36,0,0)（いちばん暗い色）にする（`tools/rgb332.rb`）
-- 地面の層のタイルには透ける画素があってはいけない（TileRing はマスを消さずに上から押す）
-- 絵は描画側に置かれ、VM のメモリは使わない
+- **透ける所は PNG でも透けたまま焼く**。本体は読むときに RGB332 の 0x01 にするので、絵はどれも透過色 0x01
+  （`RdView::KEY`）で作る。元の絵で 0x01 に丸まる色（暗い紺）は (0,36,85) にずらす。黒は黒のまま。
+  とても暗い灰色（ダンジョンの外の 23,23,23）は、丸めるとオリーブになるので黒にする（`tools/rgb332.rb`）
+- TileRing は押す前にマスを色 0（黒）で塗る（本体の既定の `clear_color`）。地面の層に透ける画素があっても残像は出ない
+- 絵は描画側に置かれ、VM のメモリは使わない。人の絵は何人いても `chars.png` の1枚
 
 ## 作り（案。各段で確かめて決めたら更新する）
 
@@ -96,8 +98,8 @@ apps/rpg_demo/
 | `bin.rb` | 済。RdBin: 名前つきの区画を並べたバイナリを1本の String のまま持ち、`u8`・`u16` で読む |
 | `json.rb` | 済。RdJson: getbyte で進む JSON 読み（ノヴァ戦線の写し） |
 | `scenario.rb` | 済。RdScenario: game.json と、地図・絵の場所 |
-| `map.rb` | 済。RdMap: 1枚の地図（RdBin）。タイルは本体の TileMap に渡し、通れるか・縁・出口はファイルの String から読む |
-| `view.rb` | 済。RdView: 地図用の canvas（画面より1マス大きい輪）に TileRing で押し、set_viewport でずらす。人はその canvas のスプライト |
+| `map.rb` | 済。RdMap: 1枚の地図（RdBin）。タイルは本体の TileMap に渡し（`TileMap.from_bytes`）、通れるか・縁・出口はファイルの String から読む |
+| `view.rb` | 済。RdView: 地図用の canvas（画面より1マス大きい輪）に TileRing で押し、set_viewport でずらす。人はその canvas のスプライト（`chars.png` 1枚から `source_rect=` で枠を選ぶ） |
 | `walk.rb` | 済。RdWalk: 一行の歩き。先頭が1マス進むと、後ろは前の人がいたマスへ。時間で位置を出す（1マス 220 ms） |
 | `game.rb` | RdGame: 状態の中心。今いる地図、モード（歩く・会話・戦闘・メニュー）、フラグ、セーブ |
 | `window.rb` | RdWindow: 白い枠の黒いウィンドウ、メッセージ（1文字ずつ）、コマンドの選択 |

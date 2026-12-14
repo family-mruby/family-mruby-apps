@@ -6,11 +6,12 @@
 #
 #   chars.png     one row per look of scenario/game.json "looks", in that order;
 #                 8 cells of 16x24: down, up, left, right, two steps each.
-#                 (A board sprite holds at most 8 frames.) The figure stands on
+#                 The game loads it as one image and shows a cell of it per
+#                 sprite (SpriteInstance#source_rect=). The figure stands on
 #                 the cell's bottom; its head pokes above its square.
 #   monsters.png  the monsters' fronts, 64x64, MON_COLS to a row, m01 first
 #
-# Colours and the see-through black are rgb332.rb's. PC only (chunky_png).
+# Colours and see-through pixels are rgb332.rb's. PC only (chunky_png).
 require "json"
 require_relative "rgb332"
 

@@ -5,8 +5,8 @@
 # set_viewport slides the shown part over the ring, so walking redraws almost
 # nothing. People are sprites on that canvas, placed relative to the view.
 #
-# Colour 0 is see-through everywhere (tools/rgb332.rb): the board's sprites
-# leave out colour 0 whatever their image's key, and TileSheet keys on 0 too.
+# See-through pixels of the baked PNGs load as RGB332 0x01 (tools/rgb332.rb),
+# so every image here is keyed on KEY.
 class RdView
   TILE = 16
   W = 426
@@ -15,7 +15,8 @@ class RdView
   RING_H = H / TILE + 1          # 16
   PERSON_W = 16
   PERSON_H = 24                  # a person's head pokes 8 px above the square
-  FRAMES = 8                     # down, up, left, right; two steps each
+  FRAMES = 8                     # cells of a look: down, up, left, right; two steps each
+  KEY = 0x01
 
   attr_reader :view_x, :view_y
 
@@ -26,11 +27,11 @@ class RdView
     @sc = scenario
     @canvas = app.create_canvas_gfx(width: RING_W * TILE, height: RING_H * TILE)
     @sheets = []
+    # Every look is a row of chars.png; a person shows one cell of it.
     path = scenario.gfx("chars.png")
     @chars = SpriteImage.new(@canvas, width: PERSON_W * FRAMES, height: TileSheet.picture_height(path),
-                             transparent_color: 0, use_transparent: true)
+                             transparent_color: KEY, use_transparent: true)
     @chars.load_bmp(path)
-    @frames = {}                 # look row => its 8 SpriteImages
     @ring = nil
     @view_x = 0
     @view_y = 0
@@ -54,15 +55,19 @@ class RdView
     @gfx.present
   end
 
-  # A sprite for a person of the given look, standing at map pixel (x, y)
-  # (the top-left of its square). z: higher is in front.
+  # A sprite for a person of the given look, out of sight until placed.
+  # z: higher is in front.
   def person(look_row, z)
-    SpriteInstance.new(@canvas, frames(look_row), x: -PERSON_W, y: -PERSON_H, z: z)
+    s = SpriteInstance.new(@canvas, @chars, x: -PERSON_W, y: -PERSON_H, z: z)
+    s.source_rect = [0, look_row * PERSON_H, PERSON_W, PERSON_H]
+    s
   end
 
-  # Move a person's sprite to map pixel (x, y) with the given frame.
+  # Move a person's sprite to map pixel (x, y) (the top-left of its square)
+  # showing the given cell of its look.
   def place(sprite, x, y, frame)
-    sprite.frame = frame
+    r = sprite.source_rect
+    sprite.source_rect = [frame * PERSON_W, r[1], PERSON_W, PERSON_H] if r[0] != frame * PERSON_W
     sprite.move(x - @view_x, y - (PERSON_H - TILE) - @view_y)
   end
 
@@ -70,26 +75,6 @@ class RdView
 
   def sheet(tileset)
     @sheets[tileset] ||= TileSheet.new(@canvas, @sc.tiles_path(tileset), cols: 16,
-                                       source: @sc.tiles_path(tileset))
-  end
-
-  # The 8 frames of one look, cut from chars.png once.
-  def frames(row)
-    f = @frames[row]
-    return f if f
-    f = []
-    i = 0
-    while i < FRAMES
-      img = SpriteImage.new(@canvas, width: PERSON_W, height: PERSON_H,
-                            transparent_color: 0, use_transparent: true)
-      sx = i * PERSON_W
-      img.draw do |g|
-        g.fill_rect(0, 0, PERSON_W, PERSON_H, 0)
-        g.draw_tile_raw(@chars.id, sx, row * PERSON_H, PERSON_W, PERSON_H, 0, 0)
-      end
-      f << img
-      i += 1
-    end
-    @frames[row] = f
+                                       source: @sc.tiles_path(tileset), transparent_color: KEY)
   end
 end

@@ -10,15 +10,6 @@
 #   map's own the map as its source writes it; the scenario and the exits use these
 # to_square / from_square turn one into the other.
 
-# TileMap read from a String rather than a file: the packed form is one
-# chunk of an RdBin. (load_packed is TileMap's own reader; a TileMap.from_bytes
-# in Family mruby would make this subclass unnecessary.)
-class RdTileMap < TileMap
-  def initialize(bytes)
-    load_packed(bytes)
-  end
-end
-
 class RdMap
   BLOCK = 1
   BORDER = 2
@@ -34,7 +25,7 @@ class RdMap
     @pad_y = @bin.u16(at + 2)
     @tileset = @bin.u8(at + 8)
     @edge = at + 9
-    @tiles = RdTileMap.new(@bin.slice("FMAP"))
+    @tiles = TileMap.from_bytes(@bin.slice("FMAP"))
     @width = @tiles.width       # squares, border included
     @height = @tiles.height
     @cell = @bin.offset("CELL")

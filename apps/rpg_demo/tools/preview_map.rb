@@ -39,7 +39,7 @@ vh.times do |vy|
       16.times do |yy|
         16.times do |xx|
           c = sheet[sx + xx, sy + yy]
-          img[vx * 16 + xx, vy * 16 + yy] = c unless c & 0xFFFFFF00 == 0
+          img[vx * 16 + xx, vy * 16 + yy] = c unless ChunkyPNG::Color.a(c) < 128
         end
       end
     end
