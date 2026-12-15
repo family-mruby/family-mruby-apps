@@ -1,4 +1,4 @@
-# The PC side of engine/bin.rb: writes an RdBin file.
+# The PC side of engine/bin.rb: writes and reads RdBin files.
 #
 # An RdBin file is named chunks of raw bytes, so the board can keep a whole
 # file in one String and read numbers out of it with getbyte (engine/bin.rb).
@@ -27,5 +27,17 @@ module RdBinWriter
 
   def self.write(path, chunks)
     File.binwrite(path, build(chunks))
+  end
+end
+
+module RdBinReader
+  # The chunks of an RdBin file: { "TAG4" => String (binary) }, in file order.
+  def self.read(path)
+    data = File.binread(path)
+    raise "#{path}: not an RdBin file" unless data.byteslice(0, 4) == RdBinWriter::MAGIC
+    data.getbyte(4).times.to_h do |i|
+      tag, off, len = data.byteslice(8 + i * 12, 12).unpack("a4VV")
+      [tag, data.byteslice(off, len)]
+    end
   end
 end

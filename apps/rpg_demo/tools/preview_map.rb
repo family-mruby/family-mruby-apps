@@ -6,16 +6,12 @@
 # map as written is drawn; blocked squares get a red dot, exits a yellow one.
 require "json"
 require "chunky_png"
+require_relative "rdbin"
 
 APP = File.expand_path("..", __dir__)
 name, out_path, flag = ARGV
 abort "usage: preview_map.rb MAP OUT.png [--border]" unless out_path
-data = File.binread(File.join(APP, "scenario", "maps", "#{name}.rdb"))
-chunks = {}
-data.byteslice(4).unpack1("C").times do |i|
-  tag, off, len = data.byteslice(8 + i * 12, 12).unpack("a4VV")
-  chunks[tag] = data.byteslice(off, len)
-end
+chunks = RdBinReader.read(File.join(APP, "scenario", "maps", "#{name}.rdb"))
 pad_x, pad_y, w, h, set = chunks["INFO"].unpack("vvvvC")
 fmap = chunks["FMAP"]
 bw, bh = fmap.byteslice(6, 4).unpack("vv")

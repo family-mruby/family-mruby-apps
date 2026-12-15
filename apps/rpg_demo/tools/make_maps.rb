@@ -26,6 +26,7 @@
 require "json"
 require_relative "rgb332"
 require_relative "rdbin"
+require_relative "map_text"
 
 APP = File.expand_path("..", __dir__)
 SRC = File.join(APP, "scenario", "src")
@@ -256,26 +257,16 @@ end
 
 def read_map(name)
   path = File.join(SRC, "maps", "#{name}.txt")
-  parts = File.read(path).split(/^---\s*$/)
-  abort "#{path}: expected a header, ---, the rows, ---, the commands" unless parts.size == 3
-  head = {}
-  parts[0].each_line do |l|
-    next if l.strip.empty? || l.start_with?("#")
-    k, v = l.split
-    head[k] = v
+  text = begin
+    RdMapText.read(path)
+  rescue RdMapText::Invalid => e
+    abort e.message
   end
-  rows = parts[1].lines.map(&:chomp).reject(&:empty?)
+  rows = text.rows
   width = rows.map(&:size).max
   abort "#{path}: rows differ in length" unless rows.all? { |r| r.size == width }
-  cmds = parts[2].lines.map(&:strip).reject { |l| l.empty? || l.start_with?("#") }.map(&:split)
-  { name: name, path: path, tiles: head["tiles"], border: head["border"], rows: rows, cmds: cmds }
+  { name: name, path: path, tiles: text.tiles, border: text.border, rows: rows, cmds: text.commands }
 end
-
-game = JSON.parse(File.read(File.join(APP, "scenario", "game.json")))
-tilesets = game["tilesets"]
-map_names = game["maps"]
-sets = tilesets.to_h { |t| [t, read_tiles(t)] }
-maps = map_names.map { |m| read_map(m) }
 
 # Every square: [ground tile xy, over tile xy or nil, flags]
 def build_cells(map, set)
@@ -380,121 +371,133 @@ def dir_of(word, where)
   DIRS[word] || abort("#{where}: unknown direction #{word.inspect}")
 end
 
-cells = {}
-maps.each do |m|
-  abort "#{m[:path]}: unknown tiles #{m[:tiles].inspect}" unless sets[m[:tiles]]
-  cells[m[:name]] = build_cells(m, sets[m[:tiles]])
-end
-abort WRONG.join("\n") unless WRONG.empty?
+# Bake every map (and, with --preview DIR, draw them). The definitions above
+# are what the RPG editor (tools/rpg_editor) loads; it does not run this.
+def make_maps(argv)
+  game = JSON.parse(File.read(File.join(APP, "scenario", "game.json")))
+  tilesets = game["tilesets"]
+  map_names = game["maps"]
+  sets = tilesets.to_h { |t| [t, read_tiles(t)] }
+  maps = map_names.map { |m| read_map(m) }
 
-walkable = lambda do |name, x, y|
-  c = cells[name][y + PAD_Y]&.[](x + PAD_X)
-  c && (c[2] & BLOCK).zero? && x >= 0 && y >= 0
-end
-
-# The packed sheets: tile ids in the order first met.
-ids = tilesets.to_h { |t| [t, {}] }
-maps.each do |m|
-  reg = ids[m[:tiles]]
-  cells[m[:name]].each { |row| row.each { |g, o, _| [g, o].compact.each { |t| reg[t] ||= reg.size } } }
-end
-# What an opened door or chest turns into, by over tile id (0xFF: nothing).
-opens = {}
-tilesets.each do |t|
-  reg = ids[t]
-  table = Array.new(256, EMPTY)
-  sets[t][:entries].each_value do |e|
-    next unless %w[door lock chest].include?(e.walk)
-    abort "#{t}.tiles: #{e.char}: a #{e.walk} must be a single tile" unless e.how == "tile"
-    closed = reg[e.spots] or next
-    table[closed] = e.opened ? (reg[e.opened] ||= reg.size) : EMPTY
-  end
-  opens[t] = table.pack("C*")
-end
-tilesets.each do |t|
-  reg = ids[t]
-  abort "#{t}: #{reg.size} tiles, at most #{EMPTY} fit" if reg.size > EMPTY
-  srcs = load_arts(sets[t])
-  rows = (reg.size + SHEET_COLS - 1) / SHEET_COLS
-  out = RGB332.sheet(SHEET_COLS * 16, [rows, 1].max * 16)
-  reg.each do |spots, id|
-    spots.each do |sp|   # drawn in order, each on the last
-      src, pitch = srcs[sp.art]
-      RGB332.blit(src, sp.x * pitch, sp.y * pitch, 16, 16, out, (id % SHEET_COLS) * 16, (id / SHEET_COLS) * 16)
-    end
-  end
-  path = File.join(APP, "scenario", "gfx", "tiles_#{t}.png")
-  out.save(path, :best_compression)
-  puts "wrote #{path} (#{reg.size} tiles, #{File.size(path)} bytes)"
-end
-
-Dir.mkdir(File.join(APP, "scenario", "maps")) unless Dir.exist?(File.join(APP, "scenario", "maps"))
-maps.each do |m|
-  grid = cells[m[:name]]
-  reg = ids[m[:tiles]]
-  bw = grid[0].size
-  bh = grid.size
-  w = m[:rows][0].size
-  h = m[:rows].size
-  edge = [255, 0, 0, 255]
-  exits = +""
-  m[:cmds].each do |c|
-    where = "#{m[:path]}: #{c.join(' ')}"
-    case c[0]
-    when "exit"
-      x, y = Integer(c[1]), Integer(c[2])
-      abort "#{where}: (#{x}, #{y}) is outside the map" unless x.between?(0, w - 1) && y.between?(0, h - 1)
-      to = map_names.index(c[3]) || abort("#{where}: no map #{c[3]}")
-      tx, ty = Integer(c[4]), Integer(c[5])
-      abort "#{where}: #{c[3]} (#{tx}, #{ty}) cannot be stood on" unless walkable.call(c[3], tx, ty)
-      exits << [x, y, to, tx, ty, dir_of(c[6], where)].pack("vvCvvC")
-    when "edge"
-      to = map_names.index(c[1]) || abort("#{where}: no map #{c[1]}")
-      tx, ty = Integer(c[2]), Integer(c[3])
-      abort "#{where}: #{c[1]} (#{tx}, #{ty}) cannot be stood on" unless walkable.call(c[1], tx, ty)
-      edge = [to, tx, ty, dir_of(c[4], where)]
-    else abort "#{where}: unknown command"
-    end
-  end
-  info = [PAD_X, PAD_Y, w, h, tilesets.index(m[:tiles]), edge[0], edge[1], edge[2], edge[3]].pack("vvvvCCvvC")
-  ground = grid.flatten(1).map { |g, _, _| reg[g] }
-  over = grid.flatten(1).map { |_, o, _| o ? reg[o] : EMPTY }
-  fmap = "FMAP".b + [1, 16, bw, bh, 2, SHEET_COLS, 0, 0, 0, 0, 0, 0].pack("CCvvCCvvCCCC") +
-         ground.pack("C*") + over.pack("C*")
-  cell = grid.flatten(1).map { |_, _, f| f }.pack("C*")
-  path = File.join(APP, "scenario", "maps", "#{m[:name]}.rdb")
-  RdBinWriter.write(path, { "INFO" => info, "FMAP" => fmap, "CELL" => cell, "EXIT" => exits,
-                            "OPEN" => opens[m[:tiles]] })
-  puts "wrote #{path} (#{w}x#{h}, bordered #{bw}x#{bh}, #{exits.bytesize / 10} exits, #{File.size(path)} bytes)"
-end
-
-# --preview DIR: each map as written (no border), drawn from the source art at
-# full colour, for looking the maps over on the PC.
-if (i = ARGV.index("--preview"))
-  dir = ARGV[i + 1] || abort("--preview needs a directory")
-  Dir.mkdir(dir) unless Dir.exist?(dir)
-  arts = tilesets.to_h do |t|
-    [t, load_arts(sets[t])]
-  end
+  cells = {}
   maps.each do |m|
-    srcs = arts[m[:tiles]]
-    w = m[:rows][0].size
-    h = m[:rows].size
-    img = ChunkyPNG::Image.new(w * 16, h * 16, ChunkyPNG::Color::BLACK)
-    h.times do |y|
-      w.times do |x|
-        g, o, = cells[m[:name]][y + PAD_Y][x + PAD_X]
-        (g + (o || [])).each do |sp|
-          src, pitch = srcs[sp.art]
-          img.compose!(src.crop(sp.x * pitch, sp.y * pitch, 16, 16), x * 16, y * 16)
-        end
+    abort "#{m[:path]}: unknown tiles #{m[:tiles].inspect}" unless sets[m[:tiles]]
+    cells[m[:name]] = build_cells(m, sets[m[:tiles]])
+  end
+  abort WRONG.join("\n") unless WRONG.empty?
+
+  walkable = lambda do |name, x, y|
+    c = cells[name][y + PAD_Y]&.[](x + PAD_X)
+    c && (c[2] & BLOCK).zero? && x >= 0 && y >= 0
+  end
+
+  # The packed sheets: tile ids in the order first met.
+  ids = tilesets.to_h { |t| [t, {}] }
+  maps.each do |m|
+    reg = ids[m[:tiles]]
+    cells[m[:name]].each { |row| row.each { |g, o, _| [g, o].compact.each { |t| reg[t] ||= reg.size } } }
+  end
+  # What an opened door or chest turns into, by over tile id (0xFF: nothing).
+  opens = {}
+  tilesets.each do |t|
+    reg = ids[t]
+    table = Array.new(256, EMPTY)
+    sets[t][:entries].each_value do |e|
+      next unless %w[door lock chest].include?(e.walk)
+      abort "#{t}.tiles: #{e.char}: a #{e.walk} must be a single tile" unless e.how == "tile"
+      closed = reg[e.spots] or next
+      table[closed] = e.opened ? (reg[e.opened] ||= reg.size) : EMPTY
+    end
+    opens[t] = table.pack("C*")
+  end
+  tilesets.each do |t|
+    reg = ids[t]
+    abort "#{t}: #{reg.size} tiles, at most #{EMPTY} fit" if reg.size > EMPTY
+    srcs = load_arts(sets[t])
+    rows = (reg.size + SHEET_COLS - 1) / SHEET_COLS
+    out = RGB332.sheet(SHEET_COLS * 16, [rows, 1].max * 16)
+    reg.each do |spots, id|
+      spots.each do |sp|   # drawn in order, each on the last
+        src, pitch = srcs[sp.art]
+        RGB332.blit(src, sp.x * pitch, sp.y * pitch, 16, 16, out, (id % SHEET_COLS) * 16, (id / SHEET_COLS) * 16)
       end
     end
-    img.save(File.join(dir, "#{m[:name]}.png"))
+    path = File.join(APP, "scenario", "gfx", "tiles_#{t}.png")
+    out.save(path, :best_compression)
+    puts "wrote #{path} (#{reg.size} tiles, #{File.size(path)} bytes)"
   end
-  puts "previews in #{dir}"
+
+  Dir.mkdir(File.join(APP, "scenario", "maps")) unless Dir.exist?(File.join(APP, "scenario", "maps"))
+  maps.each do |m|
+    grid = cells[m[:name]]
+    reg = ids[m[:tiles]]
+    bw = grid[0].size
+    bh = grid.size
+    w = m[:rows][0].size
+    h = m[:rows].size
+    edge = [255, 0, 0, 255]
+    exits = +""
+    m[:cmds].each do |c|
+      where = "#{m[:path]}: #{c.join(' ')}"
+      case c[0]
+      when "exit"
+        x, y = Integer(c[1]), Integer(c[2])
+        abort "#{where}: (#{x}, #{y}) is outside the map" unless x.between?(0, w - 1) && y.between?(0, h - 1)
+        to = map_names.index(c[3]) || abort("#{where}: no map #{c[3]}")
+        tx, ty = Integer(c[4]), Integer(c[5])
+        abort "#{where}: #{c[3]} (#{tx}, #{ty}) cannot be stood on" unless walkable.call(c[3], tx, ty)
+        exits << [x, y, to, tx, ty, dir_of(c[6], where)].pack("vvCvvC")
+      when "edge"
+        to = map_names.index(c[1]) || abort("#{where}: no map #{c[1]}")
+        tx, ty = Integer(c[2]), Integer(c[3])
+        abort "#{where}: #{c[1]} (#{tx}, #{ty}) cannot be stood on" unless walkable.call(c[1], tx, ty)
+        edge = [to, tx, ty, dir_of(c[4], where)]
+      else abort "#{where}: unknown command"
+      end
+    end
+    info = [PAD_X, PAD_Y, w, h, tilesets.index(m[:tiles]), edge[0], edge[1], edge[2], edge[3]].pack("vvvvCCvvC")
+    ground = grid.flatten(1).map { |g, _, _| reg[g] }
+    over = grid.flatten(1).map { |_, o, _| o ? reg[o] : EMPTY }
+    fmap = "FMAP".b + [1, 16, bw, bh, 2, SHEET_COLS, 0, 0, 0, 0, 0, 0].pack("CCvvCCvvCCCC") +
+           ground.pack("C*") + over.pack("C*")
+    cell = grid.flatten(1).map { |_, _, f| f }.pack("C*")
+    path = File.join(APP, "scenario", "maps", "#{m[:name]}.rdb")
+    RdBinWriter.write(path, { "INFO" => info, "FMAP" => fmap, "CELL" => cell, "EXIT" => exits,
+                              "OPEN" => opens[m[:tiles]] })
+    puts "wrote #{path} (#{w}x#{h}, bordered #{bw}x#{bh}, #{exits.bytesize / 10} exits, #{File.size(path)} bytes)"
+  end
+
+  # --preview DIR: each map as written (no border), drawn from the source art at
+  # full colour, for looking the maps over on the PC.
+  if (i = argv.index("--preview"))
+    dir = argv[i + 1] || abort("--preview needs a directory")
+    Dir.mkdir(dir) unless Dir.exist?(dir)
+    arts = tilesets.to_h do |t|
+      [t, load_arts(sets[t])]
+    end
+    maps.each do |m|
+      srcs = arts[m[:tiles]]
+      w = m[:rows][0].size
+      h = m[:rows].size
+      img = ChunkyPNG::Image.new(w * 16, h * 16, ChunkyPNG::Color::BLACK)
+      h.times do |y|
+        w.times do |x|
+          g, o, = cells[m[:name]][y + PAD_Y][x + PAD_X]
+          (g + (o || [])).each do |sp|
+            src, pitch = srcs[sp.art]
+            img.compose!(src.crop(sp.x * pitch, sp.y * pitch, 16, 16), x * 16, y * 16)
+          end
+        end
+      end
+      img.save(File.join(dir, "#{m[:name]}.png"))
+    end
+    puts "previews in #{dir}"
+  end
+
+  start = game["start"]
+  abort "game.json start: (#{start['x']}, #{start['y']}) on #{start['map']} cannot be stood on" unless
+    walkable.call(start["map"], start["x"], start["y"])
 end
 
-start = game["start"]
-abort "game.json start: (#{start['x']}, #{start['y']}) on #{start['map']} cannot be stood on" unless
-  walkable.call(start["map"], start["x"], start["y"])
+make_maps(ARGV) if __FILE__ == $PROGRAM_NAME
