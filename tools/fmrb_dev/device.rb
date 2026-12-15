@@ -366,16 +366,43 @@ module FmrbDev
       raise Error, e.message.sub("#{@rt.config.root}/", "")
     end
 
+    # The app, and first what it requires (app_requires, as the store would
+    # install them): each sends only what differs, so a dependency already
+    # there costs a listing. A dependency the App Store installed is left as
+    # it is when it is at least the version app_requires_min asks for.
     def push(spec, device: nil, overwrite: false)
+      require File.join(@rt.config.root, "tools", "manifest")
       dir = @rt.resolve_app(spec)
+      name, l, = link(device)
+      mins = Manifest.load(dir)["app_requires_min"]
+      mins = {} unless mins.is_a?(Hash)
+      deps = @rt.requires_of(dir).map do |d|
+        push_dir(d, l, name, overwrite, min: mins[File.basename(d)] || "0.0.0")
+      end
+      r = push_dir(dir, l, name, overwrite)
+      r[:requires] = deps unless deps.empty?
+      r
+    rescue Manifest::Error => e
+      raise Error, e.message.sub("#{@rt.config.root}/", "")
+    end
+
+    # min: the dependency's lowest version (a dependency), nil (the app).
+    def push_dir(dir, l, name, overwrite, min: nil)
       id = File.basename(dir)
       raise Error, "#{@rt.rel(dir)}: the directory name must be the app id ([a-z0-9_])" unless id.match?(/\A[a-z0-9_]{1,31}\z/)
       names = install_set(dir)
-      name, l, = link(device)
       t0 = Time.now
       remote_dir = "/app/usr/#{id}"
       on_board = remote_tree(l, remote_dir)
       marked = on_board.key?(PUSH_MARK)
+      if !marked && on_board.key?("#{id}.app.toml") && !overwrite && min
+        have = l.get_file("#{remote_dir}/#{id}.app.toml")[/^\s*app_version\s*=\s*"([^"]*)"/, 1].to_s
+        if (have.split(".").map(&:to_i) <=> min.split(".").map(&:to_i)) >= 0
+          return { app: id, kept: "the App Store's #{id} #{have} (at least #{min}); pass overwrite: true (--overwrite) to send this checkout's" }
+        end
+        raise Error, "#{remote_dir} on #{name} holds #{id} #{have} installed by the App Store, older than the " \
+                     "#{min} needed; nothing was sent. Pass overwrite: true (--overwrite) to send this checkout's"
+      end
       if !marked && on_board.key?("#{id}.app.toml") && !overwrite
         raise Error, "#{remote_dir} on #{name} holds #{id} installed by the App Store (or another way than " \
                      "device_push: it has no #{PUSH_MARK}); nothing was sent. Sending would replace the " \

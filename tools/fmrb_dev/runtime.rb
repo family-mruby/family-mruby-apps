@@ -574,11 +574,35 @@ module FmrbDev
       "/app/usr/#{id}/#{script}"
     end
 
-    # install + spawn, then what the log said about it.
+    # The app directories an app needs installed beside it (its app_requires,
+    # and theirs), each before the apps that need it. An id is looked for
+    # beside the app, then under apps/.
+    def requires_of(dir, seen = [File.basename(dir)])
+      require File.join(config.root, "tools", "manifest")
+      ids = begin
+        Array(Manifest.load(dir)["app_requires"])
+      rescue Manifest::Error
+        []
+      end
+      ids.flat_map do |id|
+        next [] if seen.include?(id)
+
+        seen << id
+        dep = [File.join(File.dirname(dir), id), File.join(config.root, "apps", id)].find { |d| File.directory?(d) }
+        raise Error, "#{rel(dir)} needs #{id} (app_requires), which is neither beside it nor under apps/" unless dep
+
+        requires_of(dep, seen) + [dep]
+      end
+    end
+
+    # install + spawn, then what the log said about it. What the app
+    # requires is installed first, every time (a copy on this machine costs
+    # nothing, and the engine being worked on is the one to run).
     def run_app(spec, settle_ms: 1500, replace: true)
       require_up
       dir = resolve_app(spec)
       id = File.basename(dir)
+      deps = requires_of(dir)
       stopped = []
       if replace
         ps.each do |a|
@@ -588,6 +612,7 @@ module FmrbDev
         end
         sleep 0.3 unless stopped.empty?
       end
+      deps.each { |d| install(d) }
       device_path = install(dir)
       since = Time.now.utc.iso8601(3)
       pid = spawn(device_path)
@@ -596,6 +621,7 @@ module FmrbDev
       alive = ps.any? { |a| a["pid"] == pid }
       r = { app: id, source: rel(dir), device_path: device_path, pid: pid, running: alive,
             stopped_before: stopped, log: app_lines(lines, app_names(dir)).last(40) }
+      r[:installed_with] = deps.map { |d| File.basename(d) } unless deps.empty?
       r[:errors] = error_lines(lines)
       if r[:errors].any? { |l| l.include?("Compile error") }
         r[:syntax_check] = syntax_hint(File.join(dir, "#{id}.app.rb"))
@@ -652,15 +678,13 @@ module FmrbDev
       "could not run the PC's ruby -c: #{e.message}"
     end
 
-    # rake validate's checks for one app.
+    # rake validate's checks for one app (with its app_requires checked
+    # against apps/).
     def validate(spec)
       dir = resolve_app(spec)
       require File.join(config.root, "tools", "validate")
-      m = Manifest.load(dir)
-      errors = Validate.check(m, rel(dir), {}, config.root)
+      errors = Validate.run_app(config.root, dir)
       { app: File.basename(dir), source: rel(dir), ok: errors.empty?, problems: errors }
-    rescue Manifest::Error => e
-      { app: File.basename(dir), source: rel(dir), ok: false, problems: [e.message.sub("#{config.root}/", "")] }
     end
 
     def rel(path)

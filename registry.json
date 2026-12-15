@@ -1281,6 +1281,141 @@
       ]
     },
     {
+      "id": "rd_engine",
+      "version": "1.0.0",
+      "name": "RPG Engine",
+      "name_ja": "RPGエンジン",
+      "description": "The engine the RPG games made with the RPG editor run on (RPG Demo and others). Installed with them; opened by itself it only says what it is",
+      "description_ja": "RPG エディタで作った RPG (RPGデモなど) が動くエンジン。ゲームと一緒に入る。これだけを開くと何かを言うだけ",
+      "category": "other",
+      "author": "Family mruby",
+      "license": "MIT",
+      "source": "https://github.com/family-mruby/family-mruby-apps",
+      "env": [
+        "modern"
+      ],
+      "min_os": "3.5.2",
+      "stage": "dev",
+      "base": "apps/rd_engine/",
+      "sha256": "d395ee0f2e0b5e1ea2862bd76d7f2050088f50ce778e9e0f15385a95dedf4310",
+      "images": [
+        {
+          "path": "rd_engine.png",
+          "size": 1928
+        }
+      ],
+      "files": [
+        {
+          "path": "rd_engine.app.toml",
+          "size": 1202
+        },
+        {
+          "path": "rd_engine.app.rb",
+          "size": 1859
+        },
+        {
+          "path": "rd_engine.rb",
+          "size": 3548
+        },
+        {
+          "path": "engine/battle.rb",
+          "size": 16308
+        },
+        {
+          "path": "engine/bin.rb",
+          "size": 1425
+        },
+        {
+          "path": "engine/effects.rb",
+          "size": 3177
+        },
+        {
+          "path": "engine/event.rb",
+          "size": 20092
+        },
+        {
+          "path": "engine/game.rb",
+          "size": 5690
+        },
+        {
+          "path": "engine/items.rb",
+          "size": 1512
+        },
+        {
+          "path": "engine/json.rb",
+          "size": 5054
+        },
+        {
+          "path": "engine/map.rb",
+          "size": 3786
+        },
+        {
+          "path": "engine/menu.rb",
+          "size": 8723
+        },
+        {
+          "path": "engine/panes.rb",
+          "size": 7243
+        },
+        {
+          "path": "engine/party.rb",
+          "size": 4801
+        },
+        {
+          "path": "engine/people.rb",
+          "size": 4624
+        },
+        {
+          "path": "engine/save.rb",
+          "size": 837
+        },
+        {
+          "path": "engine/scenario.rb",
+          "size": 3679
+        },
+        {
+          "path": "engine/script_view.rb",
+          "size": 5590
+        },
+        {
+          "path": "engine/shop.rb",
+          "size": 5846
+        },
+        {
+          "path": "engine/sound.rb",
+          "size": 4685
+        },
+        {
+          "path": "engine/spells.rb",
+          "size": 2041
+        },
+        {
+          "path": "engine/stage.rb",
+          "size": 5046
+        },
+        {
+          "path": "engine/title.rb",
+          "size": 2605
+        },
+        {
+          "path": "engine/view.rb",
+          "size": 4082
+        },
+        {
+          "path": "engine/walk.rb",
+          "size": 4001
+        },
+        {
+          "path": "engine/window.rb",
+          "size": 6187
+        },
+        {
+          "path": "engine/world.rb",
+          "size": 19971
+        }
+      ]
+    },
+    {
       "id": "robo_explorer",
       "version": "1.0.1",
       "name": "RoboExplorer",
@@ -1363,10 +1498,16 @@
       ],
       "min_width": 426,
       "min_height": 240,
+      "requires": [
+        "rd_engine"
+      ],
+      "requires_min": {
+        "rd_engine": "1.0.0"
+      },
       "min_os": "3.5.2",
       "stage": "dev",
       "base": "apps/rpg_demo/",
-      "sha256": "b09b9957d42e7d6c32cf41397a543493738abf3523db83986d8f945b5c2acda1",
+      "sha256": "0047e5c03f5608a10bd55720bf9e997e9d86ed6259836780d271b195e07b3c74",
       "images": [
         {
           "path": "rpg_demo.png",
@@ -1376,107 +1517,11 @@
       "files": [
         {
           "path": "rpg_demo.app.toml",
-          "size": 1438
+          "size": 1623
         },
         {
           "path": "rpg_demo.app.rb",
-          "size": 2685
-        },
-        {
-          "path": "engine/battle.rb",
-          "size": 16314
-        },
-        {
-          "path": "engine/bin.rb",
-          "size": 1431
-        },
-        {
-          "path": "engine/effects.rb",
-          "size": 3182
-        },
-        {
-          "path": "engine/event.rb",
-          "size": 20094
-        },
-        {
-          "path": "engine/game.rb",
-          "size": 5696
-        },
-        {
-          "path": "engine/items.rb",
-          "size": 1517
-        },
-        {
-          "path": "engine/json.rb",
-          "size": 5060
-        },
-        {
-          "path": "engine/map.rb",
-          "size": 3792
-        },
-        {
-          "path": "engine/menu.rb",
-          "size": 8729
-        },
-        {
-          "path": "engine/panes.rb",
-          "size": 7249
-        },
-        {
-          "path": "engine/party.rb",
-          "size": 4807
-        },
-        {
-          "path": "engine/people.rb",
-          "size": 4630
-        },
-        {
-          "path": "engine/save.rb",
-          "size": 842
-        },
-        {
-          "path": "engine/scenario.rb",
-          "size": 3685
-        },
-        {
-          "path": "engine/script_view.rb",
-          "size": 5595
-        },
-        {
-          "path": "engine/shop.rb",
-          "size": 5852
-        },
-        {
-          "path": "engine/sound.rb",
-          "size": 4516
-        },
-        {
-          "path": "engine/spells.rb",
-          "size": 2046
-        },
-        {
-          "path": "engine/stage.rb",
-          "size": 5051
-        },
-        {
-          "path": "engine/title.rb",
-          "size": 2611
-        },
-        {
-          "path": "engine/view.rb",
-          "size": 4088
-        },
-        {
-          "path": "engine/walk.rb",
-          "size": 4007
-        },
-        {
-          "path": "engine/window.rb",
-          "size": 6193
-        },
-        {
-          "path": "engine/world.rb",
-          "size": 19971
+          "size": 376
         },
         {
           "path": "scenario/game.json",

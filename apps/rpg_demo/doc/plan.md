@@ -160,7 +160,9 @@ apps/rpg_demo/
   rpg_demo.app.toml   large_memory = 1、task_stack_kb = 32（入るたびの eval）、app_env = ["modern"]、
                       stage = "dev"（作り直しの間）
   rpg_demo.png        ストア用の画像（まだ古いデモのもの）
-  engine/             エンジン（端末に入る）。クラス名は Rd で始める
+  engine/             エンジン（端末に入る）。クラス名は Rd で始める。
+                      2026-12-16 (E9) から apps/rd_engine/engine/ (rd_engine を app_requires で読む。
+                      約束は apps/rd_engine/doc/contract.md)。焼く道具も apps/rd_engine/tools/ へ
   scenario/           シナリオと設定。丸ごと差し替えれば別の物語。
                       端末に入るのは game.json・maps/・gfx/・events/。src/（地図の元）は PC だけ
   SCENARIO.md         シナリオの書き方（端末には入らない）

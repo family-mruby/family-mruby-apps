@@ -15,6 +15,7 @@
 #   ruby tools/fmrb_dev.rb down             stop it
 #   ruby tools/fmrb_dev.rb status
 #   ruby tools/fmrb_dev.rb run APP          copy apps/APP (or a directory) to /app/usr/<id>/ and start it
+#                                           (the apps its app_requires names are copied first)
 #   ruby tools/fmrb_dev.rb ps [--json]     the apps: pid, name, state, engine, VM pool used/peak/total
 #   ruby tools/fmrb_dev.rb kill PID
 #   ruby tools/fmrb_dev.rb shot [OUT.png]   the screen (default .work/screen.png)
@@ -30,7 +31,9 @@
 #   ruby tools/fmrb_dev.rb device add NAME IP [PAIR_CODE]   register it (pair a release build)
 #   ruby tools/fmrb_dev.rb device list | forget NAME
 #   ruby tools/fmrb_dev.rb device push APP [--overwrite]
-#                                           send apps/APP to /app/usr/<id>/ (what differs);
+#                                           send apps/APP to /app/usr/<id>/ (what differs), and first
+#                                           what its app_requires names (a dependency the App Store
+#                                           installed is kept when at least app_requires_min);
 #                                           refuses an app the App Store installed unless --overwrite
 #   ruby tools/fmrb_dev.rb device run APP       start it (a running copy is stopped first)
 #   ruby tools/fmrb_dev.rb device ps [--json]   the apps: pid, name, state, engine, VM pool

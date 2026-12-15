@@ -56,6 +56,36 @@ module Validate
     errors
   end
 
+  # The same checks for one app directory, which may be outside apps/ (a
+  # game being made): its own, and those across apps against the apps in
+  # apps/ (its app_requires, an app_id already taken). Only its problems.
+  def self.run_app(root, dir)
+    dir = File.expand_path(dir)
+    rel = dir.start_with?("#{root}/") ? dir.delete_prefix("#{root}/") : dir
+    m = Manifest.load(dir)
+    seen = {}
+    manifests = {}
+    Dir.children(File.join(root, "apps")).sort.each do |d|
+      full = File.join(root, "apps", d)
+      next if !File.directory?(full) || full == dir
+
+      begin
+        o = Manifest.load(full)
+      rescue Manifest::Error
+        next
+      end
+      next unless o["app_id"].is_a?(String)
+
+      manifests[o["app_id"]] = [o, "apps/#{d}"]
+      seen[o["app_id"]] = "apps/#{d}"
+    end
+    errors = check(m, rel, seen, root)
+    manifests[m["app_id"]] = [m, rel] if m["app_id"].is_a?(String)
+    errors + check_requires(manifests).select { |e| e.start_with?("#{rel}:") }
+  rescue Manifest::Error => e
+    [e.message.sub("#{root}/", "")]
+  end
+
   def self.check(m, rel, seen, root)
     e = []
     id = m["app_id"]

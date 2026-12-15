@@ -1,0 +1,105 @@
+# rd_engine とゲームの約束
+
+- 2026-12-16: rpg_demo の engine/ を 1 つのアプリ (rd_engine) に切り出したときに書いた (版 1.0.0)
+
+rd_engine は見下ろし型の RPG のエンジン。ゲームは別のアプリ (`apps/<id>`) で、物語 (`scenario/`) だけを持ち、
+`app_requires = ["rd_engine"]` で端末の `/app/usr/rd_engine/` にあるこのエンジンを読む。
+ここに書いたことが、ゲームが頼ってよい所 (約束) のすべて。エンジンの版が上がっても、この範囲で書いたゲームは
+そのまま動く。ここに無いもの (RdWorld・RdBattle などの中身、クラスの名前、定数) は約束ではなく、変わりうる。
+
+## 1. 起動の入口
+
+ゲームの `<id>.app.rb` はエンジンを読み、`RdGameApp` の子のクラスを 1 つ作るだけ:
+
+```ruby
+begin
+  require "/app/usr/rd_engine/rd_engine"
+rescue LoadError
+  raise "Needs the RPG engine (rd_engine). Install it from App Store."
+end
+
+class MyGameApp < RdGameApp
+end
+```
+
+- `RdGameApp` (`rd_engine.rb`) が画面と入力を持つ。物語はゲームの `.app.rb` の隣の `scenario/`
+  (`FmrbApp.script_path` から引く)
+- `<id>.app.toml` に要るもの:
+  - `app_requires = ["rd_engine"]` と `app_requires_min = { rd_engine = "<書いたときの版>" }`
+  - `app_handle_name = "<id>"`: セーブ (`/home/<名前>.save.json`)・設定 (`/home/<名前>.settings.json`)・
+    曲の写し (`/cache/app/<名前>/`) の名前になる
+  - `default_window_mode = "fullscreen"`、`large_memory = 1`、`task_stack_kb = 32` (地図に入るときイベントを
+    eval し、コンパイラが C のスタックを 16 KB より多く使う)
+  - `app_files`: `scenario/` のうち端末で読むもの (game.json・members.json・monsters.json・items.json・
+    spells.json・maps/・gfx/・events/・sounds/)。`scenario/src/` と `art/` は PC だけ
+  - `app_env = ["modern"]`、`app_min_width = 426`、`app_min_height = 240`
+- 端末の版: `app_min_os` は rd_engine と同じかそれより新しく
+
+## 2. シナリオの置き場と形
+
+`scenario/` (端末に入るもの):
+
+| ファイル | 中身 |
+|---|---|
+| `game.json` | `title` `subtitle` `title_map` `opening` (ページの行の配列) `credits` (行の配列) `tilesets` `maps` (この順が焼いた地図の番号) `looks` (chars.png の行の順) `start` `home` (`{map, x, y, dir}`) `party` (初めの仲間の id) `key_item` (鍵のかかった扉を開ける道具の名前、無くてよい) |
+| `members.json` | `levels` (Lv ごとの経験値) と `members` (`id` `name` `look` `hp` `mp` `power` `armor` `speed` `equip` (4 つ) `grow`) |
+| `items.json` | `items`: `name` `kind` (tool・key・weapon・armor・shield・helmet) と値段・強さ・`who` |
+| `spells.json` | `spells`: 仲間の呪文とモンスターの技 (`name` `who` `level` `mp` `kind` ...) |
+| `monsters.json` | `monsters`: `id` `name` `pic` (art/monsters の絵) `hp` `power` `armor` `speed` `exp` `gold` `skills` `big` |
+| `maps/<map>.rdb` | 焼いた地図 (RdBin。区画の形は `tools/make_maps.rb` の頭) |
+| `gfx/` | `tiles_<set>.png` `chars.png` `monsters.png` `big.png` (焼いた絵。並びは `tools/bake_gfx.rb` の頭) |
+| `events/<map>.rb` | 地図ごとの人・宝箱・調べる所・踏む所・敵・曲 (3 節の言葉)。`events/common.rb` (あれば) の def は全部のイベントから呼べる |
+| `sounds/<name>.fmsq` | 曲。エンジンが名前で鳴らすのは `title` `ending` `battle` `boss` `win` `level` `inn`。地図の曲は `music :名前`。無い曲は鳴らないだけ |
+
+`scenario/src/` と `art/` (PC だけ。エンジンの道具が読む):
+
+- `src/<set>.tiles` (タイルの意味。形は rpg_demo の `world.tiles` の頭)、`src/maps/<map>.txt` (地図の文字の絵と
+  `exit` `edge` `place` の行。形は `tools/map_text.rb` の頭)、`src/music/*.mml`、`src/balance.json`
+  (RPG エディタの戦闘バランスの見込み)
+- `art/`: 素材の PNG と `CREDITS.md` (CC0 だけ)
+
+焼くのはエンジンの道具で、引数はゲームのディレクトリ:
+
+```
+ruby apps/rd_engine/tools/make_maps.rb apps/<id>     地図と tiles_<set>.png
+ruby apps/rd_engine/tools/bake_gfx.rb apps/<id>      chars.png・monsters.png・big.png
+ruby apps/rd_engine/tools/make_music.rb apps/<id>    曲 (FMRB_CORE に fmruby-core)
+ruby apps/rd_engine/tools/preview_map.rb apps/<id> MAP OUT.png [--border]
+```
+
+焼いた形 (RdBin の区画、絵の並び) はエンジンの道具とエンジンの組で決まる。エンジンの版を上げて焼いた形を
+変えるときは、読む側が古い形も読めるようにする (焼き直していないゲームが壊れないように)。
+
+## 3. イベントの言葉
+
+正は `engine/event.rb` の頭の一覧 (地図の言葉 `RdMapDsl`: person・chest・search・step・encounter・
+outside・arrive・music、イベントの中の言葉 `RdScript`: say・ask・choose・set・give・warp・join・leave・battle・
+shop・inn・church ほか) 。イベントが読むもの (`party` `bag` `money` `player` `stats` `me`
+`flags` `vars`) も同じ一覧にあり、中身は `engine/script_view.rb` の小さな見せ方。名前で指すもの:
+
+- 効果音: `RdSound::SE` の名前 (`engine/sound.rb`)
+- フキダシ: `RdEffects::BALLOONS` の名前 (`engine/effects.rb`)
+
+RPG エディタはこの 3 つのファイルからイベントの言葉と名前の一覧を読む。
+
+## 4. セーブ
+
+- `/home/<app_handle_name>.save.json`。`RdGame#save` の `"version"` が版 (今は 3)
+- 新しいエンジンは古い版のセーブを読む (後から足したもの: 足りない所は空で始まる)
+- 道具は名前、仲間は id で残る。シナリオでその名前・id を変えると、古いセーブのその道具は消え、その仲間は
+  隊に入らない (誰も残らなければ game.json の初めの隊)
+- セーブの版を上げるときは、古い版を読む道を残す
+
+## 5. 版の上げ方
+
+`rd_engine.app.toml` の `app_version` と `rd_engine.rb` の `RD_ENGINE_VERSION` は同じにする
+(`rake rpg_editor` が確かめる)。
+
+- 直し (約束は変わらない): 3 つ目を上げる (1.0.1)
+- 足す (新しい言葉、無くてよい新しい鍵、新しい効果音): 2 つ目を上げる (1.1.0)。それを使うゲームは
+  `app_requires_min` をその版にする
+- 約束を壊す (言葉を消す・意味を変える、鍵を要るものにする、セーブや焼いた形の古い版を読めなくする):
+  1 つ目を上げる (2.0.0)。ただし店は依存を全部のゲームに 1 つだけ入れ、どれかのゲームの
+  `app_requires_min` で新しくすると全部のゲームがその版で動く。だから、壊す前に、このリポジトリの
+  rd_engine を使うゲームを同じ変更で全部直す。直せないゲーム (外のもの) があるなら、壊さずに別の名前の
+  エンジン (rd_engine2 のような別の app_id) として出す
