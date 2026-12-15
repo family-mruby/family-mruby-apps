@@ -284,6 +284,7 @@ class RdPaneTitle
     c.draw_text(x, y, @text, GOLD)
     c.set_font(:ja, 12)
     c.set_text_size(1)
+    return if @sub.nil? || @sub.empty?   # no line under the title: no black band either
     w = c.text_width(@sub)
     sx = (RdPanes::W - w) / 2
     c.fill_rect(sx - 4, @y + 38, w + 8, 16, FmrbGfx::BLACK)

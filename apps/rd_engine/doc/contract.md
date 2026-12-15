@@ -41,7 +41,7 @@ end
 
 | ファイル | 中身 |
 |---|---|
-| `game.json` | `title` `subtitle` `title_map` `opening` (ページの行の配列) `credits` (行の配列) `tilesets` `maps` (この順が焼いた地図の番号) `looks` (chars.png の行の順) `start` `home` (`{map, x, y, dir}`) `party` (初めの仲間の id) `key_item` (鍵のかかった扉を開ける道具の名前、無くてよい) |
+| `game.json` | `title` `subtitle` (空なら題の下に何も出さない) `title_map` `opening` (ページの行の配列) `credits` (行の配列) `tilesets` `maps` (この順が焼いた地図の番号) `looks` (chars.png の行の順) `start` `home` (`{map, x, y, dir}`) `party` (初めの仲間の id) `key_item` (鍵のかかった扉を開ける道具の名前、無くてよい) |
 | `members.json` | `levels` (Lv ごとの経験値) と `members` (`id` `name` `look` `hp` `mp` `power` `armor` `speed` `equip` (4 つ) `grow`) |
 | `items.json` | `items`: `name` `kind` (tool・key・weapon・armor・shield・helmet) と値段・強さ・`who` |
 | `spells.json` | `spells`: 仲間の呪文とモンスターの技 (`name` `who` `level` `mp` `kind` ...) |

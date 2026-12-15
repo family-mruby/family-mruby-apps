@@ -13,8 +13,9 @@ class RdEngineApp < FmrbApp
     draw_screen
   end
 
+  # Nothing moves; a short wait keeps the app quick to close.
   def on_update
-    1000
+    100
   end
 
   private
