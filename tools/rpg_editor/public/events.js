@@ -32,8 +32,8 @@ const ADD_ORDER = ["say", "ask", "choose", "if", "set", "clear", "var", "flagset
 const COND_JA = { flag: "フラグ", var: "変数", self: "この物の記録", first: "初めて動いた",
   party: "仲間にいる", size: "仲間の人数", member: "仲間の数値", state: "仲間の状態", equipped: "装備している",
   knows: "呪文を覚えている", has: "持ち物", count: "持ち物の数", money: "お金", facing: "向き", in: "いる地図",
-  stat: "記録の数", pick: "選んだ持ち物", battle: "戦って勝つ", ask: "はい・いいえ" };
-const COMPARED = ["var", "size", "member", "count", "money", "facing", "stat", "pick"];
+  pos: "立っている所 (x / y)", stat: "記録の数", pick: "選んだ持ち物", battle: "戦って勝つ", ask: "はい・いいえ" };
+const COMPARED = ["var", "size", "member", "count", "money", "facing", "stat", "pick", "pos"];
 const BALLOON_JA = { surprise: "！", question: "？", music: "♪", heart: "♥", anger: "怒", silence: "…", sweat: "汗" };
 const OPS = ["==", "!=", ">=", "<=", ">", "<"];
 const STAT_JA = { level: "レベル", hp: "HP", max_hp: "最大HP", mp: "MP", max_mp: "最大MP", exp: "経験値",
@@ -88,7 +88,7 @@ function objLabel(o) {
     case "person": return "人 " + m.id + at;
     case "chest": return "宝箱" + at + " " + (m.item || (m.gold !== null && m.gold !== undefined ? m.gold + " G" : ""));
     case "music": return "音楽 " + m.name;
-    case "outside": return "外への道 → " + m.map + " (" + m.x + ", " + m.y + ")";
+    case "outside": return "外への道 → " + plDestText(m);
     case "encounter": return "敵が出る " + (m.area ? "[" + m.area.join(",") + "]" : "(全体)") + " " + m.foes.join(" ");
     case "ruby": return "Ruby のまま: " + (o.call || m.code.split("\n")[0]).slice(0, 30);
     default: return (KIND_JA[m.kind] || m.kind) + at;
@@ -236,9 +236,8 @@ function evForm() {
       f.appendChild(frow("曲", evSelect(m.name, EV.data.names.tunes, (v) => { m.name = v; })));
       break;
     case "outside":
-      f.appendChild(frow("地図", mapSel(m.map, (v) => { m.map = v; })));
-      f.appendChild(frow("場所", evNum(m.x, (n) => { m.x = n; }, { min: 0 }), evNum(m.y, (n) => { m.y = n; }, { min: 0 })));
-      f.appendChild(frow("向き", dirSel(m.dir, (v) => { m.dir = v; }, "(書かない: down)")));
+      f.appendChild(frow("行き先", destButton(m, "外への道の行き先")));
+      f.appendChild(frow("向き", dirSel(m.dir, (v) => { m.dir = v; }, m.place ? "(書かない: 名前の場所の向き)" : "(書かない: down)")));
       break;
     case "encounter":
       f.appendChild(frow("およそ何歩に1回", evNum(m.every, (n) => { m.every = n; }, { min: 1 })));
@@ -250,7 +249,14 @@ function evForm() {
           area[i] = n;
           m.area = area.every((v) => v === null) ? null : area;
         };
-        f.appendChild(frow("範囲 x0 y0 x1 y1", ...[0, 1, 2, 3].map((i) => evNum(area[i], set(i), { min: 0 }))));
+        const pick = el("button", { className: "mini" }, "地図で決める");
+        pick.onclick = async () => {
+          const r = await plPick({ map: EV.map, area: m.area }, { area: true, title: "敵が出る範囲 (" + EV.map + ")" });
+          if (!r) return;
+          m.area = r.area;
+          evChanged(); evRender();
+        };
+        f.appendChild(frow("範囲 x0 y0 x1 y1", ...[0, 1, 2, 3].map((i) => evNum(area[i], set(i), { min: 0 })), pick));
       }
       break;
     case "arrive":
@@ -313,6 +319,7 @@ function freshBlock(t) {
     case "shop": return { t, items: [n.items[0]] };
     case "inn": return { t, price: 5 };
     case "warp": return { t, map: n.maps[0], x: 0, y: 0, dir: "down" };
+
     case "wait": return { t, ms: 500 };
     case "shake": return { t, ms: null };
     case "se": return { t, name: n.sounds[0] };
@@ -478,6 +485,19 @@ function condEditor(holder) {
           box.appendChild(dirSel(c.dir, (v) => { c.dir = v; }));
           break;
         case "in": box.appendChild(mapSel(c.map, (v) => { c.map = v; })); break;
+        case "pos": {
+          box.appendChild(evSelect(c.axis, [["x", "player.x"], ["y", "player.y"]], (v) => { c.axis = v; }));
+          cmp();
+          const pick = el("button", { className: "mini", title: "地図のマスから数を入れる" }, "地図で");
+          pick.onclick = async () => {
+            const r = await plPick({ map: EV.map }, { names: false, dir: false, fixedMap: true, title: "player." + c.axis + " と比べる数 (マスを押す)" });
+            if (!r) return;
+            c.n = c.axis === "x" ? r.x : r.y;
+            evChanged(); evRender();
+          };
+          box.appendChild(pick);
+          break;
+        }
         case "stat":
           box.appendChild(evSelect(c.name, EV.data.names.stats.map((k) => [k, STATS_JA[k] || k]), (v) => { c.name = v; }));
           cmp();
@@ -532,6 +552,7 @@ function condFresh(c) {
     case "money": return { c, op: ">=", n: 0 };
     case "facing": return { c, op: "==", dir: "up" };
     case "in": return { c, map: n.maps[0] };
+    case "pos": return { c, axis: "x", op: ">=", n: 0 };
     case "stat": return { c, name: "steps", op: ">=", n: 0 };
     case "pick": return { c, text: "どれを？", item: n.items[0] };
     case "battle": return { c, foes: [n.monsters[0][0]], boss: false };
@@ -577,10 +598,8 @@ function fields(b, head, body) {
     case "battle": battleFields(b, head); break;
     case "shop": head.appendChild(evNameList(b.items, (v, set) => itemSel(v, set), () => EV.data.names.items[0])); break;
     case "warp":
-      head.appendChild(mapSel(b.map, (v) => { b.map = v; }));
-      head.appendChild(evNum(b.x, (n) => { b.x = n; }, { min: 0 }));
-      head.appendChild(evNum(b.y, (n) => { b.y = n; }, { min: 0 }));
-      head.appendChild(dirSel(b.dir, (v) => { b.dir = v; }, "(書かない)"));
+      head.appendChild(destButton(b, "warp の行き先"));
+      head.appendChild(dirSel(b.dir, (v) => { b.dir = v; }, b.place ? "(名前の場所の向き)" : "(書かない)"));
       break;
     case "wait": head.appendChild(evNum(b.ms, (n) => { b.ms = n; }, { min: 0 })); head.appendChild(el("span", { className: "hint" }, "ms")); break;
     case "shake": head.appendChild(evNum(b.ms, (n) => { b.ms = n; }, { min: 0 })); head.appendChild(el("span", { className: "hint" }, "ms (空: 書かない、400)")); break;
@@ -732,6 +751,19 @@ function evWarnings() {
 
 // ---- add, save -----------------------------------------------------------
 
+// Where warp / outside leads, as a button that opens the small window.
+function destButton(m, title) {
+  const b = el("button", { className: "mini dest", title: "地図で選ぶ" }, plDestText(m));
+  b.onclick = async () => {
+    const r = await plPick({ map: m.map, place: m.place, x: m.x, y: m.y, dir: m.dir }, { title, dir: false });
+    if (!r) return;
+    m.map = r.map;
+    if (r.place) { m.place = r.place; delete m.x; delete m.y; } else { delete m.place; m.x = r.x; m.y = r.y; }
+    evChanged(); evRender();
+  };
+  return b;
+}
+
 function evAdd(kind) {
   const q = S.cursor || { x: 0, y: 0 };
   const n = EV.data.names;
@@ -743,6 +775,7 @@ function evAdd(kind) {
     encounter: { kind, every: 20, foes: [n.monsters[0][0]], most: null, area: null },
     music: { kind, name: n.tunes[0] },
     outside: { kind, map: n.maps[0], x: 0, y: 0, dir: "down" },
+
     arrive: { kind, body: [] },
   }[kind];
   EV.objs.push({ index: null, model: m, orig: null });
@@ -767,6 +800,8 @@ async function evSave() {
     const r = await api("PUT", "/api/events/" + EV.map, { version: EV.data.version, changes: evChanges() });
     log(r.written.length ? "保存: " + r.written.join(", ") + (r.backup ? " (前の版は " + r.backup + ")" : "") : "保存: 変更なし");
     if (r.warnings.length) log("はみ出し " + r.warnings.length + " か所 (書きました):\n" + r.warnings.map((w) => w.label + ": " + w.why).join("\n"));
+    if (r.checks && r.checks.length) log("確かめ (書きました、知らせるだけ):\n" + r.checks.join("\n"));
+    if (typeof plForget === "function") plForget(EV.map);
     await evOpen(true);
     if (typeof reopenMapIfClean === "function") await reopenMapIfClean();
     if (S.dirty) log("地図のタブに保存していない変更があります。events が変わったので、地図の保存は読み直しを求められます", true);

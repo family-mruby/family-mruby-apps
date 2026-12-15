@@ -32,6 +32,7 @@
   <button class="tool" data-tool="pick" title="スポイト (I)">スポイト</button>
   <button class="tool" data-tool="exit" title="出口 (E)">出口</button>
   <button class="tool" data-tool="move" title="物を動かす (M)">動かす</button>
+  <button class="tool" data-tool="area" title="「敵が出る」の範囲をドラッグで決める (A)">範囲</button>
   <span class="sep"></span>
   <button id="undo" title="元に戻す (Ctrl+Z)">戻す</button>
   <button id="redo" title="やり直す (Ctrl+Y)">やり直す</button>
@@ -39,7 +40,9 @@
   <label>拡大 <select id="zoom"><option value="1">1x</option><option value="2" selected>2x</option><option value="3">3x</option><option value="4">4x</option></select></label>
   <label><input type="checkbox" id="show-grid"> 格子</label>
   <label><input type="checkbox" id="show-block"> 通れない</label>
-  <label><input type="checkbox" id="show-objects" checked> 物</label>
+  <label><input type="checkbox" id="show-objects" checked> 物と名前の場所</label>
+  <label><input type="checkbox" id="show-areas"> 敵の範囲</label>
+  <span class="hint">右クリック: ここに…</span>
 </div>
 <div id="main">
   <div id="palette-pane" class="window">
@@ -58,6 +61,12 @@
     <div id="exit-panel"></div>
     <div class="wtitle">端から出る (edge)</div>
     <div id="edge-panel"></div>
+    <div class="wtitle">行き先と来る道</div>
+    <div id="way-panel"></div>
+    <div class="wtitle">名前の場所</div>
+    <div id="places-panel"></div>
+    <div class="wtitle">敵が出る (範囲)</div>
+    <div id="enc-panel"></div>
     <div class="wtitle">ランタイムで試す</div>
     <div id="try-panel">
       <label>レベル <input id="try-level" type="number" min="1" max="99" value="1"></label>
@@ -268,5 +277,6 @@
 <script src="balance.js"></script>
 <script src="tiles.js"></script>
 <script src="settings.js"></script>
+<script src="places.js"></script>
 </body>
 </html>

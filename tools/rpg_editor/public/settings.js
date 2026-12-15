@@ -118,6 +118,13 @@ function gsPlace(box, label, key) {
     pl.map = S.map.name; pl.x = S.cursor.x; pl.y = S.cursor.y;
     gsG(); gsRender();
   };
+  const pick = el("button", { className: "mini", title: "地図の一覧から選ぶ (名前の場所は数で入る)" }, "地図で選ぶ");
+  pick.onclick = async () => {
+    const r = await plPick({ map: pl.map, x: pl.x, y: pl.y, dir: pl.dir }, { names: false, title: label, dirBlank: "down" });
+    if (!r) return;
+    pl.map = r.map; pl.x = r.x; pl.y = r.y; pl.dir = r.dir || "down";
+    gsG(); gsRender();
+  };
   const look = el("button", { className: "mini" }, "地図で見る");
   look.onclick = async () => {
     await setTab("map");
@@ -125,7 +132,7 @@ function gsPlace(box, label, key) {
     S.cursor = { x: pl.x, y: pl.y };
     sideInfo(); draw();
   };
-  gsRow(box, label, m, el("span", {}, "x"), x, el("span", {}, "y"), y, d, take, look);
+  gsRow(box, label, m, el("span", {}, "x"), x, el("span", {}, "y"), y, d, pick, take, look);
 }
 
 function gsRender() {

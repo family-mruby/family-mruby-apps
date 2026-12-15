@@ -23,6 +23,10 @@ const S = {
   redo: [],
   dirty: false,
   selExit: null,     // index into map.exits
+  selWay: null,      // another way selected (edge, warp, outside): see places.js
+  enc: null,         // the map's encounters: {version, list: [{index, model, orig}]}
+  selEnc: null,      // index into enc.list
+  evNames: null,     // the names the events offer (items, looks, ..)
 };
 
 // ---- server --------------------------------------------------------------
@@ -100,7 +104,10 @@ async function openMap(name) {
   S.undo = [];
   S.redo = [];
   S.selExit = null;
+  S.selWay = null;
+  S.selEnc = null;
   S.cursor = null;
+  m.places = m.places || [];
   setDirty(false);
   location.hash = name;
   $("map-title").textContent = "地図 " + name + " (" + m.width + "x" + m.height + ", 外は " + m.border + ")";
@@ -108,6 +115,7 @@ async function openMap(name) {
   buildPalette(set);
   if (!S.char || !set.byChar[S.char]) selectChar(set.palette[0].char);
   await rerender();
+  await Promise.all([plLoad(true), encLoad()]).catch((e) => log(e.message, true));
   sideInfo();
   exitPanel();
   edgePanel();
@@ -201,6 +209,7 @@ function draw() {
     ctx.fillStyle = "#ffff00";
     ctx.fillText(">" + e.map, e.x * sz + 2, e.y * sz + sz - 3);
   });
+  plDrawOver(ctx, sz, z);
   if ($("show-objects").checked) {
     const marks = { person: ["#00b6ff", "P"], chest: ["#ffb600", "$"], search: ["#24ff24", "?"], step: ["#ff4900", "!"] };
     objPositions().forEach((o) => {
@@ -213,6 +222,7 @@ function draw() {
       ctx.fillText(ch, o.x * sz + sz / 4 + 1, o.y * sz + sz * 3 / 4 - 2);
     });
   }
+  if (S.drag && S.drag.kind === "area" && S.selEnc === null) S.drag = null;
   if (S.drag && S.drag.kind === "rect" && S.hover) {
     const r = rectOf(S.drag.from, S.hover);
     ctx.strokeStyle = "#ff6daa";
@@ -266,7 +276,7 @@ function paintQuick(x, y, ch) {
 // ---- editing -------------------------------------------------------------
 
 function snapshot() {
-  return JSON.stringify({ rows: S.map.rows, exits: S.map.exits, edge: S.map.edge, moves: S.moves });
+  return JSON.stringify({ rows: S.map.rows, exits: S.map.exits, edge: S.map.edge, places: S.map.places, moves: S.moves });
 }
 function pushUndo() {
   S.undo.push(snapshot());
@@ -278,8 +288,10 @@ function restore(snap) {
   S.map.rows = d.rows;
   S.map.exits = d.exits;
   S.map.edge = d.edge;
+  S.map.places = d.places || [];
   S.moves = d.moves;
   S.selExit = null;
+  S.selWay = null;
   setDirty(true);
   exitPanel();
   edgePanel();
@@ -363,6 +375,13 @@ function onDown(ev) {
   const q = squareOf(ev);
   if (!q) return;
   S.cursor = q;
+  if (!["pen", "rect", "fill"].includes(S.tool)) {
+    // a square with a warp on it shows where it leads
+    const w = PL.data && PL.data.links.find((l) => l.from === S.map.name && l.kind === "warp" && l.x === q.x && l.y === q.y);
+    S.selWay = w ? { key: w.kind + w.line + w.label, kind: "warp", label: "warp (" + w.x + ", " + w.y + ")", src: { x: w.x, y: w.y },
+      dest: { map: w.map, place: w.place, x: w.tx, y: w.ty, dir: w.dir } } : null;
+    if (w) S.selExit = null;
+  }
   switch (S.tool) {
     case "pen":
       S.drag = { kind: "pen", snap: snapshot(), pushed: false };
@@ -379,6 +398,11 @@ function onDown(ev) {
     }
     case "pick":
       selectChar(charAt(q.x, q.y));
+      break;
+    case "area":
+      if (S.selEnc === null) { status("右の「敵が出る」で範囲を決めるものを選んでください", true); break; }
+      S.drag = { kind: "area", from: q };
+      areaDrag(q, q);
       break;
     case "exit": {
       const i = S.map.exits.findIndex((e) => e.x === q.x && e.y === q.y);
@@ -409,6 +433,9 @@ function onMove(ev) {
     penAt(q);
   } else if (S.drag.kind === "rect") {
     draw();
+  } else if (S.drag.kind === "area") {
+    areaDrag(q, S.drag.from);
+    draw();
   } else if (S.drag.kind === "obj" || S.drag.kind === "exit") {
     S.cursor = q;
     draw();
@@ -425,7 +452,9 @@ function onUp() {
   S.drag = null;
   if (!d || !S.hover) { draw(); return; }
   const q = S.hover;
-  if (d.kind === "rect") {
+  if (d.kind === "area") {
+    encPanel();
+  } else if (d.kind === "rect") {
     const snap = snapshot();
     const r = rectOf(d.from, q);
     let any = false;
@@ -458,12 +487,15 @@ function onUp() {
 function sideInfo() {
   const el = $("cell-info");
   const q = S.cursor;
-  if (!q || !S.map) { el.textContent = "マスを選んでください"; return; }
+  if (!q || !S.map) { el.textContent = "マスを選んでください"; if (S.map) { wayPanel(); placesPanel(); } return; }
   const ch = charAt(q.x, q.y);
   const p = curSet().byChar[ch];
   const lines = ["(" + q.x + ", " + q.y + ")  文字 " + ch + (p ? "  " + p.how + " / " + walkName(p.walk) : "")];
-  S.map.exits.filter((e) => e.x === q.x && e.y === q.y).forEach((e) => lines.push("出口 → " + e.map + " (" + e.tx + ", " + e.ty + ")"));
+  S.map.exits.filter((e) => e.x === q.x && e.y === q.y).forEach((e) => lines.push("出口 → " + plDestText(e)));
+  (S.map.places || []).filter((p) => p.x === q.x && p.y === q.y).forEach((p) => lines.push("名前の場所 ◆ " + p.name));
   el.textContent = lines.join("\n");
+  wayPanel();
+  placesPanel();
   el.style.whiteSpace = "pre-wrap";
   objPositions().filter((o) => o.x === q.x && o.y === q.y).forEach((o) => {
     const b = document.createElement("button");
@@ -475,13 +507,6 @@ function sideInfo() {
   });
 }
 
-function mapOptions(sel) {
-  return S.project.maps.map((m) => "<option" + (m.name === sel ? " selected" : "") + ">" + m.name + "</option>").join("");
-}
-function dirOptions(sel) {
-  return ["", "down", "up", "left", "right"].map((d) => "<option value='" + d + "'" + ((sel || "") === d ? " selected" : "") + ">" + (d || "そのまま") + "</option>").join("");
-}
-
 function exitPanel() {
   const el = $("exit-panel");
   if (!S.map) return;
@@ -491,9 +516,9 @@ function exitPanel() {
     row.className = "exit-row" + (i === S.selExit ? " sel" : "");
     row.innerHTML =
       "(<input type=number data-k=x value=" + e.x + ">,<input type=number data-k=y value=" + e.y + ">) → " +
-      "<select data-k=map>" + mapOptions(e.map) + "</select> " +
-      "(<input type=number data-k=tx value=" + e.tx + ">,<input type=number data-k=ty value=" + e.ty + ">) " +
-      "<select data-k=dir>" + dirOptions(e.dir) + "</select> <button data-del>消す</button>";
+      "<button data-pick class=mini title='地図で選ぶ'></button> <button data-del class=mini>消す</button>";
+    row.querySelector("[data-pick]").textContent = plDestText(e);
+    row.querySelector("[data-pick]").onclick = () => pickExitDest(e, i);
     row.querySelectorAll("[data-k]").forEach((inp) => {
       inp.onchange = () => {
         pushUndo();
@@ -512,7 +537,7 @@ function exitPanel() {
       exitPanel();
       draw();
     };
-    row.onclick = (ev) => { if (ev.target === row) { S.selExit = i; S.cursor = { x: e.x, y: e.y }; exitPanel(); draw(); } };
+    row.onclick = (ev) => { if (ev.target === row) { S.selExit = i; S.selWay = null; S.cursor = { x: e.x, y: e.y }; exitPanel(); sideInfo(); draw(); } };
     el.appendChild(row);
   });
   const add = document.createElement("button");
@@ -521,14 +546,30 @@ function exitPanel() {
   add.onclick = () => {
     pushUndo();
     const other = S.project.maps.find((m) => m.name !== S.map.name) || S.project.maps[0];
-    S.map.exits.push({ x: S.cursor.x, y: S.cursor.y, map: other.name, tx: 0, ty: 0, dir: null });
+    S.map.exits.push({ x: S.cursor.x, y: S.cursor.y, map: other.name, place: null, tx: 0, ty: 0, dir: null });
     S.selExit = S.map.exits.length - 1;
     setDirty(true);
     exitPanel();
     draw();
-    status("行き先の地図と場所を決めてください (保存のときに行き先が通れるか確かめます)");
+    pickExitDest(S.map.exits[S.selExit], S.selExit);
   };
   el.appendChild(add);
+}
+
+// The small window for where an exit (or the edge) leads.
+async function pickExitDest(e, i) {
+  const r = await plPick({ map: e.map, place: e.place, x: e.tx, y: e.ty, dir: e.dir },
+    { title: i === null ? "地図の端から出る先" : "出口 (" + e.x + ", " + e.y + ") の行き先", dirBlank: "(書かない)" });
+  if (!r) return;
+  pushUndo();
+  e.map = r.map;
+  e.place = r.place || null;
+  e.tx = r.place ? null : r.x;
+  e.ty = r.place ? null : r.y;
+  e.dir = r.dir || null;
+  if (i !== null) { S.selExit = i; S.selWay = null; }
+  setDirty(true);
+  exitPanel(); edgePanel(); wayPanel(); draw();
 }
 
 function edgePanel() {
@@ -541,24 +582,25 @@ function edgePanel() {
     b.textContent = "端から出る先を決める";
     b.onclick = () => {
       pushUndo();
-      S.map.edge = { map: S.project.maps[0].name, tx: 0, ty: 0, dir: null };
+      S.map.edge = { map: S.project.maps[0].name, place: null, tx: 0, ty: 0, dir: null };
       setDirty(true);
       edgePanel();
+      pickExitDest(S.map.edge, null);
     };
     el.appendChild(b);
     return;
   }
   const row = document.createElement("div");
-  row.innerHTML = "→ <select data-k=map>" + mapOptions(e.map) + "</select> " +
-    "(<input type=number data-k=tx value=" + e.tx + ">,<input type=number data-k=ty value=" + e.ty + ">) " +
-    "<select data-k=dir>" + dirOptions(e.dir) + "</select> <button data-del>消す</button>";
-  row.querySelectorAll("[data-k]").forEach((inp) => {
-    inp.onchange = () => {
-      pushUndo();
-      e[inp.dataset.k] = inp.type === "number" ? parseInt(inp.value, 10) : (inp.value || null);
-      setDirty(true);
-    };
-  });
+  row.className = "exit-row" + (S.selWay && S.selWay.kind === "edge" ? " sel" : "");
+  row.innerHTML = "→ <button data-pick class=mini title='地図で選ぶ'></button> <button data-del class=mini>消す</button>";
+  row.querySelector("[data-pick]").textContent = plDestText(e);
+  row.querySelector("[data-pick]").onclick = () => pickExitDest(e, null);
+  row.onclick = (ev) => {
+    if (ev.target !== row) return;
+    S.selExit = null;
+    S.selWay = { kind: "edge", label: "地図の端", src: null, dest: e };
+    exitPanel(); edgePanel(); wayPanel(); draw();
+  };
   row.querySelector("[data-del]").onclick = () => { pushUndo(); S.map.edge = null; setDirty(true); edgePanel(); };
   el.appendChild(row);
 }
@@ -570,11 +612,13 @@ async function save() {
   status("保存の前に make_maps.rb で確かめています...");
   try {
     const r = await api("PUT", "/api/maps/" + S.map.name, {
-      rows: S.map.rows, exits: S.map.exits, edge: S.map.edge,
+      rows: S.map.rows, exits: S.map.exits, edge: S.map.edge, places: S.map.places,
       moves: Object.values(S.moves), version: S.map.version,
     });
     const name = S.map.name, cur = S.cursor;
     log(r.written.length ? "保存: " + r.written.join(", ") + (r.backup ? " (前の版は " + r.backup + ")" : "") : "保存: 変更なし");
+    if (r.warnings && r.warnings.length) log("確かめ (書きました、知らせるだけ):\n" + r.warnings.join("\n"));
+    plForget(name);
     await openMap(name);
     S.cursor = cur;
     sideInfo();
@@ -629,13 +673,14 @@ function setTool(t) {
   S.tool = t;
   document.querySelectorAll(".tool").forEach((b) => b.classList.toggle("active", b.dataset.tool === t));
   $("map").style.cursor = t === "move" ? "move" : "crosshair";
+  if (t === "area") { $("show-areas").checked = true; draw(); }
 }
 
 document.querySelectorAll(".tool").forEach((b) => { b.onclick = () => setTool(b.dataset.tool); });
 $("undo").onclick = undo;
 $("redo").onclick = redo;
 $("zoom").onchange = () => { S.zoom = parseInt($("zoom").value, 10); draw(); };
-["show-grid", "show-block", "show-objects"].forEach((id) => { $(id).onchange = draw; });
+["show-grid", "show-block", "show-objects", "show-areas"].forEach((id) => { $(id).onchange = draw; });
 $("map-select").onchange = async () => {
   const name = $("map-select").value;
   if ((S.dirty || EV.dirty) && !confirm("保存していない変更 (地図・イベント) を捨てて " + name + " を開きますか")) { $("map-select").value = S.map.name; return; }
@@ -707,6 +752,7 @@ $("m-try").onclick = () => (activeTab === "events" ? evTry() : tryRun());
 $("log-clear").onclick = () => { $("log").innerHTML = ""; };
 const cv = $("map");
 cv.addEventListener("mousedown", onDown);
+cv.addEventListener("contextmenu", (ev) => plMenu(ev));
 cv.addEventListener("dblclick", (ev) => {
   const q = squareOf(ev);
   const ob = q && objPositions().find((o) => o.x === q.x && o.y === q.y);
@@ -727,7 +773,7 @@ window.addEventListener("keydown", (ev) => {
     else if (k === "s") { saveActive(); ev.preventDefault(); }
     return;
   }
-  const tools = { b: "pen", r: "rect", f: "fill", i: "pick", e: "exit", m: "move" };
+  const tools = { b: "pen", r: "rect", f: "fill", i: "pick", e: "exit", m: "move", a: "area" };
   if (tools[k]) setTool(tools[k]);
 });
 window.addEventListener("beforeunload", (ev) => { if (S.dirty || DB.dirty || EV.dirty || BL.dirty || TL.dirty || TL.looksDirty || TL.monDirty || GS.gameDirty || GS.tomlDirty) { ev.preventDefault(); ev.returnValue = ""; } });
