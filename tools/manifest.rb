@@ -48,14 +48,24 @@ module Manifest
   end
 
   # A stamp pack's pictures: every *.png in its directory but the store's
-  # picture (<id>.png) and the thumbnail made from it, by name. The chat app
-  # on the device picks them out the same way (any name ending in .png, in
-  # any case), so this is exactly what it will offer.
+  # picture (<id>.png), by name. The chat app on the device picks them out the
+  # same way (any name ending in .png, in any case), so this is exactly what
+  # it will offer.
   def self.stamp_files(m)
     id = m[:id_from_path]
     Dir.children(m[:dir]).select { |n| n.downcase.end_with?(".png") && File.file?(File.join(m[:dir], n)) }
-       .reject { |n| n == "#{id}.png" || n == "#{id}.thumb.png" }
+       .reject { |n| n == "#{id}.png" }
        .sort
+  end
+
+  # The pictures the store shows for the app, in order (spec.md 10.2):
+  # app_images when it is written, else the one app_image, else <id>.png.
+  # app_images wins when both are there. validate judges what is in the list;
+  # this only says which list it is.
+  def self.images(m)
+    list = m["app_images"]
+    return list if list.is_a?(Array)
+    [m["app_image"] || "#{m[:id_from_path]}.png"]
   end
 
   # The files the store installs, in the order the registry lists them: the

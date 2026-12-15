@@ -15,7 +15,7 @@ task :validate do
   end
 end
 
-desc "Regenerate registry.json (and the device thumbnails) from apps/"
+desc "Regenerate registry.json and registry.tsv from apps/"
 task registry: :validate do
   require_relative "tools/registry"
   data = Registry.build(ROOT)
@@ -46,7 +46,7 @@ task check_registry: :registry do
   dirty = `git -C #{ROOT.inspect} status --porcelain -- registry.json apps`.split("\n")
   next if dirty.empty?
   dirty.each { |line| warn "  #{line}" }
-  abort "registry.json, registry.tsv or a thumbnail is not what apps/ generates -- " \
+  abort "registry.json or registry.tsv is not what apps/ generates -- " \
         "run `rake registry` and commit the result"
 end
 

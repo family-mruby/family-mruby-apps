@@ -18,14 +18,12 @@
       "min_os": "3.5.2",
       "base": "apps/ai_helper/",
       "sha256": "ed069d7e2ade8c2dd927d102ba7864e9ed51f48635e81b5a935629ce08007cba",
-      "image": {
-        "path": "ai_helper.png",
-        "size": 5890
-      },
-      "thumb": {
-        "path": "ai_helper.thumb.png",
-        "size": 1124
-      },
+      "images": [
+        {
+          "path": "ai_helper.png",
+          "size": 5890
+        }
+      ],
       "files": [
         {
           "path": "ai_helper.app.toml",
@@ -63,14 +61,12 @@
       "min_os": "3.5.2",
       "base": "apps/area512_runner/",
       "sha256": "3bc6dcfe1ce61b581de2487c29d86f2cffb0bc29225c624d3af6d289883aedae",
-      "image": {
-        "path": "area512_runner.png",
-        "size": 2990
-      },
-      "thumb": {
-        "path": "area512_runner.thumb.png",
-        "size": 810
-      },
+      "images": [
+        {
+          "path": "area512_runner.png",
+          "size": 2990
+        }
+      ],
       "files": [
         {
           "path": "area512_runner.app.toml",
@@ -151,14 +147,12 @@
       "min_os": "3.3.0",
       "base": "apps/area512_tour/",
       "sha256": "c58432d72948e72edcb5ed357cd08c96410eb391efb9e9a52ad9fb6683e2532c",
-      "image": {
-        "path": "area512_tour.png",
-        "size": 2302
-      },
-      "thumb": {
-        "path": "area512_tour.thumb.png",
-        "size": 694
-      },
+      "images": [
+        {
+          "path": "area512_tour.png",
+          "size": 2302
+        }
+      ],
       "files": [
         {
           "path": "area512_tour.app.toml",
@@ -220,14 +214,12 @@
       "min_os": "3.5.2",
       "base": "apps/basic_music/",
       "sha256": "96f350914923b52cc26d5f3768f7baa58020309752932c43f970a9a1f1123ebe",
-      "image": {
-        "path": "basic_music.png",
-        "size": 601
-      },
-      "thumb": {
-        "path": "basic_music.thumb.png",
-        "size": 249
-      },
+      "images": [
+        {
+          "path": "basic_music.png",
+          "size": 601
+        }
+      ],
       "files": [
         {
           "path": "basic_music.app.toml",
@@ -257,14 +249,12 @@
       "min_os": "3.5.2",
       "base": "apps/basic_shoot/",
       "sha256": "3ff87dca634250a6e6a21d0bebb914c01c0c2dad1e25f7747e8b0cb650800050",
-      "image": {
-        "path": "basic_shoot.png",
-        "size": 502
-      },
-      "thumb": {
-        "path": "basic_shoot.thumb.png",
-        "size": 238
-      },
+      "images": [
+        {
+          "path": "basic_shoot.png",
+          "size": 502
+        }
+      ],
       "files": [
         {
           "path": "basic_shoot.app.toml",
@@ -294,14 +284,12 @@
       "min_os": "3.5.2",
       "base": "apps/board/",
       "sha256": "8694c9aca43fc88595f0c6ad9bf8c2fb1609962329d6434019fe7e78abaf0086",
-      "image": {
-        "path": "board.png",
-        "size": 1909
-      },
-      "thumb": {
-        "path": "board.thumb.png",
-        "size": 299
-      },
+      "images": [
+        {
+          "path": "board.png",
+          "size": 1909
+        }
+      ],
       "files": [
         {
           "path": "board.app.toml",
@@ -338,14 +326,12 @@
       "min_os": "3.5.2",
       "base": "apps/body_sound/",
       "sha256": "2f297be8b5c4713b3151e88adbb5b1520c1cafda536b067e9b468fce378a88ad",
-      "image": {
-        "path": "body_sound.png",
-        "size": 5307
-      },
-      "thumb": {
-        "path": "body_sound.thumb.png",
-        "size": 912
-      },
+      "images": [
+        {
+          "path": "body_sound.png",
+          "size": 5307
+        }
+      ],
       "files": [
         {
           "path": "body_sound.app.toml",
@@ -378,14 +364,12 @@
       "min_os": "3.5.2",
       "base": "apps/chat/",
       "sha256": "dabc7604829f1c61c99a67b1cfce9deee2e81014a2094699608501099ce5dd22",
-      "image": {
-        "path": "chat.png",
-        "size": 3901
-      },
-      "thumb": {
-        "path": "chat.thumb.png",
-        "size": 794
-      },
+      "images": [
+        {
+          "path": "chat.png",
+          "size": 3901
+        }
+      ],
       "files": [
         {
           "path": "chat.app.toml",
@@ -436,14 +420,12 @@
       "stage": "dev",
       "base": "apps/dungeon_tale/",
       "sha256": "5fa6abf9a8a394a0add9067f499a86b5a21594d2d904b1158dfdc1f26927f237",
-      "image": {
-        "path": "dungeon_tale.png",
-        "size": 17640
-      },
-      "thumb": {
-        "path": "dungeon_tale.thumb.png",
-        "size": 1222
-      },
+      "images": [
+        {
+          "path": "dungeon_tale.png",
+          "size": 17640
+        }
+      ],
       "files": [
         {
           "path": "dungeon_tale.app.toml",
@@ -568,14 +550,12 @@
       ],
       "base": "apps/hello_store/",
       "sha256": "8c2293b0f30386e71cae9d97f610ef2153d32ada23859bd395db43418449252f",
-      "image": {
-        "path": "hello_store.png",
-        "size": 801
-      },
-      "thumb": {
-        "path": "hello_store.thumb.png",
-        "size": 460
-      },
+      "images": [
+        {
+          "path": "hello_store.png",
+          "size": 801
+        }
+      ],
       "files": [
         {
           "path": "hello_store.app.toml",
@@ -605,14 +585,12 @@
       "min_os": "3.5.2",
       "base": "apps/i2c_kbd/",
       "sha256": "53b3c97b3311426469f08ce031fab2befc8452170b65771aa2fa6c14ac0c72ca",
-      "image": {
-        "path": "i2c_kbd.png",
-        "size": 903
-      },
-      "thumb": {
-        "path": "i2c_kbd.thumb.png",
-        "size": 336
-      },
+      "images": [
+        {
+          "path": "i2c_kbd.png",
+          "size": 903
+        }
+      ],
       "files": [
         {
           "path": "i2c_kbd.app.toml",
@@ -641,14 +619,12 @@
       "min_os": "3.5.2",
       "base": "apps/imu/",
       "sha256": "19d358420ee4e5f5e8236ec5786d7cb3b259b1759a0d896172a475b5f77df642",
-      "image": {
-        "path": "imu.png",
-        "size": 2232
-      },
-      "thumb": {
-        "path": "imu.thumb.png",
-        "size": 652
-      },
+      "images": [
+        {
+          "path": "imu.png",
+          "size": 2232
+        }
+      ],
       "files": [
         {
           "path": "imu.app.toml",
@@ -677,14 +653,12 @@
       "min_os": "3.5.2",
       "base": "apps/imu_graph/",
       "sha256": "448e33d2a3b6e8041e141f543f5eb9b076a29b73942860de014803c9c38ef7e1",
-      "image": {
-        "path": "imu_graph.png",
-        "size": 2221
-      },
-      "thumb": {
-        "path": "imu_graph.thumb.png",
-        "size": 316
-      },
+      "images": [
+        {
+          "path": "imu_graph.png",
+          "size": 2221
+        }
+      ],
       "files": [
         {
           "path": "imu_graph.app.toml",
@@ -718,14 +692,12 @@
       "min_os": "3.5.2",
       "base": "apps/kamon/",
       "sha256": "ad98b6bc4ff5266b856457b173085a815fbd856c19c3211d522dd7976a243fcc",
-      "image": {
-        "path": "kamon.png",
-        "size": 3770
-      },
-      "thumb": {
-        "path": "kamon.thumb.png",
-        "size": 1064
-      },
+      "images": [
+        {
+          "path": "kamon.png",
+          "size": 3770
+        }
+      ],
       "files": [
         {
           "path": "kamon.app.toml",
@@ -754,14 +726,12 @@
       "stage": "dev",
       "base": "apps/last_words/",
       "sha256": "27f27133ef829cea403241f7297a5bc96182055a7d2ac44e65c4ffb0546e999d",
-      "image": {
-        "path": "last_words.png",
-        "size": 5494
-      },
-      "thumb": {
-        "path": "last_words.thumb.png",
-        "size": 872
-      },
+      "images": [
+        {
+          "path": "last_words.png",
+          "size": 5494
+        }
+      ],
       "files": [
         {
           "path": "last_words.app.toml",
@@ -791,14 +761,12 @@
       "min_os": "3.5.2",
       "base": "apps/led_matrix/",
       "sha256": "3e36ac4d32ea884cdc5489c01bdaa61bc6545100532611dd7e52efd67e737777",
-      "image": {
-        "path": "led_matrix.png",
-        "size": 885
-      },
-      "thumb": {
-        "path": "led_matrix.thumb.png",
-        "size": 786
-      },
+      "images": [
+        {
+          "path": "led_matrix.png",
+          "size": 885
+        }
+      ],
       "files": [
         {
           "path": "led_matrix.app.toml",
@@ -830,14 +798,12 @@
       "min_os": "3.5.2",
       "base": "apps/lottery/",
       "sha256": "3a8c098cdb56da8bc9eb28c0565a85a07a07c563826e6622bb60ab687a091e9d",
-      "image": {
-        "path": "lottery.png",
-        "size": 11888
-      },
-      "thumb": {
-        "path": "lottery.thumb.png",
-        "size": 587
-      },
+      "images": [
+        {
+          "path": "lottery.png",
+          "size": 11888
+        }
+      ],
       "files": [
         {
           "path": "lottery.app.toml",
@@ -866,14 +832,12 @@
       "min_os": "3.5.2",
       "base": "apps/mahjong/",
       "sha256": "d3df503a571d336e807d1c4dd13fb368c5dad95d9f00e2513458f20b1ba24fc3",
-      "image": {
-        "path": "mahjong.png",
-        "size": 1995
-      },
-      "thumb": {
-        "path": "mahjong.thumb.png",
-        "size": 813
-      },
+      "images": [
+        {
+          "path": "mahjong.png",
+          "size": 1995
+        }
+      ],
       "files": [
         {
           "path": "mahjong.app.toml",
@@ -990,14 +954,12 @@
       "min_os": "3.5.2",
       "base": "apps/mic_spectrum/",
       "sha256": "d55c509db22741bed8a0f4b2161413717699e938ca9b4e488e32c7bd62d2e609",
-      "image": {
-        "path": "mic_spectrum.png",
-        "size": 1105
-      },
-      "thumb": {
-        "path": "mic_spectrum.thumb.png",
-        "size": 197
-      },
+      "images": [
+        {
+          "path": "mic_spectrum.png",
+          "size": 1105
+        }
+      ],
       "files": [
         {
           "path": "mic_spectrum.app.toml",
@@ -1027,14 +989,12 @@
       "min_os": "3.5.2",
       "base": "apps/midi_apu/",
       "sha256": "ebf2e396604af89c68a443ef070d03be291d7b7e187c34c92f1831875c0954c2",
-      "image": {
-        "path": "midi_apu.png",
-        "size": 1515
-      },
-      "thumb": {
-        "path": "midi_apu.thumb.png",
-        "size": 469
-      },
+      "images": [
+        {
+          "path": "midi_apu.png",
+          "size": 1515
+        }
+      ],
       "files": [
         {
           "path": "midi_apu.app.toml",
@@ -1081,14 +1041,12 @@
       "stage": "dev",
       "base": "apps/nova_front/",
       "sha256": "8754151c1729522c9b925b8a9ee527994083c37b439adc879cd0e3eab79fc6fd",
-      "image": {
-        "path": "nova_front.png",
-        "size": 10190
-      },
-      "thumb": {
-        "path": "nova_front.thumb.png",
-        "size": 1113
-      },
+      "images": [
+        {
+          "path": "nova_front.png",
+          "size": 10190
+        }
+      ],
       "files": [
         {
           "path": "nova_front.app.toml",
@@ -1190,14 +1148,12 @@
       "min_os": "3.5.2",
       "base": "apps/othello/",
       "sha256": "3b5d50c9d5b23a129f8c285d13ee0a60b5c597b4775d5b1b42b618f2ddcada86",
-      "image": {
-        "path": "othello.png",
-        "size": 1944
-      },
-      "thumb": {
-        "path": "othello.thumb.png",
-        "size": 313
-      },
+      "images": [
+        {
+          "path": "othello.png",
+          "size": 1944
+        }
+      ],
       "files": [
         {
           "path": "othello.app.toml",
@@ -1237,14 +1193,12 @@
       "min_height": 240,
       "base": "apps/paint_pad/",
       "sha256": "e342e4a7ee95989d45cb4dbec80ae101542d304153c159ef3bd66b8572baf2e5",
-      "image": {
-        "path": "paint_pad.png",
-        "size": 2241
-      },
-      "thumb": {
-        "path": "paint_pad.thumb.png",
-        "size": 818
-      },
+      "images": [
+        {
+          "path": "paint_pad.png",
+          "size": 2241
+        }
+      ],
       "files": [
         {
           "path": "paint_pad.app.toml",
@@ -1274,14 +1228,12 @@
       "min_os": "3.5.2",
       "base": "apps/piano/",
       "sha256": "7d55a0da7c260641780ef3f4243d8b9e90df3da54305bb85809cb681bb8204dc",
-      "image": {
-        "path": "piano.png",
-        "size": 1210
-      },
-      "thumb": {
-        "path": "piano.thumb.png",
-        "size": 565
-      },
+      "images": [
+        {
+          "path": "piano.png",
+          "size": 1210
+        }
+      ],
       "files": [
         {
           "path": "piano.app.toml",
@@ -1311,14 +1263,12 @@
       "min_os": "3.5.2",
       "base": "apps/raycaster/",
       "sha256": "e8e517515215aa171cbe2d78137b6bb84ebf9c5c390f8f1a1c700486ab569e55",
-      "image": {
-        "path": "raycaster.png",
-        "size": 1897
-      },
-      "thumb": {
-        "path": "raycaster.thumb.png",
-        "size": 384
-      },
+      "images": [
+        {
+          "path": "raycaster.png",
+          "size": 1897
+        }
+      ],
       "files": [
         {
           "path": "raycaster.app.toml",
@@ -1348,14 +1298,12 @@
       "min_os": "3.5.2",
       "base": "apps/robo_explorer/",
       "sha256": "7e803b25aa8585349edfd81ac9fc4739e4ddc3a8fb4548eacd373034e1dd88a9",
-      "image": {
-        "path": "robo_explorer.png",
-        "size": 4431
-      },
-      "thumb": {
-        "path": "robo_explorer.thumb.png",
-        "size": 904
-      },
+      "images": [
+        {
+          "path": "robo_explorer.png",
+          "size": 4431
+        }
+      ],
       "files": [
         {
           "path": "robo_explorer.app.toml",
@@ -1419,14 +1367,12 @@
       "stage": "dev",
       "base": "apps/rpg_demo/",
       "sha256": "381f561b78c66b12e9315bab7717cb7b621af1d7f9416bb0d4d9b9e51f5f2d2a",
-      "image": {
-        "path": "rpg_demo.png",
-        "size": 9600
-      },
-      "thumb": {
-        "path": "rpg_demo.thumb.png",
-        "size": 1021
-      },
+      "images": [
+        {
+          "path": "rpg_demo.png",
+          "size": 9600
+        }
+      ],
       "files": [
         {
           "path": "rpg_demo.app.toml",
@@ -1692,14 +1638,12 @@
       "min_os": "3.5.2",
       "base": "apps/shooter/",
       "sha256": "292a53e52b8262669d6f947c05c6bcb040189d919aca10c6f6990e901317cc75",
-      "image": {
-        "path": "shooter.png",
-        "size": 1554
-      },
-      "thumb": {
-        "path": "shooter.thumb.png",
-        "size": 413
-      },
+      "images": [
+        {
+          "path": "shooter.png",
+          "size": 1554
+        }
+      ],
       "files": [
         {
           "path": "shooter.app.toml",
@@ -1777,14 +1721,12 @@
       "min_os": "3.5.2",
       "base": "apps/smf_player/",
       "sha256": "97ca8fb83e5605892bb9a086af69e58e9c76c4d8c01c757285efa4432a06d546",
-      "image": {
-        "path": "smf_player.png",
-        "size": 3020
-      },
-      "thumb": {
-        "path": "smf_player.thumb.png",
-        "size": 740
-      },
+      "images": [
+        {
+          "path": "smf_player.png",
+          "size": 3020
+        }
+      ],
       "files": [
         {
           "path": "smf_player.app.toml",
@@ -1847,14 +1789,12 @@
       "stage": "dev",
       "base": "apps/stackchan/",
       "sha256": "acad0fa050d5f053015ddf5bbdfcda95d14107acbb164602baa10a250dc998e9",
-      "image": {
-        "path": "stackchan.png",
-        "size": 1337
-      },
-      "thumb": {
-        "path": "stackchan.thumb.png",
-        "size": 340
-      },
+      "images": [
+        {
+          "path": "stackchan.png",
+          "size": 1337
+        }
+      ],
       "files": [
         {
           "path": "stackchan.app.toml",
@@ -1892,14 +1832,12 @@
       "stage": "dev",
       "base": "apps/stackchan_remote/",
       "sha256": "3230d95991494cdb9a8a05380676b06f9d957befdbf62e595aceb5d3a8d3cd49",
-      "image": {
-        "path": "stackchan_remote.png",
-        "size": 2195
-      },
-      "thumb": {
-        "path": "stackchan_remote.thumb.png",
-        "size": 862
-      },
+      "images": [
+        {
+          "path": "stackchan_remote.png",
+          "size": 2195
+        }
+      ],
       "files": [
         {
           "path": "stackchan_remote.app.toml",
@@ -1927,14 +1865,12 @@
       ],
       "base": "apps/stamps_basic/",
       "sha256": "99282bc323e6ccc12e1df238e1efde76d8a88b2f99a248e2349103a9bbbf2ebe",
-      "image": {
-        "path": "stamps_basic.png",
-        "size": 1230
-      },
-      "thumb": {
-        "path": "stamps_basic.thumb.png",
-        "size": 961
-      },
+      "images": [
+        {
+          "path": "stamps_basic.png",
+          "size": 1230
+        }
+      ],
       "files": [
         {
           "path": "stamps_basic.app.toml",
@@ -2020,14 +1956,12 @@
       "min_os": "3.5.2",
       "base": "apps/talk_board/",
       "sha256": "637e68b4beedc729f0f0d1b6e7cbc5f68e0dacdbf9e662956b57cfcbf653c1f5",
-      "image": {
-        "path": "talk_board.png",
-        "size": 1016
-      },
-      "thumb": {
-        "path": "talk_board.thumb.png",
-        "size": 342
-      },
+      "images": [
+        {
+          "path": "talk_board.png",
+          "size": 1016
+        }
+      ],
       "files": [
         {
           "path": "talk_board.app.toml",
@@ -2057,14 +1991,12 @@
       "min_os": "3.5.2",
       "base": "apps/talk_client/",
       "sha256": "27a45d2d42223642aad09dd054f557b02bba5cd42a7a70d2fb4a6d9657cf7fa2",
-      "image": {
-        "path": "talk_client.png",
-        "size": 1282
-      },
-      "thumb": {
-        "path": "talk_client.thumb.png",
-        "size": 472
-      },
+      "images": [
+        {
+          "path": "talk_client.png",
+          "size": 1282
+        }
+      ],
       "files": [
         {
           "path": "talk_client.app.toml",
@@ -2093,14 +2025,12 @@
       "min_os": "3.5.2",
       "base": "apps/video_play/",
       "sha256": "c161a781dbedb3e4635c533ab33a061324ad51de5c18601750a590b2f42a9030",
-      "image": {
-        "path": "video_play.png",
-        "size": 1579
-      },
-      "thumb": {
-        "path": "video_play.thumb.png",
-        "size": 346
-      },
+      "images": [
+        {
+          "path": "video_play.png",
+          "size": 1579
+        }
+      ],
       "files": [
         {
           "path": "video_play.app.toml",
@@ -2129,14 +2059,12 @@
       "min_os": "3.5.2",
       "base": "apps/walk_scroller/",
       "sha256": "cf2fbd66e5a1fd90cd56d95b21f90eaa265b88246bb8df5355f18478b330ca01",
-      "image": {
-        "path": "walk_scroller.png",
-        "size": 4267
-      },
-      "thumb": {
-        "path": "walk_scroller.thumb.png",
-        "size": 1025
-      },
+      "images": [
+        {
+          "path": "walk_scroller.png",
+          "size": 4267
+        }
+      ],
       "files": [
         {
           "path": "walk_scroller.app.toml",
@@ -2250,14 +2178,12 @@
       "min_os": "3.5.2",
       "base": "apps/weather/",
       "sha256": "fa4c5540305677abc5de9a200607fead38b6fe704723f67e3de92bba26d5760c",
-      "image": {
-        "path": "weather.png",
-        "size": 1307
-      },
-      "thumb": {
-        "path": "weather.thumb.png",
-        "size": 583
-      },
+      "images": [
+        {
+          "path": "weather.png",
+          "size": 1307
+        }
+      ],
       "files": [
         {
           "path": "weather.app.toml",
@@ -2287,14 +2213,12 @@
       "min_height": 200,
       "base": "apps/wide_only/",
       "sha256": "63117368b0b3f943f4e2ddbda2ab9f55939dc4ea6319c23d8d38d91ddf5aaeee",
-      "image": {
-        "path": "wide_only.png",
-        "size": 935
-      },
-      "thumb": {
-        "path": "wide_only.thumb.png",
-        "size": 171
-      },
+      "images": [
+        {
+          "path": "wide_only.png",
+          "size": 935
+        }
+      ],
       "files": [
         {
           "path": "wide_only.app.toml",

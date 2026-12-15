@@ -68,21 +68,40 @@ module Selftest
       FileUtils.rm("#{d}/apps/paint_pad/paint_pad.png")
     }, "is missing"],
 
-    ["a capture of the whole desktop", ->(d) {
-      FileUtils.cp("#{d}/apps/wide_only/wide_only.png",
-                   "#{d}/apps/paint_pad/paint_pad.png")
-    }, "exactly a screen"],
-
-    ["a fullscreen app may fill the screen", ->(d) {
-      # wide_only is default_window_mode = "fullscreen", so a picture the size
-      # of the screen is the right one and must not be complained about.
-    }, :no_error],
-
-    ["a picture that size on purpose is allowed", ->(d) {
+    # A capture of a whole screen is fine now that the store shows pictures
+    # at their size; app_image_full_size, which used to let one through, is
+    # read and ignored so that the manifests that say it still pass.
+    ["a picture the size of a screen", ->(d) {
       FileUtils.cp("#{d}/apps/wide_only/wide_only.png",
                    "#{d}/apps/paint_pad/paint_pad.png")
       add("#{d}/apps/paint_pad/paint_pad.app.toml", "app_image_full_size = true")
     }, :no_error],
+
+    ["several pictures", ->(d) {
+      FileUtils.cp("#{d}/apps/wide_only/wide_only.png", "#{d}/apps/paint_pad/shot2.png")
+      add("#{d}/apps/paint_pad/paint_pad.app.toml", 'app_images = ["paint_pad.png", "shot2.png"]')
+    }, :no_error],
+
+    ["more than four pictures", ->(d) {
+      %w[a b c d].each { |n| FileUtils.cp("#{d}/apps/paint_pad/paint_pad.png", "#{d}/apps/paint_pad/#{n}.png") }
+      add("#{d}/apps/paint_pad/paint_pad.app.toml",
+          'app_images = ["paint_pad.png", "a.png", "b.png", "c.png", "d.png"]')
+    }, "4 at most"],
+
+    ["a listed picture that is not there", ->(d) {
+      add("#{d}/apps/paint_pad/paint_pad.app.toml", 'app_images = ["paint_pad.png", "nope.png"]')
+    }, "nope.png is missing"],
+
+    ["a picture larger than a screen", ->(d) {
+      png = File.binread("#{d}/apps/paint_pad/paint_pad.png")
+      png[16, 8] = [1280, 720].pack("NN")   # IHDR width and height
+      File.binwrite("#{d}/apps/paint_pad/paint_pad.png", png)
+    }, "640x480 at most"],
+
+    ["a picture file too heavy to fetch", ->(d) {
+      png = File.binread("#{d}/apps/paint_pad/paint_pad.png")
+      File.binwrite("#{d}/apps/paint_pad/paint_pad.png", png + ("\0" * 70_000))
+    }, "65536 bytes at most"],
 
     # The source is not judged at all any more (validate.rb's header says why),
     # so what the app's Ruby contains cannot fail validation.
@@ -163,6 +182,10 @@ module Selftest
 
     ["a stamp pack whose store picture has another name", ->(d) {
       add("#{d}/apps/stamps_basic/stamps_basic.app.toml", 'app_image = "01_smile.png"')
+    }, "must be stamps_basic.png"],
+
+    ["a stamp pack with more pictures for the store", ->(d) {
+      add("#{d}/apps/stamps_basic/stamps_basic.app.toml", 'app_images = ["stamps_basic.png", "01_smile.png"]')
     }, "must be stamps_basic.png"],
 
     # ---- dependencies and the firmware version ----

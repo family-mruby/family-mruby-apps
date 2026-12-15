@@ -84,7 +84,9 @@ app_license = "MIT"
   leave out the environments it does not fit), `app_files = [...]` (extra
   files to install next to the script, e.g. pictures).
 - Leave out `task_stack_kb`, `required_heap_kb_*` and `large_memory` unless
-  something actually fails without them.
+  something actually fails without them. On a board, `device_run` `ps` shows
+  whether they are needed: `stack_free` (the least free stack, bytes) and the
+  pool's peak against its total.
 - `app_files` are installed in `/app/usr/<id>/`; read them from there. An
   entry ending in `/` (`"assets/"`) installs every file under that directory;
   an app with files in directories needs `app_min_os = "3.4.0"` or later.

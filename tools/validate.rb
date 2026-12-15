@@ -226,8 +226,8 @@ module Validate
     end
     # The chat skips <id>.png by that name; a picture under any other name
     # would be offered as a stamp.
-    if m["app_image"] && m["app_image"] != "#{m[:id_from_path]}.png"
-      e << "#{rel}: a stamp pack's picture for the store must be #{m[:id_from_path]}.png"
+    if Manifest.images(m) != ["#{m[:id_from_path]}.png"]
+      e << "#{rel}: a stamp pack's picture for the store must be #{m[:id_from_path]}.png, and only that one"
     end
 
     stamps = Manifest.stamp_files(m)
@@ -393,32 +393,60 @@ module Validate
       e.concat(check_expanded(m, rel))
     end
 
-    img = m["app_image"] || "#{m[:id_from_path]}.png"
-    path = File.join(m[:dir], img)
-    unless File.file?(path)
-      e << "#{rel}: #{img} is missing (every app needs a picture, spec.md 10.2)"
-      return e
-    end
-    unless File.binread(path, 8) == "\x89PNG\r\n\x1a\n".b
-      e << "#{rel}: #{img} is not a PNG"
-      return e
-    end
-    # A picture the exact size of a screen is usually a capture of the whole
-    # desktop with the app somewhere in it, which shrinks to a picture of the
-    # wallpaper. It is only usually, though: an app that runs fullscreen, or
-    # artwork that happens to be that size, are both fine and say so.
-    w, h = png_size(path)
-    if w && FULL_SCREENS.include?([w, h]) &&
-       m["default_window_mode"] != "fullscreen" && m["app_image_full_size"] != true
-      e << "#{rel}: #{img} is #{w}x#{h}, exactly a screen. If it is a capture, " \
-           "crop it to the app's own window; if you meant it, say " \
-           "app_image_full_size = true"
-    end
+    e.concat(check_images(m, rel))
     e
   end
 
-  # The screens something can be captured on.
-  FULL_SCREENS = [[320, 240], [426, 240], [640, 360], [852, 480]].freeze
+  # The pictures the store shows when they are asked for (spec.md 10.2): one
+  # to IMAGES_MAX, each a PNG of at most IMAGE_MAX_W x IMAGE_MAX_H pixels and
+  # IMAGE_MAX_BYTES bytes. That takes a capture of a whole Modern screen
+  # (426x240, 640x360, the CoreP4X's 480x480); the store shrinks what does not
+  # fit its window. The bytes are what the store fetches into its VM pool and
+  # hands to the display side, which reads no larger file on any machine
+  # (200,000 bytes on the simulator, 256 KB on the P4). A screen-sized picture
+  # is fine now: it used to be refused because it shrank to the wallpaper at
+  # 32x24, and app_image_full_size, which let one through, is read and ignored.
+  IMAGES_MAX = 4
+  IMAGE_MAX_W = 640
+  IMAGE_MAX_H = 480
+  IMAGE_MAX_BYTES = 65_536
+
+  def self.check_images(m, rel)
+    e = []
+    list = m["app_images"]
+    if m.key?("app_images")
+      unless list.is_a?(Array) && !list.empty? && list.all? { |n| n.is_a?(String) }
+        return ["#{rel}: app_images must be a list of 1 to #{IMAGES_MAX} PNG file names"]
+      end
+      e << "#{rel}: app_images lists #{list.size} pictures; #{IMAGES_MAX} at most" if list.size > IMAGES_MAX
+      e << "#{rel}: app_images lists a picture twice" if list.uniq.size != list.size
+    end
+    Manifest.images(m).each do |img|
+      if img.empty? || img.start_with?("/") || img.split("/").any? { |p| p.empty? || p == "." || p == ".." } ||
+         img =~ /[\t\n\\]/
+        e << "#{rel}: picture #{img.inspect} must be a path inside the app directory"
+        next
+      end
+      path = File.join(m[:dir], img)
+      unless File.file?(path)
+        e << "#{rel}: #{img} is missing (every app needs a picture, spec.md 10.2)"
+        next
+      end
+      unless File.binread(path, 8) == "\x89PNG\r\n\x1a\n".b
+        e << "#{rel}: #{img} is not a PNG"
+        next
+      end
+      w, h = png_size(path)
+      if w.nil? || w > IMAGE_MAX_W || h > IMAGE_MAX_H
+        e << "#{rel}: #{img} is #{w}x#{h}; a picture is #{IMAGE_MAX_W}x#{IMAGE_MAX_H} at most"
+      end
+      size = File.size(path)
+      if size > IMAGE_MAX_BYTES
+        e << "#{rel}: #{img} is #{size} bytes; a picture is #{IMAGE_MAX_BYTES} bytes at most"
+      end
+    end
+    e
+  end
 
   # Straight out of the IHDR; there is no need to decode the image to learn
   # how big it is.

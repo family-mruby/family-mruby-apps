@@ -568,7 +568,6 @@ module FmrbDev
       FileUtils.rm_rf(dest)
       FileUtils.mkdir_p(dest)
       Dir.children(dir).each do |n|
-        next if n.end_with?(".thumb.png")
         src = File.join(dir, n)
         FileUtils.cp_r(src, dest) unless File.symlink?(src)
       end

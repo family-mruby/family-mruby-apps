@@ -122,14 +122,14 @@ The tools it uses:
 |---|---|
 | `runtime_up` / `runtime_down` | start / stop Family mruby (headless, 426x240; `screen` picks 320x240 or 640x360 from 3.3.0 on) |
 | `app_run` | copy `apps/<id>/` to `/app/usr/<id>/` and start it; returns the screen, the app's log lines and its errors |
-| `app_ps` / `app_kill` | list / stop running apps |
+| `app_ps` / `app_kill` | list running apps with their VM pool use / stop one |
 | `screenshot` | the screen as an image; with `x y w h out` it also cuts that rectangle out to a file (the store picture `apps/<id>/<id>.png`) |
 | `input` | clicks, keys and text: `click 80 90 sleep 300 text "hi" key enter` |
 | `log` | the runtime's log (an app's `puts` and its exceptions land here) |
 | `validate` | `rake validate`'s checks for one app |
 | `device_add` / `device_list` | register your board (name and address; pairs a release build) |
 | `device_push` | send `apps/<id>/` to the board's `/app/usr/<id>/` (only what changed, checked on the board) |
-| `device_run` | launch / ps / kill / remove on the board |
+| `device_run` | launch / ps / info / kill / remove on the board; ps gives each app's VM pool (used / peak / total) and free stack, info the board's memory, storage and versions |
 | `device_screenshot` / `device_input` | the board's screen; clicks and keys on it |
 
 The same is there for you on the command line:
@@ -161,12 +161,20 @@ ruby tools/fmrb_dev.rb device add myboard <address> [<pair number>]
 ruby tools/fmrb_dev.rb device push hello_store
 ruby tools/fmrb_dev.rb device run hello_store
 ruby tools/fmrb_dev.rb device shot           # .work/device_screen.jpg
+ruby tools/fmrb_dev.rb device ps             # each app's pool (used/peak/total KB) and free stack
+ruby tools/fmrb_dev.rb device info           # memory, storage, versions, apps of the slots
 ruby tools/fmrb_dev.rb device kill hello_store
 ```
 
 The board's name, address and token are kept on your PC in
 `~/.config/fmrb/` (`devices.json`, `remote_tokens.json`; `FMRB_CONFIG_DIR`
-moves them), never in the checkout. The family-mruby repository's
+moves them), never in the checkout.
+
+`device ps` and `device info` read the numbers the board's serial log prints
+every ten seconds, over Wi-Fi, so an app can be judged on the board without a
+USB cable. A firmware from before these numbers lists pid, name and state
+only; the other columns stay empty and `device info` says the board does not
+have it. The family-mruby repository's
 remote-control tools use the same token file, so a PC paired by either is
 paired for both. `rake device_test` tests these tools against a fake board.
 
@@ -336,23 +344,27 @@ copies of the same keys drift apart without anyone noticing.
 ### Picture
 
 Commit one PNG that shows what your app is: `<app_id>.png`. A capture of your
-app's **window** is the obvious choice, but it does not have to be one --
-drawn artwork or a title card is just as good, and often reads better small.
+app's window, or of the whole screen, is the obvious choice, but it does not
+have to be one -- drawn artwork or a title card is just as good.
 
-`rake registry` makes the small one -- `<app_id>.thumb.png`, 32x24 -- from
-what you committed. You never make that file yourself, but you do commit what
-the command produces.
+The store shows no pictures in its list. When someone selects your app and
+presses Space or **Pictures**, the store fetches your picture and shows it
+over its window, at its own size, or shrunk to fit when the window is
+smaller. Retro's store shows no pictures at all.
 
-Two things to know, both about being shrunk eight times over:
+Up to four pictures, shown in order and turned with the left and right keys:
 
-- **Areas of colour and large shapes survive; single-pixel lines mostly
-  disappear.** If your app draws thin lines, catch it when there is something
-  solid on screen, or draw something for it instead.
-- **A capture of the whole desktop becomes a picture of the wallpaper.**
-  `rake validate` stops a picture that is exactly the size of a screen,
-  because that is nearly always a capture that was never cropped. If yours is
-  that size on purpose -- the app runs fullscreen, or the artwork just is --
-  say `default_window_mode = "fullscreen"` or `app_image_full_size = true`.
+```toml
+app_images = ["paint_pad.png", "paint_pad_menu.png"]
+```
+
+Leave `app_images` out and the store shows `app_image` (one file name), or
+`<app_id>.png` when neither is written. `app_images` wins when both are there.
+
+Each picture is a PNG of at most **640x480 pixels and 65,536 bytes**, which
+takes a capture of any Modern screen (426x240, 640x360, 480x480). `rake
+validate` stops one that is larger. `app_image_full_size`, which older
+manifests may still carry, is read and ignored.
 
 ### Stack
 
@@ -493,7 +505,7 @@ its licence (below), like everything else in `apps/`.
 rake            # selftest + validate + registry, exactly what CI runs
 ```
 
-`registry.json`, `registry.tsv` and the `*.thumb.png` files are generated. Run
+`registry.json` and `registry.tsv` are generated. Run
 `rake registry` and commit the result along with your app -- CI regenerates
 them and fails if what you committed is not what the tools produce.
 
@@ -513,7 +525,7 @@ keeps their original. **Fix them there**, then copy them over:
 ```
 FMRB_CORE=/path/to/fmruby-core rake from_core:check   # what differs; changes nothing
 FMRB_CORE=/path/to/fmruby-core rake from_core         # rewrite apps/<id>/
-rake registry                                          # thumbnails and the lists
+rake registry                                          # the lists
 ```
 
 (`ruby tools/from_core.rb [--check] [--core DIR] [id ...]` does the same for

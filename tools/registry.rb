@@ -8,33 +8,27 @@
 require "digest"
 require "json"
 require_relative "manifest"
-require_relative "gen_thumb"
 
 module Registry
   FORMAT_VERSION = 1
 
-  def self.build(root, generate_thumbs: true)
+  def self.build(root)
     apps = Dir.children(File.join(root, "apps")).sort.filter_map do |name|
       dir = File.join(root, "apps", name)
       next unless File.directory?(dir)
-      entry(Manifest.load(dir), root, generate_thumbs)
+      entry(Manifest.load(dir), root)
     end
     { "format_version" => FORMAT_VERSION, "apps" => apps }
   end
 
-  def self.entry(m, root, generate_thumbs)
+  def self.entry(m, root)
     id  = m["app_id"]
     dir = m[:dir]
     base = "apps/#{id}/"
 
-    img = m["app_image"] || "#{id}.png"
-    thumb = "#{id}.thumb.png"
-    GenThumb.generate(File.join(dir, img), File.join(dir, thumb)) if generate_thumbs
-
     # Files the installer writes to the device. The manifest and the script
-    # always; anything else only when the author listed it. The picture and
-    # the thumbnail are NOT here -- the store shows them, it does not install
-    # them. A stamp pack has no script, and its stamps go in as its files.
+    # always; anything else only when the author listed it. The pictures are
+    # NOT here -- the store shows them, it does not install them. A stamp pack has no script, and its stamps go in as its files.
     # An app_files entry "dir/" stands for every file under that directory
     # (Manifest.install_files); the list names files only, so the store
     # makes the directories as it writes them.
@@ -77,9 +71,10 @@ module Registry
     # WHICH file differs would not help: a mismatch throws the install away
     # whole.
     e["sha256"] = app_digest(dir, names)
-    e["image"] = file_entry(dir, img)
-    e["thumb"]      = file_entry(dir, thumb)
-    e["files"]      = names.map { |n| file_entry(dir, n) }
+    # The store's pictures, shown only when asked for (spec.md 10.2). There
+    # is no small one any more: the 32x24 thumbnail went in 2026-12.
+    e["images"] = Manifest.images(m).map { |n| file_entry(dir, n) }
+    e["files"]  = names.map { |n| file_entry(dir, n) }
     e
   end
 
@@ -132,6 +127,7 @@ module Registry
   #   1 <TAB> format version
   #   A <TAB> id ... thumb_size      one per app, fields in a fixed order
   #   F <TAB> path <TAB> size        the files of the app above it, in order
+  #   I <TAB> path <TAB> size        the pictures of the app above it, in order
   #
   # A reader skips a line whose first field it does not know, so a later
   # version can add line types without breaking an older store. Fields are
@@ -141,6 +137,14 @@ module Registry
   # stays 1 -- raising it would make every older store refuse the whole list.
   # stage came after those, last on the line, the same way: a store that
   # predates it shows an app still being made like any other.
+  #
+  # thumb_path and thumb_size stay in their places, empty: the 32x24
+  # thumbnail is gone (2026-12), but a store reads the fields by position, so
+  # removing two would shift requires, min_os and stage. A store that predates
+  # the change asks for no picture when thumb_path is empty and draws the
+  # empty frame it always drew before a picture came. The two go when the
+  # version is next raised. The pictures are I lines now, after the app's F
+  # lines; a store that predates them skips them as lines it does not know.
   TSV_VERSION = 1
 
   APP_FIELDS = %w[
@@ -156,13 +160,12 @@ module Registry
     out = "#{TSV_VERSION}\n"
     data["apps"].each do |a|
       heap = a["required_heap_kb"] || {}
-      thumb = a["thumb"] || {}
       row = [
         a["id"], a["version"], a["name"], a["name_ja"],
         a["description"], a["description_ja"], a["category"], a["author"],
         (a["env"] || []).join(","),
         a["min_width"], a["min_height"], heap["esp32"], heap["linux"],
-        a["sha256"], a["base"], thumb["path"], thumb["size"],
+        a["sha256"], a["base"], nil, nil,
         (a["requires"] || []).join(","), a["min_os"], a["stage"],
       ]
       row = row.map { |v| field(v) }
@@ -172,6 +175,9 @@ module Registry
       out << "A\t" << row.join("\t") << "\n"
       (a["files"] || []).each do |f|
         out << "F\t" << field(f["path"]) << "\t" << field(f["size"]) << "\n"
+      end
+      (a["images"] || []).each do |f|
+        out << "I\t" << field(f["path"]) << "\t" << field(f["size"]) << "\n"
       end
     end
     out

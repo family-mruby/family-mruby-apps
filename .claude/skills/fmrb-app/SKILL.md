@@ -273,9 +273,10 @@ and buses (`gpio.rbs`, `i2c.rbs`, `uart.rbs`) do nothing in the runtime.
    `out: "apps/<id>/<id>.png"`. The answer shows the cut-out; if it is off,
    take it again with the corrected rectangle. (Outside MCP:
    `ruby tools/fmrb_dev.rb crop X Y W H apps/<id>/<id>.png` cuts the last
-   `.work/screen.png`.) A picture exactly the size of a screen is refused
-   unless the app is fullscreen. Thin lines vanish at the store's 32x24
-   thumbnail; catch the app with something solid on screen.
+   `.work/screen.png`.) The store shows it at its size when asked (Space or
+   Pictures), shrunk to fit its window; a capture of the whole screen is
+   fine. At most 640x480 and 65,536 bytes; up to four pictures with
+   `app_images = ["<id>.png", ...]`.
 2. **Manifest**: `app_id`, `app_version` (`1.0.0`), `app_author` (ask the
    user; when you cannot ask, use `git config user.name` and say so in your
    summary; never invent a name), `app_description` (+ `_ja`), `app_category`,
@@ -292,8 +293,8 @@ and buses (`gpio.rbs`, `i2c.rbs`, `uart.rbs`) do nothing in the runtime.
    table in the README's "Category and where it ran".
 3. `validate` with the id, until it says `ok: true`.
 4. `rake registry` at the top of the checkout: validates every app and
-   regenerates `registry.json`, `registry.tsv` and
-   `apps/<id>/<id>.thumb.png`; those belong in the same commit as the app.
+   regenerates `registry.json` and `registry.tsv`; those belong in the same
+   commit as the app.
    Plain `rake` (what CI runs) also fails while any of that is uncommitted
    ("not what apps/ generates") -- expected before the commit; after
    committing, `rake` must pass.
@@ -330,7 +331,16 @@ runtime.
 4. The board's log does not come over Wi-Fi. An exception shows as an error
    window on its screen: read it from the screenshot, then reproduce it in
    the runtime (`app_run`, `log errors_only: true`) to find the line.
-5. `device_run` `action: "kill"` when done. `action: "remove"` deletes
+5. **Memory on the board**: use the app for a while, then `device_run`
+   `action: "ps"`. Each app's `mem_used` / `mem_peak` / `mem_total` is its VM
+   pool (32-bit here, so about half the runtime's figures); keep the peak
+   under 70 % of the total. `stack_free` is the least the app's task stack
+   has had free (bytes); the nearer it comes to 0, the nearer the app is to
+   a stack overflow (then `task_stack_kb` in the manifest). `action: "info"` gives the board as a whole (internal RAM and
+   PSRAM free and lowest free, storage free, apps of the slots). No serial
+   cable or log is needed for either. An older firmware leaves these out
+   (`info` is null): say so and judge from the runtime's `app_ps`.
+6. `device_run` `action: "kill"` when done. `action: "remove"` deletes
    `/app/usr/<id>/` from the board -- only for a copy the user does not want
    to keep; it refuses when that directory holds files the app did not send,
    and refuses a copy installed from the App Store (no `.fmrb_dev_push`

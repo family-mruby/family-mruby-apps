@@ -247,12 +247,23 @@ module FmrbDev
         },
         {
           name: "device_run",
-          title: "Start, list, stop or remove apps on a device",
+          title: "Start, list, stop or remove apps on a device; read its memory",
           description: <<~DESC,
             #{DEVICE_NOTE}
               action "launch", app: "<id>"   start /app/usr/<id>/<id>.app.rb (a running
                                              copy is stopped first) -> pid
-              action "ps"                    the running apps: pid, name, state
+              action "ps"                    the running apps: pid, name, state, engine,
+                                             VM pool (mem_used / mem_peak / mem_total
+                                             bytes) and stack_free (the lowest the
+                                             app's stack has had free, bytes); "table"
+                                             is the same as text. An older firmware
+                                             gives pid, name and state only
+              action "info"                  the board: internal RAM and PSRAM (free,
+                                             lowest free, largest block), storage and
+                                             SD free, versions, apps running of the
+                                             slots, the display's tables, Wi-Fi rssi;
+                                             took_us says how long the board took.
+                                             info is null on a firmware without it
               action "kill", pid: N          stop an app (or app: "<id>" stops its copies);
                                              the board refuses the system's own
               action "remove", app: "<id>"   stop it and delete /app/usr/<id>/ from the
@@ -266,7 +277,7 @@ module FmrbDev
             its error window on the screen -- take device_screenshot. Find the
             line in the runtime (app_run) where the log is readable.
           DESC
-          inputSchema: schema({ action: { type: "string", enum: %w[launch ps kill remove] },
+          inputSchema: schema({ action: { type: "string", enum: %w[launch ps info kill remove] },
                                 app: { type: "string", description: "app id (launch, kill, remove)" },
                                 pid: { type: "integer", description: "pid (kill)" },
                                 force: { type: "boolean",
@@ -278,9 +289,10 @@ module FmrbDev
             r = case a["action"]
                 when "launch" then @dev.launch(a["app"], device: a["device"])
                 when "ps" then @dev.ps(device: a["device"])
+                when "info" then @dev.info(device: a["device"])
                 when "kill" then @dev.kill(pid: a["pid"], app: a["app"], device: a["device"])
                 when "remove" then @dev.remove_app(a["app"], device: a["device"], force: a["force"] == true)
-                else raise Error, "action is launch, ps, kill or remove"
+                else raise Error, "action is launch, ps, info, kill or remove"
                 end
             text_result(r)
           end,
@@ -426,12 +438,17 @@ module FmrbDev
           name: "app_ps",
           title: "List running apps",
           description: <<~DESC,
-            The apps running in the runtime: pid, name, VM pool use (mem_used /
-            mem_total bytes) and stack high-water. pid 0 (fmrb_kernel) and 2
-            (system_desktop) are the system.
+            The apps running in the runtime: pid, name, engine, VM pool use
+            (mem_used / mem_total bytes, and mem_peak from a runtime that gives
+            it); "table" is the same as text. stack_hw is not a stack figure
+            here (a Linux thread). pid 0 (fmrb_kernel) and 2 (system_desktop)
+            are the system.
           DESC
           inputSchema: schema,
-          run: ->(_a) { text_result(apps: @rt.ps) },
+          run: lambda do |_a|
+            apps = @rt.ps
+            text_result(apps: apps, table: FmrbDev::Table.ps(apps))
+          end,
         },
         {
           name: "app_kill",
