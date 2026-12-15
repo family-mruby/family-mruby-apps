@@ -297,33 +297,8 @@ end
 mend("T", ".")
 mend("p", ".")
 
-# the plateau: its top (every neighbour plateau) is walked on, the rest is
-# cliff; the stairs up the eastern face, nearest the middle row; the tower
-# on the top, as far west as it goes
-cells = []
-each_cell { |x, y| cells << [x, y] if at(x, y) == "p" }
-top = cells.select { |x, y| [-1, 0, 1].product([-1, 0, 1]).all? { |dx, dy| at(x + dx, y + dy) == "p" } }
-cells.each { |x, y| put(x, y, "^") }
-top.each { |x, y| put(x, y, "'") }
-face = cells.select do |x, y|
-  %w[. u].include?(at(x + 1, y)) && at(x - 1, y) == "'" && at(x, y - 1) == "^" && at(x, y + 1) == "^" &&
-    at(x - 1, y - 1) != "." && at(x - 1, y + 1) != "."
-end
-abort "no eastern face for the stairs" if face.empty?
-sx, sy = face.min_by { |x, y| (y - 31).abs }
-put(sx, sy, ")")
-put(sx + 1, sy, ".")
-TOWER = top.select { |x, y| top.include?([x, y + 1]) }.min_by { |x, y| [x, y] }
-put(TOWER[0], TOWER[1], "Y"); put(TOWER[0], TOWER[1] + 1, "Y")
-# woods and a ridge of hills up there: the way to the tower winds
-blob(39, 33, 3, "F", only: ["'"]); blob(35, 26, 3, "F", only: ["'"])
-mend("F", "'")
-[[37, 29], [38, 29], [39, 29], [39, 30], [36, 31], [35, 31], [40, 34], [41, 33]].each do |x, y|
-  put(x, y, "b") if at(x, y) == "'"
-end
-
 # --- walking: what is walked on, the shortest walks
-WALK = %w[. : ; * u , T G \[ \] H C O P ' ) Y F]
+WALK = %w[. : ; * u , T G \[ \] H C O P ' ) Y F & ( _]
 EXITS = %w[H C P O Y]   # the exits lead off the map
 def reach(from, shut)
   seen = { from => true }
@@ -355,6 +330,75 @@ def steps(from)
   end
   dist
 end
+
+
+# the plateau: its top (every neighbour plateau) is walked on, the rest is
+# cliff; the stairs up the eastern face, nearest the middle row
+cells = []
+each_cell { |x, y| cells << [x, y] if at(x, y) == "p" }
+around = [-1, 0, 1].product([-1, 0, 1])
+top = cells.select { |x, y| around.all? { |dx, dy| at(x + dx, y + dy) == "p" } }
+cells.each { |x, y| put(x, y, "^") }
+top.each { |x, y| put(x, y, "'") }
+face = cells.select do |x, y|
+  %w[. u].include?(at(x + 1, y)) && at(x - 1, y) == "'" && at(x, y - 1) == "^" && at(x, y + 1) == "^" &&
+    at(x - 1, y - 1) != "." && at(x - 1, y + 1) != "."
+end
+abort "no eastern face for the stairs" if face.empty?
+sx, sy = face.min_by { |x, y| (y - 31).abs }
+put(sx, sy, ")")
+put(sx + 1, sy, ".")
+
+# the upper step: a smaller plateau on the top, a square of the lower top
+# left all round it. Its rim is cliff (%), its top (&) is walked on, and
+# the tower stands there
+inner = top.select { |x, y| around.all? { |dx, dy| at(x + dx, y + dy) == "'" } }
+blob(36, 29, 3, "q", wobble: 0.2, only: ["'"])
+each_cell { |x, y| put(x, y, "'") if at(x, y) == "q" && !inner.include?([x, y]) }
+# no notches one square wide: they would cut into its top
+2.times do
+  each_cell do |x, y|
+    next unless at(x, y) == "'" && inner.include?([x, y])
+    put(x, y, "q") if (at(x - 1, y) == "q" && at(x + 1, y) == "q") || (at(x, y - 1) == "q" && at(x, y + 1) == "q")
+  end
+end
+mend("q", "'")
+up = []
+each_cell { |x, y| up << [x, y] if at(x, y) == "q" }
+utop = up.select { |x, y| around.all? { |dx, dy| at(x + dx, y + dy) == "q" } }
+abort "the upper step has too small a top (#{utop.size})" if utop.size < 4
+up.each { |x, y| put(x, y, "%") }
+utop.each { |x, y| put(x, y, "&") }
+ucx = utop.sum(&:first) / utop.size.to_f
+TOWER = utop.select { |x, y| utop.include?([x, y + 1]) }.min_by { |x, y| [y, (x - ucx).abs] }
+put(TOWER[0], TOWER[1], "Y"); put(TOWER[0], TOWER[1] + 1, "Y")
+
+# a line of hills from the upper step down to the rim bars the short way
+# round its south; woods on the lower top
+hx = 37
+hy = (0...H).select { |y| %w[% &].include?(at(hx, y)) }.max + 1
+bend = [0, 1, 1, 0, -1, 0]   # bent a little, not a straight file of hills
+k = 0
+while at(hx + bend[k % 6], hy) == "'"
+  put(hx + bend[k % 6], hy, "b")
+  hy += 1
+  k += 1
+end
+blob(40, 34, 2, "F", only: ["'"]); blob(41, 27, 2, "F", only: ["'"]); blob(33, 33, 2, "F", only: ["'"])
+mend("F", "'")
+
+# the upper stairs: on its west face (() or its south face (_), where the
+# walk from the lower stairs is longest
+ways = up.filter_map do |x, y|
+  if at(x - 1, y) == "'" && at(x + 1, y) == "&" && at(x, y - 1) == "%" && at(x, y + 1) == "%"
+    [x, y, "(", [x - 1, y]]
+  elsif at(x, y + 1) == "'" && at(x, y - 1) == "&" && at(x - 1, y) == "%" && at(x + 1, y) == "%"
+    [x, y, "_", [x, y + 1]]
+  end
+end
+low = steps([sx, sy])
+ux, uy, uc, = ways.select { |*, foot| low[foot] }.max_by { |*, foot| low[foot] } || abort("no upper stairs")
+put(ux, uy, uc)
 
 # --- the roads, routed round what stands in the way: grass is cheap, a
 # mound dearer, a wood dearest (cheapest walk by Dijkstra, small enough to

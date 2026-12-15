@@ -167,6 +167,7 @@ def read_tiles(name)
   path = File.join(SRC, "#{name}.tiles")
   arts = {}
   entries = {}
+  kin = Hash.new { |h, c| h[c] = [c] }
   prefabs = {}
   last = nil
   File.readlines(path, chomp: true).each_with_index do |line, i|
@@ -184,6 +185,12 @@ def read_tiles(name)
     end
     entry = f.size == 6 && f[0].size == 1 && %w[g o].include?(f[1])
     next if f.empty? || (line.start_with?("#") && !entry)   # "#" may be a map character
+    # kin CHARS: these characters count as one another to the shape of each
+    # (a cliff on a plateau, its top, its stairs and what stands on it)
+    if f[0] == "kin"
+      f[1].each_char { |c| kin[c] = f[1].chars }
+      next
+    end
     if f[0] == "art"
       # art PATH (the default, 16x16 squares edge to edge), or
       # art NAME PATH PITCH (squares PITCH apart: Kenney's sheets have a 1 px gap)
@@ -223,7 +230,7 @@ def read_tiles(name)
   entries.each_value do |e|
     (e.spots + (e.opened || [])).each { |sp| abort "#{path}: #{e.char}: no art #{sp.art.inspect}" unless arts[sp.art] }
   end
-  { arts: arts, entries: entries }
+  { arts: arts, entries: entries, kin: kin }
 end
 
 # The pictures of a tile set: { name => [ChunkyPNG image, pitch] }. A prefab
@@ -273,6 +280,7 @@ maps = map_names.map { |m| read_map(m) }
 # Every square: [ground tile xy, over tile xy or nil, flags]
 def build_cells(map, set)
   ent = set[:entries]
+  kin = set[:kin]
   rows = map[:rows]
   bw = rows[0].size + PAD_X * 2
   bh = rows.size + PAD_Y * 2
@@ -296,7 +304,7 @@ def build_cells(map, set)
       ny = y if ny < 0 || ny >= bh
       c = char_at.call(nx, ny)
       c = ground_of.call(c) if ground
-      m |= bit if c == own
+      m |= bit if kin[own].include?(c)
     end
     m
   end
@@ -310,7 +318,7 @@ def build_cells(map, set)
     [[1, -1, NE], [1, 1, SE], [-1, 1, SW], [-1, -1, NW]].sum do |dx, dy, bit|
       c = char_at.call((x + dx).clamp(0, bw - 1), (y + dy).clamp(0, bh - 1))
       c = ground_of.call(c) if ground
-      c == own ? 0 : bit
+      kin[own].include?(c) ? 0 : bit
     end
   end
   where_at = ->(x, y) { "#{map[:path]}: (#{x - PAD_X}, #{y - PAD_Y})" }

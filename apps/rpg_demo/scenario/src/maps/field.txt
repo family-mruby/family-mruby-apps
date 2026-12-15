@@ -34,17 +34,17 @@ border ~
 ~t.TTT,::aa,;~~;..;,,,,***~~~~~~;t;.;;aAaTTT.*~~
 ~..:*:,:*A:,;~~;;;;,:..**~~~~~::;;:;;;taAuu***~~
 ~aa:**,*uaA,:~~***;,;.:::~~~~~;;;^^^^^^^:::***~~
-~.aa**,*ua:,,[],,,,H::TT*~~~~~;^^^FFFF'^^:..*.~~
-~aaaa-G-aaaaa~~:;:;::TTTT~~~:::^'FFFFF''^.:...~~
-~~AaAa,*aAABB~~::.:::TTTTTT:uu^^'FFFFF''^^...t~~
-~~AAa,.aBBABB~~......TTTTTTAu.^Y'FFFF''''^^...~~
-~~aAa,.aBBAAA~~......TTTTTT:a^^Y''FF'bbb''^^..~~
-~~Aaaa,:aAAaa~~......TTTTT::A^^^'''''FFF'''^..~~
-~~ABBaa,::a..~~..TTT...::.:aa..^'''bFFFFF'')::~~
-~~ABB*,,:....~~.TTTTT..:::..aa.^''''FFFFFF^^::.~
-~~****,.TTTT..~~TTTTT..:.:::A..^''''FFFFFF^:::~~
-~~****,TTTTT..~~TTTTT.::*.::aA.^^''''FFFF^^:::~~
-~~;**P*TTTTTT..~~:TT...;*;.AA...^^^''FF^^^:.::~~
+~.aa**,*ua:,,[],,,,H::TT*~~~~~;^^^'''''^^:..*.~~
+~aaaa-G-aaaaa~~:;:;::TTTT~~~:::^'''%%%''^.:...~~
+~~AaAa,*aAABB~~::.:::TTTTTT:uu^^''%%Y%%'^^...t~~
+~~AAa,.aBBABB~~......TTTTTTAu.^''%%&Y&%''^^...~~
+~~aAa,.aBBAAA~~......TTTTTT:a^^''%%&&&%%''^^..~~
+~~Aaaa,:aAAaa~~......TTTTT::A^^^''%&&&%%'''^..~~
+~~ABBaa,::a..~~..TTT...::.:aa..^''%%_%%'''')::~~
+~~ABB*,,:....~~.TTTTT..:::..aa.^'''''b''''^^::.~
+~~****,.TTTT..~~TTTTT..:.:::A..^''''''b'''^:::~~
+~~****,TTTTT..~~TTTTT.::*.::aA.^^'''''b''^^:::~~
+~~;**P*TTTTTT..~~:TT...;*;.AA...^^^''b'^^^:.::~~
 ~~;**:*TTTTTT.:~~.:...;***;a::.::.^^^^^^:::.::~~
 ~~~:~~*:TTTTT..~~:....;.~~~aA:::.:.***:~~~:..:~~
 ~~~~~~~~~~TTT.~~...t.:~~~~~~~::.::~~~~~~~~~..~~~
@@ -55,5 +55,5 @@ exit 24 20 castle 12 20 up
 exit 25 20 castle 12 20 up
 exit 19 25 town 12 18 up
 exit 5 35 cave 2 2 down
-exit 31 28 tower1 9 12 up
-exit 31 29 tower1 9 12 up
+exit 36 27 tower1 9 12 up
+exit 36 28 tower1 9 12 up

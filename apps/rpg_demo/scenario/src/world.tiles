@@ -85,3 +85,11 @@ art l own/land.png 16
 *  g  vary   l:2,0/l:1,1  -  walk
 u  g  vary   l:0,0/l:2,1  -  walk
 B  o  stamp  l:3,0,2,2  .  block
+# The highland's upper step: its cliff (%) stands on the lower top, its top
+# (&) is walked on, ( and _ are its stairs up the west and south faces. With
+# the tower they count as one to the cliff's shape (kin).
+%  o  forest 0,4        ^  block
+&  o  tile   0,40       ^  walk
+(  o  tile   5,5        ^  walk
+_  o  tile   6,6        ^  walk
+kin %&(_Y
