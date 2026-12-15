@@ -10,7 +10,9 @@
 require "json"
 
 app = ARGV[0] or abort "usage: old_save.rb APP_DIR"
-%w[json items spells party scenario game].each { |n| load File.join(app, "engine", "#{n}.rb") }
+require_relative "../lib/engine_dir"
+engine = File.join(RpgEditor::EngineDir.of!(app), "engine")
+%w[json items spells party scenario game].each { |n| load File.join(engine, "#{n}.rb") }
 sc = RdScenario.new(File.join(app, "scenario", ""))
 check = ->(what, ok) { puts "#{ok ? 'ok  ' : 'FAIL'} #{what}" }
 

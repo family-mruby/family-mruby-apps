@@ -63,22 +63,22 @@ module RpgEditor
     end
 
     # The draft drawn: { arts, palette, error }. make_maps.rb is loaded
-    # afresh with its source directory (SRC) pointed at a scratch one that
-    # holds the draft.
+    # afresh with its game pointed at a scratch one that holds the draft
+    # (and the game's art/, linked).
     def tiles_preview(set, body)
       check_set(set)
       text = File.read(tiles_path(set), encoding: Encoding::UTF_8)
       draft = apply(TilesText.new(text), body)
       Dir.mktmpdir("rpg_editor_tiles") do |tmp|
-        File.write(File.join(tmp, "#{set}.tiles"), draft)
-        mm = Tiles.load_make_maps(app)
-        mm.send(:remove_const, :SRC)
-        mm.const_set(:SRC, tmp)
+        FileUtils.mkdir_p(File.join(tmp, "scenario", "src"))
+        File.write(File.join(tmp, "scenario", "src", "#{set}.tiles"), draft)
+        File.symlink(File.join(app, "art"), File.join(tmp, "art"))
+        mm = Tiles.load_make_maps(@p.engine_tool("make_maps.rb"), tmp)
         ts = Tiles.new(app, set, mm)
         { arts: ts.art_list.map { |a| a.merge(url: art_url(set, a[:name], ts)) }, palette: ts.palette, error: nil }
       end
     rescue ToolAbort => e
-      { arts: nil, palette: nil, error: e.message.gsub(%r{/\S*/rpg_editor_tiles[^/]*/}, "scenario/src/") }
+      { arts: nil, palette: nil, error: e.message.gsub(%r{/\S*/rpg_editor_tiles[^/]*/(scenario/src/)?}, "scenario/src/") }
     end
 
     # body: {version, changes: [{line, fields | chars | drop}], adds: [...]}
@@ -141,7 +141,7 @@ module RpgEditor
     # --- pictures -------------------------------------------------------------
 
     def gfx_module
-      path = File.join(app, "tools", "bake_gfx.rb")
+      path = @p.engine_tool("bake_gfx.rb")
       stamp = File.mtime(path).to_f
       return @gfx if @gfx && @gfx_stamp == stamp
 
@@ -153,6 +153,7 @@ module RpgEditor
 
       mod.send(:public, *defs)
       mod.extend(mod)
+      mod.use_game(app)
       @gfx_stamp = stamp
       @gfx = mod
     end

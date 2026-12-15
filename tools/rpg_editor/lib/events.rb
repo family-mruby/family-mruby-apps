@@ -112,7 +112,7 @@ module RpgEditor
     # The message window, from engine/window.rb: W, TEXT_X (TEXT_W is
     # W - TEXT_X * 2), LINES, and the font of its set_font call.
     def window
-      src = File.read(File.join(app, "engine", "window.rb"), encoding: Encoding::UTF_8)
+      src = File.read(File.join(@p.engine_dir, "window.rb"), encoding: Encoding::UTF_8)
       res = Prism.parse(src)
       consts = {}
       font = nil
@@ -183,7 +183,7 @@ module RpgEditor
     # The Symbol keys of a Hash constant of an engine file (the sound
     # effects, the balloons), read with Prism.
     def engine_keys(file, const)
-      res = Prism.parse(File.read(File.join(app, "engine", file), encoding: Encoding::UTF_8))
+      res = Prism.parse(File.read(File.join(@p.engine_dir, file), encoding: Encoding::UTF_8))
       stack = [res.value]
       while (n = stack.pop)
         if n.is_a?(Prism::ConstantWriteNode) && n.name.to_s == const && n.value.is_a?(Prism::HashNode)
@@ -297,7 +297,7 @@ module RpgEditor
         Dir[File.join(app, "scenario", "*.json")].each { |f| FileUtils.cp(f, dir) }
         Dir[File.join(app, "scenario", "events", "*.rb")].each { |f| FileUtils.cp(f, File.join(dir, "events")) }
         File.write(File.join(dir, "events", "#{map}.rb"), new_text)
-        out, st = Open3.capture2e(@p.ruby, File.join(__dir__, "check_engine.rb"), File.join(app, "engine"), dir, map)
+        out, st = Open3.capture2e(@p.ruby, File.join(__dir__, "check_engine.rb"), @p.engine_dir, dir, map)
         raise Project::Refused, "nothing was written: #{out.strip}" unless st.success?
       end
     end

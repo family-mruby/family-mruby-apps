@@ -420,7 +420,7 @@ module RpgEditor
         FileUtils.mkdir_p(dir)
         Dir[File.join(app, "scenario", "*.json")].each { |f| FileUtils.cp(f, dir) }
         files.each { |f, s| File.write(File.join(dir, File.basename(f)), s) if f.end_with?(".json") }
-        out, st = Open3.capture2e(@p.ruby, File.join(__dir__, "check_engine.rb"), File.join(app, "engine"), dir)
+        out, st = Open3.capture2e(@p.ruby, File.join(__dir__, "check_engine.rb"), @p.engine_dir, dir)
         raise Project::Refused, "nothing was written: #{out.strip}" unless st.success?
       end
     end

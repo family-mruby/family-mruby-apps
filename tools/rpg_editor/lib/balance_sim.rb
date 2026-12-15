@@ -26,6 +26,7 @@
 require "json"
 require "zlib"
 require "prism"
+require_relative "engine_dir"
 
 module BalanceSim
   POLICIES = {
@@ -38,8 +39,9 @@ module BalanceSim
   module_function
 
   def load_engine(app)
+    engine = File.join(RpgEditor::EngineDir.of!(app), "engine")
     %w[json items spells party scenario game walk script_view event battle].each do |n|
-      load File.join(app, "engine", "#{n}.rb")
+      load File.join(engine, "#{n}.rb")
     end
     sim_classes
   end

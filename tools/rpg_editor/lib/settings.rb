@@ -141,7 +141,7 @@ module RpgEditor
 
     # The screen the cards are drawn on, from engine/panes.rb.
     def screen
-      src = File.read(File.join(app, "engine", "panes.rb"), encoding: Encoding::UTF_8)
+      src = File.read(File.join(@p.engine_dir, "panes.rb"), encoding: Encoding::UTF_8)
       consts = {}
       walk = lambda do |node, klass|
         case node
@@ -331,8 +331,8 @@ module RpgEditor
     # Where the engine calls set_visible (a firmware API newer than the
     # last release): "file:line".
     def set_visible_uses
-      Dir[File.join(app, "engine", "*.rb")].sort.flat_map do |f|
-        File.readlines(f).each_with_index.filter_map { |l, i| "engine/#{File.basename(f)}:#{i + 1}" if l.include?("set_visible") }
+      Dir[File.join(@p.engine_dir, "*.rb")].sort.flat_map do |f|
+        File.readlines(f).each_with_index.filter_map { |l, i| "#{@p.rel(f)}:#{i + 1}" if l.include?("set_visible") }
       end
     end
 

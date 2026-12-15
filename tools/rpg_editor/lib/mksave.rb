@@ -9,10 +9,12 @@
 # The party is the game's starting party (game.json "party") at LEVEL, its
 # HP and MP full; nothing else is set unless FLAGS and ITEMS say so.
 require "json"
+require_relative "engine_dir"
 
 app, map, x, y, dir, level, flags, items = ARGV
 abort "usage: mksave.rb APP_DIR MAP X Y DIR LEVEL [FLAGS] [ITEMS]" unless level
-%w[json items spells party scenario game].each { |n| load File.join(app, "engine", "#{n}.rb") }
+engine = File.join(RpgEditor::EngineDir.of!(app), "engine")
+%w[json items spells party scenario game].each { |n| load File.join(engine, "#{n}.rb") }
 sc = RdScenario.new(File.join(app, "scenario", ""))
 g = RdGame.new(sc.members, sc.home)
 lv = Integer(level)

@@ -4,9 +4,12 @@
 # scenario/game.json, scenario/src/<set>.tiles, scenario/src/maps/<map>.txt
 # and scenario/events/<map>.rb are read and written as they are; the editor
 # keeps no files of its own beside them. Before a file is written the
-# game's tools/make_maps.rb is run on a scratch copy with the new text in
+# engine's tools/make_maps.rb is run on a scratch copy with the new text in
 # it (the same checks the bake makes); a file is written only if that
 # passes, and the version it replaces is kept under .work/rpg_editor/.
+#
+# The engine and its baking tools are the app the game's app_requires names
+# (apps/rd_engine, EngineDir); the game holds its story only.
 require "json"
 require "digest"
 require "fileutils"
@@ -21,6 +24,7 @@ require_relative "balance"
 require_relative "art"
 require_relative "settings"
 require_relative "places"
+require_relative "engine_dir"
 
 module RpgEditor
   class Project
@@ -35,17 +39,21 @@ module RpgEditor
 
     DIRS = %w[down up left right].freeze
 
-    attr_reader :app, :id, :root, :lock
+    attr_reader :app, :id, :root, :lock, :engine_app
 
     def initialize(app_dir)
       @app = File.expand_path(app_dir)
       @id = File.basename(@app)
       raise Refused, "#{@app}: no scenario/game.json" unless File.file?(game_path)
 
-      # The checkout the app lives in (apps/<id>); .work/ there is git-ignored.
-      @root = File.expand_path("../..", @app)
-      # How the game reads a map's source (RdMapText): its own tools' reader.
-      require File.join(@app, "tools", "map_text")
+      # The checkout the editor lives in (the game is apps/<id> of it, or a
+      # directory being made elsewhere); .work/ there is git-ignored.
+      @root = File.expand_path("../../..", __dir__)
+      @engine_app = EngineDir.of(@app)
+      raise Refused, "#{@id}: app_requires names no engine (an app with engine/ and tools/, as rd_engine)" unless @engine_app
+
+      # How a map's source is read (RdMapText): the engine's tools' reader.
+      require engine_tool("map_text.rb")
       @lock = Mutex.new
       @tiles = {}
     end
@@ -56,6 +64,8 @@ module RpgEditor
     def map_path(name) = File.join(@app, "scenario", "src", "maps", "#{name}.txt")
     def events_path(name) = File.join(@app, "scenario", "events", "#{name}.rb")
     def work = File.join(@root, ".work", "rpg_editor")
+    def engine_dir = File.join(@engine_app, "engine")
+    def engine_tool(name) = File.join(@engine_app, "tools", name)
 
     def summary
       g = game
@@ -63,7 +73,8 @@ module RpgEditor
         t = RdMapText.read(map_path(m))
         { name: m, tiles: t.tiles, width: t.width, height: t.height }
       end
-      { id: @id, app: rel(@app), title: g["title"], tilesets: g["tilesets"], maps: maps, start: g["start"] }
+      { id: @id, app: rel(@app), engine: rel(@engine_app), title: g["title"], tilesets: g["tilesets"], maps: maps,
+        start: g["start"] }
     end
 
     def db = @db ||= Database.new(self)
@@ -75,9 +86,9 @@ module RpgEditor
     # --- tiles ----------------------------------------------------------------
 
     def make_maps_module
-      stamp = mtime(File.join(@app, "tools", "make_maps.rb"))
+      stamp = mtime(engine_tool("make_maps.rb"))
       if @mm_stamp != stamp
-        @mm = Tiles.load_make_maps(@app)
+        @mm = Tiles.load_make_maps(engine_tool("make_maps.rb"), @app)
         @mm_stamp = stamp
         @tiles.clear
       end
@@ -256,20 +267,19 @@ module RpgEditor
       { maps: pl.maps, links: pl.links, start: game["start"], home: game["home"] }
     end
 
-    # make_maps.rb run on a copy of tools/ and scenario/ (art/ linked) with
-    # some files replaced: { path => text }. Its own checks, nothing in the
-    # game touched.
+    # The engine's make_maps.rb run on a copy of scenario/ (art/ linked)
+    # with some files replaced: { path => text }. Its own checks, nothing in
+    # the game touched.
     def scratch_bake(files = {})
       Dir.mktmpdir("rpg_editor") do |tmp|
         copy = File.join(tmp, @id)
         FileUtils.mkdir_p(copy)
-        FileUtils.cp_r(File.join(@app, "tools"), copy)
         FileUtils.cp_r(File.join(@app, "scenario"), copy)
         File.symlink(File.join(@app, "art"), File.join(copy, "art"))
         files.each do |path, text|
           File.write(File.join(copy, path.delete_prefix("#{@app}/")), text)
         end
-        out, st = Open3.capture2e(ruby, File.join(copy, "tools", "make_maps.rb"), chdir: tmp)
+        out, st = Open3.capture2e(ruby, engine_tool("make_maps.rb"), copy, chdir: tmp)
         { ok: st.success?, output: out.gsub(tmp, "(scratch)") }
       end
     end
@@ -289,7 +299,7 @@ module RpgEditor
 
         out = +""
         ok = %w[make_maps.rb bake_gfx.rb].all? do |tool|
-          o, st = Open3.capture2e(ruby, File.join(@app, "tools", tool), chdir: @root)
+          o, st = Open3.capture2e(ruby, engine_tool(tool), @app, chdir: @root)
           out << o
           st.success?
         end

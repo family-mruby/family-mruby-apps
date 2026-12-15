@@ -704,7 +704,7 @@ end
 
 # 13. named places (E8)
 require "open3"
-require_relative "../../../apps/rpg_demo/tools/rdbin" unless defined?(RdBinReader)
+require File.join(project.engine_app, "tools", "rdbin") unless defined?(RdBinReader)
 places = RpgEditor::Places.new(project)
 maps.each do |m|
   path = project.map_path(m)
@@ -763,7 +763,7 @@ if project.id == "rpg_demo"
     load File.join(ARGV[0], "bin.rb"); load File.join(ARGV[0], "map.rb")
     STDIN.read.split("\n").each { |q| m, n = q.split; puts RdMap.new(0, File.join(ARGV[1], m + ".rdb")).place(n).inspect }
   RUBY
-  out, = Open3.capture2(RbConfig.ruby, "-e", script, File.join(app, "engine"), File.join(app, "scenario", "maps"),
+  out, = Open3.capture2(RbConfig.ruby, "-e", script, project.engine_dir, File.join(app, "scenario", "maps"),
                         stdin_data: evl.map { |l| "#{l[:map]} #{l[:place]}" }.join("\n"))
   got = evl.zip(out.lines.map { |v| eval(v) }).map do |l, pl|
     d = l[:dir] || (pl && dirs[pl[2]])
@@ -888,8 +888,8 @@ ensure
 end
 
 # The bake: the maps and the sheets made again are the same bytes.
-out, st = Open3.capture2e(RbConfig.ruby, File.join(app, "tools", "make_maps.rb"))
-out2, st2 = Open3.capture2e(RbConfig.ruby, File.join(app, "tools", "bake_gfx.rb"))
+out, st = Open3.capture2e(RbConfig.ruby, project.engine_tool("make_maps.rb"), app)
+out2, st2 = Open3.capture2e(RbConfig.ruby, project.engine_tool("bake_gfx.rb"), app)
 check.call("make_maps.rb and bake_gfx.rb bake the same bytes as committed (#{out2.lines.size} sheets)",
            st.success? && st2.success? && git_dirty_app.call.empty?)
 

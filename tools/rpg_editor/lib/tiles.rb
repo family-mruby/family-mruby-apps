@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# What the map characters look like, taken from the game's own
+# What the map characters look like, taken from the engine's
 # tools/make_maps.rb so the editor draws a map exactly as the bake does:
 # the script is loaded into a module of its own (its definitions:
 # read_tiles, load_arts, build_cells and the shape tables); its bake runs
@@ -10,10 +10,11 @@ module RpgEditor
   class ToolAbort < StandardError; end
 
   class Tiles
-    NEEDS = %i[read_tiles load_arts build_cells].freeze
+    NEEDS = %i[read_tiles load_arts build_cells use_game].freeze
 
-    def self.load_make_maps(app_dir)
-      path = File.join(app_dir, "tools", "make_maps.rb")
+    # path: the engine's make_maps.rb; game: the game directory its
+    # definitions read (use_game).
+    def self.load_make_maps(path, game)
       mod = Module.new
       mod.module_eval do
         def abort(msg = nil) = raise(RpgEditor::ToolAbort, msg.to_s)
@@ -29,6 +30,7 @@ module RpgEditor
 
       mod.send(:public, *defs)
       mod.extend(mod)
+      mod.use_game(game)
       mod
     end
 
