@@ -14,7 +14,7 @@ encounter every: 20, foes: [:jelly, :bat, :fox, :snail]
 # The western gatehouse, over the bridge at the valley's mouth: the cave of
 # the seal lies beyond.
 person :west_guard, look: "Soldier-Blue", at: [6, 26], dir: :up, gone: :west_gate do
-  if in_party?(:mina)
+  if party.include?(:mina)
     say "兵士「おお、コナのミナ殿も\n一緒か。封印の家の\n方なら間違いない。」"
     say "兵士「通るがよい。\n洞穴は谷を抜けた先だ。」"
     set :west_gate
@@ -27,11 +27,11 @@ end
 # The northern gatehouse, in the pass: only the bearer of the seal stone,
 # with the pass's warrant (taken to the eastern watchtower by the dragon's men).
 person :north_guard, look: "Soldier-Red", at: [23, 13], dir: :down, gone: :north_gate do
-  if has?("封印の石") && !has?("峠の通行手形")
+  if bag.has?("封印の石") && !bag.has?("峠の通行手形")
     say "兵士「それは封印の石……！\nだが峠の通行手形がなければ\n門は開けられぬ決まりだ。」"
     say "兵士「手形は東の物見の塔に\n預けてあったが、竜の手下に\n乗っ取られてしまったのだ。」"
     say "兵士「塔は東の高台の上だ。\n高台へは東側の石段から\n登れる。」"
-  elsif has?("封印の石")
+  elsif bag.has?("封印の石")
     say "兵士「封印の石と峠の通行手形……！\n王のお言葉どおりだ。」"
     say "兵士「竜の巣は山の向こう、\n川を渡って西だ。\nどうか無事で。」"
     set :north_gate
@@ -43,9 +43,9 @@ person :north_guard, look: "Soldier-Red", at: [23, 13], dir: :down, gone: :north
 end
 
 step at: [8, 3] do
-  if flag?(:dragon_sealed)
+  if flags[:dragon_sealed]
     say "洞穴は静まり返っている。"
-  elsif has?("封印の石")
+  elsif bag.has?("封印の石")
     say "封印の石がかすかに光った……"
     warp :lair1, 2, 3, :down
   else
@@ -77,7 +77,7 @@ search at: [45, 6] do
 end
 
 search at: [45, 11] do
-  if flag?(:found_crown)
+  if flags[:found_crown]
     say "特に変わったものはない。"
   else
     set :found_crown
@@ -92,7 +92,7 @@ search at: [3, 3] do
 end
 
 search at: [1, 3] do
-  if flag?(:found_bow)
+  if flags[:found_bow]
     say "特に変わったものはない。"
   else
     set :found_bow
@@ -106,7 +106,7 @@ search at: [45, 37] do
 end
 
 search at: [43, 38] do
-  if flag?(:found_jar)
+  if flags[:found_jar]
     say "特に変わったものはない。"
   else
     set :found_jar

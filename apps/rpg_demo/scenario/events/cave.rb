@@ -15,7 +15,7 @@ person :rita, look: "Archer-Green", at: [11, 4], dir: :left do
 end
 
 step at: [28, 7] do
-  unless flag?(:guardian_beaten)
+  unless flags[:guardian_beaten]
     say "石の壁が動き出した！\n「石を求める者よ、\n力を示せ……」"
     if battle(:guardian, boss: true)
       set :guardian_beaten

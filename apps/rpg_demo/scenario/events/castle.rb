@@ -6,7 +6,7 @@ music :town
 # The opening: Yuu stands before the king when the game starts.
 # The ending: back in the castle after the dragon is sealed.
 arrive do
-  if !flag?(:quest)
+  if !flags[:quest]
     say "揺れが続くミルデの国。\nユウはハルト王に呼ばれた。"
     say "王「よく来てくれた、ユウ。\nこの揺れは北の山の竜、\nガンクリュウが目を覚ましたからだ。」"
     say "王「昔、竜は封印の石で\n眠らされた。その石は南西の\n洞穴の奥にある。」"
@@ -16,7 +16,7 @@ arrive do
     say "王「兵士のガロを連れてゆけ。\n頼んだぞ。」"
     join :garo
     set :quest
-  elsif flag?(:dragon_sealed) && !flag?(:ending)
+  elsif flags[:dragon_sealed] && !flags[:ending]
     set :ending
     say "城の皆がユウたちを迎えた。"
     say "王「揺れが収まった。\nよくぞ竜を封じてくれた！」"
@@ -27,11 +27,11 @@ arrive do
 end
 
 person :king, look: "Warrior-Red", at: [12, 4], dir: :down do
-  if flag?(:dragon_sealed)
+  if flags[:dragon_sealed]
     say "王「そなたたちはミルデの誇りだ。」"
-  elsif has?("封印の石")
+  elsif bag.has?("封印の石")
     say "王「封印の石を見つけたか！\n竜の巣は北の山の洞穴だ。\n気をつけてゆけ。」"
-    unless has?("峠の通行手形")
+    unless bag.has?("峠の通行手形")
       say "王「峠の関所には通行手形が要る。\n手形を預けた東の物見の塔から\n知らせが途絶えておるのだ……。」"
     end
   else
@@ -44,7 +44,7 @@ person :garo, look: "Soldier-Red", at: [14, 5], dir: :left do
 end
 
 person :minister, look: "Character-Base", at: [10, 5], dir: :right do
-  if flag?(:dragon_sealed)
+  if flags[:dragon_sealed]
     say "大臣「揺れが収まって、\nやっと眠れるわい。」"
   else
     say "大臣「旅の支度は町でするとよい。\nコナの町は城の南西じゃ。」"
@@ -75,7 +75,7 @@ person :healer, look: "Archer-Purple", at: [21, 14], dir: :down do
 end
 
 person :gate_guard, look: "Soldier-Blue", at: [9, 19], dir: :right do
-  if flag?(:dragon_sealed)
+  if flags[:dragon_sealed]
     say "兵士「英雄のお帰りだ！」"
   else
     say "兵士「城を出て南西へゆけば\nコナの町だ。」"

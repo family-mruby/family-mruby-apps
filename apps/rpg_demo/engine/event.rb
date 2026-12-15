@@ -78,19 +78,46 @@ class RdMapDsl
   end
 end
 
-# What an event's block runs with: its words.
+# What an event's block runs with: its words, in three kinds.
 #
+# Reading the game (views, script_view.rb; nothing here changes it):
+#   party                  the members in walking order: party.size,
+#                          party.leader, party[:id] (nil when not in it),
+#                          party.include?(:id), party.ids, each / map /
+#                          any? / all? / count
+#   party[:id], party.leader
+#                          id name level hp max_hp mp max_mp exp next_exp
+#                          power armor speed alive? asleep? poisoned?
+#                          equipped?("name") equip (names) knows?("spell")
+#   bag                    bag["薬草"] (how many, 0 when none),
+#                          bag.has?("薬草"), bag.items, bag.size
+#   money                  the gold the party has
+#   player                 map (a Symbol), x, y, facing (:up ..), in?(:map)
+#   stats                  steps battles wins escapes play_time (seconds) saves
+#   me                     the event running: id, x, y, first_time?, self[:a]
+#   rand(n)                Ruby's own: 0 to n - 1
+#
+# Plain values, written through the views (they go in the save):
+#   flags[:f] = true / false        (flags[:f] reads it)
+#   vars[:v] = n, vars[:v] += n     whole numbers; vars[:v] is 0 until written
+#   me.self[:a] = true / false / n  the event's own record (nil until written)
+#
+# me.first_time? is true for the whole of an event's first run: the event
+# is noted as run when it starts, so "if me.first_time?" picks the first
+# talk however the event ends (a person's event is its id on its map;
+# a search, step or arrive is its map and place).
+#
+# Verbs (they do something; some wait for the player):
 #   say "text"             show it; wait until the player reads on
 #   ask "text"             show it with はい / いいえ: true or false
 #   choose "text", "a", .. show it with the options: the index chosen
-#   flag?(:f) set(:f) clear(:f)
-#   give "item"  take "item"  has?("item")  gold(n)  gold?(n)
+#   set :f  clear :f       a flag on / off (the same as flags[:f] = ..)
+#   give "item"  take "item"  gold(n)   (n < 0 pays)
 #   warp :map, x, y, :dir  go to another map (the event goes on there)
 #   join :id               a member (members.json) joins the party, as strong
 #                          as its weakest; the person of that id on the map goes
 #                          with it (a person whose id walks in the party is
 #                          not put on its map)
-#   in_party?(:id)
 #   leave :id              the person of that id on this map goes away (until
 #                          the map is entered again: pair it with gone:)
 #   battle :id, .. [boss: true]
@@ -107,25 +134,43 @@ class RdScript
     @runner = runner
     @game = game
     @world = world
+    @party = RdPartyView.new(game)
+    @bag = RdBagView.new(game)
+    @flags = RdFlagsView.new(game)
+    @vars = RdVarsView.new(game)
+    @me = RdMeView.new(game)
+    @player = RdPlayerView.new(world)
+    @stats = RdStatsView.new(game)
   end
+
+  # An event starts: owner is [id, key, x, y] (RdWorld) or nil (the
+  # engine's own events: the menu, a chest, a battle on the way).
+  def begin_event(owner)
+    @me.set(owner, owner ? @game.first_run(owner[1]) : false)
+  end
+
+  def party = @party
+  def bag = @bag
+  def money = @game.gold
+  def flags = @flags
+  def vars = @vars
+  def me = @me
+  def player = @player
+  def stats = @stats
 
   def say(text) = @runner.say(text)
   def ask(text) = @runner.choose(text, ["はい", "いいえ"], 1) == 0
   def choose(text, *labels) = @runner.choose(text, labels, nil)
 
-  def flag?(name) = @game.flag?(name.to_s)
   def set(name) = @game.set_flag(name.to_s, true)
   def clear(name) = @game.set_flag(name.to_s, false)
   def give(item) = @game.give(item)
   def take(item) = @game.take(item)
-  def has?(item) = @game.has?(item)
-  def gold?(amount) = @game.gold >= amount
 
   def gold(amount)
     @game.gold += amount
   end
 
-  def in_party?(id) = @game.member?(id.to_s)
   def leave(id) = @world.leave(id)
 
   def join(id)
@@ -188,7 +233,9 @@ class RdEventRunner
 
   def running? = !@fiber.nil?
 
-  def start(block)
+  # owner: what the event belongs to, for `me` (RdWorld#owner), or nil.
+  def start(block, owner = nil)
+    @script.begin_event(owner)
     @fiber = Fiber.new do
       begin
         @script.instance_eval(&block)

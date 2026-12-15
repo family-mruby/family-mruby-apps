@@ -58,6 +58,9 @@ class RdPeople
   end
 
   def block(i) = @blocks[i]
+  def id(i) = @ids[i]
+  def x(i) = @xs[i]
+  def y(i) = @ys[i]
 
   def face(i, dir)
     @dirs[i] = dir

@@ -42,7 +42,7 @@ module RpgEditor
       t = text(map)
       es = script(t, map)
       { map: map, version: version(t), objects: es.objects.map { |o| o.except(:from, :to, :at) },
-        names: names(map), window: window }
+        names: names(map), window: window, unwritten: unwritten }
     end
 
     # body: { version, changes: [{index (nil: new), model (nil: drop)}] }
@@ -145,14 +145,20 @@ module RpgEditor
       refs = Refs.new(app, data: data, events: db.events_texts)
       g = data["game.json"]
       flags = []
+      vars = []
+      selfs = []
       db.events_texts.each_value do |s|
         EventScript.new(s).objects.each do |o|
           m = o[:model]
           flags << m["gone"] if m["gone"]
           each_block(m) do |b|
-            flags << b["name"] if %w[set clear].include?(b["t"])
+            flags << b["name"] if %w[set clear flagset].include?(b["t"])
+            vars << b["name"] if b["t"] == "var"
+            selfs << b["name"] if b["t"] == "selfset"
             (Array(b["cond"]) + Array(b["elifs"]).flat_map { |e| Array(e["cond"]) }).each do |c|
               flags << c["name"] if c["c"] == "flag"
+              vars << c["name"] if c["c"] == "var"
+              selfs << c["name"] if c["c"] == "self"
             end
           end
         end
@@ -162,7 +168,17 @@ module RpgEditor
       people = EventsText.new(text(map), path(map)).objects.select { |o| o[:kind] == "person" }.map { |o| o[:label] }
       { items: refs.names("item"), monsters: data["monsters.json"]["monsters"].map { |m| [m["id"], m["name"]] },
         members: data["members.json"]["members"].map { |m| [m["id"], m["name"]] },
-        maps: g["maps"], looks: g["looks"], tunes: tunes, flags: flags.uniq.sort, people: people }
+        maps: g["maps"], looks: g["looks"], tunes: tunes, flags: flags.uniq.sort, people: people,
+        vars: vars.uniq.sort, selfs: selfs.uniq.sort, spells: refs.names("spell"),
+        member_stats: EventScript::MEMBER_STATS, member_states: EventScript::MEMBER_STATES, stats: EventScript::STATS }
+    end
+
+    # The flags, vars and me.self names read somewhere but written nowhere
+    # (told, not refused): [{kind, name, reads: [[file, line]]}].
+    def unwritten
+      db = @p.db
+      Refs.new(app, data: db.texts.transform_values { |s| JSON.parse(s) }, events: db.events_texts)
+          .unwritten.map { |r| { kind: r.kind, name: r.name, reads: r.reads } }
     end
 
     def tunes = Dir[File.join(app, "scenario", "sounds", "*.fmsq")].map { |f| File.basename(f, ".fmsq") }.sort

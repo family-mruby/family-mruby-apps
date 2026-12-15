@@ -15,7 +15,7 @@
 engine, dir, map = ARGV
 abort "usage: check_engine.rb ENGINE_DIR SCENARIO_DIR [MAP]" unless dir
 dir = File.join(dir, "")
-%w[json items spells party scenario game walk event].each { |n| load File.join(engine, "#{n}.rb") }
+%w[json items spells party scenario game walk script_view event].each { |n| load File.join(engine, "#{n}.rb") }
 begin
   sc = RdScenario.new(dir)
   sc.members

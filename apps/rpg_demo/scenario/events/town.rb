@@ -9,7 +9,7 @@ person :mina, look: "Mage-Cyan", at: [18, 14], dir: :down do
 end
 
 person :fisher, look: "Soldier-Blue", at: [12, 10], dir: :down do
-  if flag?(:dragon_sealed)
+  if flags[:dragon_sealed]
     say "男「揺れが止んだら、池に\n魚が戻ってきたよ。」"
   else
     say "男「揺れのせいで、池の魚が\nみんな逃げちまった。」"
@@ -17,7 +17,7 @@ person :fisher, look: "Soldier-Blue", at: [12, 10], dir: :down do
 end
 
 person :girl, look: "Archer-Purple", at: [3, 16], walk: 2 do
-  if in_party?(:rita)
+  if party.include?(:rita)
     say "娘「リタ、無事だったのね！」"
   else
     say "娘「弓の上手なリタが\n南西の洞穴へ行ったきり\n戻らないの。」"
@@ -25,7 +25,7 @@ person :girl, look: "Archer-Purple", at: [3, 16], walk: 2 do
 end
 
 person :boy, look: "Soldier-Yellow", at: [16, 16], walk: 2 do
-  if flag?(:dragon_sealed)
+  if flags[:dragon_sealed]
     say "少年「竜を封じたって本当？\nすごいや！」"
   else
     say "少年「北の山から時々\n唸り声が聞こえるんだ。」"

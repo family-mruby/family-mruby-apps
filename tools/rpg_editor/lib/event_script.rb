@@ -22,11 +22,33 @@
 #
 # Blocks (t:):
 #   say      text                        ask/choose live in "if" and "choose"
-#   if       unless, cond: [terms], then: [blocks], elifs: [{cond, body}], else: [blocks] or nil
-#            terms: {c: flag, name}  {c: has, item}  {c: party, member}  {c: gold, n}
-#                   {c: battle, foes, boss}  {c: ask, text} (alone); not: true for "!"
+#   if       unless, cond: [terms], or: true (joined by ||, else &&), then: [blocks],
+#            elifs: [{cond, or, body}], else: [blocks] or nil
+#            terms (what engine/event.rb reads; op: == != >= <= > <):
+#              {c: flag, name}           flags[:name]
+#              {c: var, name, op, n}     vars[:name] op n
+#              {c: self, name}           me.self[:name]
+#              {c: first}                me.first_time?
+#              {c: party, member}        party.include?(:member)
+#              {c: size, op, n}          party.size op n
+#              {c: member, who, stat, op, n}
+#                                        party[:who].stat op n (who nil: party.leader)
+#              {c: state, who, state}    party[:who].alive? / asleep? / poisoned?
+#              {c: equipped, who, item}  party[:who].equipped?("item")
+#              {c: knows, who, spell}    party[:who].knows?("spell")
+#              {c: has, item}            bag.has?("item")
+#              {c: count, item, op, n}   bag["item"] op n
+#              {c: money, op, n}         money op n
+#              {c: facing, op, dir}      player.facing == :dir (op == or !=)
+#              {c: in, map}              player.in?(:map)
+#              {c: stat, name, op, n}    stats.name op n
+#              {c: battle, foes, boss}   {c: ask, text} (alone)
+#            not: true for "!" (not on the comparisons: their op says it)
 #   choose   var, text, labels, whens: [{n, body}], else: [blocks] or nil, inline
 #   set/clear name   give/take item   gold n   join/leave id   inn price
+#   var name, op (= += -=), n       vars[:name] op n
+#   flagset name, value (true/false)  flags[:name] = value
+#   selfset name, value (true/false)  me.self[:name] = value
 #   warp map, x, y, dir   battle foes, boss   shop items
 #   church / recover / ending
 #   comment  text (a whole line "# ...")   blank (an empty line)
@@ -43,6 +65,11 @@ module RpgEditor
     KINDS = (PLACED + SETTINGS).freeze
     SIMPLE = %w[set clear give take gold join leave inn warp battle shop church recover ending].freeze
     DIRS = %w[down up left right].freeze
+    OPS = %w[== != >= <= > <].freeze
+    MEMBER_STATS = %w[level hp max_hp mp max_mp exp next_exp power armor speed].freeze
+    MEMBER_STATES = %w[alive asleep poisoned].freeze
+    STATS = %w[steps battles wins escapes play_time saves].freeze
+    VAR_OPS = %w[= += -=].freeze
 
     attr_reader :text, :objects
 
@@ -172,6 +199,12 @@ module RpgEditor
       when "battle" then "#{ind}battle #{battle_args(b)}"
       when "shop" then "#{ind}shop #{Array(b['items']).map { |s| str(s) }.join(', ')}"
       when "church", "recover", "ending" then "#{ind}#{b['t']}"
+      when "var"
+        raise ArgumentError, "no assignment #{b['op'].inspect}" unless VAR_OPS.include?(b["op"])
+
+        "#{ind}vars[#{sym(b['name'])}] #{b['op']} #{int(b['n'])}"
+      when "flagset" then "#{ind}flags[#{sym(b['name'])}] = #{bool(b['value'])}"
+      when "selfset" then "#{ind}me.self[#{sym(b['name'])}] = #{bool(b['value'])}"
       when "if" then gen_if(b, ind)
       when "choose" then gen_choose(b, ind)
       else raise ArgumentError, "no kind of block #{b['t'].inspect}"
@@ -180,11 +213,11 @@ module RpgEditor
 
     def self.gen_if(b, ind)
       deeper = "#{ind}  "
-      out = ["#{ind}#{b['unless'] ? 'unless' : 'if'} #{gen_cond(b['cond'])}"]
+      out = ["#{ind}#{b['unless'] ? 'unless' : 'if'} #{gen_cond(b['cond'], b['or'])}"]
       add = ->(body) { out << gen_block(body, deeper) unless Array(body).empty? }
       add.call(b["then"])
       Array(b["elifs"]).each do |e|
-        out << "#{ind}elsif #{gen_cond(e['cond'])}"
+        out << "#{ind}elsif #{gen_cond(e['cond'], e['or'])}"
         add.call(e["body"])
       end
       unless b["else"].nil?
@@ -225,16 +258,40 @@ module RpgEditor
       body.size == 1 && !%w[if choose ruby comment blank].include?(body[0]["t"])
     end
 
-    def self.gen_cond(terms)
+    def self.gen_cond(terms, any = false)
       terms = Array(terms)
       raise ArgumentError, "a condition needs a term" if terms.empty?
 
       terms.map do |t|
         s = case t["c"]
-            when "flag" then "flag?(#{sym(t['name'])})"
-            when "has" then "has?(#{str(t['item'])})"
-            when "party" then "in_party?(#{sym(t['member'])})"
-            when "gold" then "gold?(#{int(t['n'])})"
+            when "flag" then "flags[#{sym(t['name'])}]"
+            when "var" then "vars[#{sym(t['name'])}] #{cmp(t)}"
+            when "self" then "me.self[#{sym(t['name'])}]"
+            when "first" then "me.first_time?"
+            when "party" then "party.include?(#{sym(t['member'])})"
+            when "size" then "party.size #{cmp(t)}"
+            when "member"
+              raise ArgumentError, "no member number #{t['stat'].inspect}" unless MEMBER_STATS.include?(t["stat"])
+
+              "#{who(t['who'])}.#{t['stat']} #{cmp(t)}"
+            when "state"
+              raise ArgumentError, "no member state #{t['state'].inspect}" unless MEMBER_STATES.include?(t["state"])
+
+              "#{who(t['who'])}.#{t['state']}?"
+            when "equipped" then "#{who(t['who'])}.equipped?(#{str(t['item'])})"
+            when "knows" then "#{who(t['who'])}.knows?(#{str(t['spell'])})"
+            when "has" then "bag.has?(#{str(t['item'])})"
+            when "count" then "bag[#{str(t['item'])}] #{cmp(t)}"
+            when "money" then "money #{cmp(t)}"
+            when "facing"
+              raise ArgumentError, "facing compares with == or !=" unless %w[== !=].include?(t["op"])
+
+              "player.facing #{t['op']} #{sym(t['dir'])}"
+            when "in" then "player.in?(#{sym(t['map'])})"
+            when "stat"
+              raise ArgumentError, "no stats.#{t['name']}" unless STATS.include?(t["name"])
+
+              "stats.#{t['name']} #{cmp(t)}"
             when "battle" then "battle(#{battle_args(t)})"
             when "ask"
               raise ArgumentError, "ask stands alone in a condition" unless terms.size == 1
@@ -242,8 +299,30 @@ module RpgEditor
               next "ask #{str(t['text'])}"
             else raise ArgumentError, "no condition #{t['c'].inspect}"
             end
-        t["not"] ? "!#{s}" : s
-      end.join(" && ")
+        if t["not"]
+          raise ArgumentError, "a comparison is not negated with !" if COMPARED.include?(t["c"])
+
+          "!#{s}"
+        else
+          s
+        end
+      end.join(any ? " || " : " && ")
+    end
+
+    COMPARED = %w[var size member count money facing stat].freeze
+
+    def self.cmp(t)
+      raise ArgumentError, "no comparison #{t['op'].inspect}" unless OPS.include?(t["op"])
+
+      "#{t['op']} #{int(t['n'])}"
+    end
+
+    def self.who(id) = id.nil? ? "party.leader" : "party[#{sym(id)}]"
+
+    def self.bool(v)
+      raise ArgumentError, "true or false expected, got #{v.inspect}" unless [true, false].include?(v)
+
+      v.to_s
     end
 
     def self.battle_args(b)
@@ -506,7 +585,53 @@ module RpgEditor
       case n
       when Prism::IfNode then if_model(n, ind, false)
       when Prism::UnlessNode then n.else_clause ? nil : if_model(n, ind, true)
-      when Prism::CallNode then n.receiver.nil? && n.block.nil? ? simple_model(n) : nil
+      when Prism::CallNode
+        if n.block
+          nil
+        elsif n.receiver.nil? then simple_model(n)
+        else index_write_model(n)
+        end
+      when Prism::IndexOperatorWriteNode then var_op_model(n)
+      end
+    end
+
+    # vars[:v] = n, flags[:f] = true / false, me.self[:a] = true / false.
+    def index_write_model(n)
+      return nil unless n.name == :[]= && n.block.nil?
+
+      a = args(n)
+      return nil unless a.size == 2 && (name = v_sym(a[0]))
+
+      r = n.receiver
+      if plain?(r, :vars)
+        (v = v_int(a[1])) ? { "t" => "var", "name" => name, "op" => "=", "n" => v } : nil
+      elsif plain?(r, :flags) && (b = v_bool(a[1])) != nil
+        { "t" => "flagset", "name" => name, "value" => b }
+      elsif r.is_a?(Prism::CallNode) && r.name == :self && plain?(r.receiver, :me) && r.arguments.nil? && r.block.nil? &&
+            (b = v_bool(a[1])) != nil
+        { "t" => "selfset", "name" => name, "value" => b }
+      end
+    end
+
+    # vars[:v] += n / -= n.
+    def var_op_model(n)
+      op = n.binary_operator.to_s
+      a = n.arguments&.arguments || []
+      return nil unless %w[+ -].include?(op) && plain?(n.receiver, :vars) && n.block.nil? && a.size == 1
+
+      name = v_sym(a[0])
+      v = v_int(n.value)
+      name && v ? { "t" => "var", "name" => name, "op" => "#{op}=", "n" => v } : nil
+    end
+
+    # A bare call of name: `vars`, `party` (no receiver, arguments or block).
+    def plain?(n, name)
+      n.is_a?(Prism::CallNode) && n.receiver.nil? && n.name == name && n.arguments.nil? && n.block.nil?
+    end
+
+    def v_bool(n)
+      if n.is_a?(Prism::TrueNode) then true
+      elsif n.is_a?(Prism::FalseNode) then false
       end
     end
 
@@ -548,16 +673,22 @@ module RpgEditor
 
     # if / elsif / else (or unless): the branches' statements one deeper.
     def if_model(n, ind, neg)
-      cond = cond_model(n.predicate)
+      cond, any = cond_model(n.predicate)
       return nil unless cond
 
-      m = { "t" => "if", "unless" => neg, "cond" => cond, "then" => stmts_between(n.statements, n, ind + 2),
-            "elifs" => [], "else" => nil }
+      m = { "t" => "if", "unless" => neg, "cond" => cond }
+      m["or"] = true if any
+      m.merge!("then" => stmts_between(n.statements, n, ind + 2), "elifs" => [], "else" => nil)
       e = neg ? nil : n.subsequent
       while e
         if e.is_a?(Prism::IfNode)
-          c = cond_model(e.predicate) or return nil
-          m["elifs"] << { "cond" => c, "body" => stmts_between(e.statements, e, ind + 2) }
+          c, any = cond_model(e.predicate)
+          return nil unless c
+
+          el = { "cond" => c }
+          el["or"] = true if any
+          el["body"] = stmts_between(e.statements, e, ind + 2)
+          m["elifs"] << el
           e = e.subsequent
         else
           m["else"] = stmts_between(e.statements, e, ind + 2)
@@ -590,11 +721,14 @@ module RpgEditor
       Span.new(Loc.new(start, stop))
     end
 
+    # [terms, or?]: the terms of a condition joined all by && or all by ||
+    # (nil when they are mixed or a term is not one of the known forms).
     def cond_model(p)
+      join = p.is_a?(Prism::OrNode) ? Prism::OrNode : Prism::AndNode
       terms = []
       stack = [p]
       while (x = stack.shift)
-        if x.is_a?(Prism::AndNode)
+        if x.is_a?(join)
           stack.unshift(x.left, x.right)
           next
         end
@@ -603,7 +737,7 @@ module RpgEditor
       end
       return nil if terms.size > 1 && terms.any? { |t| t["c"] == "ask" }
 
-      terms
+      [terms, join == Prism::OrNode]
     end
 
     def term_model(x)
@@ -612,21 +746,92 @@ module RpgEditor
         neg = true
         x = x.receiver
       end
-      return nil unless x.is_a?(Prism::CallNode) && x.receiver.nil? && x.block.nil?
+      return nil unless x.is_a?(Prism::CallNode) && x.block.nil?
 
-      a = args(x)
-      t = case x.name
-          when :flag? then a.size == 1 && (s = v_sym(a[0])) ? { "c" => "flag", "name" => s } : nil
-          when :has? then a.size == 1 && (s = v_str(a[0])) ? { "c" => "has", "item" => s } : nil
-          when :in_party? then a.size == 1 && (s = v_sym(a[0])) ? { "c" => "party", "member" => s } : nil
-          when :gold? then a.size == 1 && (v = v_int(a[0])) ? { "c" => "gold", "n" => v } : nil
-          when :battle then (b = battle_model(a, kwargs(x))) ? { "c" => "battle" }.merge(b) : nil
-          when :ask then !neg && a.size == 1 && (s = v_str(a[0])) ? { "c" => "ask", "text" => s } : nil
-          end
+      t = x.receiver.nil? ? bare_term(x, neg) : (neg ? bool_term(x) : compare_term(x) || bool_term(x))
       return nil unless t
 
       t["not"] = true if neg
       t
+    end
+
+    def bare_term(x, neg)
+      a = args(x)
+      case x.name
+      when :battle then (b = battle_model(a, kwargs(x))) ? { "c" => "battle" }.merge(b) : nil
+      when :ask then !neg && a.size == 1 && (s = v_str(a[0])) ? { "c" => "ask", "text" => s } : nil
+      end
+    end
+
+    # A term that is true or false as it stands (it can take "!").
+    def bool_term(x)
+      r = x.receiver
+      a = args(x)
+      return nil unless kwargs(x).empty?
+
+      case x.name
+      when :[]
+        return nil unless a.size == 1 && (s = v_sym(a[0]))
+
+        if plain?(r, :flags) then { "c" => "flag", "name" => s }
+        elsif self_call?(r) then { "c" => "self", "name" => s }
+        end
+      when :first_time? then a.empty? && plain?(r, :me) ? { "c" => "first" } : nil
+      when :include? then a.size == 1 && plain?(r, :party) && (s = v_sym(a[0])) ? { "c" => "party", "member" => s } : nil
+      when :has? then a.size == 1 && plain?(r, :bag) && (s = v_str(a[0])) ? { "c" => "has", "item" => s } : nil
+      when :in? then a.size == 1 && plain?(r, :player) && (s = v_sym(a[0])) ? { "c" => "in", "map" => s } : nil
+      when :alive?, :asleep?, :poisoned?
+        w = who_of(r)
+        a.empty? && w ? { "c" => "state", "who" => w[0], "state" => x.name.to_s.chomp("?") } : nil
+      when :equipped?
+        w = who_of(r)
+        a.size == 1 && w && (s = v_str(a[0])) ? { "c" => "equipped", "who" => w[0], "item" => s } : nil
+      when :knows?
+        w = who_of(r)
+        a.size == 1 && w && (s = v_str(a[0])) ? { "c" => "knows", "who" => w[0], "spell" => s } : nil
+      end
+    end
+
+    # "thing op n": vars, the party's size, a member's number, the bag's
+    # count, money, the stats; and player.facing == :dir.
+    def compare_term(x)
+      op = x.name.to_s
+      a = args(x)
+      return nil unless EventScript::OPS.include?(op) && a.size == 1 && kwargs(x).empty?
+
+      l = x.receiver
+      if l.is_a?(Prism::CallNode) && l.name == :facing && plain?(l.receiver, :player) && l.arguments.nil?
+        return %w[== !=].include?(op) && (d = v_sym(a[0])) ? { "c" => "facing", "op" => op, "dir" => d } : nil
+      end
+
+      n = v_int(a[0])
+      return nil unless n && l.is_a?(Prism::CallNode) && l.block.nil?
+
+      t = if plain?(l, :money) then { "c" => "money" }
+          elsif l.name == :[] && plain?(l.receiver, :vars) && args(l).size == 1 && (s = v_sym(args(l)[0]))
+            { "c" => "var", "name" => s }
+          elsif l.name == :[] && plain?(l.receiver, :bag) && args(l).size == 1 && (s = v_str(args(l)[0]))
+            { "c" => "count", "item" => s }
+          elsif l.arguments.nil? && l.name == :size && plain?(l.receiver, :party) then { "c" => "size" }
+          elsif l.arguments.nil? && plain?(l.receiver, :stats) && EventScript::STATS.include?(l.name.to_s)
+            { "c" => "stat", "name" => l.name.to_s }
+          elsif l.arguments.nil? && EventScript::MEMBER_STATS.include?(l.name.to_s) && (w = who_of(l.receiver))
+            { "c" => "member", "who" => w[0], "stat" => l.name.to_s }
+          end
+      t&.merge("op" => op, "n" => n)
+    end
+
+    # party[:id] => [id], party.leader => [nil], else nil.
+    def who_of(r)
+      return nil unless r.is_a?(Prism::CallNode) && r.block.nil? && plain?(r.receiver, :party)
+
+      if r.name == :leader && r.arguments.nil? then [nil]
+      elsif r.name == :[] && args(r).size == 1 && (s = v_sym(args(r)[0])) then [s]
+      end
+    end
+
+    def self_call?(r)
+      r.is_a?(Prism::CallNode) && r.name == :self && plain?(r.receiver, :me) && r.arguments.nil? && r.block.nil?
     end
 
     def choose_model(group, ind)

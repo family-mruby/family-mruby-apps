@@ -17,7 +17,8 @@
 #    row added and dropped again leaves no trace; a malformed row and an old
 #    version are refused.
 # 8. Every name in the game points at something (Refs), none is made at run time.
-# 9. Every events file reads as objects and blocks with nothing left as Ruby,
+# 9. Every events file reads as objects and blocks with nothing left as Ruby
+#    (every condition form of the event words and the value blocks too),
 #    and written back from them is the same bytes; saved unchanged over HTTP,
 #    git status stays empty. A block added and taken away again, an object
 #    added and dropped, leave no trace; a "Ruby" box comes back as it was;
@@ -110,11 +111,11 @@ ruby_text = <<~RUBY
   person :p, look: "Mage-Red", at: [1, 2] do
     say "one"   # a note at the end of a line
     3.times { |i| say "n" }
-    if flag?(:a) || flag?(:b)
+    if flags[:a] || flags[:b] && flags[:c]
       say "either"
     end
     # a comment of its own
-    if has?("薬草")
+    if bag.has?("薬草")
       x = <<~T
         a heredoc
       T
@@ -135,10 +136,51 @@ walk.call(person[:model]["body"])
 m2 = JSON.parse(JSON.generate(person[:model]))
 m2["body"][0] = { "t" => "say", "text" => "changed" }
 out = es.write([{ "index" => person[:index], "model" => m2 }])
-check.call("Ruby boxes (#{boxes.size}: a line with a note, a block, an ||, a heredoc, a say of a variable) and the lines the editor " \
+check.call("Ruby boxes (#{boxes.size}: a line with a note, a block, || and && mixed, a heredoc, a say of a variable) and the lines the editor " \
            "does not know come back as they were when a block beside them changes",
            boxes.size == 5 && out == ruby_text.sub('say "one"   # a note at the end of a line', 'say "changed"') &&
            es.write(es.objects.map { |o| { "index" => o[:index], "model" => o[:model] } }) == ruby_text)
+# The event words (E6): every condition form and the blocks that write a
+# value become blocks, and come back the same; mixed forms stay Ruby.
+words_text = <<~RUBY
+  person :p, look: "Mage-Red", at: [1, 2] do
+    if flags[:a] || me.self[:b] || me.first_time?
+      vars[:talks] += 1
+      vars[:talks] -= 2
+      vars[:n] = -3
+      flags[:q] = true
+      me.self[:done] = false
+    elsif vars[:talks] >= 3 && party[:mina].level < 5 && party.leader.hp != 0 && party[:yuu].mp <= 2
+      say "a"
+    elsif !party[:mina].poisoned? && party.leader.alive? && party[:yuu].equipped?("棍棒") && party.size > 1 && !party.include?(:rita)
+      say "b"
+    elsif bag["薬草"] == 2 && !bag.has?("毒消し草") && money >= 10 && player.facing == :up && player.in?(:town)
+      say "c"
+    elsif stats.wins > 3 && stats.play_time >= 60 && party.leader.knows?("ヒバナ") && !battle(:jelly)
+      say "d"
+    end
+  end
+RUBY
+wes = RpgEditor::EventScript.new(words_text)
+wm = wes.objects[0][:model]
+terms = [wm["body"][0]["cond"]] + wm["body"][0]["elifs"].map { |e| e["cond"] }
+kinds = terms.flatten.map { |t| t["c"] }.uniq.sort
+sets = wm["body"][0]["then"].map { |b| b["t"] }
+check.call("every condition form (#{kinds.size}: #{kinds.join(' ')}) and the value blocks (#{sets.uniq.join(' ')}) " \
+           "are blocks, || is one, and written back the same",
+           kinds.size == 17 && sets == %w[var var var flagset selfset] && wm["body"][0]["or"] == true &&
+           RpgEditor::EventScript.gen(JSON.parse(JSON.generate(wm))) == words_text.chomp)
+boxed = ["if !(money > 3)\nend", "if money > 3 || flags[:a] && flags[:b]\nend", "if flags[:a] == true\nend",
+         "if flag?(:a)\nend", "vars[:a] = \"x\"", "vars[:a] *= 2"]
+check.call("the old words, mixed ||/&&, a negated comparison and a value other than a number or true/false stay Ruby",
+           boxed.all? do |c|
+             RpgEditor::EventScript.new("arrive do\n#{c.gsub(/^/, '  ')}\nend\n").objects[0][:model]["body"][0]["t"] == "ruby"
+           end)
+recs = RpgEditor::Refs.new(app, events: { "x" => words_text + "set :q\n" })
+check.call("the records: a flag, var or me.self name only ever read is told (#{recs.unwritten.map(&:name).join(', ')})",
+           recs.unwritten.map(&:name).sort == %w[a x:1:b] && RpgEditor::Refs.new(app).unwritten.empty?)
+check.call("the names read through the views are followed (party[:mina], equipped?, knows?, bag[...])",
+           %w[member item spell].all? { |k| recs.uses.any? { |u| u.kind == k && u.how == :ref && u.where.include?(".") } })
 win = project.events.window
 check.call("the window is read from the engine (#{win[:text_w]} px, #{win[:lines]} lines, #{win[:font]})",
            win[:text_w] == 382 && win[:lines] == 3 && win[:full] == 12)
@@ -249,7 +291,7 @@ begin
     [{ index: soldier["index"], model: sm }]
   end
   added = File.read(path)
-  lines = "  if has?(\"薬草\")\n    take \"薬草\"\n    say \"薬草をもらった。\"\n  end\n"
+  lines = "  if bag.has?(\"薬草\")\n    take \"薬草\"\n    say \"薬草をもらった。\"\n  end\n"
   check.call("a block added (#{code}) writes only its lines, as one would write them by hand",
              code == 200 && added.include?("くれるぞ。」\"\n#{lines}end\n") && added.sub(lines, "") == before)
   code, = ev_put.call("castle") { |objs| [{ index: soldier["index"], model: soldier["model"] }] }

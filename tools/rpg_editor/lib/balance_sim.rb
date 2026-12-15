@@ -38,7 +38,7 @@ module BalanceSim
   module_function
 
   def load_engine(app)
-    %w[json items spells party scenario game walk event battle].each do |n|
+    %w[json items spells party scenario game walk script_view event battle].each do |n|
       load File.join(app, "engine", "#{n}.rb")
     end
     sim_classes

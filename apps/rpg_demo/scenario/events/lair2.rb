@@ -4,7 +4,7 @@ outside :field, 8, 4, :down
 encounter every: 14, foes: [:lizard, :venom, :bison, :knight, :wyrm]
 
 step at: [13, 9] do
-  unless flag?(:dragon_sealed)
+  unless flags[:dragon_sealed]
     say "ゴゴゴゴ……\n竜が目を開いた！"
     say "ガンクリュウ「小さき者どもよ、\nまたわしを眠らせに来たか！」"
     if battle(:dragon, boss: true)
@@ -19,7 +19,7 @@ step at: [13, 9] do
 end
 
 search at: [17, 6] do
-  if flag?(:dragon_sealed)
+  if flags[:dragon_sealed]
     say "古い封印の魔法陣だ。\nもう何も起こらない。"
   else
     say "古い封印の魔法陣が\n怪しく光っている。"

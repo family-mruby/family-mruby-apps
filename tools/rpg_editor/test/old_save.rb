@@ -68,6 +68,29 @@ check.call("a save whose every member was renamed continues with the starting pa
 r3 = continue.call(save)
 check.call("a save with today's names loads unchanged", JSON.generate(r3.save(save["where"])) == JSON.generate(save))
 
+# A version 2 save (before the events' records): vars, self, seen and
+# stats are empty, the rest as it was.
+v2 = JSON.parse(JSON.generate(save))
+%w[vars self seen stats].each { |k| v2.delete(k) }
+v2["version"] = 2
+r4 = continue.call(v2)
+check.call("a version 2 save loads with no vars, records, runs or stats (and the rest as saved)",
+           r4.var("talks") == 0 && r4.own("castle/king", "a").nil? && r4.first_run("castle/king") &&
+           r4.stat("steps") == 0 && r4.play_ms == 0 && r4.gold == save["gold"] && r4.bag == save["bag"])
+
+# What the events write goes in the save and comes back (version 3).
+g.set_var("talks", 3)
+g.set_own("castle/king", "told", true)
+g.first_run("town/girl")
+g.count_up("steps")
+g.count_up("wins")
+g.play(61_500)
+s3 = g.save({ "map" => "castle", "x" => 1, "y" => 1, "dir" => "down" })
+r5 = continue.call(s3)
+check.call("vars, an event's own record, its first run and the stats are saved (version #{s3['version']}) and read back",
+           r5.var("talks") == 3 && r5.own("castle/king", "told") == true && !r5.first_run("town/girl") &&
+           r5.first_run("town/boy") && r5.stat("steps") == 1 && r5.stat("wins") == 1 && r5.play_ms == 61_000)
+
 # The scenario's own mistakes still stop the engine.
 raised = lambda do |&b|
   b.call

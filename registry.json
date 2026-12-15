@@ -1366,7 +1366,7 @@
       "min_os": "3.5.2",
       "stage": "dev",
       "base": "apps/rpg_demo/",
-      "sha256": "381f561b78c66b12e9315bab7717cb7b621af1d7f9416bb0d4d9b9e51f5f2d2a",
+      "sha256": "76c115608e18d4741eaba5c5ca28515fa2dda38054aed34ac902bd223d569112",
       "images": [
         {
           "path": "rpg_demo.png",
@@ -1380,7 +1380,7 @@
         },
         {
           "path": "rpg_demo.app.rb",
-          "size": 2665
+          "size": 2677
         },
         {
           "path": "engine/battle.rb",
@@ -1392,11 +1392,11 @@
         },
         {
           "path": "engine/event.rb",
-          "size": 10236
+          "size": 12494
         },
         {
           "path": "engine/game.rb",
-          "size": 3923
+          "size": 5696
         },
         {
           "path": "engine/items.rb",
@@ -1424,7 +1424,7 @@
         },
         {
           "path": "engine/people.rb",
-          "size": 3912
+          "size": 3974
         },
         {
           "path": "engine/save.rb",
@@ -1433,6 +1433,10 @@
         {
           "path": "engine/scenario.rb",
           "size": 3514
+        },
+        {
+          "path": "engine/script_view.rb",
+          "size": 5595
         },
         {
           "path": "engine/shop.rb",
@@ -1468,7 +1472,7 @@
         },
         {
           "path": "engine/world.rb",
-          "size": 15070
+          "size": 16397
         },
         {
           "path": "scenario/game.json",
@@ -1548,7 +1552,7 @@
         },
         {
           "path": "scenario/events/castle.rb",
-          "size": 3776
+          "size": 3784
         },
         {
           "path": "scenario/events/cave.rb",
@@ -1556,7 +1560,7 @@
         },
         {
           "path": "scenario/events/field.rb",
-          "size": 4598
+          "size": 4619
         },
         {
           "path": "scenario/events/lair1.rb",
@@ -1576,7 +1580,7 @@
         },
         {
           "path": "scenario/events/town.rb",
-          "size": 1863
+          "size": 1868
         },
         {
           "path": "scenario/sounds/battle.fmsq",

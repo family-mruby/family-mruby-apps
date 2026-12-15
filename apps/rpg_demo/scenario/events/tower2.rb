@@ -5,7 +5,7 @@ outside :field, 36, 29, :down
 encounter every: 14, foes: [:ember, :lizard, :venom, :golem]
 
 step at: [10, 5] do
-  unless flag?(:gaz_beaten)
+  unless flags[:gaz_beaten]
     say "トカゲの戦士が立ちはだかった！"
     say "ガズ「ガンクリュウ様の目覚めを\n邪魔する者は、このガズが\n許さん！」"
     if battle(:gaz, boss: true)

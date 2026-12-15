@@ -63,6 +63,7 @@ class RdWorld
   # cancel: pressed since the last call. Returns ms until the next call.
   def update(now, dir, ok, cancel)
     @sound.tick(now)
+    played(now)
     stepped = false
     if @runner.running?
       @runner.ok if ok
@@ -186,6 +187,7 @@ class RdWorld
   end
 
   def save_game
+    @game.count_up("saves")
     @save.write(@game.save(where))
     puts "rpg_demo: saved"
   end
@@ -198,6 +200,9 @@ class RdWorld
     @fighting = true
     @sound.bgm(boss ? :boss : :battle)
     result = RdBattle.new(@game, @runner, @stage, kinds, boss, @sc.items, @sc.spells).run
+    @game.count_up("battles")
+    @game.count_up("wins") if result == RdBattle::WON
+    @game.count_up("escapes") if result == RdBattle::FLED
     home if result == RdBattle::LOST   # under the battle, so the old map does not flash
     resume_music
     @stage.close
@@ -235,7 +240,7 @@ class RdWorld
       title
     elsif @arrive_after
       @arrive_after = false
-      @runner.start(@arrive) if @arrive
+      @runner.start(@arrive, arrive_owner) if @arrive
     end
   end
 
@@ -289,7 +294,7 @@ class RdWorld
     @settle = true
     @want_ok = false
     @want_menu = false
-    @runner.start(@arrive) if @arrive && !@runner.running?
+    @runner.start(@arrive, arrive_owner) if @arrive && !@runner.running?
   end
 
   # The map's people (but not those who walk with the party now), chests,
@@ -363,6 +368,7 @@ class RdWorld
 
   # The leader's step ended: an exit, or a spot that runs when stepped on.
   def arrived
+    @game.count_up("steps")
     poison_step
     x = @walk.xs[0]
     y = @walk.ys[0]
@@ -373,7 +379,7 @@ class RdWorld
     end
     e = find(@steps, x, y)
     if e
-      @runner.start(e[2])
+      @runner.start(e[2], spot_owner("step", e))
     elsif (@encounter = zone(x - @map.pad_x, y - @map.pad_y))
       @countdown -= 1
       if @countdown <= 0
@@ -447,12 +453,13 @@ class RdWorld
     if i
       @people.face(i, OPPOSITE[@walk.dirs[0]])
       @dirty = true
-      @runner.start(@people.block(i) || NOTHING)
+      b = @people.block(i)
+      @runner.start(b || NOTHING, b && person_owner(i))
     elsif @map.chest?(x, y)
       open_chest(x, y)
     else
       e = find(@searches, x, y) || find(@searches, @walk.xs[0], @walk.ys[0])
-      @runner.start(e ? e[2] : NOTHING)
+      @runner.start(e ? e[2] : NOTHING, e && spot_owner("search", e))
     end
   end
 
@@ -490,6 +497,40 @@ class RdWorld
     @game.opened(@map.index) << y * @map.width + x
     @view.refresh(x, y)
     @dirty = true
+  end
+
+  # ---- what an event belongs to (RdScript's `me`): [id, key, x, y] ----
+  # The key names it in the save (its first run, its own records): the
+  # map's name and the person's id or the place.
+
+  def person_owner(i)
+    id = @people.id(i)
+    [id, "#{map_name}/#{id}", @people.x(i) - @map.pad_x, @people.y(i) - @map.pad_y]
+  end
+
+  # kind: "search" or "step"; e: its entry, in squares.
+  def spot_owner(kind, e)
+    x = e[0] - @map.pad_x
+    y = e[1] - @map.pad_y
+    place = "#{kind}_#{x}_#{y}"
+    ["#{map_name}_#{place}".to_sym, "#{map_name}/#{place}", x, y]
+  end
+
+  def arrive_owner
+    w = where
+    ["#{map_name}_arrive".to_sym, "#{map_name}/arrive", w["x"], w["y"]]
+  end
+
+  def map_name = @sc.map_name(@map.index)
+
+  # Count the time played (not at the title). A long gap (the app
+  # paused) counts as one frame.
+  def played(now)
+    last = @last_now
+    @last_now = now
+    return if @titling || last.nil?
+    ms = now - last
+    @game.play(ms > 1000 || ms < 0 ? FRAME_MS : ms)
   end
 
   # now: the real time (the people's steps); the party is placed by @clock.

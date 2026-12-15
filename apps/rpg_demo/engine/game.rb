@@ -1,6 +1,7 @@
 # rpg_demo engine: RdGame, what the story has come to -- the party, flags,
 # the bag, the gold, the doors and chests opened on each map, and where the
-# party wakes after a wipe-out.
+# party wakes after a wipe-out; the events' numbers (vars), their own
+# records and which of them have run, and the journey's numbers (stats).
 #
 # The bag is the party's, one for all: [[item name, count], ...] in the
 # order things came in, at most MAX of a kind. What a member wears is not
@@ -25,7 +26,14 @@ class RdGame
     @bag = []
     @gold = 0
     @opened = {}        # map index => squares opened (y * width + x)
+    @vars = {}          # name => whole number (events' vars[:name])
+    @own = {}           # event key => {name => value} (an event's me.self)
+    @seen = {}          # event key => true once it has run (me.first_time?)
+    @stats = {}         # "steps", "battles", "wins", "escapes", "saves" => count
+    @play_ms = 0
   end
+
+  attr_reader :play_ms
 
   # Anyone still standing.
   def alive?
@@ -45,6 +53,49 @@ class RdGame
     else
       @flags.delete(name)
     end
+  end
+
+  # ---- the events' records ----
+
+  def var(name) = @vars[name] || 0
+
+  def set_var(name, n)
+    @vars[name] = n
+  end
+
+  # An event's own record (key: RdWorld's name for the event), or nil.
+  def own(key, name)
+    h = @own[key]
+    h ? h[name] : nil
+  end
+
+  def set_own(key, name, v)
+    h = (@own[key] ||= {})
+    if v.nil? || v == false
+      h.delete(name)
+      @own.delete(key) if h.empty?
+    else
+      h[name] = v
+    end
+  end
+
+  # Note that the event of key runs: true if it had never run before.
+  def first_run(key)
+    return false if @seen[key]
+    @seen[key] = true
+    true
+  end
+
+  # ---- the journey's numbers ----
+
+  def stat(name) = @stats[name] || 0
+
+  def count_up(name)
+    @stats[name] = stat(name) + 1
+  end
+
+  def play(ms)
+    @play_ms += ms
   end
 
   # ---- the bag ----
@@ -98,8 +149,12 @@ class RdGame
     end
     opened = {}
     @opened.each { |k, v| opened[k.to_s] = v }
-    {"version" => 2, "where" => where, "home" => @home, "gold" => @gold,
-     "flags" => @flags.keys, "bag" => @bag, "opened" => opened, "members" => members}
+    stats = {}
+    @stats.each { |k, v| stats[k] = v }
+    stats["play_time"] = @play_ms / 1000
+    {"version" => 3, "where" => where, "home" => @home, "gold" => @gold,
+     "flags" => @flags.keys, "bag" => @bag, "opened" => opened, "members" => members,
+     "vars" => @vars, "self" => @own, "seen" => @seen.keys, "stats" => stats}
   end
 
   # Who walks in the party, by id.
@@ -126,6 +181,8 @@ class RdGame
   # know are left out of the bag (and RdMember#load takes them off), and a
   # member it does not know stays out of the party. If no one is left, the
   # party is the one a new game starts with (first: a proc making it).
+  # What came in later (version 3: vars, self, seen, stats) is empty in an
+  # older save.
   def load(d, items, first, &make)
     @home = d["home"]
     @gold = d["gold"]
@@ -135,6 +192,13 @@ class RdGame
     d["bag"].each { |e| @bag << e if items.known?(e[0]) }
     @opened = {}
     d["opened"].each { |k, v| @opened[k.to_i] = v }
+    @vars = d["vars"] || {}
+    @own = d["self"] || {}
+    @seen = {}
+    (d["seen"] || []).each { |k| @seen[k] = true }
+    @stats = {}
+    (d["stats"] || {}).each { |k, v| @stats[k] = v unless k == "play_time" }
+    @play_ms = (d["stats"] || {})["play_time"].to_i * 1000
     list = d["members"]
     @party = []
     i = 0

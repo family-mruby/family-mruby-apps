@@ -19,15 +19,22 @@
 #   src/balance.json (the battle balance's expectations, the editor's own)
 #                party: [member ids], equip: {member: [items]}, bag: {item: n}
 #                (a name that is a key has :key at the end of its path)
-#   events       give/take/has? "item", shop "item", .., chest item: "item",
+#   events       give/take "item", bag.has?("item"), bag["item"], shop "item", ..,
+#                chest item: "item", .equipped?("item"), .knows?("spell"),
 #                battle :monster, .., encounter foes: [:monster, ..],
-#                join/in_party? :member, person/leave :id when it is a member's,
+#                join :member, party.include?(:member), party[:member],
+#                person/leave :id when it is a member's,
 #                and any other string that is exactly an item's or a spell's name
 # Shown but not changed: a name inside a longer string (how: :mention, e.g.
 # a line of talk), a symbol elsewhere spelt like a monster's or member's id
 # (:maybe, e.g. a flag), a string elsewhere in the JSON that is a name
 # (:maybe). A name made at run time in one of the places above (not a plain
 # string or symbol) cannot be followed: how: :dynamic.
+#
+# The events' own records are listed too (refs.records): the flags, vars
+# and me.self names, where each is written and where read. A name only
+# ever read (refs.unwritten) is told about, not refused: it may be meant
+# to stay false / 0.
 #
 # Run as a program it checks a game: ruby refs.rb APP_DIR (exit 1 when a
 # name points at nothing or cannot be followed).
@@ -83,6 +90,33 @@ module RpgEditor
     end
 
     def dynamic = uses.select { |u| u.how == :dynamic }
+
+    # Record = a flag, var or me.self name of the events: where it is
+    # written and read ([file, line] each). A me.self name belongs to its
+    # object: its name is "<map>:<line of the object>:<name>".
+    Record = Struct.new(:kind, :name, :writes, :reads, keyword_init: true) do
+      def to_h = super
+    end
+
+    def records
+      @records ||= begin
+        all = {}
+        @events.each do |map, text|
+          res = Prism.parse(text)
+          next unless res.success?
+
+          v = RecordsVisitor.new(events_file(map), map)
+          res.value.accept(v)
+          v.found.each do |kind, name, rw, line|
+            r = (all[[kind, name]] ||= Record.new(kind: kind, name: name, writes: [], reads: []))
+            (rw == :w ? r.writes : r.reads) << [events_file(map), line]
+          end
+        end
+        all.values.sort_by { |r| [r.kind, r.name] }
+      end
+    end
+
+    def unwritten = records.select { |r| r.writes.empty? }
 
     def events = @events
 
@@ -219,9 +253,73 @@ module RpgEditor
 
     # Walks an events file: the known commands first, then every other
     # string and symbol.
+    # The flags, vars and me.self names of an events file: [kind, name,
+    # :w or :r, line].
+    class RecordsVisitor < Prism::Visitor
+      attr_reader :found
+
+      def initialize(file, map)
+        super()
+        @map = map
+        @found = []
+        @top = nil
+      end
+
+      def visit_program_node(node)
+        node.statements.body.each do |st|
+          @top = st.location.start_line
+          st.accept(self)
+        end
+      end
+
+      def visit_call_node(node)
+        r = node.receiver
+        a = (node.arguments&.arguments || [])
+        if r.nil? && %i[set clear].include?(node.name) && a[0].is_a?(Prism::SymbolNode)
+          add("flag", a[0].unescaped, :w, node)
+        elsif r.nil? && node.name == :person
+          kw = a.grep(Prism::KeywordHashNode).flat_map(&:elements)
+          g = kw.find { |e| e.key.is_a?(Prism::SymbolNode) && e.key.unescaped == "gone" }
+          add("flag", g.value.unescaped, :r, g) if g && g.value.is_a?(Prism::SymbolNode)
+        elsif %i[[] []=].include?(node.name) && a[0].is_a?(Prism::SymbolNode) && (kind = record_kind(r))
+          add(kind, record_name(kind, a[0].unescaped), node.name == :[]= ? :w : :r, node)
+        end
+        super
+      end
+
+      def visit_index_operator_write_node(node)
+        a = node.arguments&.arguments || []
+        if a[0].is_a?(Prism::SymbolNode) && (kind = record_kind(node.receiver))
+          n = record_name(kind, a[0].unescaped)
+          add(kind, n, :r, node)
+          add(kind, n, :w, node)
+        end
+        super
+      end
+      alias visit_index_or_write_node visit_index_operator_write_node
+      alias visit_index_and_write_node visit_index_operator_write_node
+
+      private
+
+      def bare?(n, name) = n.is_a?(Prism::CallNode) && n.receiver.nil? && n.name == name && n.arguments.nil?
+
+      def record_kind(r)
+        if bare?(r, :flags) then "flag"
+        elsif bare?(r, :vars) then "var"
+        elsif r.is_a?(Prism::CallNode) && r.name == :self && bare?(r.receiver, :me) then "self"
+        end
+      end
+
+      def record_name(kind, name) = kind == "self" ? "#{@map}:#{@top}:#{name}" : name
+
+      def add(kind, name, rw, node)
+        @found << [kind, name, rw, node.location.start_line]
+      end
+    end
+
     class EventsVisitor < Prism::Visitor
-      ITEM1 = %i[give take has?].freeze
-      MEMBER1 = %i[join in_party?].freeze
+      ITEM1 = %i[give take].freeze
+      MEMBER1 = %i[join].freeze
       PERSON1 = %i[person leave].freeze
 
       attr_reader :found
@@ -266,8 +364,30 @@ module RpgEditor
               add(nil, nil, a.location, "#{w}: not a plain symbol", :dynamic)
             end
           end
+        else
+          rcv_call(node)
         end
         super
+      end
+
+      # The names read through the views: bag.has?("x"), bag["x"],
+      # party.include?(:id), party[:id], anything.equipped?("x"),
+      # anything.knows?("spell").
+      def rcv_call(node)
+        r = node.receiver
+        a = (node.arguments&.arguments || []).reject { |x| x.is_a?(Prism::KeywordHashNode) }
+        bare = ->(name) { r.is_a?(Prism::CallNode) && r.receiver.nil? && r.name == name && r.arguments.nil? }
+        w = "#{r.is_a?(Prism::CallNode) && r.receiver.nil? ? r.name : '...'}.#{node.name}"
+        case node.name
+        when :has? then literal(a[0], :string, "item", w) if bare.call(:bag)
+        when :[]
+          if bare.call(:bag) then literal(a[0], :string, "item", w)
+          elsif bare.call(:party) then literal(a[0], :symbol, "member", w)
+          end
+        when :include? then literal(a[0], :symbol, "member", w) if bare.call(:party)
+        when :equipped? then literal(a[0], :string, "item", w)
+        when :knows? then literal(a[0], :string, "spell", w)
+        end
       end
 
       def visit_string_node(node)

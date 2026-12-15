@@ -10,9 +10,9 @@
 
 ```ruby
 person :king, look: "Warrior-Red", at: [12, 4], dir: :down do
-  if flag?(:dragon_sealed)
+  if flags[:dragon_sealed]
     say "王「そなたたちはミルデの誇りだ。」"
-  elsif has?("封印の石")
+  elsif bag.has?("封印の石")
     say "王「封印の石を見つけたか！」"
   else
     say "王「封印の石は南西の洞穴の\n奥だ。頼んだぞ。」"
@@ -73,7 +73,7 @@ end
  person :cat, look: "Cat", at: [3, 4] do
 -  say "ニャー"
 +  say "ニャーン"
-   say "ゴロゴロ" if flag?(:fed)   # night only
+   say "ゴロゴロ" if flags[:fed]   # night only
    3.times { say "…" }
 +  give "薬草"
  end
@@ -92,12 +92,14 @@ end
 
 ## 4. ブロックになるもの・箱になるもの
 
-ブロック: `say` (文字列の値) / `if`・`unless`・`elsif`・`else` (条件は `flag?` `has?` `in_party?` `gold?`
-`battle` `ask` を `&&` でつなぎ、それぞれ `!` 付き可) / `i = choose ...` と `case i when ... then` /
+ブロック: `say` (文字列の値) / `if`・`unless`・`elsif`・`else` (条件は `flags[:f]`・`vars[:v] >= n`・`me.self[:a]`・
+`party[:id].level >= n`・`bag.has?("x")`・`money >= n`・`player.in?(:map)`・`stats.wins > n` などの決まった形
+(一覧は `lib/event_script.rb` の冒頭) と `battle` `ask` を、全部 `&&` か全部 `||` でつなぎ、比べる形以外は `!` 付き可) /
+`vars[:v] = n`・`+= n`・`-= n`、`flags[:f] = true/false`、`me.self[:a] = true/false` / `i = choose ...` と `case i when ... then` /
 `set` `clear` `give` `take` `gold` `battle` `join` `leave` `shop` `inn` `church` `recover` `warp` `ending` /
 中身の中のコメント行と空行。
 
-箱: それ以外の全部。例: 行末のコメント、`||` の条件、繰り返し、ヒアドキュメント、変数や式を渡した命令、
+箱: それ以外の全部。例: 行末のコメント、`||` と `&&` の混ざった条件、繰り返し、ヒアドキュメント、変数や式を渡した命令、
 知らないメソッド、エディタの生成と字下げや括弧の違う書き方。箱の中身は画面でテキストとして直せる。
 
 ゲームとして動く範囲は、端末の mruby で動く Ruby 全部 (正規表現のように mruby に無いものを除く)。
@@ -124,5 +126,5 @@ end
 
 - 名前を式で組み立てている箱 (`give "#{x}"` など) は、名前の参照を追えない。そのファイルでは名前の変更を断る
 - ブロックの種類を増やすには、読み (Prism の木 → Hash) と生成 (Hash → 文) を対で足し、往復の試験を足す。
-  候補: 後ろ置きの `if`、`||` の条件
+  候補: 後ろ置きの `if`
 - DSL で書けるものなら、同じ形で「コードが正、画面でも触れる」にできる (アプリの設定、場面の記述など)
