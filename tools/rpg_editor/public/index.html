@@ -18,7 +18,7 @@
 <div id="tabs">
   <button class="tab active" data-tab="map">地図</button>
   <button class="tab" disabled title="E4">イベント</button>
-  <button class="tab" disabled title="E3">データベース</button>
+  <button class="tab" data-tab="db">データベース</button>
   <button class="tab" disabled title="E5">戦闘バランス</button>
   <button class="tab" disabled title="E6">タイルと絵</button>
   <button class="tab" disabled title="E7">ゲームの設定</button>
@@ -67,11 +67,48 @@
     </div>
   </div>
 </div>
+<div id="db-toolbar" class="hidden">
+  <span id="db-tables"></span>
+  <span class="sep"></span>
+  <button id="db-add" title="選んだ行の下に足す">足す</button>
+  <button id="db-copy" title="選んだ行を写して下に足す">写す</button>
+  <button id="db-del" title="使われていなければ消す">消す</button>
+  <button id="db-up" title="上へ">↑</button>
+  <button id="db-down" title="下へ">↓</button>
+  <span class="sep"></span>
+  <button id="db-reload" title="ファイルから読み直す">読み直す</button>
+</div>
+<div id="db-main" class="hidden">
+  <div id="db-table-pane" class="window">
+    <div class="wtitle" id="db-title">データベース</div>
+    <div id="db-scroll"><table id="db-grid"></table></div>
+  </div>
+  <div id="db-side" class="window">
+    <div class="wtitle">行</div>
+    <div id="db-form">行を選んでください</div>
+    <div class="wtitle">使っている所</div>
+    <div id="db-uses"></div>
+    <div id="db-chart">
+      <div class="wtitle" id="db-chart-title">伸び</div>
+      <div class="frow"><label>経験値の表</label><input id="db-levels" class="wide"></div>
+      <div id="db-charts"></div>
+      <table id="db-level-table"></table>
+    </div>
+  </div>
+</div>
+<datalist id="db-spell-names"></datalist>
+<dialog id="rename-dialog">
+  <div class="wtitle" id="rename-title">名前を変える</div>
+  <div id="rename-notes"></div>
+  <div id="rename-list"></div>
+  <div class="dlg-buttons"><button id="rename-ok">この通りに書き換える</button> <button id="rename-cancel">やめる</button></div>
+</dialog>
 <div id="log-pane" class="window">
   <div class="wtitle">結果 <button id="log-clear">消す</button></div>
   <pre id="log"></pre>
 </div>
 <div id="statusbar"><span id="status"></span><span class="spacer"></span><span id="pos"></span></div>
 <script src="app.js"></script>
+<script src="db.js"></script>
 </body>
 </html>

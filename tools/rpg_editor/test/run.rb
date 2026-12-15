@@ -10,6 +10,13 @@
 # 3. A save that make_maps.rb refuses writes nothing.
 # 4. Exits and placed things changed and changed back give the same text.
 # 5. The server refuses other hosts and changes without its header.
+# 6. Every JSON file of scenario/ read and written back is the same bytes; the
+#    tables saved unchanged over HTTP leave git status empty.
+# 7. A rename of each kind reaches every place that names it, and renaming
+#    back gives the files as they were; a row still used is not dropped; a
+#    row added and dropped again leaves no trace; a malformed row and an old
+#    version are refused.
+# 8. Every name in the game points at something (Refs), none is made at run time.
 Encoding.default_external = Encoding::UTF_8
 require "json"
 require "net/http"
@@ -37,6 +44,19 @@ maps.each do |m|
 
   check.call("events/#{m}.rb reads and writes back the same", RpgEditor::EventsText.read(ev).to_s == File.read(ev))
 end
+
+# 6. JSON in memory
+Dir[File.join(app, "scenario", "*.json")].sort.each do |f|
+  text = File.read(f)
+  jt = RpgEditor::JsonText.new(text)
+  check.call("#{File.basename(f)} reads and writes back the same",
+             jt.data == JSON.parse(text) && jt.write(jt.data) == text)
+end
+
+# 8. names
+refs = RpgEditor::Refs.new(app)
+check.call("every name points at something (#{refs.uses.count { |u| u.how == :ref }} followed)", refs.dangling.empty?)
+check.call("no name is made at run time where one is expected", refs.dynamic.empty?)
 
 # 4. edits undone
 maps.each do |m|
@@ -102,6 +122,64 @@ begin
   check.call("... and nothing was written", File.read(project.map_path(m)) == before && git_dirty.call.empty?)
   code, = req.call(Net::HTTP::Put, "/api/maps/#{m}", { rows: d["rows"], version: "0" })
   check.call("a save over a file changed since it was opened is refused (#{code})", code == 409)
+
+  # 6, 7 the database
+  db_body = lambda do |dbd, force: false|
+    b = { "version" => dbd["version"], "levels" => dbd["levels"] }
+    b["force"] = true if force
+    dbd["tables"].each { |t, v| b[t] = v["rows"].each_with_index.map { |r, i| { "orig" => i, "row" => r } } }
+    b
+  end
+  _, dbd = req.call(Net::HTTP::Get, "/api/db")
+  code, r = req.call(Net::HTTP::Put, "/api/db", db_body.call(dbd, force: true))
+  check.call("PUT /api/db unchanged (written: #{code == 200 ? r['written'].size : r})", code == 200 && r["written"].size == 4)
+  check.call("after saving the tables unchanged, git status of scenario/ is empty", git_dirty.call.empty?)
+
+  {
+    "item" => ["銅の鍵", "青銅の鍵"], "item " => ["棍棒", "木の棒"], "spell" => ["ヒバナ", "ヒノコ"],
+    "monster" => ["spider", "kumo"], "member" => ["mina", "minako"]
+  }.each do |kind, (from, to)|
+    kind = kind.strip
+    before = RpgEditor::Refs.new(app).uses_of(kind, from).count { |u| u.how == :ref }
+    _, plan = req.call(Net::HTTP::Post, "/api/db/rename/plan", { kind: kind, from: from, to: to })
+    code, r = req.call(Net::HTTP::Post, "/api/db/rename", { kind: kind, from: from, to: to, version: plan["version"] })
+    now = RpgEditor::Refs.new(app)
+    ok = code == 200 && now.uses_of(kind, from).none? { |u| u.how == :ref } &&
+         now.uses_of(kind, to).count { |u| u.how == :ref } == before && now.dangling.empty?
+    check.call("rename #{kind} #{from} -> #{to}: #{plan['edits']&.size} lines, #{before} uses, none left (#{code})", ok)
+    _, plan = req.call(Net::HTTP::Post, "/api/db/rename/plan", { kind: kind, from: to, to: from })
+    code, = req.call(Net::HTTP::Post, "/api/db/rename", { kind: kind, from: to, to: from, version: plan["version"] })
+    check.call("... and back: git status of scenario/ is empty (#{code})", code == 200 && git_dirty.call.empty?)
+  end
+  _, plan = req.call(Net::HTTP::Post, "/api/db/rename/plan", { kind: "item", from: "薬草", to: "上薬草" })
+  check.call("a rename onto a name that is taken is refused", plan.is_a?(Hash) && plan["error"].to_s.include?("already"))
+  code, = req.call(Net::HTTP::Post, "/api/db/rename", { kind: "item", from: "薬草", to: "やくそう", version: "0" })
+  check.call("a rename from an old list is refused (#{code})", code == 409 && git_dirty.call.empty?)
+
+  _, dbd = req.call(Net::HTTP::Get, "/api/db")
+  b = db_body.call(dbd)
+  b["items"] = b["items"].reject { |e| e["row"]["name"] == "銅の鍵" }
+  code, r = req.call(Net::HTTP::Put, "/api/db", b)
+  check.call("dropping a used item is refused, saying where (#{code})",
+             code == 422 && r["error"].include?("key_item") && r["error"].include?("cave.rb") && git_dirty.call.empty?)
+  b = db_body.call(dbd)
+  b["items"].insert(3, { "orig" => nil, "row" => { "name" => "試しの草", "kind" => "tool", "price" => 5, "heal" => 5 } })
+  code, = req.call(Net::HTTP::Put, "/api/db", b)
+  added = File.read(File.join(app, "scenario", "items.json")).include?("試しの草")
+  _, d2 = req.call(Net::HTTP::Get, "/api/db")
+  code2, = req.call(Net::HTTP::Put, "/api/db", db_body.call(d2).tap { |x| x["items"].reject! { |e| e["row"]["name"] == "試しの草" } })
+  check.call("a row added (#{code}) and dropped again (#{code2}) leaves git status empty",
+             code == 200 && added && code2 == 200 && git_dirty.call.empty?)
+  b = db_body.call(dbd)
+  b["monsters"][0]["row"] = b["monsters"][0]["row"].merge("hp" => "many")
+  code, = req.call(Net::HTTP::Put, "/api/db", b)
+  check.call("a malformed row is refused (#{code})", code == 422 && git_dirty.call.empty?)
+  b = db_body.call(dbd)
+  b["members"][0]["row"] = b["members"][0]["row"].merge("equip" => ["布の服", nil, nil, nil])
+  code, = req.call(Net::HTTP::Put, "/api/db", b)
+  check.call("armour in the weapon's place is refused (#{code})", code == 422 && git_dirty.call.empty?)
+  code, = req.call(Net::HTTP::Put, "/api/db", db_body.call(dbd).merge("version" => "0"))
+  check.call("a save over tables changed since they were opened is refused (#{code})", code == 409)
 
   code, = req.call(Net::HTTP::Get, "/api/project", nil, { "Host" => "example.com" })
   check.call("another Host is refused (#{code})", code == 403)

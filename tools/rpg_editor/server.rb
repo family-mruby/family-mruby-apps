@@ -16,8 +16,14 @@
 #   GET  /api/maps/MAP                    rows, exits, edge, the events' placed things
 #   POST /api/maps/MAP/render             {rows} -> each square's pictures and flags
 #   PUT  /api/maps/MAP                    {rows, exits, edge, moves, version} -> written
-#   POST /api/bake                        tools/make_maps.rb
+#   POST /api/bake                        tools/make_maps.rb, then tools/bake_gfx.rb
 #   POST /api/try                         {map, x, y, dir, level} -> a save there, the app run
+#   GET  /api/db                          the tables (items, monsters, spells, members), their fields
+#   GET  /api/db/uses?kind=K&name=N       where a thing is named
+#   PUT  /api/db                          {version, TABLE: [{orig, row}], levels} -> written
+#   POST /api/db/rename/plan              {kind, from, to} -> the lines a rename would change
+#   POST /api/db/rename                   {kind, from, to, version} -> written
+#   GET  /api/art/monsters/NAME.png       a monster's picture
 Encoding.default_external = Encoding::UTF_8
 $stdout.sync = true
 require "json"
@@ -68,6 +74,17 @@ module RpgEditor
       in ["PUT", %r{\A/api/maps/(\w+)\z}] then json(p.save_map(Regexp.last_match(1), body(req)))
       in ["POST", "/api/bake"] then json(p.bake)
       in ["POST", "/api/try"] then json(p.try(body(req)))
+      in ["GET", "/api/db"] then json(p.db.read)
+      in ["GET", "/api/db/uses"] then json(p.db.uses(req.query["kind"].to_s, req.query["name"].to_s))
+      in ["PUT", "/api/db"] then json(p.db.save(body(req)))
+      in ["POST", "/api/db/rename/plan"]
+        d = body(req)
+        json(p.db.rename_plan(d["kind"].to_s, d["from"].to_s, d["to"].to_s))
+      in ["POST", "/api/db/rename"]
+        d = body(req)
+        json(p.db.rename(d["kind"].to_s, d["from"].to_s, d["to"].to_s, d["version"].to_s))
+      in ["GET", %r{\A/api/art/monsters/(\w+)\.png\z}]
+        [200, { "Content-Type" => "image/png" }, p.db.pic_png(Regexp.last_match(1))]
       in [_, %r{\A/api/}] then json({ error: "no such API: #{req.method} #{req.path}" }, 404)
       else text(404, "not found")
       end

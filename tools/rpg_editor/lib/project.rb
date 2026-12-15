@@ -15,6 +15,7 @@ require "rbconfig"
 require "tmpdir"
 require_relative "events_text"
 require_relative "tiles"
+require_relative "database"
 
 module RpgEditor
   class Project
@@ -29,7 +30,7 @@ module RpgEditor
 
     DIRS = %w[down up left right].freeze
 
-    attr_reader :app, :id, :root
+    attr_reader :app, :id, :root, :lock
 
     def initialize(app_dir)
       @app = File.expand_path(app_dir)
@@ -59,6 +60,8 @@ module RpgEditor
       end
       { id: @id, app: rel(@app), title: g["title"], tilesets: g["tilesets"], maps: maps, start: g["start"] }
     end
+
+    def db = @db ||= Database.new(self)
 
     # --- tiles ----------------------------------------------------------------
 
@@ -173,10 +176,17 @@ module RpgEditor
 
     # --- bake and try ---------------------------------------------------------
 
+    # The maps and tile sheets (make_maps.rb), then the people's and the
+    # monsters' sheets (bake_gfx.rb: the monsters follow monsters.json).
     def bake
       @lock.synchronize do
-        out, st = Open3.capture2e(ruby, File.join(@app, "tools", "make_maps.rb"), chdir: @root)
-        { ok: st.success?, output: out }
+        out = +""
+        ok = %w[make_maps.rb bake_gfx.rb].all? do |tool|
+          o, st = Open3.capture2e(ruby, File.join(@app, "tools", tool), chdir: @root)
+          out << o
+          st.success?
+        end
+        { ok: ok, output: out }
       end
     end
 
@@ -249,6 +259,8 @@ module RpgEditor
       end
       dir
     end
+
+    public :write_files
 
     def stamp = Time.now.strftime("%Y%m%d-%H%M%S-%L")
     def version(*texts) = Digest::SHA256.hexdigest(texts.join("\0"))[0, 16]

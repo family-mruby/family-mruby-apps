@@ -1,4 +1,4 @@
-// RPG Editor, the map screen. Plain JS, no libraries. The server
+// RPG Editor, the map screen (and the tabs; the database is db.js). Plain JS, no libraries. The server
 // (tools/rpg_editor/server.rb) reads and writes the game's own files; this
 // page keeps the map being edited and asks the server how it looks.
 "use strict";
@@ -628,7 +628,30 @@ $("map-select").onchange = async () => {
   if (S.dirty && !confirm("保存していない変更を捨てて " + name + " を開きますか")) { $("map-select").value = S.map.name; return; }
   await openMap(name);
 };
-$("m-save").onclick = save;
+// ---- tabs ----------------------------------------------------------------
+
+let activeTab = "map";
+
+async function setTab(t) {
+  activeTab = t;
+  document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("active", b.dataset.tab === t));
+  ["toolbar", "main"].forEach((id) => $(id).classList.toggle("hidden", t !== "map"));
+  ["db-toolbar", "db-main"].forEach((id) => $(id).classList.toggle("hidden", t !== "db"));
+  $("m-try").disabled = t !== "map";
+  if (t === "db" && !DB.dirty) await dbOpen(true);
+  else if (t === "map") setDirty(S.dirty);
+  else dbSetDirty(DB.dirty);
+}
+
+// After a rename wrote the events: the open map again, unless it has changes.
+async function reopenMapIfClean() {
+  if (S.map && !S.dirty) await openMap(S.map.name);
+}
+
+document.querySelectorAll(".tab[data-tab]").forEach((b) => {
+  b.onclick = () => setTab(b.dataset.tab).catch((e) => log(e.message, true));
+});
+$("m-save").onclick = () => (activeTab === "db" ? dbSave() : save());
 $("m-bake").onclick = () => bake().catch((e) => log(e.message, true));
 $("m-try").onclick = tryRun;
 $("log-clear").onclick = () => { $("log").innerHTML = ""; };
@@ -637,17 +660,21 @@ cv.addEventListener("mousedown", onDown);
 window.addEventListener("mousemove", (ev) => { if (S.map && (ev.target === cv || S.drag)) onMove(ev); });
 window.addEventListener("mouseup", onUp);
 window.addEventListener("keydown", (ev) => {
-  if (ev.target.tagName === "INPUT" || ev.target.tagName === "SELECT") return;
   const k = ev.key.toLowerCase();
+  if (activeTab === "db") {
+    if ((ev.ctrlKey || ev.metaKey) && k === "s") { dbSave(); ev.preventDefault(); }
+    return;
+  }
+  if (ev.target.tagName === "INPUT" || ev.target.tagName === "SELECT") return;
   if (ev.ctrlKey || ev.metaKey) {
     if (k === "z" && !ev.shiftKey) { undo(); ev.preventDefault(); }
     else if (k === "y" || (k === "z" && ev.shiftKey)) { redo(); ev.preventDefault(); }
-    else if (k === "s") { save(); ev.preventDefault(); }
+    else if (k === "s") { (activeTab === "db" ? dbSave() : save()); ev.preventDefault(); }
     return;
   }
   const tools = { b: "pen", r: "rect", f: "fill", i: "pick", e: "exit", m: "move" };
   if (tools[k]) setTool(tools[k]);
 });
-window.addEventListener("beforeunload", (ev) => { if (S.dirty) { ev.preventDefault(); ev.returnValue = ""; } });
+window.addEventListener("beforeunload", (ev) => { if (S.dirty || DB.dirty) { ev.preventDefault(); ev.returnValue = ""; } });
 
 start().catch((e) => { status(e.message, true); log(e.message, true); });
