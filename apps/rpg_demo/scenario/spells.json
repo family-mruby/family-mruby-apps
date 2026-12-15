@@ -10,10 +10,10 @@
     {"name": "イヤシノワ", "who": "rita", "level": 9, "mp": 9, "kind": "heal", "all": true, "range": [30, 45], "field": true},
     {"name": "イカズチ", "who": "mina", "level": 10, "mp": 8, "kind": "hurt", "range": [36, 48]},
 
-    {"name": "かみつき", "kind": "poison", "chance": 50, "line": "は どくの きばで かみついた！"},
-    {"name": "ねむりのこな", "kind": "sleep", "all": true, "chance": 35, "line": "は ねむりのこなを まきちらした！"},
-    {"name": "ひのいき", "kind": "hurt", "all": true, "range": [16, 24], "line": "は ひを はいた！"},
-    {"name": "じひびき", "kind": "hurt", "all": true, "range": [8, 14], "line": "は じめんを ゆらした！"},
-    {"name": "なおす", "kind": "heal", "range": [15, 25], "line": "は キズを なめた！"}
+    {"name": "噛みつき", "kind": "poison", "chance": 50, "line": "は毒の牙で噛みついた！"},
+    {"name": "眠りの粉", "kind": "sleep", "all": true, "chance": 35, "line": "は眠りの粉を撒き散らした！"},
+    {"name": "火の息", "kind": "hurt", "all": true, "range": [16, 24], "line": "は火を吐いた！"},
+    {"name": "地響き", "kind": "hurt", "all": true, "range": [8, 14], "line": "は地面を揺らした！"},
+    {"name": "治す", "kind": "heal", "range": [15, 25], "line": "は傷を舐めた！"}
   ]
 }

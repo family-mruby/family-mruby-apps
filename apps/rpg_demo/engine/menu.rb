@@ -1,12 +1,12 @@
-# rpg_demo engine: RdMenu, the menu while walking (Esc): つよさ, どうぐ,
-# そうび, じゅもん (the spells for walking: healing, curing, and the two
+# rpg_demo engine: RdMenu, the menu while walking (Esc): 強さ, 道具,
+# 装備, 呪文 (the spells for walking: healing, curing, and the two
 # that take the party elsewhere, which close the menu) and セーブ.
 #
 # Like an event, it runs in the event fiber from the top down: each list is
 # picked from through io.pick (RdEventRunner), cancel goes back a list.
 # Messages use the message window below the panes.
 class RdMenu
-  COMMANDS = ["つよさ", "どうぐ", "そうび", "じゅもん", "セーブ"]
+  COMMANDS = ["強さ", "道具", "装備", "呪文", "セーブ"]
   STRENGTH = 0
   BAG = 1
   WEAR = 2
@@ -69,7 +69,7 @@ class RdMenu
     @io.hush
   end
 
-  # ---- つよさ ----
+  # ---- 強さ ----
 
   def strength
     who = @panes.list(SIDE, TOP, NAME_W, names)
@@ -85,9 +85,9 @@ class RdMenu
     nxt = m.next_exp
     lines = [[m.name, "Lv #{m.level}"],
              ["HP", "#{m.hp}/#{m.max_hp}"], ["MP", "#{m.mp}/#{m.max_mp}"],
-             ["こうげき", m.power], ["しゅび", m.armor], ["すばやさ", m.speed],
-             ["つぎのレベルまで", nxt ? nxt - m.exp : "-"],
-             ["じょうたい", !m.alive? ? "しに" : m.poisoned? ? "どく" : "ふつう"]]
+             ["攻撃力", m.power], ["守備力", m.armor], ["素早さ", m.speed],
+             ["次のレベルまで", nxt ? nxt - m.exp : "-"],
+             ["状態", !m.alive? ? "死亡" : m.poisoned? ? "毒" : "普通"]]
     i = 0
     while i < RdItems::SLOTS.size
       lines << [RdItems::SLOT_NAMES[i], m.equip[i] || "-"]
@@ -96,11 +96,11 @@ class RdMenu
     lines
   end
 
-  # ---- どうぐ ----
+  # ---- 道具 ----
 
   def bag
     if @game.bag.empty?
-      say "どうぐを なにも もっていない。"
+      say "道具を何も持っていない。"
       return
     end
     while true
@@ -111,7 +111,7 @@ class RdMenu
         return
       end
       item = @game.bag[i][0]
-      what = @panes.list(SIDE + BAG_W + 4, TOP, 92, ["つかう", "すてる"])
+      what = @panes.list(SIDE + BAG_W + 4, TOP, 92, ["使う", "捨てる"])
       a = @io.pick(what)
       @panes.remove(what)
       if a == 0
@@ -137,7 +137,7 @@ class RdMenu
 
   def use(item)
     unless @items.tool?(item)
-      say(@items.slot(item) ? "そうびは 「そうび」で えらぼう。" : "いまは つかえない。")
+      say(@items.slot(item) ? "装備は「装備」で選ぼう。" : "今は使えない。")
       return
     end
     who = @panes.list(SIDE + BAG_W + 4, TOP, NAME_W, names)
@@ -146,30 +146,30 @@ class RdMenu
     return if t < 0
     m = @party[t]
     unless m.alive?
-      say "#{m.name}は たおれている。\nきょうかいで いきかえらせよう。"
+      say "#{m.name}は倒れている。\n教会で生き返らせよう。"
       return
     end
     @game.take(item)
     if @items[item]["cure"]
-      say(m.cure ? "#{item}を つかった。\n#{m.name}の どくが きえた！" : "#{item}を つかった。\nしかし なにも おこらなかった。")
+      say(m.cure ? "#{item}を使った。\n#{m.name}の毒が消えた！" : "#{item}を使った。\nしかし何も起こらなかった。")
     else
       n = m.heal(@items[item]["heal"])
-      say "#{item}を つかった。\n#{m.name}の HPが #{n} かいふくした！"
+      say "#{item}を使った。\n#{m.name}のHPが#{n}回復した！"
     end
   end
 
   def drop(item)
     if @items.key?(item)
-      say "それを すてるなんて とんでもない！"
-    elsif @io.choose("#{item}を すてますか？", ["はい", "いいえ"], 1) == 0
+      say "それを捨てるなんてとんでもない！"
+    elsif @io.choose("#{item}を捨てますか？", ["はい", "いいえ"], 1) == 0
       @game.take(item)
-      say "#{item}を すてた。"
+      say "#{item}を捨てた。"
     else
       @io.hush
     end
   end
 
-  # ---- そうび ----
+  # ---- 装備 ----
 
   def wear
     who = @panes.list(SIDE, TOP, NAME_W, names)
@@ -196,10 +196,10 @@ class RdMenu
       end
       if m.equip[s]
         choices << nil
-        labels << "はずす"
+        labels << "外す"
       end
       if choices.empty?
-        say "#{m.name}が そうびできる #{RdItems::SLOT_NAMES[s]}が ない。"
+        say "#{m.name}が装備できる#{RdItems::SLOT_NAMES[s]}がない。"
         next
       end
       list = @panes.list(RIGHT, sums.bottom + 4, RIGHT_W, labels, nil, rows: 3)
@@ -233,9 +233,9 @@ class RdMenu
     labels
   end
 
-  def sum_lines(m) = [["こうげき", m.power], ["しゅび", m.armor]]
+  def sum_lines(m) = [["攻撃力", m.power], ["守備力", m.armor]]
 
-  # ---- じゅもん ----
+  # ---- 呪文 ----
 
   # True if a spell took the party elsewhere (the menu closes).
   def spells
@@ -271,17 +271,17 @@ class RdMenu
   # True if the party went elsewhere.
   def cast(m, s, y)
     if m.mp < s["mp"]
-      say "MPが たりない。"
+      say "MPが足りない。"
       return false
     end
     kind = s["kind"]
     if kind == "exit" || kind == "home"
       if (kind == "exit") != @world.dungeon?
-        say "ここでは つかえない。"
+        say "ここでは使えない。"
         return false
       end
       m.mp -= s["mp"]
-      say "#{m.name}は #{s["name"]}を となえた！"
+      say "#{m.name}は#{s["name"]}を唱えた！"
       @panes.close
       kind == "exit" ? @world.leave_dungeon : @world.return_home
       return true
@@ -289,7 +289,7 @@ class RdMenu
     if s["all"]                  # heal everyone standing
       m.mp -= s["mp"]
       @party.each { |t| t.heal(RdSpells.roll(s)) if t.alive? }
-      say "#{m.name}は #{s["name"]}を となえた！\nみんなの HPが かいふくした！"
+      say "#{m.name}は#{s["name"]}を唱えた！\n皆のHPが回復した！"
       return false
     end
     who = @panes.list(RIGHT, y, NAME_W, names)
@@ -298,15 +298,15 @@ class RdMenu
     return false if t < 0
     t = @party[t]
     unless t.alive?
-      say "#{t.name}は たおれている。\nきょうかいで いきかえらせよう。"
+      say "#{t.name}は倒れている。\n教会で生き返らせよう。"
       return false
     end
     m.mp -= s["mp"]
     if kind == "cure"
-      say(t.cure ? "#{m.name}は #{s["name"]}を となえた！\n#{t.name}の どくが きえた！" :
-                   "#{m.name}は #{s["name"]}を となえた！\nしかし なにも おこらなかった。")
+      say(t.cure ? "#{m.name}は#{s["name"]}を唱えた！\n#{t.name}の毒が消えた！" :
+                   "#{m.name}は#{s["name"]}を唱えた！\nしかし何も起こらなかった。")
     else
-      say "#{m.name}は #{s["name"]}を となえた！\n#{t.name}の HPが #{t.heal(RdSpells.roll(s))} かいふくした！"
+      say "#{m.name}は#{s["name"]}を唱えた！\n#{t.name}のHPが#{t.heal(RdSpells.roll(s))}回復した！"
     end
     false
   end
@@ -314,9 +314,9 @@ class RdMenu
   # ---- セーブ ----
 
   def save
-    if @io.choose("ぼうけんの きろくを のこしますか？", ["はい", "いいえ"], 1) == 0
+    if @io.choose("冒険の記録を残しますか？", ["はい", "いいえ"], 1) == 0
       @world.save_game
-      say "きろくしました。"
+      say "記録しました。"
     else
       @io.hush
     end

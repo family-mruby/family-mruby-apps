@@ -6,19 +6,19 @@ encounter every: 14, foes: [:ember, :lizard, :venom, :golem]
 
 step at: [10, 5] do
   unless flag?(:gaz_beaten)
-    say "トカゲの 戦士が たちはだかった！"
-    say "ガズ「ガンクリュウさまの めざめを\nじゃまする ものは、この ガズが\nゆるさん！」"
+    say "トカゲの戦士が立ちはだかった！"
+    say "ガズ「ガンクリュウ様の目覚めを\n邪魔する者は、このガズが\n許さん！」"
     if battle(:gaz, boss: true)
       set :gaz_beaten
-      say "ガズ「ぐっ……ガンクリュウさまが\nおまえたちなど……」\nガズは にげていった。"
+      say "ガズ「ぐっ……ガンクリュウ様が\nお前たちなど……」\nガズは逃げていった。"
       give "峠の通行手形"
-      say "ユウは 峠の通行手形を とりかえした！"
+      say "ユウは峠の通行手形を取り返した！"
     end
   end
 end
 
 search at: [10, 3] do
-  say "竜の しるしが ゆかに\nきざまれている。"
+  say "竜の印が床に\n刻まれている。"
 end
 
 chest at: [14, 2], gold: 300

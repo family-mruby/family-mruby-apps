@@ -1405,7 +1405,7 @@
       "name": "RPG Demo",
       "name_ja": "RPGデモ",
       "description": "The Waking Dragon: a short original RPG. Travel the field, a town, a castle and two caves with up to four companions, and seal the dragon (30-60 min)",
-      "description_ja": "目覚めた竜: フィールド・町・城・ほら穴2つを4人までの仲間と旅して、竜を封じる短いRPG (30〜60分)",
+      "description_ja": "竜の封印: フィールド・町・城・洞穴2つを4人までの仲間と旅して、竜を封じる短いRPG (30〜60分)",
       "category": "game",
       "author": "Family mruby",
       "license": "MIT",
@@ -1418,19 +1418,19 @@
       "min_os": "3.5.2",
       "stage": "dev",
       "base": "apps/rpg_demo/",
-      "sha256": "0eeca23a7a4bc33e7198f1d8b975435d166237e7cfec0251b23bb5f8ea57d5ad",
+      "sha256": "1a89b4a28f490438b79b3b246d23d478fb62292517dafd28a4373c18d9dc9966",
       "image": {
         "path": "rpg_demo.png",
-        "size": 6416
+        "size": 9600
       },
       "thumb": {
         "path": "rpg_demo.thumb.png",
-        "size": 870
+        "size": 1021
       },
       "files": [
         {
           "path": "rpg_demo.app.toml",
-          "size": 1444
+          "size": 1438
         },
         {
           "path": "rpg_demo.app.rb",
@@ -1438,7 +1438,7 @@
         },
         {
           "path": "engine/battle.rb",
-          "size": 16571
+          "size": 16314
         },
         {
           "path": "engine/bin.rb",
@@ -1446,7 +1446,7 @@
         },
         {
           "path": "engine/event.rb",
-          "size": 10253
+          "size": 10236
         },
         {
           "path": "engine/game.rb",
@@ -1454,7 +1454,7 @@
         },
         {
           "path": "engine/items.rb",
-          "size": 1538
+          "size": 1517
         },
         {
           "path": "engine/json.rb",
@@ -1466,11 +1466,11 @@
         },
         {
           "path": "engine/menu.rb",
-          "size": 8916
+          "size": 8657
         },
         {
           "path": "engine/panes.rb",
-          "size": 6722
+          "size": 7249
         },
         {
           "path": "engine/party.rb",
@@ -1490,7 +1490,7 @@
         },
         {
           "path": "engine/shop.rb",
-          "size": 5972
+          "size": 5852
         },
         {
           "path": "engine/sound.rb",
@@ -1498,15 +1498,15 @@
         },
         {
           "path": "engine/spells.rb",
-          "size": 2051
+          "size": 2046
         },
         {
           "path": "engine/stage.rb",
-          "size": 5057
+          "size": 5051
         },
         {
           "path": "engine/title.rb",
-          "size": 2620
+          "size": 2611
         },
         {
           "path": "engine/view.rb",
@@ -1522,27 +1522,27 @@
         },
         {
           "path": "engine/world.rb",
-          "size": 15057
+          "size": 15032
         },
         {
           "path": "scenario/game.json",
-          "size": 1378
+          "size": 1311
         },
         {
           "path": "scenario/members.json",
-          "size": 1243
+          "size": 1216
         },
         {
           "path": "scenario/monsters.json",
-          "size": 3230
+          "size": 3197
         },
         {
           "path": "scenario/items.json",
-          "size": 2398
+          "size": 2296
         },
         {
           "path": "scenario/spells.json",
-          "size": 1601
+          "size": 1557
         },
         {
           "path": "scenario/maps/castle.rdb",
@@ -1602,35 +1602,35 @@
         },
         {
           "path": "scenario/events/castle.rb",
-          "size": 4069
+          "size": 3776
         },
         {
           "path": "scenario/events/cave.rb",
-          "size": 1067
+          "size": 986
         },
         {
           "path": "scenario/events/field.rb",
-          "size": 4908
+          "size": 4598
         },
         {
           "path": "scenario/events/lair1.rb",
-          "size": 224
+          "size": 218
         },
         {
           "path": "scenario/events/lair2.rb",
-          "size": 1085
+          "size": 1007
         },
         {
           "path": "scenario/events/tower1.rb",
-          "size": 231
+          "size": 225
         },
         {
           "path": "scenario/events/tower2.rb",
-          "size": 884
+          "size": 841
         },
         {
           "path": "scenario/events/town.rb",
-          "size": 2015
+          "size": 1863
         },
         {
           "path": "scenario/sounds/battle.fmsq",

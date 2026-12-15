@@ -14,7 +14,7 @@
 # monster's skill has neither and costs nothing. field: true -- it can be
 # cast while walking (the menu); battle: false -- it cannot in a battle.
 # line: what is said when it is used, after the user's name (a spell's is
-# "は <name>を となえた！").
+# "は<name>を唱えた！").
 class RdSpells
   def initialize(path)
     @list = RdJson.parse(File.read(path))["spells"]

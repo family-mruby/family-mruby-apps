@@ -13,7 +13,7 @@ class RdWorld
   LEAD_X = 205                   # where the leader's square is on the screen
   LEAD_Y = 112
   OPPOSITE = [RdWalk::UP, RdWalk::DOWN, RdWalk::RIGHT, RdWalk::LEFT]
-  NOTHING = proc { say "とくに 変わったものは ない。" }
+  NOTHING = proc { say "特に変わったものはない。" }
   GRACE = 4                      # steps on a map before monsters can turn up
   PAN_MS = 60                    # the title's map moves a pixel this often
 
@@ -207,7 +207,7 @@ class RdWorld
     @runner.clear
     @countdown = calm
     if result == RdBattle::LOST
-      @runner.say("……ぶじに めを さました。\nおかねが はんぶんに なっている。")
+      @runner.say("……無事に目を覚ました。\nお金が半分になっている。")
       raise RdWipedOut
     end
     result
@@ -459,13 +459,13 @@ class RdWorld
   def open_door(x, y)
     key = @sc.key_item
     if @map.locked?(x, y) && !@game.has?(key)
-      @runner.start(proc { say "鍵が かかっている。" })
+      @runner.start(proc { say "鍵がかかっている。" })
       return
     end
     locked = @map.locked?(x, y)
     @sound.se(:door)
     opened(x, y)
-    @runner.start(proc { say "#{key}で 扉を開けた。" }) if locked
+    @runner.start(proc { say "#{key}で扉を開けた。" }) if locked
   end
 
   def open_chest(x, y)
@@ -473,13 +473,13 @@ class RdWorld
     @sound.se(:chest)
     opened(x, y)
     if e.nil? || (e[2].nil? && e[3] == 0)
-      text = "宝箱を開けた。\nしかし、からっぽだった。"
+      text = "宝箱を開けた。\nしかし、空っぽだった。"
     elsif e[2]
       @game.give(e[2])
-      text = "宝箱を開けた。\n#{e[2]}を 手に入れた！"
+      text = "宝箱を開けた。\n#{e[2]}を手に入れた！"
     else
       @game.gold += e[3]
-      text = "宝箱を開けた。\n#{e[3]}ゴールドを 手に入れた！"
+      text = "宝箱を開けた。\n#{e[3]}ゴールドを手に入れた！"
     end
     @runner.start(proc { say text })
   end

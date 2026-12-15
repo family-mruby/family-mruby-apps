@@ -171,7 +171,7 @@ class RdStage
       @c.draw_text(x + 8, BOX_Y + 5, m.name, color)
       @c.draw_text(x + 8, BOX_Y + 5 + LINE_H, "HP #{m.hp}", color)
       @c.draw_text(x + 8, BOX_Y + 5 + LINE_H * 2, "MP #{m.mp}", color)
-      tag = m.asleep? ? "ねむり" : m.poisoned? ? "どく" : "L#{m.level}"   # what ails it, before its level
+      tag = m.asleep? ? "眠り" : m.poisoned? ? "毒" : "L#{m.level}"   # what ails it, before its level
       @c.draw_text(x + 60, BOX_Y + 5, tag, color)
       x += BOX_W + BOX_GAP
       i += 1

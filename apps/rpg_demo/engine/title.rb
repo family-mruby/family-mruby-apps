@@ -30,7 +30,7 @@ class RdTitle
     @sound.bgm(:title)
     title = @panes.title(@sc.title, @sc.subtitle, TITLE_Y)
     list = @panes.list((RdPanes::W - LIST_W) / 2, LIST_Y, LIST_W,
-                       ["はじめから", "つづきから", sound_label], [true, saved, true])
+                       ["初めから", "続きから", sound_label], [true, saved, true])
     list.move(1) if saved
     while true
       i = @io.pick(list)
@@ -62,7 +62,7 @@ class RdTitle
     card.scroll = last
     @io.sleep(HOLD_MS)
     card.scroll = 0
-    card.lines = ["おしまい"]
+    card.lines = ["終わり"]
     @io.wait_key
   end
 

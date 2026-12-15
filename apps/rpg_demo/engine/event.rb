@@ -7,7 +7,7 @@
 #   person :girl, look: "Archer-Purple", at: [4, 6], walk: 2 do ... end
 #   person :guard, look: "Soldier-Blue", at: [9, 4], gone: :gate_open do ... end
 #                                      # not there once the flag is set
-#   chest at: [2, 2], item: "銅のかぎ"
+#   chest at: [2, 2], item: "銅の鍵"
 #   chest at: [13, 2], gold: 120
 #   search at: [16, 5] do ... end      # the action key on or before it
 #   step at: [9, 13] do ... end        # walking onto it
@@ -96,7 +96,7 @@ end
 #   battle :id, .. [boss: true]
 #                          fight these monsters (a boss cannot be fled):
 #                          true if won. A wipe-out ends the event there.
-#   shop "やくそう", ..    a shop selling these (buy and sell)
+#   shop "薬草", ..    a shop selling these (buy and sell)
 #   inn 5                  an inn: gold a person for the night; it becomes
 #                          where the party wakes after a wipe-out
 #   church                 bring the fallen back, for gold
@@ -130,7 +130,7 @@ class RdScript
 
   def join(id)
     m = @world.join(id.to_s)
-    say "#{m.name}が なかまに くわわった！"
+    say "#{m.name}が仲間に加わった！"
   end
 
   def warp(map, x, y, dir = :keep)

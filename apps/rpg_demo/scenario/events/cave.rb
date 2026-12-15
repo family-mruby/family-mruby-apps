@@ -6,23 +6,23 @@ outside :field, 5, 36, :down
 encounter every: 16, foes: [:candle, :spider, :spikes, :bloodbat, :golem]
 
 person :rita, look: "Archer-Green", at: [11, 4], dir: :left do
-  say "リタ「あぶない！ まものが くる！」"
+  say "リタ「危ない！　魔物が来る！」"
   if battle(:spider, :spider)
-    say "リタ「たすかった……。わたしは リタ。\n封印の石を さがしに きたの？」"
-    say "リタ「わたしも つれていって。\nキズの てあてなら まかせて！」"
+    say "リタ「助かった……。私はリタ。\n封印の石を探しに来たの？」"
+    say "リタ「私も連れていって。\n傷の手当てなら任せて！」"
     join :rita
   end
 end
 
 step at: [28, 7] do
   unless flag?(:guardian_beaten)
-    say "いしの かべが うごきだした！\n「石を もとめる ものよ、\nちからを しめせ……」"
+    say "石の壁が動き出した！\n「石を求める者よ、\n力を示せ……」"
     if battle(:guardian, boss: true)
       set :guardian_beaten
-      say "いしの ばんにんは くずれおちた。"
+      say "石の番人は崩れ落ちた。"
     end
   end
 end
 
-chest at: [4, 9], item: "銅のかぎ"
+chest at: [4, 9], item: "銅の鍵"
 chest at: [28, 10], item: "封印の石"

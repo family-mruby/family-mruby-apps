@@ -249,7 +249,14 @@ end
 # black so it reads over the map, and a line under it.
 class RdPaneTitle
   SIZE = 2
-  GOLD = 0xFC                    # RGB332 yellow-orange
+  # RGB332 colours of the letters, from the outside in
+  SHADOW = 0x20                  # dark red-black, the drop shadow
+  RIM = 0x80                     # dark red, the inner rim
+  LIGHT = 0xFE                   # pale yellow, the top edge of each stroke
+  DEEP = 0xE8                    # orange, the bottom edge
+  GOLD = 0xFC                    # yellow-orange, the face
+  # The outer black rim: 3 px round the letters, diagonals too.
+  RING = [-3, -3, 0, -3, 3, -3, -3, 0, 3, 0, -3, 3, 0, 3, 3, 3]
 
   def initialize(text, sub, y)
     @text = text
@@ -261,15 +268,20 @@ class RdPaneTitle
     c.set_font(:ja, 16)
     c.set_text_size(SIZE)
     x = (RdPanes::W - c.text_width(@text)) / 2
-    d = -2
-    while d <= 2                 # the outline: the text in black around it
-      c.draw_text(x + d, @y - 2, @text, FmrbGfx::BLACK)
-      c.draw_text(x + d, @y + 2, @text, FmrbGfx::BLACK)
-      c.draw_text(x - 2, @y + d, @text, FmrbGfx::BLACK)
-      c.draw_text(x + 2, @y + d, @text, FmrbGfx::BLACK)
-      d += 2
+    y = @y
+    c.draw_text(x + 4, y + 5, @text, SHADOW)
+    i = 0
+    while i < RING.size
+      c.draw_text(x + RING[i], y + RING[i + 1], @text, FmrbGfx::BLACK)
+      i += 2
     end
-    c.draw_text(x, @y, @text, GOLD)
+    c.draw_text(x - 1, y, @text, RIM)
+    c.draw_text(x + 1, y, @text, RIM)
+    c.draw_text(x, y - 2, @text, RIM)
+    c.draw_text(x, y + 2, @text, RIM)
+    c.draw_text(x, y + 1, @text, DEEP)
+    c.draw_text(x, y - 1, @text, LIGHT)
+    c.draw_text(x, y, @text, GOLD)
     c.set_font(:ja, 12)
     c.set_text_size(1)
     w = c.text_width(@sub)

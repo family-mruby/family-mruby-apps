@@ -5,14 +5,14 @@ encounter every: 14, foes: [:lizard, :venom, :bison, :knight, :wyrm]
 
 step at: [13, 9] do
   unless flag?(:dragon_sealed)
-    say "ゴゴゴゴ……\n竜が 目を ひらいた！"
-    say "ガンクリュウ「ちいさき ものどもよ、\nまた わしを ねむらせに きたか！」"
+    say "ゴゴゴゴ……\n竜が目を開いた！"
+    say "ガンクリュウ「小さき者どもよ、\nまたわしを眠らせに来たか！」"
     if battle(:dragon, boss: true)
-      say "ミナ「いまよ！ 封印の ことばを！」"
-      say "封印の石が まばゆく ひかった！\nガンクリュウは 石の なかへ\nすいこまれていった……。"
+      say "ミナ「今よ！　封印の言葉を！」"
+      say "封印の石がまばゆく光った！\nガンクリュウは石の中へ\n吸い込まれていった……。"
       take "封印の石"
       set :dragon_sealed
-      say "山の ゆれが ぴたりと やんだ。\nさあ、王さまに しらせに かえろう。"
+      say "山の揺れがぴたりと止んだ。\nさあ、王様に知らせに帰ろう。"
       warp :field, 8, 4, :down
     end
   end
@@ -20,8 +20,8 @@ end
 
 search at: [17, 6] do
   if flag?(:dragon_sealed)
-    say "ふるい 封印の まほうじんだ。\nもう なにも おこらない。"
+    say "古い封印の魔法陣だ。\nもう何も起こらない。"
   else
-    say "ふるい 封印の まほうじんが\nあやしく ひかっている。"
+    say "古い封印の魔法陣が\n怪しく光っている。"
   end
 end

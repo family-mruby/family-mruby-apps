@@ -23,13 +23,13 @@ class RdShop
   # goods: the item names it sells.
   def shop(goods)
     open_gold
-    c = @io.choose("いらっしゃい！ なにの ごようですか？", ["かう", "うる", "やめる"], 2)
+    c = @io.choose("いらっしゃい！　何のご用ですか？", ["買う", "売る", "やめる"], 2)
     while c < 2
       c == 0 ? buy(goods) : sell
       @io.hush
-      c = @io.choose("ほかにも ごようは？", ["かう", "うる", "やめる"], 2)
+      c = @io.choose("他にもご用は？", ["買う", "売る", "やめる"], 2)
     end
-    @io.say("また どうぞ！")
+    @io.say("またどうぞ！")
     @panes.remove(@gold)
   end
 
@@ -39,16 +39,16 @@ class RdShop
   def inn(price)
     cost = price * @game.party.size
     open_gold
-    if @io.choose("たびびとの やどに ようこそ。\nひとばん #{cost}ゴールドです。とまりますか？", ["はい", "いいえ"], 1) != 0
-      @io.say("また どうぞ。")
+    if @io.choose("旅人の宿にようこそ。\n一晩#{cost}ゴールドです。泊まりますか？", ["はい", "いいえ"], 1) != 0
+      @io.say("またどうぞ。")
       return
     end
     if @game.gold < cost
-      @io.say("おかねが たりないようですね。")
+      @io.say("お金が足りないようですね。")
       return
     end
     pay(cost)
-    @io.say("ごゆっくり おやすみください。")
+    @io.say("ごゆっくりお休みください。")
     @io.hush
     @panes.remove(@gold)
     dark = @panes.dark          # the night passes, as long as its tune
@@ -63,18 +63,18 @@ class RdShop
       i += 1
     end
     @game.home = @world.where
-    @io.say("おはようございます。\nいってらっしゃいませ！")
+    @io.say("おはようございます。\n行ってらっしゃいませ！")
   end
 
   # ---- the church ----
 
   def church
     open_gold
-    while @io.choose("ここは きょうかいです。\nどんな ごようですか？", ["いきかえらせる", "やめる"], 1) == 0
+    while @io.choose("ここは教会です。\nどんなご用ですか？", ["生き返らせる", "やめる"], 1) == 0
       revive
       @io.hush
     end
-    @io.say("あなたがたに かみの ごかごを。")
+    @io.say("あなたがたに神のご加護を。")
   end
 
   private
@@ -100,7 +100,7 @@ class RdShop
     end
     list = @panes.list(LEFT, TOP, LIST_W, labels)
     while true
-      @io.show("どれに しますか？")
+      @io.show("どれにしますか？")
       i = @io.pick(list)
       break if i < 0
       buy_one(goods[i])
@@ -113,14 +113,14 @@ class RdShop
   def buy_one(item)
     price = @items.price(item)
     if @game.gold < price
-      @io.say("おかねが たりないようです。")
+      @io.say("お金が足りないようです。")
     elsif @game.count(item) >= RdGame::MAX
-      @io.say("それは もう もちきれませんよ。")
-    elsif @io.choose("#{item}ですね。#{price}ゴールドです。\nかいますか？", ["はい", "いいえ"], 1) == 0
+      @io.say("それはもう持ちきれませんよ。")
+    elsif @io.choose("#{item}ですね。#{price}ゴールドです。\n買いますか？", ["はい", "いいえ"], 1) == 0
       pay(price)
       @game.give(item)
       wear_now(item) if @items.slot(item)
-      @io.say("まいど ありがとうございます！")
+      @io.say("毎度ありがとうございます！")
     end
   end
 
@@ -139,7 +139,7 @@ class RdShop
     end
     return if who.empty?
     labels << "しない"
-    c = @io.choose("いま そうびしますか？", labels, labels.size - 1)
+    c = @io.choose("今、装備しますか？", labels, labels.size - 1)
     return if c >= who.size
     @game.take(item)
     old = who[c].wear(item)
@@ -148,7 +148,7 @@ class RdShop
 
   def sell
     if @game.bag.empty?
-      @io.say("うれる ものを もっていないようですね。")
+      @io.say("売れる物を持っていないようですね。")
       return
     end
     while true
@@ -163,13 +163,13 @@ class RdShop
         i += 1
       end
       list = @panes.list(LEFT, TOP, LIST_W, labels, ok)
-      @io.show("どれを うりますか？")
+      @io.show("どれを売りますか？")
       i = @io.pick(list)
       @panes.remove(list)
       return if i < 0
       item = @game.bag[i][0]
       price = @items.sell_price(item)
-      if @io.choose("#{item}なら #{price}ゴールドで\nかいとりましょう。よろしいですか？", ["はい", "いいえ"], 1) == 0
+      if @io.choose("#{item}なら#{price}ゴールドで\n買い取りましょう。よろしいですか？", ["はい", "いいえ"], 1) == 0
         @game.take(item)
         @game.gold += price
         @gold.lines = [gold_line]
@@ -192,26 +192,26 @@ class RdShop
       i += 1
     end
     if dead.empty?
-      @io.say("みなさん げんきな ようですね。")
+      @io.say("皆さん元気なようですね。")
       return
     end
     list = @panes.list(LEFT, TOP, LIST_W, labels)
-    @io.show("だれを いきかえらせますか？")
+    @io.show("誰を生き返らせますか？")
     i = @io.pick(list)
     @panes.remove(list)
     return if i < 0
     m = dead[i]
     cost = m.level * REVIVE
     @io.hush
-    if @io.choose("#{m.name}を いきかえらせるには\n#{cost}ゴールド いります。よろしいですか？", ["はい", "いいえ"], 1) != 0
+    if @io.choose("#{m.name}を生き返らせるには\n#{cost}ゴールド要ります。よろしいですか？", ["はい", "いいえ"], 1) != 0
       return
     end
     if @game.gold < cost
-      @io.say("おかねが たりないようです。")
+      @io.say("お金が足りないようです。")
       return
     end
     pay(cost)
     m.restore
-    @io.say("かみよ！ #{m.name}に いのちを！\n#{m.name}は いきかえった！")
+    @io.say("神よ！　#{m.name}に命を！\n#{m.name}は生き返った！")
   end
 end

@@ -15,12 +15,12 @@ encounter every: 20, foes: [:jelly, :bat, :fox, :snail]
 # the seal lies beyond.
 person :west_guard, look: "Soldier-Blue", at: [6, 26], dir: :up, gone: :west_gate do
   if in_party?(:mina)
-    say "兵士「おお、コナの ミナどのも\nいっしょか。封印の いえの\nかたなら まちがいない。」"
-    say "兵士「とおるが よい。\nほら穴は 谷を ぬけた さきだ。」"
+    say "兵士「おお、コナのミナ殿も\n一緒か。封印の家の\n方なら間違いない。」"
+    say "兵士「通るがよい。\n洞穴は谷を抜けた先だ。」"
     set :west_gate
     leave :west_guard
   else
-    say "兵士「この さきは 魔物の 谷。\n封印の ほら穴に いくなら\nコナの町で したくを ととのえよ。」"
+    say "兵士「この先は魔物の谷。\n封印の洞穴に行くなら\nコナの町で支度を整えよ。」"
   end
 end
 
@@ -28,89 +28,89 @@ end
 # with the pass's warrant (taken to the eastern watchtower by the dragon's men).
 person :north_guard, look: "Soldier-Red", at: [23, 13], dir: :down, gone: :north_gate do
   if has?("封印の石") && !has?("峠の通行手形")
-    say "兵士「それは 封印の石……！\nだが 峠の 通行手形が なければ\n門は あけられぬ きまりだ。」"
-    say "兵士「手形は 東の 物見の塔に\nあずけてあったが、竜の 手下に\nのっとられて しまったのだ。」"
-    say "兵士「塔は 東の 高台の 上だ。\n高台へは 東がわの 石段から\nのぼれる。」"
+    say "兵士「それは封印の石……！\nだが峠の通行手形がなければ\n門は開けられぬ決まりだ。」"
+    say "兵士「手形は東の物見の塔に\n預けてあったが、竜の手下に\n乗っ取られてしまったのだ。」"
+    say "兵士「塔は東の高台の上だ。\n高台へは東側の石段から\n登れる。」"
   elsif has?("封印の石")
-    say "兵士「封印の石と 峠の 通行手形……！\n王の おことばどおりだ。」"
-    say "兵士「竜の巣は 山の むこう、\n川を わたって 西だ。\nどうか ぶじで。」"
+    say "兵士「封印の石と峠の通行手形……！\n王のお言葉どおりだ。」"
+    say "兵士「竜の巣は山の向こう、\n川を渡って西だ。\nどうか無事で。」"
     set :north_gate
     leave :north_guard
   else
-    say "兵士「北の山の 関所だ。\n竜が めざめて あぶない。\n封印の石を もつ者しか とおせぬ。」"
-    say "兵士「それに 峠の 通行手形も\nいるのだ。」"
+    say "兵士「北の山の関所だ。\n竜が目覚めて危ない。\n封印の石を持つ者しか通せぬ。」"
+    say "兵士「それに峠の通行手形も\n要るのだ。」"
   end
 end
 
 step at: [8, 3] do
   if flag?(:dragon_sealed)
-    say "ほら穴は しずまりかえっている。"
+    say "洞穴は静まり返っている。"
   elsif has?("封印の石")
-    say "封印の石が かすかに ひかった……"
+    say "封印の石がかすかに光った……"
     warp :lair1, 2, 3, :down
   else
-    say "おくから おそろしい うなり声が\nひびいてくる。\n封印の石が なければ……。"
+    say "奥から恐ろしい唸り声が\n響いてくる。\n封印の石がなければ……。"
   end
 end
 
 # What the dead ends hold (tools/gen_field.rb puts the chests, signs and
 # stones there): a chest or a hidden find, and a word from a sign or a
 # stone, which tells of the hidden ones.
-chest at: [20, 38], item: "上やくそう"
-chest at: [3, 37], item: "どくけしそう"
-chest at: [39, 34], item: "いにしえの剣"
+chest at: [20, 38], item: "上薬草"
+chest at: [3, 37], item: "毒消し草"
+chest at: [39, 34], item: "古の剣"
 
 search at: [17, 28] do
-  say "立て札に こう 書いてある。\n「この さき 海。\nなにも ないぞ。」"
+  say "立て札にこう書いてある。\n「この先、海。\n何もないぞ。」"
 end
 
 search at: [29, 28] do
-  say "古い 石碑だ。\n「高台の 物見は、竜の くるを\n火で しらせる ために たてられた」"
+  say "古い石碑だ。\n「高台の物見は、竜の来るを\n火で知らせるために建てられた」"
 end
 
 search at: [2, 11] do
-  say "古い 石碑だ。\n「この 山なみが 千年の あいだ\n竜の ねむりを まもってきた」"
+  say "古い石碑だ。\n「この山並みが千年の間\n竜の眠りを守ってきた」"
 end
 
 search at: [45, 6] do
-  say "苔むした 石碑だ。\n「森の 南の はずれ、海を のぞむ\n草の 根もとに 星を うめる」"
+  say "苔むした石碑だ。\n「森の南の外れ、海を望む\n草の根元に星を埋める」"
 end
 
 search at: [45, 11] do
   if flag?(:found_crown)
-    say "とくに 変わったものは ない。"
+    say "特に変わったものはない。"
   else
     set :found_crown
-    give "星のかんむり"
-    say "草の 根もとに なにか うまっている。\nユウは 星のかんむりを 見つけた！"
+    give "星の冠"
+    say "草の根元に何か埋まっている。\nユウは星の冠を見つけた！"
   end
 end
 
 search at: [3, 3] do
-  say "石碑に きざまれている。\n「狩人 ここに ねむる。\n竜に 弓を ひいた ただ ひとりの 者」"
-  say "「その 弓は 西の はしに\nいまも ねむる」"
+  say "石碑に刻まれている。\n「狩人ここに眠る。\n竜に弓を引いたただ一人の者」"
+  say "「その弓は西の端に\n今も眠る」"
 end
 
 search at: [1, 3] do
   if flag?(:found_bow)
-    say "とくに 変わったものは ない。"
+    say "特に変わったものはない。"
   else
     set :found_bow
     give "銀の弓"
-    say "土の 中に 細長い 包みが ある。\nユウは 銀の弓を 見つけた！"
+    say "土の中に細長い包みがある。\nユウは銀の弓を見つけた！"
   end
 end
 
 search at: [45, 37] do
-  say "朽ちかけた 立て札だ。\n「灯台守の 小屋 あと。\nたくわえは 足もとに」"
+  say "朽ちかけた立て札だ。\n「灯台守の小屋跡。\n蓄えは足元に」"
 end
 
 search at: [43, 38] do
   if flag?(:found_jar)
-    say "とくに 変わったものは ない。"
+    say "特に変わったものはない。"
   else
     set :found_jar
     gold 200
-    say "土の 中に 古い つぼが ある。\n200ゴールドを 手に入れた！"
+    say "土の中に古い壺がある。\n200ゴールドを手に入れた！"
   end
 end

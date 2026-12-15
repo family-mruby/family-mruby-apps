@@ -3,4 +3,4 @@ music :dungeon
 outside :field, 36, 29, :down
 encounter every: 14, foes: [:ember, :lizard, :bloodbat, :spikes, :golem]
 
-chest at: [6, 6], item: "上やくそう"
+chest at: [6, 6], item: "上薬草"

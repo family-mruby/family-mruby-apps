@@ -1,6 +1,6 @@
 # rpg_demo engine: RdItems, the table of things (scenario/items.json).
 #
-# An item is known by its name: the scenario writes `give "やくそう"`.
+# An item is known by its name: the scenario writes `give "薬草"`.
 # Its entry: kind (tool, key, weapon, armor, shield, helmet), price (what a
 # shop asks; it buys back at half; none for a key), and by kind:
 #   tool    heal: HP it gives back, or cure: "poison" (takes it away)
@@ -9,7 +9,7 @@
 # who: the member ids that can wear it.
 class RdItems
   SLOTS = ["weapon", "armor", "shield", "helmet"]   # a member's four places, in this order
-  SLOT_NAMES = ["ぶき", "よろい", "たて", "かぶと"]
+  SLOT_NAMES = ["武器", "鎧", "盾", "兜"]
 
   def initialize(path)
     list = RdJson.parse(File.read(path))["items"]
