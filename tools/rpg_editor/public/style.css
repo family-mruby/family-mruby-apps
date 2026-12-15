@@ -76,7 +76,7 @@ select, input { background: var(--window); border: 2px solid var(--border); padd
 .exit-row.sel { background: #ffdbd4; }
 .exit-row input[type=number] { width: 3.5em; }
 
-#log-pane { margin: 0 6px; height: 120px; }
+#log-pane { margin: 0 6px 6px; height: 120px; }
 #log { margin: 0; padding: 4px 6px; overflow: auto; flex: 1; white-space: pre-wrap; }
 #statusbar { background: var(--status); color: var(--light); display: flex; padding: 1px 6px; }
 .error { color: #b60000; }
