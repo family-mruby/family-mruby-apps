@@ -40,6 +40,7 @@ require "uri"
 
 require_relative "input"
 require_relative "keymap"
+require_relative "table"
 
 module FmrbDev
   class Error < StandardError; end unless const_defined?(:Error)
@@ -204,6 +205,10 @@ module FmrbDev
     ensure
       s&.close
     end
+
+    # A GET answered as it comes, for a route an older firmware may not have
+    # (the caller looks at the code).
+    def get(route) = http(Net::HTTP::Get, route)
 
     private
 
@@ -459,9 +464,28 @@ module FmrbDev
 
     # --- apps -----------------------------------------------------------------
 
+    # The apps with their pool (used / peak / total) and the lowest free
+    # stack; a firmware before these numbers gives pid, name and state, and
+    # the table leaves the other columns empty.
     def ps(device: nil)
       name, l, = link(device)
-      { device: name, apps: l.json(Net::HTTP::Get, "/app/list")["apps"] || [] }
+      apps = l.json(Net::HTTP::Get, "/app/list")["apps"] || []
+      { device: name, apps: apps, table: Table.ps(apps) }
+    end
+
+    # The board as a whole: memory, versions, storage (fs: walks the
+    # filesystems' metadata, a little slower), apps against the slots, the
+    # display's tables, the Wi-Fi signal. A firmware without /sys/info
+    # answers 404: info is nil then, and the note says so.
+    def info(device: nil, fs: true)
+      name, l, = link(device)
+      res = l.get(fs ? "/sys/info?fs=1" : "/sys/info")
+      doc = JSON.parse(res.body) rescue nil
+      doc = nil unless res.code == "200" && doc.is_a?(Hash)
+      if doc.nil? && res.code != "404"
+        raise Error, "/sys/info: #{res.code} #{res.body.to_s[0, 200]}"
+      end
+      { device: name, info: doc, table: Table.info(doc) }
     end
 
     def launch(spec, device: nil)

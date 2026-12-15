@@ -15,7 +15,7 @@
 #   ruby tools/fmrb_dev.rb down             stop it
 #   ruby tools/fmrb_dev.rb status
 #   ruby tools/fmrb_dev.rb run APP          copy apps/APP (or a directory) to /app/usr/<id>/ and start it
-#   ruby tools/fmrb_dev.rb ps
+#   ruby tools/fmrb_dev.rb ps [--json]     the apps: pid, name, state, engine, VM pool used/peak/total
 #   ruby tools/fmrb_dev.rb kill PID
 #   ruby tools/fmrb_dev.rb shot [OUT.png]   the screen (default .work/screen.png)
 #   ruby tools/fmrb_dev.rb input CMD...     e.g. click 40 60 sleep 300 text "hello" key enter
@@ -33,7 +33,12 @@
 #                                           send apps/APP to /app/usr/<id>/ (what differs);
 #                                           refuses an app the App Store installed unless --overwrite
 #   ruby tools/fmrb_dev.rb device run APP       start it (a running copy is stopped first)
-#   ruby tools/fmrb_dev.rb device ps | kill PID|APP | remove APP [--force]
+#   ruby tools/fmrb_dev.rb device ps [--json]   the apps: pid, name, state, engine, VM pool
+#                                           used/peak/total (KB), the lowest free stack (bytes)
+#   ruby tools/fmrb_dev.rb device info [--json] [--no-fs]
+#                                           the board: memory, versions, storage (--no-fs leaves the
+#                                           filesystems out), apps against the slots, the display's tables
+#   ruby tools/fmrb_dev.rb device kill PID|APP | remove APP [--force]
 #                                           (remove refuses an app the App Store installed unless --force)
 #   ruby tools/fmrb_dev.rb device shot [OUT.jpg]
 #   ruby tools/fmrb_dev.rb device input CMD...
@@ -49,6 +54,7 @@ require "json"
 require_relative "fmrb_dev/runtime"
 require_relative "fmrb_dev/crop"
 require_relative "fmrb_dev/device"
+require_relative "fmrb_dev/table"
 
 def usage
   puts File.read(__FILE__)[/^# Run apps.*?(?=\nrequire)/m].gsub(/^# ?/, "")
@@ -83,7 +89,9 @@ def main(args)
          "#{rt.image_present? ? 'present' : 'not built'}, debug port 127.0.0.1:#{rt.config.port}"
   when "run"
     puts JSON.pretty_generate(rt.run_app(args.shift))
-  when "ps" then puts JSON.pretty_generate(rt.ps)
+  when "ps"
+    apps = rt.ps
+    puts args.include?("--json") ? JSON.pretty_generate(apps) : FmrbDev::Table.ps(apps)
   when "kill" then puts JSON.generate(rt.kill(args.shift))
   when "shot"
     out = args.shift || File.join(rt.config.work, "screen.png")
@@ -129,7 +137,15 @@ def device(rt, args)
           over = !args.delete("--overwrite").nil?
           dev.push(args.shift, device: name, overwrite: over)
         when "run" then dev.launch(args.shift, device: name)
-        when "ps" then dev.ps(device: name)
+        when "ps", "info"
+          r = sub == "ps" ? dev.ps(device: name) : dev.info(device: name, fs: !args.include?("--no-fs"))
+          if args.include?("--json")
+            r.except(:table)
+          else
+            puts "#{r[:device]}:"
+            puts r[:table]
+            return
+          end
         when "kill"
           a = args.shift.to_s
           a.match?(/\A\d+\z/) ? dev.kill(pid: a.to_i, device: name) : dev.kill(app: a, device: name)
@@ -142,7 +158,7 @@ def device(rt, args)
           File.binwrite(file, r[:jpeg])
           { device: r[:device], screen: r[:size], file: file }
         when "input" then dev.input(args, device: name)
-        else abort "device add|list|forget|push|run|ps|kill|remove|shot|input (see --help)"
+        else abort "device add|list|forget|push|run|ps|info|kill|remove|shot|input (see --help)"
         end
   puts JSON.pretty_generate(out)
 end

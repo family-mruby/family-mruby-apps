@@ -4,8 +4,8 @@
 # Tests of the device tools (tools/fmrb_dev/device.rb) against a fake board
 # on a loopback port: registering, pairing a release build and keeping the
 # token, pushing only what differs, refusing when the board is full,
-# refusing an app the App Store installed, launching and stopping, removing, one frame of the stream, and the input
-# messages. Nothing touches ~/.config/fmrb or a real board.
+# refusing an app the App Store installed, launching and stopping, removing, one frame of the stream, the input
+# messages, and ps / info from an older and a newer firmware. Nothing touches ~/.config/fmrb or a real board.
 #
 #   ruby tools/device_test.rb
 #
@@ -27,7 +27,7 @@ require_relative "fmrb_dev/device"
 class FakeBoard
   TOKEN = "0123456789abcdef0123456789abcdef"
   JPEG = "\xFF\xD8\xFF\xC0\x00\x11\x08\x00\xF0\x01\xAA\x03\x01\x22\x00\x02\x11\x01\x03\x11\x01\xFF\xD9".b
-  attr_accessor :guard, :free, :md5
+  attr_accessor :guard, :free, :md5, :sys_info
   attr_reader :port, :files, :dirs, :apps, :ws_frames, :hits
 
   def initialize
@@ -36,6 +36,7 @@ class FakeBoard
     @guard = nil # nil: development build; :open / :closed: release
     @free = 4 * 1024 * 1024
     @md5 = true
+    @sys_info = nil # nil: a firmware without /sys/info (404)
     @files = { "/etc/system_conf.toml" => "keyboard_layout = \"jp\"\n".b }
     @dirs = %w[/ /app /etc /home]
     @apps = [{ "pid" => 0, "name" => "fmrb_kernel", "state" => "running" },
@@ -133,6 +134,11 @@ class FakeBoard
       end
       [200, '{"ok":true}']
     when %w[GET /app/list] then [200, JSON.generate(apps: @apps)]
+    when %w[GET /sys/info]
+      return [404, "Nothing matches the given URI"] unless @sys_info
+      doc = @sys_info.dup
+      doc.delete("storage") unless q["fs"] == "1"
+      [200, JSON.generate(doc)]
     when %w[POST /app/launch]
       return [200, '{"ok":false,"err":-1}'] unless @files[p]
       id = File.basename(p, ".app.rb")
@@ -352,6 +358,57 @@ class DeviceToolsTest < Minitest::Test
     assert_empty @board.files.keys.grep(%r{/app/usr/hello_store})
     assert_equal 2, @dev.ps[:apps].size
     refute @dev.remove_app("hello_store")[:removed]
+  end
+
+  def test_ps_from_an_older_firmware_leaves_the_numbers_empty
+    add
+    r = @dev.ps
+    assert_equal 2, r[:apps].size
+    head, kernel, = r[:table].lines.map(&:rstrip)
+    assert_equal %w[pid name state engine used/peak/total(KB) stack_free], head.split
+    assert_equal %w[0 fmrb_kernel running], kernel.split
+  end
+
+  def test_ps_from_a_newer_firmware_shows_the_pool_and_the_stack
+    add
+    @board.apps << { "pid" => 5, "name" => "My Game", "state" => "RUNNING", "engine" => "mruby",
+                     "mem_total" => 1_048_576, "mem_used" => 307_200, "mem_peak" => 409_600,
+                     "mem_largest" => 600_000, "mem_frag" => 3, "stack_free" => 5320,
+                     "exc_hw" => 0, "catch_hw" => 0, "extra_canvases" => 0 }
+    row = @dev.ps[:table].lines.last
+    assert_match(/\A5\s+My Game\s+RUNNING\s+mruby\s+300\/400\/1024\s+5320\z/, row.rstrip)
+  end
+
+  def test_info_from_an_older_firmware_is_nil_and_says_so
+    add
+    r = @dev.info
+    assert_nil r[:info]
+    assert_match(%r{does not answer /sys/info}, r[:table])
+  end
+
+  def test_info_from_a_newer_firmware
+    add
+    @board.sys_info = {
+      "ok" => true, "os" => "9.9.9", "build" => "v9.9.9", "link" => 9, "board" => "naryav4",
+      "chip" => "esp32p4", "uptime_ms" => 3_723_000,
+      "internal" => { "free" => 204_800, "min_free" => 153_600, "largest" => 102_400, "total" => 512_000 },
+      "psram" => { "free" => 20 << 20, "min_free" => 18 << 20, "largest" => 8 << 20, "total" => 32 << 20 },
+      "apps" => { "running" => 1, "max" => 5 },
+      "gfx" => { "canvases" => [3, 10], "images" => [0, 8], "sprite_images" => [2, 64], "sprite_instances" => [25, 320] },
+      "wifi" => { "rssi" => -52 },
+      "storage" => { "total" => 8 << 20, "free" => 2 << 20 }, "fs_took_us" => 900, "took_us" => 1200
+    }
+    r = @dev.info
+    assert_equal "naryav4", r[:info]["board"]
+    t = r[:table]
+    assert_match(/up 1h02m03s/, t)
+    assert_match(/internal free 200 KB of 500 KB, lowest free 150 KB, largest block 100 KB/, t)
+    assert_match(/apps\s+1 running of 5/, t)
+    assert_match(/storage\s+free 2048 KB of 8192 KB/, t)
+    assert_match(%r{canvases 3/10, images 0/8, sprite_images 2/64, sprite_instances 25/320}, t)
+    assert_match(/rssi -52 dBm/, t)
+    refute @dev.info(fs: false)[:info].key?("storage")
+    assert_equal ["GET", "/sys/info", nil], @board.hits.last
   end
 
   def test_screenshot_is_one_jpeg_of_the_stream

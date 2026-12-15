@@ -331,7 +331,16 @@ runtime.
 4. The board's log does not come over Wi-Fi. An exception shows as an error
    window on its screen: read it from the screenshot, then reproduce it in
    the runtime (`app_run`, `log errors_only: true`) to find the line.
-5. `device_run` `action: "kill"` when done. `action: "remove"` deletes
+5. **Memory on the board**: use the app for a while, then `device_run`
+   `action: "ps"`. Each app's `mem_used` / `mem_peak` / `mem_total` is its VM
+   pool (32-bit here, so about half the runtime's figures); keep the peak
+   under 70 % of the total. `stack_free` is the least the app's task stack
+   has had free (bytes); the nearer it comes to 0, the nearer the app is to
+   a stack overflow (then `task_stack_kb` in the manifest). `action: "info"` gives the board as a whole (internal RAM and
+   PSRAM free and lowest free, storage free, apps of the slots). No serial
+   cable or log is needed for either. An older firmware leaves these out
+   (`info` is null): say so and judge from the runtime's `app_ps`.
+6. `device_run` `action: "kill"` when done. `action: "remove"` deletes
    `/app/usr/<id>/` from the board -- only for a copy the user does not want
    to keep; it refuses when that directory holds files the app did not send,
    and refuses a copy installed from the App Store (no `.fmrb_dev_push`

@@ -122,14 +122,14 @@ The tools it uses:
 |---|---|
 | `runtime_up` / `runtime_down` | start / stop Family mruby (headless, 426x240; `screen` picks 320x240 or 640x360 from 3.3.0 on) |
 | `app_run` | copy `apps/<id>/` to `/app/usr/<id>/` and start it; returns the screen, the app's log lines and its errors |
-| `app_ps` / `app_kill` | list / stop running apps |
+| `app_ps` / `app_kill` | list running apps with their VM pool use / stop one |
 | `screenshot` | the screen as an image; with `x y w h out` it also cuts that rectangle out to a file (the store picture `apps/<id>/<id>.png`) |
 | `input` | clicks, keys and text: `click 80 90 sleep 300 text "hi" key enter` |
 | `log` | the runtime's log (an app's `puts` and its exceptions land here) |
 | `validate` | `rake validate`'s checks for one app |
 | `device_add` / `device_list` | register your board (name and address; pairs a release build) |
 | `device_push` | send `apps/<id>/` to the board's `/app/usr/<id>/` (only what changed, checked on the board) |
-| `device_run` | launch / ps / kill / remove on the board |
+| `device_run` | launch / ps / info / kill / remove on the board; ps gives each app's VM pool (used / peak / total) and free stack, info the board's memory, storage and versions |
 | `device_screenshot` / `device_input` | the board's screen; clicks and keys on it |
 
 The same is there for you on the command line:
@@ -161,12 +161,20 @@ ruby tools/fmrb_dev.rb device add myboard <address> [<pair number>]
 ruby tools/fmrb_dev.rb device push hello_store
 ruby tools/fmrb_dev.rb device run hello_store
 ruby tools/fmrb_dev.rb device shot           # .work/device_screen.jpg
+ruby tools/fmrb_dev.rb device ps             # each app's pool (used/peak/total KB) and free stack
+ruby tools/fmrb_dev.rb device info           # memory, storage, versions, apps of the slots
 ruby tools/fmrb_dev.rb device kill hello_store
 ```
 
 The board's name, address and token are kept on your PC in
 `~/.config/fmrb/` (`devices.json`, `remote_tokens.json`; `FMRB_CONFIG_DIR`
-moves them), never in the checkout. The family-mruby repository's
+moves them), never in the checkout.
+
+`device ps` and `device info` read the numbers the board's serial log prints
+every ten seconds, over Wi-Fi, so an app can be judged on the board without a
+USB cable. A firmware from before these numbers lists pid, name and state
+only; the other columns stay empty and `device info` says the board does not
+have it. The family-mruby repository's
 remote-control tools use the same token file, so a PC paired by either is
 paired for both. `rake device_test` tests these tools against a fake board.
 
