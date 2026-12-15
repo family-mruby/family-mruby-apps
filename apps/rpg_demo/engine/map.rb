@@ -2,7 +2,7 @@
 #
 # The file is an RdBin (tools/make_maps.rb writes it; the chunks are listed
 # there). The tiles go to the board's TileMap, which draws them; what each
-# square is (blocked, border, door, chest) and the exits are read straight
+# square is (blocked, border, door, chest, counter) and the exits are read straight
 # from the file's String.
 #
 # Two kinds of coordinates:
@@ -15,6 +15,7 @@ class RdMap
   DOOR = 4
   LOCK = 8
   CHEST = 16
+  COUNTER = 32                   # a shop counter: talk across it
   NO_MAP = 255
   NO_TILE = 255
   OVER = 1                       # the TileMap layer doors and chests are on
@@ -45,6 +46,7 @@ class RdMap
   def door?(x, y) = (cell(x, y) & DOOR) != 0
   def locked?(x, y) = (cell(x, y) & LOCK) != 0
   def chest?(x, y) = (cell(x, y) & CHEST) != 0
+  def counter?(x, y) = (cell(x, y) & COUNTER) != 0
 
   # Open the door or chest on square (x, y): its tile becomes the opened one
   # and it is a door or chest no more (a door can be walked through; a chest

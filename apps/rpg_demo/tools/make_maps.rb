@@ -13,7 +13,7 @@
 #           u16 edge x, edge y, u8 edge direction
 #     FMAP  the board's TileMap packed form: 2 layers (ground, over), 0xFF empty
 #     CELL  one byte a square of the bordered map: bit 0 blocked, bit 1 border,
-#           bit 2 door, bit 3 locked (a door), bit 4 chest
+#           bit 2 door, bit 3 locked (a door), bit 4 chest, bit 5 counter
 #     EXIT  10 bytes an exit: u16 x, y, u8 map, u16 x, y, u8 direction
 #     OPEN  256 bytes: for each over tile id, the over tile once opened
 #           (a door: 0xFF, nothing; a chest: the open chest)
@@ -39,12 +39,17 @@ BORDER = 2
 DOOR = 4
 LOCK = 8
 CHEST = 16
+COUNTER = 32
 
 # Neighbour mask bits.
 N = 1
 E = 2
 S = 4
 W = 8
+NE = 16
+SE = 32
+SW = 64
+NW = 128
 
 # "auto": strips and a blob, laid out as Puny World's dirt and water
 # (a vertical strip at x0, the lone tile under it, a horizontal strip to its
@@ -80,35 +85,102 @@ def blob3_tile(x0, y0, m)
    y0 + ((m & N).zero? ? 0 : (m & S).zero? ? 2 : 1)]
 end
 
-Entry = Struct.new(:char, :layer, :how, :x, :y, :w, :h, :on, :walk, :opened)
+# "forest": Puny World's square forest, a 3x3 block (one whole tree to a
+# square) and the inner corners 3 columns to its right (a 2x3 block: NW, NE /
+# SW, SE / NW+SE, NE+SW, the diagonal squares that are not forest). Each tree
+# reaches into the squares around it, so a forest must be at least 2 squares
+# thick both ways and every square of it must have a piece; make_maps stops
+# on a shape it cannot draw (use single trees there).
+FOREST_INNER = { 0 => [1, 1], NW => [3, 0], NE => [4, 0], SW => [3, 1], SE => [4, 1],
+                 NW | SE => [3, 2], NE | SW => [4, 2] }.freeze
+
+def forest_tile(x0, y0, m, open, where)
+  return forest_wrong(where, "a forest must be 2 squares thick (north-south)", x0, y0) if (m & (N | S)).zero?
+  return forest_wrong(where, "a forest must be 2 squares thick (east-west)", x0, y0) if (m & (E | W)).zero?
+  # The diagonals between two forest neighbours must be forest too, except
+  # in the middle of the forest, where the inner corners draw them.
+  inner = 0
+  inner |= NE if (m & (N | E)) == (N | E)
+  inner |= SE if (m & (S | E)) == (S | E)
+  inner |= SW if (m & (S | W)) == (S | W)
+  inner |= NW if (m & (N | W)) == (N | W)
+  miss = open & inner
+  if m == (N | E | S | W)
+    dx, dy = FOREST_INNER[miss] || (return forest_wrong(where, "no forest piece for these open corners", x0, y0))
+    return [x0 + dx, y0 + dy]
+  end
+  return forest_wrong(where, "an edge of the forest has an open corner beside it", x0, y0) unless miss.zero?
+  blob3_tile(x0, y0, m)
+end
+
+# Every square a forest cannot draw is listed before make_maps stops.
+WRONG = []
+def forest_wrong(where, what, x0, y0)
+  WRONG << "#{where}: #{what}"
+  [x0 + 1, y0 + 1]
+end
+
+# "kwall": Kenney's wall tops, a 7x2 block (picked by the four neighbours of
+# the same CHAR or ON). A wall top with no wall to its south shows its face
+# there: write the face as its own CHARs ("ends").
+KWALL = {
+  E => [0, 0], E | W => [1, 0], W => [2, 0], E | S => [3, 0], S | W => [4, 0],
+  N | E | S => [5, 0], N | E | W => [6, 0],
+  S => [0, 1], N | E | S | W => [1, 1], N | S => [2, 1], N | E => [3, 1], N | W => [4, 1],
+  N | S | W => [5, 1], E | S | W => [6, 1]
+}.freeze
+
+# One picture on a sheet: [art name, x, y] in squares of that art.
+Spot = Struct.new(:art, :x, :y)
+
+Entry = Struct.new(:char, :layer, :how, :art, :x, :y, :w, :h, :on, :walk, :opened, :spots)
+
+# "[ART:]X,Y[,W,H]" -> [art, numbers]
+def parse_spot(text, where)
+  art, xy = text.include?(":") ? text.split(":", 2) : ["", text]
+  [art, xy.split(",").map { |v| Integer(v) }]
+rescue ArgumentError
+  abort "#{where}: bad place #{text.inspect}"
+end
 
 def read_tiles(name)
   path = File.join(SRC, "#{name}.tiles")
-  art = nil
+  arts = {}
   entries = {}
   File.readlines(path, chomp: true).each_with_index do |line, i|
     f = line.split
     entry = f.size == 6 && f[0].size == 1 && %w[g o].include?(f[1])
     next if f.empty? || (line.start_with?("#") && !entry)   # "#" may be a map character
     if f[0] == "art"
-      art = f[1]
+      # art PATH (the default, 16x16 squares edge to edge), or
+      # art NAME PATH PITCH (squares PITCH apart: Kenney's sheets have a 1 px gap)
+      f.size == 2 ? arts[""] = [f[1], 16] : arts[f[1]] = [f[2], Integer(f[3])]
       next
     end
-    abort "#{path}:#{i + 1}: expected CHAR LAYER HOW X,Y ON WALK" unless f.size == 6 && f[0].size == 1
-    xy = f[3].split(",").map { |s| Integer(s) }
+    where = "#{path}:#{i + 1}"
+    abort "#{where}: expected CHAR LAYER HOW X,Y ON WALK" unless f.size == 6 && f[0].size == 1
+    # X,Y may be several pictures drawn on each other ("tile": A+B) or, for
+    # "ends", the three ends L/M/R
+    spots = f[3].split(/[+\/]/).map { |t| parse_spot(t, where) }
+    art, xy = spots[0]
     w, h = f[2] == "stamp" ? xy[2, 2] : [1, 1]
+    spots = spots.map { |a, v| Spot.new(a, v[0], v[1]) }
     walk = f[5]
     opened = nil
     if walk.start_with?("chest:")
-      opened = walk.delete_prefix("chest:").split(",").map { |s| Integer(s) }
+      a, v = parse_spot(walk.delete_prefix("chest:"), where)
+      opened = [Spot.new(a, v[0], v[1])]
       walk = "chest"
     end
-    abort "#{path}:#{i + 1}: WALK is walk, block, door, lock or chest:X,Y" unless %w[walk block door lock chest].include?(walk)
+    abort "#{path}:#{i + 1}: WALK is walk, block, counter, door, lock or chest:X,Y" unless %w[walk block counter door lock chest].include?(walk)
     abort "#{path}:#{i + 1}: a #{walk} must be an over tile" if %w[door lock chest].include?(walk) && f[1] != "o"
-    entries[f[0]] = Entry.new(f[0], f[1], f[2], xy[0], xy[1], w, h, f[4] == "-" ? nil : f[4], walk, opened)
+    entries[f[0]] = Entry.new(f[0], f[1], f[2], art, xy[0], xy[1], w, h, f[4] == "-" ? nil : f[4], walk, opened, spots)
   end
-  abort "#{path}: no art line" unless art
-  { art: art, entries: entries }
+  abort "#{path}: no art line" if arts.empty?
+  entries.each_value do |e|
+    (e.spots + (e.opened || [])).each { |sp| abort "#{path}: #{e.char}: no art #{sp.art.inspect}" unless arts[sp.art] }
+  end
+  { arts: arts, entries: entries }
 end
 
 def read_map(name)
@@ -164,11 +236,30 @@ def build_cells(map, set)
     end
     m
   end
+  # A neighbour that a face ("ends") runs on into: the same face, or a wall.
+  joins = lambda do |x, y, own|
+    c = ground_of.call(char_at.call(x.clamp(0, bw - 1), y))
+    c == own || ent[c].how == "kwall"
+  end
+  where_at = ->(x, y) { "#{map[:path]}: (#{x - PAD_X}, #{y - PAD_Y})" }
   pick = lambda do |e, x, y, ground|
-    case e.how
-    when "tile" then [e.x, e.y]
+    return e.spots if e.how == "tile"
+    if e.how == "ends"
+      i = joins.call(x - 1, y, e.char) ? (joins.call(x + 1, y, e.char) ? 1 : 2) : (joins.call(x + 1, y, e.char) ? 0 : 1)
+      return [e.spots[i]]
+    end
+    xy = case e.how
     when "auto" then auto_tile(e.x, e.y, mask.call(x, y, e.char, ground))
     when "blob3" then blob3_tile(e.x, e.y, mask.call(x, y, e.char, ground))
+    when "kwall"
+      m = mask.call(x, y, e.char, ground)
+      d = KWALL[m] || (WRONG << "#{where_at.call(x, y)}: no wall piece for this shape" and [1, 1])
+      [e.x + d[0], e.y + d[1]]
+    when "forest"
+      open = [[1, -1, NE], [1, 1, SE], [-1, 1, SW], [-1, -1, NW]].sum do |dx, dy, bit|
+        char_at.call((x + dx).clamp(0, bw - 1), (y + dy).clamp(0, bh - 1)) == e.char ? 0 : bit
+      end
+      forest_tile(e.x, e.y, mask.call(x, y, e.char, ground), open, where_at.call(x, y))
     when "wall" then WALL[mask.call(x, y, e.char, ground)].then { |dx, dy| [e.x + dx, e.y + dy] }
     when "stamp"
       dx = 0
@@ -178,6 +269,7 @@ def build_cells(map, set)
       [e.x + dx % e.w, e.y + dy % e.h]
     else abort "#{map[:tiles]}.tiles: unknown way #{e.how.inspect}"
     end
+    [Spot.new(e.art, xy[0], xy[1])]
   end
   Array.new(bh) do |y|
     Array.new(bw) do |x|
@@ -188,6 +280,7 @@ def build_cells(map, set)
       over = e.layer == "o" ? pick.call(e, x, y, false) : nil
       flags = case e.walk
               when "block" then BLOCK
+              when "counter" then BLOCK | COUNTER
               when "door" then BLOCK | DOOR
               when "lock" then BLOCK | DOOR | LOCK
               when "chest" then BLOCK | CHEST
@@ -210,6 +303,7 @@ maps.each do |m|
   abort "#{m[:path]}: unknown tiles #{m[:tiles].inspect}" unless sets[m[:tiles]]
   cells[m[:name]] = build_cells(m, sets[m[:tiles]])
 end
+abort WRONG.join("\n") unless WRONG.empty?
 
 walkable = lambda do |name, x, y|
   c = cells[name][y + PAD_Y]&.[](x + PAD_X)
@@ -230,7 +324,7 @@ tilesets.each do |t|
   sets[t][:entries].each_value do |e|
     next unless %w[door lock chest].include?(e.walk)
     abort "#{t}.tiles: #{e.char}: a #{e.walk} must be a single tile" unless e.how == "tile"
-    closed = reg[[e.x, e.y]] or next
+    closed = reg[e.spots] or next
     table[closed] = e.walk == "chest" ? (reg[e.opened] ||= reg.size) : EMPTY
   end
   opens[t] = table.pack("C*")
@@ -238,10 +332,15 @@ end
 tilesets.each do |t|
   reg = ids[t]
   abort "#{t}: #{reg.size} tiles, at most #{EMPTY} fit" if reg.size > EMPTY
-  src = ChunkyPNG::Image.from_file(File.join(APP, "art", sets[t][:art]))
+  srcs = sets[t][:arts].transform_values { |file, pitch| [ChunkyPNG::Image.from_file(File.join(APP, "art", file)), pitch] }
   rows = (reg.size + SHEET_COLS - 1) / SHEET_COLS
   out = RGB332.sheet(SHEET_COLS * 16, [rows, 1].max * 16)
-  reg.each { |(sx, sy), id| RGB332.blit(src, sx * 16, sy * 16, 16, 16, out, (id % SHEET_COLS) * 16, (id / SHEET_COLS) * 16) }
+  reg.each do |spots, id|
+    spots.each do |sp|   # drawn in order, each on the last
+      src, pitch = srcs[sp.art]
+      RGB332.blit(src, sp.x * pitch, sp.y * pitch, 16, 16, out, (id % SHEET_COLS) * 16, (id / SHEET_COLS) * 16)
+    end
+  end
   path = File.join(APP, "scenario", "gfx", "tiles_#{t}.png")
   out.save(path, :best_compression)
   puts "wrote #{path} (#{reg.size} tiles, #{File.size(path)} bytes)"
@@ -285,6 +384,33 @@ maps.each do |m|
   RdBinWriter.write(path, { "INFO" => info, "FMAP" => fmap, "CELL" => cell, "EXIT" => exits,
                             "OPEN" => opens[m[:tiles]] })
   puts "wrote #{path} (#{w}x#{h}, bordered #{bw}x#{bh}, #{exits.bytesize / 10} exits, #{File.size(path)} bytes)"
+end
+
+# --preview DIR: each map as written (no border), drawn from the source art at
+# full colour, for looking the maps over on the PC.
+if (i = ARGV.index("--preview"))
+  dir = ARGV[i + 1] || abort("--preview needs a directory")
+  Dir.mkdir(dir) unless Dir.exist?(dir)
+  arts = tilesets.to_h do |t|
+    [t, sets[t][:arts].transform_values { |file, pitch| [ChunkyPNG::Image.from_file(File.join(APP, "art", file)), pitch] }]
+  end
+  maps.each do |m|
+    srcs = arts[m[:tiles]]
+    w = m[:rows][0].size
+    h = m[:rows].size
+    img = ChunkyPNG::Image.new(w * 16, h * 16, ChunkyPNG::Color::BLACK)
+    h.times do |y|
+      w.times do |x|
+        g, o, = cells[m[:name]][y + PAD_Y][x + PAD_X]
+        (g + (o || [])).each do |sp|
+          src, pitch = srcs[sp.art]
+          img.compose!(src.crop(sp.x * pitch, sp.y * pitch, 16, 16), x * 16, y * 16)
+        end
+      end
+    end
+    img.save(File.join(dir, "#{m[:name]}.png"))
+  end
+  puts "previews in #{dir}"
 end
 
 start = game["start"]

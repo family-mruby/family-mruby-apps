@@ -7,13 +7,16 @@
 #     HOW    tile   the tile at X,Y
 #            auto   picked by the four neighbours of the same CHAR from the
 #                   strip-and-blob block that starts at X,Y (Puny's dirt and water)
-#            blob3  picked from the 3x3 block at X,Y (a forest)
+#            blob3  picked from the 3x3 block at X,Y (a town wall one square thick)
+#            forest picked from Puny World's square forest at X,Y and its inner
+#                   corners (make_maps.rb, forest_tile: at least 2 squares thick)
 #            wall   picked from the 4x4 thin-wall block at X,Y (Puny Dungeon)
 #            stamp  a WxH picture whose top-left is at X,Y: write W,H after X,Y
 #                   (X,Y,W,H); the map must hold a WxH block of CHAR
 #     ON     the ground under an over tile, or - for a ground tile. To its
 #            neighbours an over square counts as ON (a torch keeps a wall whole)
 #     WALK   walk or block; for an over tile also
+#            counter      blocks, but the person beyond it can be talked to
 #            door         opens when walked into (and stays open)
 #            lock         a door that opens only with the key (game.json "key_item")
 #            chest:X,Y    a chest; X,Y is the open chest's tile. What is in it is
@@ -24,13 +27,23 @@ art world/punyworld-overworld-tileset.png
 :  g  tile   1,1        -  walk
 ,  g  auto   3,0        -  walk
 ~  g  auto   0,10       -  block
-T  o  blob3  0,7        .  block
+T  o  forest 3,7        .  block
 t  o  tile   8,7        .  block
 H  o  tile   7,26       .  walk
 h  o  tile   8,27       .  block
 n  o  tile   9,26       .  block
 m  o  tile   4,26       .  block
+e  o  tile   8,26       .  block
+I  o  tile   7,27       .  block
+K  o  tile   17,33      .  block
+M  o  tile   7,26       .  block
+#  o  blob3  18,26      .  block
+q  o  tile   7,31       .  counter
+v  o  tile   9,31       .  counter
+r  o  tile   3,26       .  block
+f  o  tile   2,26       .  block
+c  o  tile   1,28       .  block
 C  o  stamp  12,26,2,2  .  walk
 O  o  tile   20,4       .  walk
 P  o  tile   19,4       .  walk
-w  o  tile   2,28       .  block
+w  o  tile   4,30       .  block

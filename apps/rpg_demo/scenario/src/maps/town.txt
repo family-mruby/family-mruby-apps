@@ -1,26 +1,30 @@
-# A town (test map for step 1). Walking off its edge returns to the field.
+# The town of Kona, inside its wall. The shops along the north street (the
+# keepers stand behind their counters: talk across them), the inn and the
+# church; the pond in the square, the well, the fields, the houses in the
+# south, Mina's house in the east. The gate in the south wall leads back to
+# the field (walking off the edge).
 tiles world
 border .
 ---
-TTTTTTTTTTTTTTTTTTTTTTTTT
-T.......................T
-T..h.n...m.......h..n...T
-T..,.,...,.......,..,...T
-T..,,,,,,,,,,,,,,,,,,...T
-T...........,...........T
-T..w....:...,.....t.....T
-T...........,...........T
-T..n.h..,,,,,,,,,..h.n..T
-T..,.,..,.......,..,.,..T
-T..,,,,,,..~~~..,,,,,,..T
-T.......,..~~~..,.......T
-T.......,.......,.......T
-T..t....,,,,,,,,,....t..T
-T...........,...........T
-T...........,...........T
-T...........,...........T
-T...........,...........T
-TTTTTTTTTTTT,TTTTTTTTTTTT
+#########################
+#.r..f...........f...r..#
+#..n...h...II.....K.....#
+#.................,.....#
+#.qqq.vvv.qqq.....,.....#
+#,,,,,,,,,,,,,,,,,,,,,,,#
+#..e..e.....,......ccc..#
+#..,..,..,,,,,,,...ccc..#
+#..,,,,,,,,,,,,,........#
+#.w......,,~~~,,....:.f.#
+#........,,~~~,,..:.....#
+#.:......,,,,,,,.....:..#
+#...e....,,,,,,,..M..e..#
+#...,.......,.....,..,..#
+#...,,,,,,,,,,,,,,,,,,..#
+#r..........,.........r.#
+#...:.f.....,.....f.:...#
+#f..........,..........f#
+############.############
 ---
 # edge MAP X Y [DIR]: walking off the edge takes the party there
 edge field 12 19 down

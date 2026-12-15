@@ -413,12 +413,16 @@ class RdWorld
     draw(Machine.board_millis)
   end
 
-  # The action key: talk to whoever is in front, open a chest there, or
-  # look at the square in front, then the one underfoot.
+  # The action key: talk to whoever is in front (or behind the counter in
+  # front), open a chest there, or look at the square in front, then the one
+  # underfoot.
   def interact
     x = @walk.ahead_x
     y = @walk.ahead_y
     i = @people.at(x, y)
+    if i.nil? && @map.counter?(x, y)
+      i = @people.at(x + x - @walk.xs[0], y + y - @walk.ys[0])
+    end
     if i
       @people.face(i, OPPOSITE[@walk.dirs[0]])
       @dirty = true
