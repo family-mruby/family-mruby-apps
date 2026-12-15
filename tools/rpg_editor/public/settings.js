@@ -165,6 +165,9 @@ function gsRender() {
   const keys = d.items.filter((i) => i.kind === "key").map((i) => i.name);
   gsRow(box, "鍵の道具", gsSelect(keys.concat(d.items.map((i) => i.name).filter((n) => !keys.includes(n))), g.key_item, (v) => { g.key_item = v; gsG(); }),
     el("span", { className: "hint" }, "鍵の扉 (lock) を開ける道具"));
+  gsRow(box, "台詞の音", gsSelect(["none"].concat(d.voices || []), g.voice || "none",
+    (v) => { if (v === "none") delete g.voice; else g.voice = v; gsG(); }, (x) => (VOICE_JA[x] ? VOICE_JA[x] + " (" + x + ")" : x)),
+    el("span", { className: "hint" }, "台詞を 1 文字ずつ出すときの短い音。人ごとにはイベントの「人」の欄で"));
   const sets = el("span");
   gsList(sets, g.tilesets, d.tilesets_all, () => { gsG(); gsRender(); });
   gsRow(box, "タイルセット", sets);

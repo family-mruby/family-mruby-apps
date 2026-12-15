@@ -144,11 +144,12 @@ walk = lambda do |list|
 end
 walk.call(person[:model]["body"])
 m2 = JSON.parse(JSON.generate(person[:model]))
-m2["body"][0] = { "t" => "say", "text" => "changed" }
+m2["body"][0]["code"] = m2["body"][0]["code"].sub('say "one"   # a note at the end of a line', 'say "changed"')
 out = es.write([{ "index" => person[:index], "model" => m2 }])
-check.call("Ruby boxes (#{boxes.size}: a line with a note, a block, || and && mixed, a heredoc, a say of a variable) and the lines the editor " \
-           "does not know come back as they were when a block beside them changes",
-           boxes.size == 5 && out == ruby_text.sub('say "one"   # a note at the end of a line', 'say "changed"') &&
+check.call("Ruby boxes (#{boxes.size}: a line with a note, a block and || and && mixed one after another are one box (E10); " \
+           "a heredoc and a say of a variable another) and the lines the editor " \
+           "does not know come back as they were when one changes",
+           boxes.size == 2 && boxes[0].lines.size == 5 && out == ruby_text.sub('say "one"   # a note at the end of a line', 'say "changed"') &&
            es.write(es.objects.map { |o| { "index" => o[:index], "model" => o[:model] } }) == ruby_text)
 # The event words (E6): every condition form and the blocks that write a
 # value become blocks, and come back the same; mixed forms stay Ruby.
@@ -231,6 +232,10 @@ check.call("the verbs (#{vts.size - 1} kinds, person appear:, pick_item) are blo
            vts.size == 20 && !vts.include?("ruby") && vm["appear"] == "b" &&
            vm["body"].find { |b| b["t"] == "if" }["cond"][0]["c"] == "pick" &&
            RpgEditor::EventScript.gen(JSON.parse(JSON.generate(vm))) == verbs_text.chomp)
+voice_text = "person :q, look: \"Mage-Red\", at: [1, 2], appear: :b, voice: :soft do\n  say \"x\"\nend"
+qm = RpgEditor::EventScript.new(voice_text).objects[0][:model]
+check.call("a person's voice: (E10) is read and written back the same",
+           qm["kind"] == "person" && qm["voice"] == "soft" && RpgEditor::EventScript.gen(JSON.parse(JSON.generate(qm))) == voice_text)
 vrefs = RpgEditor::Refs.new(app, events: { "x" => verbs_text })
 check.call("the verbs' names are followed (members but not :all, the spell learnt, the item worn) and nothing dangles",
            vrefs.uses.any? { |u| u.kind == "spell" && u.where == "learn" } &&
@@ -371,6 +376,7 @@ begin
     "a look that does not exist" => ->(m) { m["look"] = "Nobody" },
     "a sound effect that does not exist" => ->(m) { m["body"] << { "t" => "se", "name" => "boom" } },
     "a balloon that does not exist" => ->(m) { m["body"] << { "t" => "balloon", "id" => nil, "kind" => "wink" } },
+    "a voice that does not exist" => ->(m) { m["voice"] = "squeak" },
     "a spell that does not exist" => ->(m) { m["body"] << { "t" => "learn", "id" => "yuu", "spell" => "無い呪文" } },
     "a Ruby box that closes the block early" => ->(m) { m["body"] << { "t" => "ruby", "code" => "end\nsay 1" } },
     "Ruby that does not parse" => ->(m) { m["body"] << { "t" => "ruby", "code" => "say(" } }
@@ -389,8 +395,9 @@ begin
   _, evd = req.call(Net::HTTP::Get, "/api/events/castle")
   code, = req.call(Net::HTTP::Put, "/api/events/castle", { version: "0", changes: [] })
   check.call("a save over an events file changed since it was opened is refused (#{code})", code == 409)
-  check.call("GET events gives the names to pick from",
-             evd["names"]["items"].include?("薬草") && evd["names"]["flags"].include?("quest") && evd["names"]["maps"].include?("field"))
+  check.call("GET events gives the names to pick from (the voices too)",
+             evd["names"]["items"].include?("薬草") && evd["names"]["flags"].include?("quest") && evd["names"]["maps"].include?("field") &&
+             evd["names"]["voices"] == %w[high low soft])
 
   # 6, 7 the database
   db_body = lambda do |dbd, force: false|
@@ -674,6 +681,7 @@ begin
     "a start outside the map" => ->(g) { g["start"] = g["start"].merge("x" => 999) },
     "a member who is not there in the party" => ->(g) { g["party"] = ["nobody"] },
     "a key item that is not an item" => ->(g) { g["key_item"] = "無い鍵" },
+    "a voice the engine does not have" => ->(g) { g["voice"] = "squeak" },
     "a map not in the list for the title" => ->(g) { g["title_map"] = "nowhere" },
     "a tile set dropped that a map uses" => ->(g) { g["tilesets"] = g["tilesets"] - ["kenney"] }
   }.each do |what, edit|
@@ -958,6 +966,90 @@ Dir.mktmpdir("rpg_new_game_test") do |tmp|
     check.call("before the store, #{project.id}: validate and its requirements pass (#{pre['problems']} to fix: " \
                "#{pre['items'].select { |i| i['state'] == 'ng' }.map { |i| i['label'] }.join(', ')})",
                code == 200 && pre["items"].select { |i| %i[validate requires].map(&:to_s).include?(i["key"]) }.all? { |i| i["state"] == "ok" })
+  ensure
+    srv.stop
+    sth.join(2)
+  end
+end
+
+# 15. E10, on a game made from the template: common.rb opens as methods
+# (also before it exists) and a Ruby box of several statements stays one
+# box; two people of one id are told about, not refused; a flag, a var, a
+# record (me.self) and a named place renamed reach every place that writes
+# them, and renamed back give the files again; a taken name is refused.
+Dir.mktmpdir("rpg_e10_test") do |tmp|
+  ng = RpgEditor::NewGame.create("e10_trial", "試し", parent: tmp)
+  srv = RpgEditor.start(ng, port: 0, quiet: true)
+  sth = Thread.new { srv.run }
+  begin
+    h3 = Net::HTTP.new("127.0.0.1", srv.port)
+    h3.read_timeout = 120
+    rq = lambda do |klass, path, body = nil|
+      r = klass.new(path, { "Content-Type" => "application/json", "Host" => "localhost:#{srv.port}", "X-Rpg-Editor" => "1" })
+      r.body = JSON.generate(body) if body
+      res = h3.request(r)
+      [res.code.to_i, res["Content-Type"].to_s.include?("json") ? JSON.parse(res.body) : res.body]
+    end
+    code, cm = rq.call(Net::HTTP::Get, "/api/events/common")
+    check.call("common.rb opens before it exists (#{code}: #{cm.is_a?(Hash) ? cm['objects'].size : cm} things)",
+               code == 200 && cm["objects"].empty?)
+    meth = { "kind" => "def", "name" => "greet", "params" => "who",
+             "body" => [{ "t" => "say", "text" => "やあ" }, { "t" => "ruby", "code" => "n = 1\nn += who.size" }, { "t" => "set", "name" => "met" }] }
+    code, r = rq.call(Net::HTTP::Put, "/api/events/common", { version: cm["version"], changes: [{ index: nil, model: meth }] })
+    cpath = File.join(ng, "scenario", "events", "common.rb")
+    _, cm = rq.call(Net::HTTP::Get, "/api/events/common")
+    back = cm["objects"].map { |o| o["model"] }
+    check.call("a method added to common.rb (#{code}#{code == 200 ? '' : ': ' + r['error'].to_s[0, 80]}) reads back as one method, " \
+               "its two Ruby statements one box",
+               code == 200 && File.read(cpath) == "def greet(who)\n  say \"やあ\"\n  n = 1\n  n += who.size\n  set :met\nend\n" &&
+               back == [meth])
+    fpath = File.join(ng, "scenario", "events", "field.rb")
+    f0 = File.read(fpath)
+    File.write(fpath, f0 + <<~RUBY)
+
+      person :twin, look: "Soldier-Blue", at: [10, 5] do
+        vars[:coins] += 1
+        greet "x"
+        if vars[:coins] >= 2 && flags[:met]
+          me.self[:told] = true
+        end
+      end
+
+      person :twin, look: "Soldier-Blue", at: [12, 7] do
+        warp :field, :start
+      end
+    RUBY
+    f1 = File.read(fpath)
+    _, ev = rq.call(Net::HTTP::Get, "/api/events/field")
+    code, sv = rq.call(Net::HTTP::Put, "/api/events/field", { version: ev["version"], changes: [], force: true })
+    check.call("two people of one id are told about, not refused (#{code}: #{sv.is_a?(Hash) ? sv['checks'].grep(/twin/).size : sv})",
+               code == 200 && sv["checks"].any? { |c| c.include?("person :twin") && c.include?("share") })
+    _, nm = rq.call(Net::HTTP::Get, "/api/names")
+    selfname = nm["self"].map { |x| x["name"] }.find { |x| x.end_with?(":told") }
+    mpath = File.join(ng, "scenario", "src", "maps", "field.txt")
+    m1 = File.read(mpath)
+    renames = [["flag", "met", "greeted", 2], ["var", "coins", "gems", 2], ["self", selfname, "spoken", 1], ["place", "field:start", "home_spot", 2]]
+    renames.each do |kind, from, to, n|
+      code, plan = rq.call(Net::HTTP::Post, "/api/names/rename/plan", { kind: kind, from: from, to: to })
+      code2, = rq.call(Net::HTTP::Post, "/api/names/rename", { kind: kind, from: from, to: to, version: plan["version"] })
+      check.call("rename #{kind} #{from} -> #{to}: #{plan.is_a?(Hash) ? plan['edits']&.size : plan} lines listed first (#{code}), written (#{code2})",
+                 code == 200 && plan["edits"].size == n && code2 == 200)
+    end
+    after = [File.read(fpath), File.read(cpath), File.read(mpath)]
+    check.call("... every place changed: field.rb, common.rb and the map's place line",
+               after[0].include?("vars[:gems] += 1") && after[0].include?("flags[:greeted]") && after[0].include?("me.self[:spoken]") &&
+               after[0].include?("warp :field, :home_spot") && after[1].include?("set :greeted") && after[2].include?("place home_spot "))
+    code, = rq.call(Net::HTTP::Post, "/api/names/rename/plan", { kind: "var", from: "gems", to: "gems" })
+    code2, = rq.call(Net::HTTP::Post, "/api/names/rename/plan", { kind: "flag", from: "greeted", to: "Bad Name" })
+    check.call("a rename to the same name (#{code}) or a bad name (#{code2}) is refused", code == 422 && code2 == 422)
+    renames.reverse_each do |kind, from, to, _|
+      from2 = kind == "self" ? from.sub(/told\z/, "spoken") : kind == "place" ? "field:home_spot" : to
+      to2 = kind == "self" ? "told" : kind == "place" ? "start" : from
+      _, plan = rq.call(Net::HTTP::Post, "/api/names/rename/plan", { kind: kind, from: from2, to: to2 })
+      rq.call(Net::HTTP::Post, "/api/names/rename", { kind: kind, from: from2, to: to2, version: plan["version"] })
+    end
+    check.call("... and renamed back, the files are as they were", File.read(fpath) == f1 && File.read(mpath) == m1 &&
+               File.read(cpath).include?("set :met"))
   ensure
     srv.stop
     sth.join(2)

@@ -26,6 +26,9 @@
 #   PUT  /api/db                          {version, TABLE: [{orig, row}], levels} -> written
 #   POST /api/db/rename/plan              {kind, from, to} -> the lines a rename would change
 #   POST /api/db/rename                   {kind, from, to, version} -> written
+#   GET  /api/names                       the flags, vars, records (me.self) and named places
+#   POST /api/names/rename/plan           {kind: flag|var|self|place, from, to} -> the lines it would change
+#   POST /api/names/rename                {kind, from, to, version} -> written (Rename)
 #   GET  /api/art/monsters/NAME.png       a monster's picture
 #   GET  /api/events/MAP                  the map's events as objects and blocks, names to pick, the window
 #   PUT  /api/events/MAP                  {version, changes: [{index, model}]} -> written
@@ -117,6 +120,13 @@ module RpgEditor
       in ["POST", "/api/db/rename"]
         d = body(req)
         json(p.db.rename(d["kind"].to_s, d["from"].to_s, d["to"].to_s, d["version"].to_s))
+      in ["GET", "/api/names"] then json(p.names_read)
+      in ["POST", "/api/names/rename/plan"]
+        d = body(req)
+        json(p.renamer.plan(d["kind"].to_s, d["from"].to_s, d["to"].to_s))
+      in ["POST", "/api/names/rename"]
+        d = body(req)
+        json(p.renamer.run(d["kind"].to_s, d["from"].to_s, d["to"].to_s, d["version"].to_s))
       in ["GET", %r{\A/api/art/monsters/(\w+)\.png\z}]
         [200, { "Content-Type" => "image/png" }, p.db.pic_png(Regexp.last_match(1))]
       in ["GET", %r{\A/api/events/(\w+)\z}] then json(p.events.read(Regexp.last_match(1)))

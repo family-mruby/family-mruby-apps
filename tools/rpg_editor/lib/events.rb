@@ -10,6 +10,10 @@
 # game's, or when the game's engine cannot read the file (check_engine.rb on
 # a scratch copy, as the database does).
 #
+# scenario/events/common.rb opens the same way under the name "common": its
+# methods (def, every event can call them) as things, and what else is at
+# its top as Ruby. It need not be there yet: a save makes it.
+#
 # Lines of text are measured as the game's message window measures them
 # (engine/window.rb: its width, margins, lines and font, read from the
 # file), so the screen can say which would wrap or push a line out.
@@ -29,6 +33,7 @@ module RpgEditor
     # (FmrbGfx::FONT_METRICS in Family mruby; half-width kana are full in
     # these sizes but :ja 8). The window's font and size come from the engine.
     JA_FONTS = { 8 => [8, 4], 10 => [10, 5], 12 => [12, 6], 16 => [16, 8] }.freeze
+    COMMON = "common"
 
     def initialize(project)
       @p = project
@@ -39,7 +44,7 @@ module RpgEditor
     def text(map) = File.exist?(path(map)) ? File.read(path(map), encoding: Encoding::UTF_8) : ""
 
     def read(map)
-      @p.check_map_name(map)
+      check_name(map)
       t = text(map)
       es = script(t, map)
       { map: map, version: version(t), objects: es.objects.map { |o| o.except(:from, :to, :at) },
@@ -48,7 +53,7 @@ module RpgEditor
 
     # body: { version, changes: [{index (nil: new), model (nil: drop)}] }
     def save(map, body)
-      @p.check_map_name(map)
+      check_name(map)
       @p.lock.synchronize do
         t = text(map)
         if body["version"] != version(t)
@@ -66,7 +71,7 @@ module RpgEditor
         written = new_text != t || body["force"] ? @p.write_files({ path(map) => new_text }) : nil
         out = text(map)
         { written: written ? [@p.rel(path(map))] : [], backup: written && @p.rel(written), version: version(out),
-          warnings: warnings(EventScript.new(out)), checks: Places.new(@p).check(map)[:warnings] }
+          warnings: warnings(EventScript.new(out)), checks: map == COMMON ? [] : Places.new(@p).check(map)[:warnings] }
       end
     end
 
@@ -135,7 +140,27 @@ module RpgEditor
         font: "#{font[0]} #{font[1]}" }
     end
 
+    # The Symbol keys of a Hash constant of an engine file (the sound
+    # effects, the voices, the balloons), read with Prism.
+    def engine_keys(file, const)
+      res = Prism.parse(File.read(File.join(@p.engine_dir, file), encoding: Encoding::UTF_8))
+      stack = [res.value]
+      while (n = stack.pop)
+        if n.is_a?(Prism::ConstantWriteNode) && n.name.to_s == const && n.value.is_a?(Prism::HashNode)
+          return n.value.elements.filter_map { |e| e.key.is_a?(Prism::SymbolNode) ? e.key.unescaped : nil }
+        end
+
+        stack.concat(n.compact_child_nodes)
+      end
+      []
+    end
+
     private
+
+    # A map of the game, or common (common.rb).
+    def check_name(map)
+      @p.check_map_name(map) unless map == COMMON
+    end
 
     def script(t, map)
       EventScript.new(t)
@@ -177,22 +202,8 @@ module RpgEditor
         maps: g["maps"], looks: g["looks"], tunes: tunes, flags: flags.uniq.sort, people: people,
         vars: vars.uniq.sort, selfs: selfs.uniq.sort, spells: refs.names("spell"),
         member_stats: EventScript::MEMBER_STATS, member_states: EventScript::MEMBER_STATES, stats: EventScript::STATS,
-        sounds: engine_keys("sound.rb", "SE"), balloons: engine_keys("effects.rb", "BALLOONS") }
-    end
-
-    # The Symbol keys of a Hash constant of an engine file (the sound
-    # effects, the balloons), read with Prism.
-    def engine_keys(file, const)
-      res = Prism.parse(File.read(File.join(@p.engine_dir, file), encoding: Encoding::UTF_8))
-      stack = [res.value]
-      while (n = stack.pop)
-        if n.is_a?(Prism::ConstantWriteNode) && n.name.to_s == const && n.value.is_a?(Prism::HashNode)
-          return n.value.elements.filter_map { |e| e.key.is_a?(Prism::SymbolNode) ? e.key.unescaped : nil }
-        end
-
-        stack.concat(n.compact_child_nodes)
-      end
-      []
+        sounds: engine_keys("sound.rb", "SE"), balloons: engine_keys("effects.rb", "BALLOONS"),
+        voices: engine_keys("sound.rb", "VOICES") }
     end
 
     # The flags, vars and me.self names read somewhere but written nowhere
@@ -225,7 +236,11 @@ module RpgEditor
         m = o[:model]
         where = "#{o[:call] || m['kind']} #{o[:label]}"
         case m["kind"]
-        when "person" then problems << "#{where}: no look #{m['look']}" unless g["looks"].include?(m["look"])
+        when "person"
+          problems << "#{where}: no look #{m['look']}" unless g["looks"].include?(m["look"])
+          if m["voice"] && !(engine_keys("sound.rb", "VOICES") + ["none"]).include?(m["voice"])
+            problems << "#{where}: no voice #{m['voice']}"
+          end
         when "outside" then problems << "#{where}: no map #{m['map']}" unless g["maps"].include?(m["map"])
         when "music" then problems << "#{where}: no tune scenario/sounds/#{m['name']}.fmsq" unless tunes.include?(m["name"])
         end
@@ -253,7 +268,7 @@ module RpgEditor
       file = refs.events_file(map)
       refs.dangling.select { |u| u.file == file }.each { |u| problems << "line #{u.line}: #{u.where}: no #{u.kind} #{u.name}" }
       refs.dynamic.select { |u| u.file == file }.each { |u| problems << "line #{u.line}: #{u.where}: a name made at run time" }
-      problems.concat(Places.new(@p, events: { map => new_text }).check(map)[:errors])
+      problems.concat(Places.new(@p, events: { map => new_text }).check(map)[:errors]) unless map == COMMON
       raise Project::Refused, "nothing was written:\n#{problems.uniq.join("\n")}" unless problems.empty?
 
       engine_check(map, new_text)
@@ -297,7 +312,8 @@ module RpgEditor
         Dir[File.join(app, "scenario", "*.json")].each { |f| FileUtils.cp(f, dir) }
         Dir[File.join(app, "scenario", "events", "*.rb")].each { |f| FileUtils.cp(f, File.join(dir, "events")) }
         File.write(File.join(dir, "events", "#{map}.rb"), new_text)
-        out, st = Open3.capture2e(@p.ruby, File.join(__dir__, "check_engine.rb"), @p.engine_dir, dir, map)
+        args = map == COMMON ? [] : [map]
+        out, st = Open3.capture2e(@p.ruby, File.join(__dir__, "check_engine.rb"), @p.engine_dir, dir, *args)
         raise Project::Refused, "nothing was written: #{out.strip}" unless st.success?
       end
     end

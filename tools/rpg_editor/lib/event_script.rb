@@ -17,6 +17,10 @@
 # object back from what was read gives its bytes again; the tests check this
 # for every object of every file.
 #
+# A method defined at the top (`def name(params)` ... `end`, as
+# scenario/events/common.rb holds them) is a thing too: {kind: "def", name,
+# params (the text between the parentheses, or nil), body}.
+#
 # What is not one of the things above (a top-level line the editor does not
 # know) stays where it is; only the objects the editor changed are written.
 #
@@ -81,6 +85,7 @@ module RpgEditor
     MEMBER_STATES = %w[alive asleep poisoned].freeze
     STATS = %w[steps battles wins escapes play_time saves].freeze
     VAR_OPS = %w[= += -=].freeze
+    DEF_NAME = /\A[a-z_][A-Za-z0-9_]*[?!]?\z/
 
     attr_reader :text, :objects
 
@@ -97,7 +102,10 @@ module RpgEditor
       (res.value.statements&.body || []).each_with_index do |node, i|
         a, b = full_lines(node)
         kind = node.is_a?(Prism::CallNode) && node.receiver.nil? ? node.name.to_s : nil
-        model = KINDS.include?(kind) ? object_model(kind, node) : nil
+        kind = "def" if node.is_a?(Prism::DefNode)
+        model = if kind == "def" then def_model(node)
+                elsif KINDS.include?(kind) then object_model(kind, node)
+                end
         model = nil if model && self.class.gen(model) != text[a...b]
         model ||= { "kind" => "ruby", "code" => text[a...b] }
         at = at_numbers(node)
@@ -174,10 +182,18 @@ module RpgEditor
         a << "walk: #{int(m['walk'])}" unless m["walk"].nil?
         a << "gone: #{sym(m['gone'])}" unless m["gone"].nil?
         a << "appear: #{sym(m['appear'])}" unless m["appear"].nil?
+        a << "voice: #{sym(m['voice'])}" unless m["voice"].nil?
         with_body("person #{a.join(', ')}", m["body"])
       when "search", "step"
         with_body("#{m['kind']} at: [#{int(m['x'])}, #{int(m['y'])}]", m["body"])
       when "arrive" then with_body("arrive", m["body"])
+      when "def"
+        name = m["name"].to_s
+        raise ArgumentError, "a method's name: a-z, 0-9 and _ (#{name.inspect})" unless name.match?(DEF_NAME)
+
+        params = m["params"].nil? ? "" : "(#{m['params']})"
+        inner = gen_block(Array(m["body"]), "  ")
+        "def #{name}#{params}\n#{inner.empty? ? '' : "#{inner}\n"}end"
       else raise ArgumentError, "no kind of object #{m['kind'].inspect}"
       end
     end
@@ -460,6 +476,7 @@ module RpgEditor
     def label(m, call)
       case m["kind"]
       when "person" then m["id"]
+      when "def" then m["name"]
       when "chest" then m["item"] || (m["gold"] && "#{m['gold']} G") || "chest"
       when "ruby" then call || m["code"].lines.first.to_s.strip[0, 40]
       else m["kind"]
@@ -541,7 +558,7 @@ module RpgEditor
               "item" => k["item"] && v_str(k["item"]), "gold" => k["gold"] && v_int(k["gold"]) }
         at && (k["item"].nil? || m["item"]) && (k["gold"].nil? || m["gold"]) ? m : nil
       when "person"
-        return nil unless a.size == 1 && (k.keys - %w[look at dir walk gone appear]).empty?
+        return nil unless a.size == 1 && (k.keys - %w[look at dir walk gone appear voice]).empty?
 
         at = v_at(k["at"])
         body = body_of(node)
@@ -549,7 +566,8 @@ module RpgEditor
               "dir" => k["dir"] && v_sym(k["dir"]), "walk" => k["walk"] && v_int(k["walk"]),
               "gone" => k["gone"] && v_sym(k["gone"]), "body" => body }
         m = m.merge("appear" => v_sym(k["appear"]), "body" => m.delete("body")) if k["appear"]
-        ok = m["id"] && m["look"] && at && body && %w[dir walk gone appear].all? { |f| k[f].nil? || !m[f].nil? }
+        m = m.merge("voice" => v_sym(k["voice"]), "body" => m.delete("body")) if k["voice"]
+        ok = m["id"] && m["look"] && at && body && %w[dir walk gone appear voice].all? { |f| k[f].nil? || !m[f].nil? }
         ok ? m : nil
       when "search", "step"
         return nil unless a.empty? && k.keys == ["at"]
@@ -561,6 +579,18 @@ module RpgEditor
         body = a.empty? && k.empty? ? body_of(node) : nil
         body ? { "kind" => kind, "body" => body } : nil
       end
+    end
+
+    # def name(params) ... end at the top: its body as blocks. nil for
+    # another form (a receiver, no parentheses around the parameters, a
+    # one-line def, rescue in it).
+    def def_model(node)
+      return nil unless node.receiver.nil? && node.end_keyword_loc && node.name.to_s.match?(DEF_NAME)
+      return nil if node.parameters && node.lparen_loc.nil?
+      return nil unless node.body.nil? || node.body.is_a?(Prism::StatementsNode)
+
+      params = node.lparen_loc ? @text.byteslice(node.lparen_loc.end_offset...node.rparen_loc.start_offset).force_encoding(Encoding::UTF_8) : nil
+      { "kind" => "def", "name" => node.name.to_s, "params" => params, "body" => stmts(node.body, col(node) + 2, node) }
     end
 
     # A body's statements (and the comments and blank lines between them)
@@ -594,7 +624,28 @@ module RpgEditor
         i += group.size
       end
       out.concat(gap(line, last_line, ind))
-      out
+      join_ruby(out, ind)
+    end
+
+    # Ruby boxes one after another (no blank or comment line between) are
+    # one box, as they were written: a box of several statements comes back
+    # as one. Their lines are kept as they are, so writing gives the bytes
+    # again.
+    def join_ruby(list, ind)
+      pre = " " * ind
+      list.each_with_object([]) do |b, out|
+        last = out.last
+        if b["t"] == "ruby" && last && last["t"] == "ruby"
+          if last["fixed"] || b["fixed"]
+            raw = ->(x) { x["fixed"] ? x["code"] : x["code"].split("\n", -1).map { |l| l.empty? ? l : pre + l }.join("\n") }
+            out[-1] = { "t" => "ruby", "code" => "#{raw.call(last)}\n#{raw.call(b)}", "fixed" => true }
+          else
+            out[-1] = { "t" => "ruby", "code" => "#{last['code']}\n#{b['code']}" }
+          end
+        else
+          out << b
+        end
+      end
     end
 
     # Blank lines and comment lines from line a to b.

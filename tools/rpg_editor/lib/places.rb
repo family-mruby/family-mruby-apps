@@ -20,7 +20,8 @@
 #             it and a `chest at:` not on a chest tile, a person where one
 #             cannot stand, a person or a search no one can reach (from a
 #             square beside it, or across a shop counter), a step where one
-#             cannot step
+#             cannot step, two people of one id on a map (they share the
+#             event's records: me.self, me.first_time?)
 require "json"
 require_relative "event_script"
 
@@ -184,6 +185,12 @@ module RpgEditor
         when "step"
           out << "#{where}: on a square one cannot step on" unless w == "walk"
         end
+      end
+      ids = objects(name).select { |o| o[:kind] == "person" }.map { |o| o[:label] }
+      ids.tally.each do |id, n|
+        next if n < 2
+
+        out << "#{name}: #{n} people are person :#{id}: they share their records (me.self, me.first_time?); give each its own id"
       end
       t = map(name)
       t.rows.each_with_index do |row, y|

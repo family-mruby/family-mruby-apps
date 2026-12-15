@@ -12,11 +12,12 @@
 # With MAP, its events file as well: read as RdScenario#events reads it
 # (RdMapDsl), every person's look, the encounters' monsters and the way
 # outside looked up. scenario/events/common.rb, when there is one, is read
-# into RdScript as the board reads it. Prints "ok" or the first error (exit 1).
+# into RdScript as the board reads it. game.json's voice is looked up (an
+# engine that has voices). Prints "ok" or the first error (exit 1).
 engine, dir, map = ARGV
 abort "usage: check_engine.rb ENGINE_DIR SCENARIO_DIR [MAP]" unless dir
 dir = File.join(dir, "")
-%w[json items spells party scenario game walk script_view event].each { |n| load File.join(engine, "#{n}.rb") }
+%w[json items spells party scenario game walk script_view event sound].each { |n| load File.join(engine, "#{n}.rb") }
 begin
   sc = RdScenario.new(dir)
   sc.members
@@ -42,6 +43,7 @@ begin
     Array(e["skills"]).each { |s, _| sc.spells[s] }
   end
   sc.items[sc.key_item] if sc.key_item
+  RdSound.voice(sc.voice) if RdSound.respond_to?(:voice)
   RdScript.class_eval(&eval("proc do\n" + sc.common + "\nend")) if sc.common
   if map
     dsl = sc.events(sc.map_index(map)) or raise "no events file for #{map}"

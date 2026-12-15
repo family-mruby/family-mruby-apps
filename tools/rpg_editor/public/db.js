@@ -401,32 +401,11 @@ async function dbRename(e) {
     status("名前を変えられません", true);
     return;
   }
-  const dlg = $("rename-dialog");
-  $("rename-title").textContent = from + " → " + plan.to + "  (" + plan.edits.length + " 行を書き換えます)";
-  const list = $("rename-list");
-  list.innerHTML = "";
-  plan.edits.forEach((x) => {
-    const d = el("div", { className: "edit" });
-    d.appendChild(el("div", { className: "where" }, x.file.replace(/^.*?scenario\//, "scenario/") + ":" + x.line + "  " + x.where));
-    d.appendChild(el("div", { className: "before" }, "- " + x.before));
-    d.appendChild(el("div", { className: "after" }, "+ " + x.after));
-    list.appendChild(d);
-  });
-  if (plan.left.length) {
-    list.appendChild(el("div", { className: "uhead" }, "変えない所 (" + plan.left.length + ")"));
-    plan.left.forEach((u) => list.appendChild(el("div", { className: "use " + u.how }, u.file + ":" + u.line + "  " + u.where + "  [" + HOW[u.how] + "]")));
-  }
-  $("rename-notes").innerHTML = "";
   const NOTE_JA = {
     item: "古いセーブには古い名前が残ります。古いセーブで持っている・装備しているその道具は、「続きから」で無くなります。",
     member: "古いセーブには古い id が残ります。古いセーブのその仲間は、「続きから」で隊にいなくなります (誰も残らなければ、初めの隊になります)。",
   };
-  if (NOTE_JA[kind]) $("rename-notes").appendChild(el("div", { className: "error" }, NOTE_JA[kind]));
-  dlg.showModal();
-  const ok = await new Promise((done) => {
-    $("rename-ok").onclick = () => { dlg.close(); done(true); };
-    $("rename-cancel").onclick = () => { dlg.close(); done(false); };
-  });
+  const ok = await renameDialog(from, plan, NOTE_JA[kind]);
   if (!ok) { status("名前は変えませんでした"); return; }
   try {
     const r = await api("POST", "/api/db/rename", { kind, from, to: plan.to, version: plan.version });
@@ -438,6 +417,33 @@ async function dbRename(e) {
     log("名前を変えられませんでした: " + err.message, true);
     status("名前を変えられませんでした", true);
   }
+}
+
+// The lines a rename would change (plan: {to, edits, left}), and a note:
+// true when the user says go.
+async function renameDialog(from, plan, note) {
+  const dlg = $("rename-dialog");
+  $("rename-title").textContent = from + " → " + plan.to + "  (" + plan.edits.length + " 行を書き換えます)";
+  const list = $("rename-list");
+  list.innerHTML = "";
+  plan.edits.forEach((x) => {
+    const d = el("div", { className: "edit" });
+    d.appendChild(el("div", { className: "where" }, x.file.replace(/^.*?scenario\//, "scenario/") + ":" + x.line + "  " + x.where));
+    d.appendChild(el("div", { className: "before" }, "- " + x.before));
+    d.appendChild(el("div", { className: "after" }, "+ " + x.after));
+    list.appendChild(d);
+  });
+  if (plan.left && plan.left.length) {
+    list.appendChild(el("div", { className: "uhead" }, "変えない所 (" + plan.left.length + ")"));
+    plan.left.forEach((u) => list.appendChild(el("div", { className: "use " + u.how }, u.file + ":" + u.line + "  " + u.where + "  [" + HOW[u.how] + "]")));
+  }
+  $("rename-notes").innerHTML = "";
+  if (note) $("rename-notes").appendChild(el("div", { className: "error" }, note));
+  dlg.showModal();
+  return new Promise((done) => {
+    $("rename-ok").onclick = () => { dlg.close(); done(true); };
+    $("rename-cancel").onclick = () => { dlg.close(); done(false); };
+  });
 }
 
 // ---- the members' growth -------------------------------------------------

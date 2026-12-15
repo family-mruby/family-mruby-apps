@@ -109,16 +109,20 @@
 </div>
 <div id="ev-toolbar" class="hidden">
   <span id="ev-map-name"></span>
+  <button id="ev-common" title="scenario/events/common.rb: どのイベントからも呼べるメソッド (def)">common.rb を開く</button>
   <span class="sep"></span>
   <select id="ev-add" title="選んだマスに置く (地図の設定は地図ごと)">
     <option value="">+ 物を足す</option>
     <option value="person">人</option><option value="chest">宝箱</option><option value="search">調べる場所</option>
     <option value="step">踏む場所</option><option value="encounter">敵が出る</option><option value="music">音楽</option>
     <option value="outside">外への道</option><option value="arrive">着いたとき</option>
+    <option value="def">メソッド (def)</option>
   </select>
   <button id="ev-to-map" title="地図のタブでこの物の場所を見る">地図で見る</button>
   <span class="sep"></span>
   <button id="ev-reload" title="ファイルから読み直す">読み直す</button>
+  <span class="sep"></span>
+  <button id="ev-rename" title="フラグ・変数・この物の記録・名前の場所の名前を、使っている所ごと変える">名前を一括で変える</button>
 </div>
 <div id="ev-main" class="hidden">
   <div id="ev-list-pane" class="window">
@@ -264,6 +268,16 @@
 <datalist id="ev-vars"></datalist>
 <datalist id="ev-selfs"></datalist>
 <datalist id="db-spell-names"></datalist>
+<dialog id="names-dialog">
+  <div class="wtitle">名前を一括で変える</div>
+  <div class="frow"><label>種類</label><select id="names-kind">
+    <option value="flag">フラグ (flags)</option><option value="var">変数 (vars)</option>
+    <option value="self">この物の記録 (me.self)</option><option value="place">名前の場所</option></select></div>
+  <div class="frow"><label>今の名前</label><select id="names-from"></select></div>
+  <div class="frow"><label>新しい名前</label><input id="names-to" placeholder="a-z, 0-9, _"></div>
+  <div class="hint">次に、書き換える行の一覧が出ます。確かめてから書き換えます。</div>
+  <div class="dlg-buttons"><button id="names-next">一覧を出す</button> <button id="names-cancel">やめる</button></div>
+</dialog>
 <dialog id="rename-dialog">
   <div class="wtitle" id="rename-title">名前を変える</div>
   <div id="rename-notes"></div>

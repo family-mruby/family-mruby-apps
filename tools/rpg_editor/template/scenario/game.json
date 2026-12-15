@@ -25,5 +25,6 @@
   "looks": ["Warrior-Blue", "Soldier-Blue"],
   "start": {"map": "field", "x": 11, "y": 9, "dir": "up"},
   "home": {"map": "field", "x": 11, "y": 9, "dir": "up"},
-  "party": ["hero"]
+  "party": ["hero"],
+  "voice": "high"
 }

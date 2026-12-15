@@ -24,6 +24,7 @@ require_relative "balance"
 require_relative "art"
 require_relative "settings"
 require_relative "places"
+require_relative "rename"
 require_relative "engine_dir"
 
 module RpgEditor
@@ -82,6 +83,17 @@ module RpgEditor
     def balance = @balance ||= Balance.new(self)
     def art = @art ||= Art.new(self)
     def settings = @settings ||= Settings.new(self)
+    def renamer = @renamer ||= Rename.new(self)
+
+    # The events' own names a rename can take: the flags, vars and records
+    # (me.self, "<map>:<line>:<name>") written or read somewhere, and every
+    # named place ("<map>:<name>").
+    def names_read
+      recs = Refs.new(@app, data: {}, events: db.events_texts).records
+      by = ->(k) { recs.select { |r| r.kind == k }.map { |r| { name: r.name, uses: r.writes.size + r.reads.size } } }
+      pl = Places.new(self).places.flat_map { |m, list| list.map { |q| { name: "#{m}:#{q[:name]}" } } }
+      { flag: by.call("flag"), var: by.call("var"), self: by.call("self"), place: pl }
+    end
 
     # --- tiles ----------------------------------------------------------------
 

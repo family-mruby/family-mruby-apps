@@ -12,10 +12,11 @@ const EV = {
   sel: null,         // index into objs
   dirty: false,
   map: null,
+  common: false,     // common.rb is open instead of the map's events
 };
 
 const KIND_JA = { person: "人", chest: "宝箱", search: "調べる", step: "踏む", arrive: "着いたとき", music: "音楽",
-  outside: "外への道", encounter: "敵が出る", ruby: "Ruby のまま" };
+  outside: "外への道", encounter: "敵が出る", def: "メソッド", ruby: "Ruby のまま" };
 const CMD_JA = { say: "言う", if: "もし", choose: "選ぶ", set: "フラグを立てる", clear: "フラグを消す",
   var: "変数", flagset: "フラグに入れる", selfset: "この物の記録に入れる", give: "渡す",
   take: "取る", gold: "お金", join: "仲間に入れる", leave: "立ち去る", battle: "戦う", shop: "店", inn: "宿",
@@ -41,6 +42,7 @@ const STAT_JA = { level: "レベル", hp: "HP", max_hp: "最大HP", mp: "MP", ma
 const STATE_JA = { alive: "生きている", asleep: "眠っている", poisoned: "毒" };
 const STATS_JA = { steps: "歩数", battles: "戦闘の数", wins: "勝った数", escapes: "逃げた数", play_time: "遊んだ秒数", saves: "セーブの数" };
 const DIRS = ["down", "up", "left", "right"];
+const VOICE_JA = { high: "高い", low: "低い", soft: "柔らかい", none: "鳴らさない" };
 
 function evSetDirty(on) {
   EV.dirty = on;
@@ -48,8 +50,11 @@ function evSetDirty(on) {
 }
 function evChanged() { evSetDirty(true); evWarnings(); evList(); }
 
+// The file the event tab shows: the open map's, or common.rb.
+const evWanted = () => (EV.common ? "common" : S.map.name);
+
 async function evOpen(keepSel, selectAt) {
-  const map = S.map.name;
+  const map = evWanted();
   const d = await api("GET", "/api/events/" + map);
   const prev = EV.sel !== null && EV.objs[EV.sel] ? EV.objs[EV.sel].index : null;
   EV.data = d;
@@ -60,7 +65,12 @@ async function evOpen(keepSel, selectAt) {
   if (selectAt) EV.sel = EV.objs.findIndex((o) => o.line === selectAt.line);
   if (EV.sel < 0) EV.sel = null;
   evSetDirty(false);
-  $("ev-title").textContent = "物 (" + map + ")";
+  $("ev-title").textContent = EV.common ? "メソッド (common.rb)" : "物 (" + map + ")";
+  $("ev-map-name").textContent = EV.common ? "scenario/events/common.rb (どのイベントからも呼べるメソッド)" : "地図 " + map + " (地図のタブで選ぶ)";
+  $("ev-common").textContent = EV.common ? "地図 " + S.map.name + " に戻る" : "common.rb を開く";
+  // What can be added: a method in common.rb, the map's things elsewhere.
+  Array.from($("ev-add").options).forEach((o) => { if (o.value) o.hidden = EV.common !== (o.value === "def"); });
+  $("ev-to-map").disabled = EV.common;
   evDatalists();
   evList();
   evRender();
@@ -86,6 +96,7 @@ function objLabel(o) {
   const at = m.x !== undefined && m.x !== null ? " (" + m.x + ", " + m.y + ")" : "";
   switch (m.kind) {
     case "person": return "人 " + m.id + at;
+    case "def": return "メソッド " + m.name + (m.params !== null && m.params !== undefined ? "(" + m.params + ")" : "");
     case "chest": return "宝箱" + at + " " + (m.item || (m.gold !== null && m.gold !== undefined ? m.gold + " G" : ""));
     case "music": return "音楽 " + m.name;
     case "outside": return "外への道 → " + plDestText(m);
@@ -100,7 +111,8 @@ function evList() {
   list.innerHTML = "";
   const groups = [["この地図の設定", (m) => ["music", "outside", "encounter", "arrive"].includes(m.kind)],
     ["地図の上の物", (m) => ["person", "chest", "search", "step"].includes(m.kind)],
-    ["その他", (m) => !["music", "outside", "encounter", "arrive", "person", "chest", "search", "step"].includes(m.kind)]];
+    ["メソッド", (m) => m.kind === "def"],
+    ["その他", (m) => !["music", "outside", "encounter", "arrive", "person", "chest", "search", "step", "def"].includes(m.kind)]];
   groups.forEach(([title, test]) => {
     const items = EV.objs.map((o, i) => [o, i]).filter(([o]) => !o.dropped && test(o.model));
     if (!items.length) return;
@@ -223,6 +235,8 @@ function evForm() {
       f.appendChild(frow("歩く範囲", evNum(m.walk, (n) => { m.walk = n; }, { min: 0 }), el("span", { className: "hint" }, "空: 書かない (立っている)")));
       f.appendChild(frow("いなくなる", evText(m.gone, (v) => { m.gone = v === "" ? null : v; }, "ev-flags"), el("span", { className: "hint" }, "このフラグが立つと")));
       f.appendChild(frow("現れる", evText(m.appear, (v) => { if (v === "") delete m.appear; else m.appear = v; }, "ev-flags"), el("span", { className: "hint" }, "このフラグが立ってから")));
+      f.appendChild(frow("台詞の音", evSelect(m.voice, (EV.data.names.voices || []).concat(["none"]).map((x) => [x, VOICE_JA[x] ? VOICE_JA[x] + " (" + x + ")" : x]),
+        (v) => { if (v === null) delete m.voice; else m.voice = v; }, "(書かない: ゲームの設定)")));
       break;
     case "chest":
       f.appendChild(frow("場所", ...xy()));
@@ -261,6 +275,12 @@ function evForm() {
       break;
     case "arrive":
       f.appendChild(el("div", { className: "hint" }, "歩いてこの地図に入ったときに動く (イベントや呪文で移ったときは動かない)"));
+      break;
+    case "def":
+      f.appendChild(frow("名前", evText(m.name, (v) => { m.name = v; })));
+      f.appendChild(frow("引数", evText(m.params === null || m.params === undefined ? "" : m.params, (v) => { m.params = v === "" ? null : v; }),
+        el("span", { className: "hint" }, "例: who, n = 1 (空: 無し)")));
+      f.appendChild(el("div", { className: "hint" }, "どのイベントからも名前で呼べる (Ruby のままの箱に " + (m.name || "name") + " や " + (m.name || "name") + "(…) と書く)"));
       break;
     case "ruby":
       f.appendChild(el("div", { className: "hint" }, "エディタが形を読めない物です。書いたとおりに残ります。"));
@@ -746,7 +766,13 @@ function evWarnings() {
     ub.appendChild(el("div", { className: "use" }, (KIND[r.kind] || r.kind) + " " + r.name + ": どこでも書かれていない (" +
       r.reads.map((x) => x[0].replace("scenario/events/", "") + ":" + x[1]).join(", ") + ")"));
   });
-  $("ev-unread-title").textContent = "読まれるだけの名前 (" + un.length + ")";
+  // Two people of one id on a map share the event's records: told, not stopped.
+  const ids = {};
+  EV.objs.forEach((o) => { if (!o.dropped && o.model.kind === "person") ids[o.model.id] = (ids[o.model.id] || 0) + 1; });
+  const twice = Object.keys(ids).filter((k) => ids[k] > 1);
+  twice.forEach((k) => ub.appendChild(el("div", { className: "use error" },
+    "人 " + k + " が " + ids[k] + " 人: 同じ id の人は記録 (me.self・初めて) を分け合う。別の id にする")));
+  $("ev-unread-title").textContent = "読まれるだけの名前 (" + un.length + ")" + (twice.length ? "・同じ id の人 (" + twice.length + ")" : "");
 }
 
 // ---- add, save -----------------------------------------------------------
@@ -777,6 +803,7 @@ function evAdd(kind) {
     outside: { kind, map: n.maps[0], x: 0, y: 0, dir: "down" },
 
     arrive: { kind, body: [] },
+    def: { kind, name: "my_method", params: null, body: [{ t: "say", text: "" }] },
   }[kind];
   EV.objs.push({ index: null, model: m, orig: null });
   EV.sel = EV.objs.length - 1;
@@ -795,6 +822,10 @@ function evChanges() {
 
 async function evSave() {
   if (!EV.data) return false;
+  const ids = {};
+  EV.objs.forEach((o) => { if (!o.dropped && o.model.kind === "person") ids[o.model.id] = (ids[o.model.id] || 0) + 1; });
+  const twice = Object.keys(ids).filter((k) => ids[k] > 1);
+  if (twice.length) log("同じ id の人がいます (" + twice.join(", ") + "): 記録 (me.self・初めて) を分け合います。保存はします", true);
   status("確かめて保存しています...");
   try {
     const r = await api("PUT", "/api/events/" + EV.map, { version: EV.data.version, changes: evChanges() });
@@ -827,6 +858,63 @@ async function evTry() {
 }
 
 $("ev-add").onchange = () => { const k = $("ev-add").value; $("ev-add").value = ""; if (k) evAdd(k); };
+// Rename a flag, a var, a record (me.self) or a named place where it is
+// written (POST /api/names/rename/plan, then the list, then the rename).
+const NAMES_NOTE = {
+  flag: "古いセーブには古い名前が残ります。古いセーブでは、新しい名前のフラグは立っていないところから始まります。",
+  var: "古いセーブには古い名前が残ります。古いセーブでは、新しい名前の変数は 0 から始まります。",
+  self: "古いセーブには古い名前が残ります。古いセーブでは、新しい名前の記録は空から始まります。",
+  place: "書き換えた後に「焼く」を押してください (焼いた地図が名前の場所を持っています)。",
+};
+async function evRenameNames() {
+  if (EV.dirty || S.dirty) { status("名前を変える前に、今の変更 (地図・イベント) を保存してください", true); return; }
+  const names = await api("GET", "/api/names");
+  const dlg = $("names-dialog");
+  const fill = () => {
+    const sel = $("names-from");
+    sel.innerHTML = "";
+    (names[$("names-kind").value] || []).forEach((n) => {
+      const label = $("names-kind").value === "self" ? n.name.replace(/^(\w+):(\d+):(.*)$/, "$3  ($1 の $2 行目の物)") : n.name;
+      sel.appendChild(el("option", { value: n.name }, label + (n.uses ? "  [" + n.uses + " か所]" : "")));
+    });
+  };
+  $("names-kind").onchange = fill;
+  fill();
+  $("names-to").value = "";
+  dlg.showModal();
+  const go = await new Promise((done) => {
+    $("names-next").onclick = () => { dlg.close(); done(true); };
+    $("names-cancel").onclick = () => { dlg.close(); done(false); };
+  });
+  const kind = $("names-kind").value, from = $("names-from").value, to = $("names-to").value.trim();
+  if (!go || !from || !to) return;
+  let plan;
+  try {
+    plan = await api("POST", "/api/names/rename/plan", { kind, from, to });
+  } catch (err) {
+    log("名前を変えられません: " + err.message, true);
+    status("名前を変えられません", true);
+    return;
+  }
+  if (!(await renameDialog(from, plan, NAMES_NOTE[kind]))) { status("名前は変えませんでした"); return; }
+  try {
+    const r = await api("POST", "/api/names/rename", { kind, from, to, version: plan.version });
+    log("名前を変えました: " + from + " → " + to + " (" + r.edits + " 行、" + r.written.join(", ") + ")" + (r.backup ? " 前の版は " + r.backup : ""));
+    if (typeof plForget === "function") plForget();
+    await evOpen(true);
+    if (typeof reopenMapIfClean === "function") await reopenMapIfClean();
+    status("名前を変えました");
+  } catch (err) {
+    log("名前を変えられませんでした: " + err.message, true);
+    status("名前を変えられませんでした", true);
+  }
+}
+$("ev-rename").onclick = () => evRenameNames().catch((e) => log(e.message, true));
+$("ev-common").onclick = () => {
+  if (EV.dirty && !confirm("保存していない変更を捨てて開きますか")) return;
+  EV.common = !EV.common;
+  evOpen(false).catch((e) => log(e.message, true));
+};
 $("ev-reload").onclick = () => {
   if (EV.dirty && !confirm("保存していない変更を捨てて読み直しますか")) return;
   evOpen(true).catch((e) => log(e.message, true));

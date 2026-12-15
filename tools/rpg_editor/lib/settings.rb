@@ -4,7 +4,7 @@
 #
 # scenario/game.json: the title, the opening and the credits, where the game
 # starts and where a party that falls wakes, the first party, the tile sets
-# and the maps, the key item. Read and written back through JsonText (what
+# and the maps, the key item, the voice the talk ticks in. Read and written back through JsonText (what
 # was not changed keeps its bytes); checked by the names (Refs), the
 # engine (check_engine.rb) and make_maps.rb on scratch copies before it is
 # written. The looks are the pictures tab's.
@@ -57,7 +57,7 @@ module RpgEditor
         members: db[:tables]["members"][:rows].map { |m| m.slice("id", "name") },
         items: db[:tables]["items"][:rows].map { |i| i.slice("name", "kind") },
         pictures: Dir[File.join(app, "*.png")].map { |f| File.basename(f) }.reject { |n| n.end_with?(".thumb.png") }.sort,
-        screen: screen, warnings: warnings(game),
+        screen: screen, warnings: warnings(game), voices: voices,
         uses_set_visible: set_visible_uses
       }
     end
@@ -208,8 +208,13 @@ module RpgEditor
         out << "key_item: no item #{game['key_item']}" unless items.include?(game["key_item"])
       end
       Array(party).each { |id| out << "party: no member #{id}" unless members.include?(id) }
+      v = game["voice"]
+      out << "voice: one of none, #{voices.join(', ')}" unless v.nil? || v == "none" || voices.include?(v)
       out
     end
+
+    # The voices typed text can tick in (RdSound::VOICES of the engine).
+    def voices = @p.events.engine_keys("sound.rb", "VOICES")
 
     # A place the party stands: on a map of the game, inside it, on a
     # square that can be walked on (as make_maps.rb draws it).

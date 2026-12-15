@@ -119,6 +119,9 @@ async function openMap(name) {
   sideInfo();
   exitPanel();
   edgePanel();
+  // The event tab shows the open map's events: another map opened while it
+  // is up (from the list of ways, a picker) opens that map's there too.
+  if (typeof activeTab !== "undefined" && activeTab === "events" && !EV.common && EV.map !== name) await evOpen(false);
   status(name + " を開きました");
 }
 
@@ -711,8 +714,7 @@ async function setTab(t) {
   } else if (t === "db" && !DB.dirty) await dbOpen(true);
   else if (t === "map") setDirty(S.dirty);
   else if (t === "events") {
-    $("ev-map-name").textContent = "地図 " + S.map.name + " (地図のタブで選ぶ)";
-    if (!EV.dirty || EV.map !== S.map.name) await evOpen(true, eventTarget);
+    if (!EV.dirty || EV.map !== evWanted()) await evOpen(true, eventTarget);
     else evSetDirty(EV.dirty);
     eventTarget = null;
   } else dbSetDirty(DB.dirty);
@@ -721,6 +723,7 @@ async function setTab(t) {
 // The map tab's thing to open in the event tab ({line}), or null.
 let eventTarget = null;
 async function openEvent(obj) {
+  if (EV.dirty && EV.common && !confirm("common.rb の保存していない変更を捨てて開きますか")) return;
   if (EV.dirty && EV.map === S.map.name) {
     const i = EV.objs.findIndex((o) => o.line === obj.line);
     if (i >= 0) EV.sel = i;
@@ -730,6 +733,7 @@ async function openEvent(obj) {
   }
   eventTarget = { line: obj.line };
   EV.dirty = false;
+  EV.common = false;
   await setTab("events");
 }
 const saveActive = () => (activeTab === "db" ? dbSave() : activeTab === "events" ? evSave()

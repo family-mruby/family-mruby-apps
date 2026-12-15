@@ -256,14 +256,16 @@ module RpgEditor
     # Walks an events file: the known commands first, then every other
     # string and symbol.
     # The flags, vars and me.self names of an events file: [kind, name,
-    # :w or :r, line].
+    # :w or :r, line]; spots: where each name is written, [kind, name,
+    # from, to (byte offsets of the symbol's name), line] (Rename).
     class RecordsVisitor < Prism::Visitor
-      attr_reader :found
+      attr_reader :found, :spots
 
       def initialize(file, map)
         super()
         @map = map
         @found = []
+        @spots = []
         @top = nil
       end
 
@@ -278,16 +280,16 @@ module RpgEditor
         r = node.receiver
         a = (node.arguments&.arguments || [])
         if r.nil? && %i[set clear].include?(node.name) && a[0].is_a?(Prism::SymbolNode)
-          add("flag", a[0].unescaped, :w, node)
+          add("flag", a[0].unescaped, :w, node, a[0])
         elsif r.nil? && node.name == :person
           kw = a.grep(Prism::KeywordHashNode).flat_map(&:elements)
           kw.each do |e|
             next unless e.key.is_a?(Prism::SymbolNode) && %w[gone appear].include?(e.key.unescaped)
 
-            add("flag", e.value.unescaped, :r, e) if e.value.is_a?(Prism::SymbolNode)
+            add("flag", e.value.unescaped, :r, e, e.value) if e.value.is_a?(Prism::SymbolNode)
           end
         elsif %i[[] []=].include?(node.name) && a[0].is_a?(Prism::SymbolNode) && (kind = record_kind(r))
-          add(kind, record_name(kind, a[0].unescaped), node.name == :[]= ? :w : :r, node)
+          add(kind, record_name(kind, a[0].unescaped), node.name == :[]= ? :w : :r, node, a[0])
         end
         super
       end
@@ -296,7 +298,7 @@ module RpgEditor
         a = node.arguments&.arguments || []
         if a[0].is_a?(Prism::SymbolNode) && (kind = record_kind(node.receiver))
           n = record_name(kind, a[0].unescaped)
-          add(kind, n, :r, node)
+          add(kind, n, :r, node, a[0])
           add(kind, n, :w, node)
         end
         super
@@ -317,8 +319,11 @@ module RpgEditor
 
       def record_name(kind, name) = kind == "self" ? "#{@map}:#{@top}:#{name}" : name
 
-      def add(kind, name, rw, node)
+      def add(kind, name, rw, node, sym = nil)
         @found << [kind, name, rw, node.location.start_line]
+        return unless sym&.value_loc
+
+        @spots << [kind, name, sym.value_loc.start_offset, sym.value_loc.end_offset, node.location.start_line]
       end
     end
 
