@@ -82,7 +82,7 @@ namespace :from_core do
   end
 end
 
-desc "Check the RPG editor (tools/rpg_editor) against apps/rpg_demo's files: every map saved unchanged leaves no diff"
+desc "Check the RPG editor (tools/rpg_editor) against apps/rpg_demo's files: every file saved unchanged leaves no diff"
 task :rpg_editor do
   ruby File.join(ROOT, "tools", "rpg_editor", "test", "run.rb")
 end

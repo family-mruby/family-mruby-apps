@@ -18,6 +18,8 @@ require_relative "tiles"
 require_relative "database"
 require_relative "events"
 require_relative "balance"
+require_relative "art"
+require_relative "settings"
 
 module RpgEditor
   class Project
@@ -66,6 +68,8 @@ module RpgEditor
     def db = @db ||= Database.new(self)
     def events = @events ||= Events.new(self)
     def balance = @balance ||= Balance.new(self)
+    def art = @art ||= Art.new(self)
+    def settings = @settings ||= Settings.new(self)
 
     # --- tiles ----------------------------------------------------------------
 

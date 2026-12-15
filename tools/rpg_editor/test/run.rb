@@ -32,6 +32,13 @@
 #    a run over HTTP can be followed and stopped. A rename reaches the
 #    expectations (a name that is a key keeps its place), a thing they use
 #    is not dropped, and the places come in the story's order.
+# 12. Tiles and pictures, settings: every .tiles reads and writes back the
+#    same (also saved over HTTP); a tile added and dropped gives the file
+#    back; a character on the maps is not dropped; the looks reordered and
+#    back, a used look not dropped; only CC0 credits; game.json and the
+#    .app.toml saved unchanged, changed and changed back leave no diff, and
+#    wrong values are refused; text too wide is found; make_maps.rb and
+#    bake_gfx.rb bake the same bytes as committed.
 Encoding.default_external = Encoding::UTF_8
 require "json"
 require "net/http"
@@ -445,6 +452,154 @@ ensure
   server.stop
   th.join(2)
 end
+
+# 12. tiles and pictures, the game's settings (E5)
+git_dirty_app = -> { `git -C #{project.root.inspect} status --porcelain -- #{app.inspect}`.strip }
+project.game["tilesets"].each do |set|
+  path = File.join(app, "scenario", "src", "#{set}.tiles")
+  text = File.read(path)
+  check.call("#{set}.tiles reads and writes back the same", RpgEditor::TilesText.new(text).write == text)
+end
+server = RpgEditor.start(app, port: 0, quiet: true)
+th = Thread.new { server.run }
+begin
+  http = Net::HTTP.new("127.0.0.1", server.port)
+  http.read_timeout = 120
+  call = lambda do |klass, path, body = nil|
+    r = klass.new(path, "Content-Type" => "application/json", "X-Rpg-Editor" => "1")
+    r.body = JSON.generate(body) if body
+    res = http.request(r)
+    [res.code.to_i, (JSON.parse(res.body) rescue res.body)]
+  end
+  project.game["tilesets"].each do |set|
+    _, d = call.call(Net::HTTP::Get, "/api/tiles/#{set}")
+    code, r = call.call(Net::HTTP::Put, "/api/tiles/#{set}", { version: d["version"], force: true })
+    check.call("PUT tiles #{set} unchanged (#{code}, written #{r.is_a?(Hash) ? r['written']&.size : r})", code == 200)
+  end
+  check.call("after saving every tile set unchanged, git status of the game is empty", git_dirty_app.call.empty?)
+
+  wpath = File.join(app, "scenario", "src", "world.tiles")
+  before = File.read(wpath)
+  _, d = call.call(Net::HTTP::Get, "/api/tiles/world")
+  t_line = d["items"].find { |x| x["kind"] == "entry" && x["char"] == "t" }["line"]
+  free = d["free"].first
+  add = { after: t_line, fields: { char: free, layer: "o", how: "stamp", spot: "12,26,2,2", on: ".", walk: "block" } }
+  _, pv = call.call(Net::HTTP::Post, "/api/tiles/world/preview", { adds: [add] })
+  shown = pv["palette"]&.find { |e| e["char"] == free }
+  code, = call.call(Net::HTTP::Put, "/api/tiles/world", { version: d["version"], adds: [add] })
+  added = File.read(wpath)
+  line = added.lines[t_line + 1]
+  _, d2 = call.call(Net::HTTP::Get, "/api/tiles/world")
+  new_line = d2["items"].find { |x| x["kind"] == "entry" && x["char"] == free }["line"]
+  code2, = call.call(Net::HTTP::Put, "/api/tiles/world", { version: d2["version"], changes: [{ line: new_line, drop: true }] })
+  check.call("a tile added (#{code}: #{line.to_s.strip.inspect}, drawn in the preview: #{shown && shown['spots'].size} pictures) " \
+             "and dropped (#{code2}) gives the file back", code == 200 && line == "#{free}  o  stamp  12,26,2,2  .  block\n" &&
+             shown && code2 == 200 && File.read(wpath) == before && git_dirty_app.call.empty?)
+  dot = d["items"].find { |x| x["kind"] == "entry" && x["char"] == "." }
+  code, r = call.call(Net::HTTP::Put, "/api/tiles/world", { version: d["version"], changes: [{ line: dot["line"], drop: true }] })
+  check.call("dropping a character on the maps is refused (#{code}: #{r.is_a?(Hash) ? r['error'].to_s.lines.last.to_s.strip : r})",
+             code == 422 && git_dirty_app.call.empty?)
+  bad = add.merge(fields: add[:fields].merge(spot: "q:1,1"))
+  code, r = call.call(Net::HTTP::Put, "/api/tiles/world", { version: d["version"], adds: [bad] })
+  check.call("a tile from an art the set does not have is refused by make_maps.rb (#{code})",
+             code == 422 && r["error"].include?("make_maps") && git_dirty_app.call.empty?)
+  code, = call.call(Net::HTTP::Put, "/api/tiles/world", { version: "0" })
+  check.call("a tile set changed since it was opened is refused (#{code})", code == 409)
+
+  # the pictures: the looks are game.json's, cut the same way for all (bake_gfx.rb)
+  _, g = call.call(Net::HTTP::Get, "/api/gfx")
+  looks = g["looks"].map { |l| l["name"] }
+  code, = call.call(Net::HTTP::Put, "/api/gfx/looks", { version: g["version"], looks: looks.rotate })
+  _, g2 = call.call(Net::HTTP::Get, "/api/gfx")
+  code2, = call.call(Net::HTTP::Put, "/api/gfx/looks", { version: g2["version"], looks: looks })
+  check.call("the looks reordered (#{code}) and put back (#{code2}) leave git status empty",
+             code == 200 && code2 == 200 && git_dirty_app.call.empty?)
+  used = g["looks"].find { |l| l["used"].any? }["name"]
+  code, r = call.call(Net::HTTP::Put, "/api/gfx/looks", { version: g["version"], looks: looks - [used] })
+  check.call("a look still used (#{used}) is not dropped (#{code})", code == 422 && git_dirty_app.call.empty?)
+  code, = call.call(Net::HTTP::Put, "/api/gfx/looks", { version: g["version"], looks: looks + g["not_people"] })
+  check.call("a sheet that is not a person's (#{g['not_people'].join(', ')}) is not a look (#{code})",
+             !g["not_people"].empty? && code == 422 && git_dirty_app.call.empty?)
+  res = http.request(Net::HTTP::Get.new("/api/gfx/look/#{looks[0]}.png"))
+  img = ChunkyPNG::Image.from_blob(res.body)
+  baked = ChunkyPNG::Image.from_file(File.join(app, "scenario", "gfx", "chars.png"))
+  check.call("a look shown is its row of the baked chars.png (#{img.width}x#{img.height})",
+             img.width == baked.width && (0...img.height).all? { |y| img.row(y) == baked.row(y) })
+
+  # art files and credits
+  code, r = call.call(Net::HTTP::Post, "/api/art", { path: "monsters/m01.png", asset: "a", author: "b", source: "c", license: "CC BY 4.0" })
+  check.call("a credit that is not CC0 is refused (#{code})", code == 422 && r["error"].include?("CC0") && git_dirty_app.call.empty?)
+  _, a = call.call(Net::HTTP::Get, "/api/art")
+  check.call("every picture under art/ is in CREDITS.md (#{a['files'].size})", a["files"].all? { |f| f["credited"] })
+
+  # the game's settings
+  _, s = call.call(Net::HTTP::Get, "/api/settings")
+  code, = call.call(Net::HTTP::Put, "/api/settings/game", { version: s["version"], game: s["game"], force: true })
+  code2, = call.call(Net::HTTP::Put, "/api/settings/toml", { version: s["version"], toml: s["toml"], force: true })
+  check.call("game.json and the .app.toml saved unchanged (#{code}, #{code2}) leave git status empty",
+             code == 200 && code2 == 200 && git_dirty_app.call.empty?)
+  check.call("the game's own opening and credits fit the screen (#{s['screen']['w']}x#{s['screen']['h']}, #{s['screen']['lines']} lines)",
+             s["warnings"].empty?)
+  toml_path = File.join(app, "#{project.id}.app.toml")
+  tbefore = File.read(toml_path)
+  _, s = call.call(Net::HTTP::Get, "/api/settings")
+  t2 = s["toml"].merge("app_version" => "2.0.1", "app_images" => ["#{project.id}.png"], "app_description_ja" => "説明 \"引用\"")
+  code, = call.call(Net::HTTP::Put, "/api/settings/toml", { version: s["version"], toml: t2 })
+  changed = File.read(toml_path)
+  diff = (changed.lines - tbefore.lines).map(&:strip)
+  ok_lines = diff.sort == ['app_description_ja = "説明 \"引用\""', 'app_images = ["rpg_demo.png"]', 'app_version = "2.0.1"'].sort
+  _, s2 = call.call(Net::HTTP::Get, "/api/settings")
+  code2, = call.call(Net::HTTP::Put, "/api/settings/toml", { version: s2["version"], toml: s["toml"] })
+  check.call("the store's keys changed (#{code}: only their lines, app_images added) and back (#{code2})",
+             code == 200 && ok_lines && s2["toml"]["app_description_ja"] == '説明 "引用"' && code2 == 200 && File.read(toml_path) == tbefore)
+  {
+    "a version that is not X.Y.Z" => { "app_version" => "2.1" },
+    "five pictures" => { "app_images" => Array.new(5) { |i| "p#{i}.png" } },
+    "a picture that is not there" => { "app_images" => ["nope.png"] },
+    "a key not the store's" => { "app_min_os" => "9.9.9" }
+  }.each do |what, ch|
+    code, = call.call(Net::HTTP::Put, "/api/settings/toml", { version: s["version"], toml: ch })
+    check.call("#{what} is refused (#{code})", code == 422 && git_dirty_app.call.empty?)
+  end
+  {
+    "a start on a square that cannot be stood on" => ->(g) { g["start"] = g["start"].merge("x" => 0, "y" => 0) },
+    "a start outside the map" => ->(g) { g["start"] = g["start"].merge("x" => 999) },
+    "a member who is not there in the party" => ->(g) { g["party"] = ["nobody"] },
+    "a key item that is not an item" => ->(g) { g["key_item"] = "無い鍵" },
+    "a map not in the list for the title" => ->(g) { g["title_map"] = "nowhere" },
+    "a tile set dropped that a map uses" => ->(g) { g["tilesets"] = g["tilesets"] - ["kenney"] }
+  }.each do |what, edit|
+    g = JSON.parse(JSON.generate(s["game"]))
+    edit.call(g)
+    code, r = call.call(Net::HTTP::Put, "/api/settings/game", { version: s["version"], game: g })
+    check.call("#{what} is refused (#{code}: #{r.is_a?(Hash) ? r['error'].to_s.lines.last.to_s.strip[0, 60] : r})",
+               code == 422 && git_dirty_app.call.empty?)
+  end
+  g = JSON.parse(JSON.generate(s["game"]))
+  g["opening"][0] = g["opening"][0] + ["あ" * 40]
+  g["credits"] = g["credits"] + ["い" * 36]
+  w = project.settings.warnings(g)
+  check.call("an opening line and a credits line too wide are found (#{w.size}), the game's own are not",
+             w.size == 2 && w.map { |x| x[:where] } == ["opening 1", "credits #{g['credits'].size}"])
+  g = JSON.parse(JSON.generate(s["game"]))
+  g["opening"][1] = g["opening"][1].reverse
+  g["start"] = g["start"].merge("x" => g["start"]["x"] + 1)
+  code, = call.call(Net::HTTP::Put, "/api/settings/game", { version: s["version"], game: g })
+  gdiff = File.read(project.game_path).lines - `git -C #{project.root.inspect} show HEAD:#{project.rel(project.game_path)}`.lines
+  _, s3 = call.call(Net::HTTP::Get, "/api/settings")
+  code2, = call.call(Net::HTTP::Put, "/api/settings/game", { version: s3["version"], game: s["game"] })
+  check.call("game.json changed (#{code}: #{gdiff.size} lines) and back (#{code2}) leaves git status empty",
+             code == 200 && gdiff.size == 2 && code2 == 200 && git_dirty_app.call.empty?)
+ensure
+  server.stop
+  th.join(2)
+end
+
+# The bake: the maps and the sheets made again are the same bytes.
+out, st = Open3.capture2e(RbConfig.ruby, File.join(app, "tools", "make_maps.rb"))
+out2, st2 = Open3.capture2e(RbConfig.ruby, File.join(app, "tools", "bake_gfx.rb"))
+check.call("make_maps.rb and bake_gfx.rb bake the same bytes as committed (#{out2.lines.size} sheets)",
+           st.success? && st2.success? && git_dirty_app.call.empty?)
 
 puts failures.empty? ? "rpg_editor: all checks passed" : "rpg_editor: #{failures.size} check(s) failed"
 exit(failures.empty? ? 0 : 1)

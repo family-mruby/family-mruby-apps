@@ -408,7 +408,10 @@ module RpgEditor
       h
     end
 
-    # The engine reads the tables as they would be written (a copy).
+    public
+
+    # The engine reads the tables (and game.json) as they would be written
+    # (a copy).
     def engine_check(files)
       return if files.none? { |f, _| f.end_with?(".json") }
 
@@ -421,6 +424,8 @@ module RpgEditor
         raise Project::Refused, "nothing was written: #{out.strip}" unless st.success?
       end
     end
+
+    private
 
     # The monsters' sheets (tools/bake_gfx.rb) follow their order, pic and big.
     def pictures_changed(old, new)

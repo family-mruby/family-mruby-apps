@@ -31,6 +31,19 @@
 #   POST /api/balance/run                 {seed, runs, policy, expect, keys} -> a run started
 #   GET  /api/balance/job?from=N          the run's state, its rows from N, each place's summary
 #   POST /api/balance/stop                the run stopped
+#   GET  /api/tiles/SET                   the tile set's lines as a table, each character's picture
+#   POST /api/tiles/SET/preview           {changes, adds} -> the draft's pictures (make_maps.rb)
+#   PUT  /api/tiles/SET                   {version, changes, adds} -> written
+#   GET  /api/artfile/PATH.png            a picture under art/, as it is
+#   GET  /api/art                         every picture under art/, credited or not, what uses it
+#   POST /api/art                         {path, data, asset, author, source, license} -> file and credit
+#   GET  /api/gfx                         the looks (people), the sheets and pictures to pick
+#   GET  /api/gfx/look/NAME.png           a look cut as bake_gfx.rb cuts it (8 cells)
+#   PUT  /api/gfx/looks                   {version, looks} -> game.json written
+#   GET  /api/settings                    game.json, the store's keys of the .app.toml, warnings
+#   PUT  /api/settings/game               {version, game} -> written
+#   PUT  /api/settings/toml               {version, toml} -> written
+#   GET  /api/appfile/NAME.png            a picture of the app's directory
 Encoding.default_external = Encoding::UTF_8
 $stdout.sync = true
 require "json"
@@ -99,6 +112,19 @@ module RpgEditor
       in ["POST", "/api/balance/run"] then json(p.balance.start(body(req)))
       in ["GET", "/api/balance/job"] then json(p.balance.status(req.query["from"].to_i))
       in ["POST", "/api/balance/stop"] then json(p.balance.stop)
+      in ["GET", %r{\A/api/tiles/(\w+)\z}] then json(p.art.tiles_read(Regexp.last_match(1)))
+      in ["POST", %r{\A/api/tiles/(\w+)/preview\z}] then json(p.art.tiles_preview(Regexp.last_match(1), body(req)))
+      in ["PUT", %r{\A/api/tiles/(\w+)\z}] then json(p.art.tiles_save(Regexp.last_match(1), body(req)))
+      in ["GET", %r{\A/api/artfile/([\w./-]+\.png)\z}] then png(p.art.art_file(Regexp.last_match(1)))
+      in ["GET", "/api/art"] then json(p.art.art_read)
+      in ["POST", "/api/art"] then json(p.art.art_add(body(req)))
+      in ["GET", "/api/gfx"] then json(p.art.gfx_read)
+      in ["GET", %r{\A/api/gfx/look/([\w-]+)\.png\z}] then png(p.art.look_png(Regexp.last_match(1)))
+      in ["PUT", "/api/gfx/looks"] then json(p.art.looks_save(body(req)))
+      in ["GET", "/api/settings"] then json(p.settings.read)
+      in ["PUT", "/api/settings/game"] then json(p.settings.save_game(body(req)))
+      in ["PUT", "/api/settings/toml"] then json(p.settings.save_toml(body(req)))
+      in ["GET", %r{\A/api/appfile/([\w.-]+\.png)\z}] then png(p.settings.picture(Regexp.last_match(1)))
       in [_, %r{\A/api/}] then json({ error: "no such API: #{req.method} #{req.path}" }, 404)
       else text(404, "not found")
       end
@@ -119,6 +145,7 @@ module RpgEditor
     end
 
     def json(obj, status = 200) = [status, { "Content-Type" => "application/json; charset=utf-8" }, JSON.generate(obj)]
+    def png(bytes) = [200, { "Content-Type" => "image/png" }, bytes]
     def text(status, msg) = [status, { "Content-Type" => "text/plain; charset=utf-8" }, msg]
   end
 

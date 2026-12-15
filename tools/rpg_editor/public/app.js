@@ -594,6 +594,12 @@ async function bake() {
   const r = await api("POST", "/api/bake");
   log("焼く: " + (r.ok ? "できました" : "失敗") + "\n" + r.output, !r.ok);
   status(r.ok ? "焼きました" : "焼けませんでした", !r.ok);
+  if (r.ok) {
+    // The tile sets may have changed (the tiles tab): draw the map again with them.
+    S.sets = {};
+    if (S.map && !S.dirty) { const cur = S.cursor; await openMap(S.map.name); S.cursor = cur; sideInfo(); draw(); }
+    if (typeof TL !== "undefined" && TL.part === "looks" && TL.gfx) document.querySelectorAll(".tl-look-img").forEach((i) => { i.src = i.src.split("?")[0] + "?" + Date.now(); });
+  }
   return r.ok;
 }
 
@@ -647,8 +653,14 @@ async function setTab(t) {
   ["db-toolbar", "db-main"].forEach((id) => $(id).classList.toggle("hidden", t !== "db"));
   ["ev-toolbar", "ev-main"].forEach((id) => $(id).classList.toggle("hidden", t !== "events"));
   ["bl-toolbar", "bl-main"].forEach((id) => $(id).classList.toggle("hidden", t !== "balance"));
-  $("m-try").disabled = t === "db" || t === "balance";
-  if (t === "balance") {
+  ["tl-toolbar", "tl-main"].forEach((id) => $(id).classList.toggle("hidden", t !== "tiles"));
+  ["gs-toolbar", "gs-main"].forEach((id) => $(id).classList.toggle("hidden", t !== "settings"));
+  $("m-try").disabled = t !== "map" && t !== "events";
+  if (t === "tiles") await tlShow();
+  else if (t === "settings") {
+    if (!GS.data || !(GS.gameDirty || GS.tomlDirty)) await gsOpen();
+    else gsSetDirty();
+  } else if (t === "balance") {
     if (!BL.data || !BL.dirty) await blOpen();
     else blSetDirty(true);
   } else if (t === "db" && !DB.dirty) await dbOpen(true);
@@ -676,7 +688,10 @@ async function openEvent(obj) {
   await setTab("events");
 }
 const saveActive = () => (activeTab === "db" ? dbSave() : activeTab === "events" ? evSave()
-  : activeTab === "balance" ? blSave().catch((e) => log(e.message, true)) : save());
+  : activeTab === "balance" ? blSave().catch((e) => log(e.message, true))
+  : activeTab === "tiles" ? tlSave().catch((e) => { log("保存できませんでした: " + e.message, true); status("保存できませんでした (結果を見てください)", true); })
+  : activeTab === "settings" ? gsSave().catch((e) => { log("保存できませんでした: " + e.message, true); status("保存できませんでした (結果を見てください)", true); })
+  : save());
 
 // After a rename wrote the events: the open map again, unless it has changes.
 async function reopenMapIfClean() {
@@ -715,6 +730,6 @@ window.addEventListener("keydown", (ev) => {
   const tools = { b: "pen", r: "rect", f: "fill", i: "pick", e: "exit", m: "move" };
   if (tools[k]) setTool(tools[k]);
 });
-window.addEventListener("beforeunload", (ev) => { if (S.dirty || DB.dirty || EV.dirty || BL.dirty) { ev.preventDefault(); ev.returnValue = ""; } });
+window.addEventListener("beforeunload", (ev) => { if (S.dirty || DB.dirty || EV.dirty || BL.dirty || TL.dirty || TL.looksDirty || TL.monDirty || GS.gameDirty || GS.tomlDirty) { ev.preventDefault(); ev.returnValue = ""; } });
 
 start().catch((e) => { status(e.message, true); log(e.message, true); });
