@@ -9,6 +9,8 @@
   --light: #ffffff;
   --hi: #ff6daa;
   --border: #6d0000;
+  --radius: 6px;
+  --status: #34384a;
   --font: "Courier New", "MS Gothic", "Osaka-Mono", monospace;
 }
 * { box-sizing: border-box; }
@@ -76,7 +78,7 @@ select, input { background: var(--window); border: 2px solid var(--border); padd
 
 #log-pane { margin: 0 6px; height: 120px; }
 #log { margin: 0; padding: 4px 6px; overflow: auto; flex: 1; white-space: pre-wrap; }
-#statusbar { background: var(--menu); color: var(--light); display: flex; padding: 1px 6px; }
+#statusbar { background: var(--status); color: var(--light); display: flex; padding: 1px 6px; }
 .error { color: #b60000; }
 
 /* the database */
@@ -248,3 +250,11 @@ canvas.tl-pic.big { width: 64px; height: 64px; margin-bottom: 4px; }
 .gs-img { display: flex; flex-direction: column; align-items: center; border: 2px solid #ddd; padding: 2px; font-size: 11px; cursor: pointer; }
 .gs-img.on { border-color: var(--menu); }
 .gs-img img { width: 128px; image-rendering: pixelated; }
+
+/* Rounded corners: the panes, toolbars, tabs and controls. The pane's title
+   keeps to the rounded edge by clipping the pane. */
+.window, [id$="toolbar"] { border-radius: var(--radius); }
+.window { overflow: hidden; }
+button, select, input { border-radius: calc(var(--radius) - 2px); }
+.tab { border-radius: var(--radius) var(--radius) 0 0; }
+#menubar button { border-radius: calc(var(--radius) - 2px); }
