@@ -278,8 +278,15 @@ module RpgEditor
 
     # The maps and tile sheets (make_maps.rb), then the people's and the
     # monsters' sheets (bake_gfx.rb: the monsters follow monsters.json).
+    # Nothing is baked while a destination names no place or no square.
     def bake
       @lock.synchronize do
+        # make_maps.rb stops on the exits' and edges' names; the events' (warp,
+        # outside) are checked here, as a save checks them.
+        pl = Places.new(self)
+        errors = game["maps"].flat_map { |m| pl.check(m)[:errors] }.uniq
+        return { ok: false, output: "not baked:\n#{errors.join("\n")}\n" } unless errors.empty?
+
         out = +""
         ok = %w[make_maps.rb bake_gfx.rb].all? do |tool|
           o, st = Open3.capture2e(ruby, File.join(@app, "tools", tool), chdir: @root)
