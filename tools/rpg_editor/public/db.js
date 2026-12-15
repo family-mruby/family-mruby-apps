@@ -418,8 +418,8 @@ async function dbRename(e) {
   }
   $("rename-notes").innerHTML = "";
   const NOTE_JA = {
-    item: "古いセーブには古い名前が残ります。古い名前の道具を持っている・装備しているセーブでは、その道具を調べる所でエンジンが止まります (RdItems#[] が知らない名前で raise)。",
-    member: "古いセーブには古い id が残ります。古い id の仲間がいるセーブは「続きから」でエンジンが止まります (RdScenario#member が raise)。",
+    item: "古いセーブには古い名前が残ります。古いセーブで持っている・装備しているその道具は、「続きから」で無くなります。",
+    member: "古いセーブには古い id が残ります。古いセーブのその仲間は、「続きから」で隊にいなくなります (誰も残らなければ、初めの隊になります)。",
   };
   if (NOTE_JA[kind]) $("rename-notes").appendChild(el("div", { className: "error" }, NOTE_JA[kind]));
   dlg.showModal();

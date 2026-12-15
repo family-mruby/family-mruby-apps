@@ -17,7 +17,7 @@
 </div>
 <div id="tabs">
   <button class="tab active" data-tab="map">地図</button>
-  <button class="tab" disabled title="E4">イベント</button>
+  <button class="tab" data-tab="events">イベント</button>
   <button class="tab" data-tab="db">データベース</button>
   <button class="tab" disabled title="E5">戦闘バランス</button>
   <button class="tab" disabled title="E6">タイルと絵</button>
@@ -96,6 +96,37 @@
     </div>
   </div>
 </div>
+<div id="ev-toolbar" class="hidden">
+  <span id="ev-map-name"></span>
+  <span class="sep"></span>
+  <select id="ev-add" title="選んだマスに置く (地図の設定は地図ごと)">
+    <option value="">+ 物を足す</option>
+    <option value="person">人</option><option value="chest">宝箱</option><option value="search">調べる場所</option>
+    <option value="step">踏む場所</option><option value="encounter">敵が出る</option><option value="music">音楽</option>
+    <option value="outside">外への道</option><option value="arrive">着いたとき</option>
+  </select>
+  <button id="ev-to-map" title="地図のタブでこの物の場所を見る">地図で見る</button>
+  <span class="sep"></span>
+  <button id="ev-reload" title="ファイルから読み直す">読み直す</button>
+</div>
+<div id="ev-main" class="hidden">
+  <div id="ev-list-pane" class="window">
+    <div class="wtitle" id="ev-title">物</div>
+    <div id="ev-list"></div>
+  </div>
+  <div id="ev-body-pane" class="window">
+    <div class="wtitle" id="ev-body-title">中身</div>
+    <div id="ev-blocks"></div>
+  </div>
+  <div id="ev-side" class="window">
+    <div class="wtitle">属性</div>
+    <div id="ev-form"></div>
+    <div class="wtitle" id="ev-warn-title">はみ出し</div>
+    <div id="ev-warn"></div>
+  </div>
+</div>
+<datalist id="ev-flags"></datalist>
+<datalist id="ev-people"></datalist>
 <datalist id="db-spell-names"></datalist>
 <dialog id="rename-dialog">
   <div class="wtitle" id="rename-title">名前を変える</div>
@@ -110,5 +141,6 @@
 <div id="statusbar"><span id="status"></span><span class="spacer"></span><span id="pos"></span></div>
 <script src="app.js"></script>
 <script src="db.js"></script>
+<script src="events.js"></script>
 </body>
 </html>

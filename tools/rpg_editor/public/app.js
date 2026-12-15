@@ -462,10 +462,17 @@ function sideInfo() {
   const ch = charAt(q.x, q.y);
   const p = curSet().byChar[ch];
   const lines = ["(" + q.x + ", " + q.y + ")  文字 " + ch + (p ? "  " + p.how + " / " + walkName(p.walk) : "")];
-  objPositions().filter((o) => o.x === q.x && o.y === q.y).forEach((o) => lines.push(o.kind + " " + o.label));
   S.map.exits.filter((e) => e.x === q.x && e.y === q.y).forEach((e) => lines.push("出口 → " + e.map + " (" + e.tx + ", " + e.ty + ")"));
   el.textContent = lines.join("\n");
   el.style.whiteSpace = "pre-wrap";
+  objPositions().filter((o) => o.x === q.x && o.y === q.y).forEach((o) => {
+    const b = document.createElement("button");
+    b.textContent = o.kind + " " + o.label + " の中身 →";
+    b.title = "イベントのタブで開く (地図で物をダブルクリックしても)";
+    b.style.display = "block";
+    b.onclick = () => openEvent(o).catch((e) => log(e.message, true));
+    el.appendChild(b);
+  });
 }
 
 function mapOptions(sel) {
@@ -625,7 +632,8 @@ $("zoom").onchange = () => { S.zoom = parseInt($("zoom").value, 10); draw(); };
 ["show-grid", "show-block", "show-objects"].forEach((id) => { $(id).onchange = draw; });
 $("map-select").onchange = async () => {
   const name = $("map-select").value;
-  if (S.dirty && !confirm("保存していない変更を捨てて " + name + " を開きますか")) { $("map-select").value = S.map.name; return; }
+  if ((S.dirty || EV.dirty) && !confirm("保存していない変更 (地図・イベント) を捨てて " + name + " を開きますか")) { $("map-select").value = S.map.name; return; }
+  evSetDirty(false);
   await openMap(name);
 };
 // ---- tabs ----------------------------------------------------------------
@@ -637,11 +645,33 @@ async function setTab(t) {
   document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("active", b.dataset.tab === t));
   ["toolbar", "main"].forEach((id) => $(id).classList.toggle("hidden", t !== "map"));
   ["db-toolbar", "db-main"].forEach((id) => $(id).classList.toggle("hidden", t !== "db"));
-  $("m-try").disabled = t !== "map";
+  ["ev-toolbar", "ev-main"].forEach((id) => $(id).classList.toggle("hidden", t !== "events"));
+  $("m-try").disabled = t === "db";
   if (t === "db" && !DB.dirty) await dbOpen(true);
   else if (t === "map") setDirty(S.dirty);
-  else dbSetDirty(DB.dirty);
+  else if (t === "events") {
+    $("ev-map-name").textContent = "地図 " + S.map.name + " (地図のタブで選ぶ)";
+    if (!EV.dirty || EV.map !== S.map.name) await evOpen(true, eventTarget);
+    else evSetDirty(EV.dirty);
+    eventTarget = null;
+  } else dbSetDirty(DB.dirty);
 }
+
+// The map tab's thing to open in the event tab ({line}), or null.
+let eventTarget = null;
+async function openEvent(obj) {
+  if (EV.dirty && EV.map === S.map.name) {
+    const i = EV.objs.findIndex((o) => o.line === obj.line);
+    if (i >= 0) EV.sel = i;
+    await setTab("events");
+    evList(); evRender();
+    return;
+  }
+  eventTarget = { line: obj.line };
+  EV.dirty = false;
+  await setTab("events");
+}
+const saveActive = () => (activeTab === "db" ? dbSave() : activeTab === "events" ? evSave() : save());
 
 // After a rename wrote the events: the open map again, unless it has changes.
 async function reopenMapIfClean() {
@@ -651,30 +681,35 @@ async function reopenMapIfClean() {
 document.querySelectorAll(".tab[data-tab]").forEach((b) => {
   b.onclick = () => setTab(b.dataset.tab).catch((e) => log(e.message, true));
 });
-$("m-save").onclick = () => (activeTab === "db" ? dbSave() : save());
+$("m-save").onclick = saveActive;
 $("m-bake").onclick = () => bake().catch((e) => log(e.message, true));
-$("m-try").onclick = tryRun;
+$("m-try").onclick = () => (activeTab === "events" ? evTry() : tryRun());
 $("log-clear").onclick = () => { $("log").innerHTML = ""; };
 const cv = $("map");
 cv.addEventListener("mousedown", onDown);
+cv.addEventListener("dblclick", (ev) => {
+  const q = squareOf(ev);
+  const ob = q && objPositions().find((o) => o.x === q.x && o.y === q.y);
+  if (ob) openEvent(ob).catch((e) => log(e.message, true));
+});
 window.addEventListener("mousemove", (ev) => { if (S.map && (ev.target === cv || S.drag)) onMove(ev); });
 window.addEventListener("mouseup", onUp);
 window.addEventListener("keydown", (ev) => {
   const k = ev.key.toLowerCase();
-  if (activeTab === "db") {
-    if ((ev.ctrlKey || ev.metaKey) && k === "s") { dbSave(); ev.preventDefault(); }
+  if (activeTab !== "map") {
+    if ((ev.ctrlKey || ev.metaKey) && k === "s") { saveActive(); ev.preventDefault(); }
     return;
   }
   if (ev.target.tagName === "INPUT" || ev.target.tagName === "SELECT") return;
   if (ev.ctrlKey || ev.metaKey) {
     if (k === "z" && !ev.shiftKey) { undo(); ev.preventDefault(); }
     else if (k === "y" || (k === "z" && ev.shiftKey)) { redo(); ev.preventDefault(); }
-    else if (k === "s") { (activeTab === "db" ? dbSave() : save()); ev.preventDefault(); }
+    else if (k === "s") { saveActive(); ev.preventDefault(); }
     return;
   }
   const tools = { b: "pen", r: "rect", f: "fill", i: "pick", e: "exit", m: "move" };
   if (tools[k]) setTool(tools[k]);
 });
-window.addEventListener("beforeunload", (ev) => { if (S.dirty || DB.dirty) { ev.preventDefault(); ev.returnValue = ""; } });
+window.addEventListener("beforeunload", (ev) => { if (S.dirty || DB.dirty || EV.dirty) { ev.preventDefault(); ev.returnValue = ""; } });
 
 start().catch((e) => { status(e.message, true); log(e.message, true); });

@@ -24,6 +24,8 @@
 #   POST /api/db/rename/plan              {kind, from, to} -> the lines a rename would change
 #   POST /api/db/rename                   {kind, from, to, version} -> written
 #   GET  /api/art/monsters/NAME.png       a monster's picture
+#   GET  /api/events/MAP                  the map's events as objects and blocks, names to pick, the window
+#   PUT  /api/events/MAP                  {version, changes: [{index, model}]} -> written
 Encoding.default_external = Encoding::UTF_8
 $stdout.sync = true
 require "json"
@@ -85,6 +87,8 @@ module RpgEditor
         json(p.db.rename(d["kind"].to_s, d["from"].to_s, d["to"].to_s, d["version"].to_s))
       in ["GET", %r{\A/api/art/monsters/(\w+)\.png\z}]
         [200, { "Content-Type" => "image/png" }, p.db.pic_png(Regexp.last_match(1))]
+      in ["GET", %r{\A/api/events/(\w+)\z}] then json(p.events.read(Regexp.last_match(1)))
+      in ["PUT", %r{\A/api/events/(\w+)\z}] then json(p.events.save(Regexp.last_match(1), body(req)))
       in [_, %r{\A/api/}] then json({ error: "no such API: #{req.method} #{req.path}" }, 404)
       else text(404, "not found")
       end

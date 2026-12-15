@@ -359,11 +359,10 @@ module RpgEditor
       notes = []
       case kind
       when "item"
-        notes << "old saves keep the old name: a save that holds or wears #{from} stops the engine where it " \
-                 "looks the item up (RdItems#[] raises on a name it does not know)"
+        notes << "old saves keep the old name: on Continue, #{from} is gone from their bag and what is worn"
       when "member"
-        notes << "old saves keep the old id: a save with #{from} in the party stops the engine on Continue " \
-                 "(RdScenario#member raises on an id it does not know)"
+        notes << "old saves keep the old id: on Continue, #{from} is not in the party " \
+                 "(if no one is left, the party is the one a new game starts with)"
       end
       left = uses.reject { |u| u.how == :ref }.map { |u| use_h(u) }
       unless left.empty?

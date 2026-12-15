@@ -17,6 +17,14 @@
 #    row added and dropped again leaves no trace; a malformed row and an old
 #    version are refused.
 # 8. Every name in the game points at something (Refs), none is made at run time.
+# 9. Every events file reads as objects and blocks with nothing left as Ruby,
+#    and written back from them is the same bytes; saved unchanged over HTTP,
+#    git status stays empty. A block added and taken away again, an object
+#    added and dropped, leave no trace; a "Ruby" box comes back as it was;
+#    text too wide or too long for the window is found; a name that points
+#    at nothing, a map that is not there, broken Ruby and an old version are
+#    refused.
+# 10. A save from before a rename continues (old_save.rb, the game's engine).
 Encoding.default_external = Encoding::UTF_8
 require "json"
 require "net/http"
@@ -57,6 +65,80 @@ end
 refs = RpgEditor::Refs.new(app)
 check.call("every name points at something (#{refs.uses.count { |u| u.how == :ref }} followed)", refs.dangling.empty?)
 check.call("no name is made at run time where one is expected", refs.dynamic.empty?)
+
+# 9. events in memory
+maps.each do |m|
+  ev = project.events_path(m)
+  next unless File.exist?(ev)
+
+  text = File.read(ev)
+  es = RpgEditor::EventScript.new(text)
+  rubies = 0
+  count = lambda do |list|
+    Array(list).each do |b|
+      rubies += 1 if b["t"] == "ruby"
+      count.call(b["then"])
+      count.call(b["else"])
+      Array(b["elifs"]).each { |e| count.call(e["body"]) }
+      Array(b["whens"]).each { |w| count.call(w["body"]) }
+    end
+  end
+  es.objects.each { |o| rubies += 1 if o[:kind] == "ruby"; count.call(o[:model]["body"]) }
+  back = es.write(es.objects.map { |o| { "index" => o[:index], "model" => JSON.parse(JSON.generate(o[:model])) } })
+  check.call("events/#{m}.rb: #{es.objects.size} objects as blocks (#{rubies} left as Ruby), written back the same",
+             rubies.zero? && back == text)
+end
+ruby_text = <<~RUBY
+  # a file the editor reads only in part
+  music :town
+  helper = 3
+
+  person :p, look: "Mage-Red", at: [1, 2] do
+    say "one"   # a note at the end of a line
+    3.times { |i| say "n" }
+    if flag?(:a) || flag?(:b)
+      say "either"
+    end
+    # a comment of its own
+    if has?("薬草")
+      x = <<~T
+        a heredoc
+      T
+      say x
+    end
+  end
+RUBY
+es = RpgEditor::EventScript.new(ruby_text)
+person = es.objects.find { |o| o[:kind] == "person" }
+boxes = []
+walk = lambda do |list|
+  Array(list).each do |b|
+    boxes << b["code"] if b["t"] == "ruby"
+    walk.call(b["then"])
+  end
+end
+walk.call(person[:model]["body"])
+m2 = JSON.parse(JSON.generate(person[:model]))
+m2["body"][0] = { "t" => "say", "text" => "changed" }
+out = es.write([{ "index" => person[:index], "model" => m2 }])
+check.call("Ruby boxes (#{boxes.size}: a line with a note, a block, an ||, a heredoc, a say of a variable) and the lines the editor " \
+           "does not know come back as they were when a block beside them changes",
+           boxes.size == 5 && out == ruby_text.sub('say "one"   # a note at the end of a line', 'say "changed"') &&
+           es.write(es.objects.map { |o| { "index" => o[:index], "model" => o[:model] } }) == ruby_text)
+win = project.events.window
+check.call("the window is read from the engine (#{win[:text_w]} px, #{win[:lines]} lines, #{win[:font]})",
+           win[:text_w] == 382 && win[:lines] == 3 && win[:full] == 12)
+check.call("a line wider than the window and a fourth line are found, a line that fits is not",
+           project.events.overflow("あ" * 32, win).to_s.include?("384 px") &&
+           project.events.overflow("a\nb\nc\nd", win).to_s.include?("4 lines") &&
+           project.events.overflow("あ" * 31 + "\nb\nc", win).nil?)
+found = maps.sum { |m| File.exist?(project.events_path(m)) ? project.events.warnings(RpgEditor::EventScript.new(File.read(project.events_path(m)))).size : 0 }
+check.call("the game's own text: #{found} say that does not fit (castle's arrive, four lines)", found == 1)
+
+# 10. an old save
+out = `#{RbConfig.ruby.inspect} #{File.join(__dir__, 'old_save.rb').inspect} #{app.inspect} 2>&1`
+out.each_line { |l| check.call("engine: #{l.sub(/\A(ok|FAIL)\s+/, '').strip}", l.start_with?("ok")) }
+check.call("engine: the old-save checks ran", out.lines.size >= 8)
 
 # 4. edits undone
 maps.each do |m|
@@ -122,6 +204,71 @@ begin
   check.call("... and nothing was written", File.read(project.map_path(m)) == before && git_dirty.call.empty?)
   code, = req.call(Net::HTTP::Put, "/api/maps/#{m}", { rows: d["rows"], version: "0" })
   check.call("a save over a file changed since it was opened is refused (#{code})", code == 409)
+
+  # 9. events over HTTP
+  maps.each do |m|
+    next unless File.exist?(project.events_path(m))
+
+    code, ed = req.call(Net::HTTP::Get, "/api/events/#{m}")
+    next check.call("GET events #{m}", false) unless code == 200
+
+    changes = ed["objects"].map { |o| { index: o["index"], model: o["model"] } }
+    code, r = req.call(Net::HTTP::Put, "/api/events/#{m}", { version: ed["version"], changes: changes, force: true })
+    check.call("PUT events #{m}: every object sent back as it was (#{code})", code == 200 && r["written"].size == 1)
+  end
+  check.call("after saving every events file unchanged, git status of scenario/ is empty", git_dirty.call.empty?)
+
+  ev_put = lambda do |map, &edit|
+    _, ed = req.call(Net::HTTP::Get, "/api/events/#{map}")
+    changes = edit.call(ed["objects"])
+    req.call(Net::HTTP::Put, "/api/events/#{map}", { version: ed["version"], changes: changes })
+  end
+  path = project.events_path("castle")
+  before = File.read(path)
+  soldier = nil
+  code, = ev_put.call("castle") do |objs|
+    soldier = objs.find { |o| o["model"]["id"] == "soldier" }
+    sm = JSON.parse(JSON.generate(soldier["model"]))
+    sm["body"] << { "t" => "if", "unless" => false, "cond" => [{ "c" => "has", "item" => "薬草" }],
+                   "then" => [{ "t" => "take", "item" => "薬草" }, { "t" => "say", "text" => "薬草をもらった。" }],
+                   "elifs" => [], "else" => nil }
+    [{ index: soldier["index"], model: sm }]
+  end
+  added = File.read(path)
+  lines = "  if has?(\"薬草\")\n    take \"薬草\"\n    say \"薬草をもらった。\"\n  end\n"
+  check.call("a block added (#{code}) writes only its lines, as one would write them by hand",
+             code == 200 && added.include?("くれるぞ。」\"\n#{lines}end\n") && added.sub(lines, "") == before)
+  code, = ev_put.call("castle") { |objs| [{ index: soldier["index"], model: soldier["model"] }] }
+  check.call("... and taken away again (#{code}): git status of scenario/ is empty", code == 200 && git_dirty.call.empty?)
+  code, = ev_put.call("castle") { [{ index: nil, model: { kind: "chest", x: 3, y: 3, item: "薬草", gold: nil } }] }
+  added = File.read(path).include?("chest at: [5, 3], gold: 300\nchest at: [3, 3], item: \"薬草\"\n")
+  code2, = ev_put.call("castle") { |objs| [{ index: objs.find { |o| o["model"]["x"] == 3 && o["model"]["kind"] == "chest" }["index"], model: nil }] }
+  check.call("a chest added after the last chest (#{code}) and dropped (#{code2}) leaves git status empty",
+             code == 200 && added && code2 == 200 && git_dirty.call.empty?)
+  {
+    "an item that does not exist" => ->(m) { m["body"] << { "t" => "give", "item" => "無い草" } },
+    "a monster that does not exist" => ->(m) { m["body"] << { "t" => "battle", "foes" => ["nobody"], "boss" => false } },
+    "a warp to no map" => ->(m) { m["body"] << { "t" => "warp", "map" => "nowhere", "x" => 1, "y" => 1, "dir" => nil } },
+    "a look that does not exist" => ->(m) { m["look"] = "Nobody" },
+    "a Ruby box that closes the block early" => ->(m) { m["body"] << { "t" => "ruby", "code" => "end\nsay 1" } },
+    "Ruby that does not parse" => ->(m) { m["body"] << { "t" => "ruby", "code" => "say(" } }
+  }.each do |what, edit|
+    code, r = ev_put.call("castle") do |objs|
+      sm = JSON.parse(JSON.generate(objs.find { |o| o["model"]["id"] == "soldier" }["model"]))
+      edit.call(sm)
+      [{ index: objs.find { |o| o["model"]["id"] == "soldier" }["index"], model: sm }]
+    end
+    check.call("#{what} is refused (#{code}: #{r.is_a?(Hash) ? r['error'].to_s.lines.last.to_s.strip[0, 70] : r})",
+               code == 422 && git_dirty.call.empty?)
+  end
+  code, r = ev_put.call("castle") { [{ index: nil, model: { kind: "ruby", code: "lights :on" } }] }
+  check.call("Ruby the engine cannot run is refused by the engine (#{code}: #{r.is_a?(Hash) ? r['error'].to_s[0, 70] : r})",
+             code == 422 && r["error"].to_s.include?("engine") && git_dirty.call.empty?)
+  _, evd = req.call(Net::HTTP::Get, "/api/events/castle")
+  code, = req.call(Net::HTTP::Put, "/api/events/castle", { version: "0", changes: [] })
+  check.call("a save over an events file changed since it was opened is refused (#{code})", code == 409)
+  check.call("GET events gives the names to pick from",
+             evd["names"]["items"].include?("薬草") && evd["names"]["flags"].include?("quest") && evd["names"]["maps"].include?("field"))
 
   # 6, 7 the database
   db_body = lambda do |dbd, force: false|

@@ -16,6 +16,7 @@ require "tmpdir"
 require_relative "events_text"
 require_relative "tiles"
 require_relative "database"
+require_relative "events"
 
 module RpgEditor
   class Project
@@ -62,6 +63,7 @@ module RpgEditor
     end
 
     def db = @db ||= Database.new(self)
+    def events = @events ||= Events.new(self)
 
     # --- tiles ----------------------------------------------------------------
 

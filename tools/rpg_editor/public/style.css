@@ -124,3 +124,43 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.3); }
 .edit .where { color: #555; font-size: 12px; }
 .edit .before { color: #b60000; white-space: pre-wrap; }
 .edit .after { color: #006d00; white-space: pre-wrap; }
+
+/* the events */
+#ev-toolbar {
+  background: var(--window); border: 2px solid var(--border); margin: 0 6px; padding: 4px 6px;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px;
+}
+#ev-toolbar .sep { width: 10px; }
+#ev-main { flex: 1; display: flex; gap: 6px; padding: 6px; min-height: 0; }
+#ev-list-pane { width: 270px; }
+#ev-list { overflow-y: auto; flex: 1; padding: 2px 4px; }
+.ev-item { padding: 1px 4px; cursor: pointer; border-bottom: 1px dotted #e6cccc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ev-item.sel { background: var(--hi); }
+.ev-item.changed { color: #b60000; }
+#ev-body-pane { flex: 1; min-width: 0; }
+#ev-blocks { overflow: auto; flex: 1; padding: 4px 6px; }
+#ev-side { width: 380px; overflow-y: auto; }
+#ev-side > div:not(.wtitle) { padding: 4px 6px; }
+#ev-warn .use { cursor: pointer; }
+.ev-list { display: flex; flex-direction: column; gap: 3px; }
+.blk { border: 2px solid var(--border); background: #fff; }
+.bhead { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; padding: 1px 4px; background: #ffdbd4; }
+.bname { font-weight: bold; min-width: 5em; }
+.btools { margin-left: auto; display: inline-flex; gap: 2px; }
+.bbody { padding: 3px 4px 3px 14px; display: flex; flex-direction: column; gap: 3px; }
+.blk-if > .bhead, .blk-choose > .bhead { background: #ffd6a8; }
+.blk-ruby > .bhead { background: #e0e0e0; }
+.blk-comment > .bhead, .blk-blank > .bhead { background: #f4f4f4; color: #555; }
+.branch { border-left: 3px solid #ffb6aa; padding-left: 6px; }
+.brhead { color: #6d0000; font-size: 12px; display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+button.mini { padding: 0 4px; box-shadow: none; border-width: 1px; font-size: 12px; }
+select.ev-add { font-size: 12px; border-width: 1px; color: #6d0000; align-self: flex-start; }
+.wtext textarea { width: 100%; min-width: 24em; font: inherit; resize: vertical; }
+.wtext .meter { font-size: 11px; color: #777; }
+textarea.ruby { width: 100%; font: 12px/1.3 monospace; background: #f6f6f6; white-space: pre; }
+input.num { width: 4.5em; }
+.conds { display: inline-flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+.conds .and { color: #6d0000; }
+.ev-names { display: inline-flex; gap: 2px; align-items: center; flex-wrap: wrap; }
+.hint { color: #777; font-size: 12px; }
+.bbody > button.mini, .branch > button.mini { align-self: flex-start; }

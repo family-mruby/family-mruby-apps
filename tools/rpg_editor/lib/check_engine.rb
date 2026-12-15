@@ -1,18 +1,21 @@
 # frozen_string_literal: true
 
-# Reads a scenario's tables with the game's own engine (run in its own
-# process, as mksave.rb is): what the editor is about to write must load the
-# way the board loads it (the engine's own JSON reader, RdJson).
+# Reads a scenario with the game's own engine (run in its own process, as
+# mksave.rb is): what the editor is about to write must load the way the
+# board loads it.
 #
-#   ruby check_engine.rb ENGINE_DIR SCENARIO_DIR
+#   ruby check_engine.rb ENGINE_DIR SCENARIO_DIR [MAP]
 #
-# Every member is made and taken to the top level (its equipment, spells and
-# growth looked up on the way), every item and every monster's skill is
-# looked up. Prints "ok" or the first error (exit 1).
-engine, dir = ARGV
-abort "usage: check_engine.rb ENGINE_DIR SCENARIO_DIR" unless dir
+# The tables: every member is made and taken to the top level (its
+# equipment, spells and growth looked up on the way), every item and every
+# monster's skill is looked up (the engine's own JSON reader, RdJson).
+# With MAP, its events file as well: read as RdScenario#events reads it
+# (RdMapDsl), every person's look, the encounters' monsters and the way
+# outside looked up. Prints "ok" or the first error (exit 1).
+engine, dir, map = ARGV
+abort "usage: check_engine.rb ENGINE_DIR SCENARIO_DIR [MAP]" unless dir
 dir = File.join(dir, "")
-%w[json items spells party scenario game].each { |n| load File.join(engine, "#{n}.rb") }
+%w[json items spells party scenario game walk event].each { |n| load File.join(engine, "#{n}.rb") }
 begin
   sc = RdScenario.new(dir)
   sc.members
@@ -38,7 +41,14 @@ begin
     Array(e["skills"]).each { |s, _| sc.spells[s] }
   end
   sc.items[sc.key_item] if sc.key_item
-rescue StandardError => e
+  if map
+    dsl = sc.events(sc.map_index(map)) or raise "no events file for #{map}"
+    dsl.people.each { |pe| sc.look_row(pe[1]) }
+    Array(dsl.foes).each { |f| f[1].each { |id| sc.monster(id) } }
+    sc.map_index(dsl.way_out[0]) if dsl.way_out
+    dsl.chests.each { |c| sc.items[c[2]] if c[2] }
+  end
+rescue StandardError, ScriptError => e
   puts "the engine cannot read it: #{e.message}"
   exit 1
 end

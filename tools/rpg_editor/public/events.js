@@ -1,0 +1,631 @@
+// RPG Editor, the event screen: the things of the open map's events file
+// (people, chests, places to search or step on, and the map's own
+// settings), each one's attributes, and its block as commands from the top
+// down. The server reads the file with Prism and writes back only the
+// objects changed here (tools/rpg_editor/lib/event_script.rb); what the
+// screen cannot show stays as a "Ruby" box and goes back as it was.
+"use strict";
+
+const EV = {
+  data: null,        // what GET /api/events/MAP gave
+  objs: [],          // [{index, model, orig, dropped}] (index null: new)
+  sel: null,         // index into objs
+  dirty: false,
+  map: null,
+};
+
+const KIND_JA = { person: "人", chest: "宝箱", search: "調べる", step: "踏む", arrive: "着いたとき", music: "音楽",
+  outside: "外への道", encounter: "敵が出る", ruby: "Ruby のまま" };
+const CMD_JA = { say: "言う", if: "もし", choose: "選ぶ", set: "フラグを立てる", clear: "フラグを消す", give: "渡す",
+  take: "取る", gold: "お金", join: "仲間に入れる", leave: "立ち去る", battle: "戦う", shop: "店", inn: "宿",
+  church: "教会", recover: "回復", warp: "移る", ending: "おしまい", comment: "メモ (#)", blank: "空行", ruby: "Ruby のまま" };
+const ADD_ORDER = ["say", "ask", "choose", "if", "set", "clear", "give", "take", "gold", "battle", "join", "leave",
+  "shop", "inn", "church", "recover", "warp", "ending", "comment", "blank", "ruby"];
+const COND_JA = { flag: "フラグ", has: "持ち物", party: "仲間にいる", gold: "お金がある", battle: "戦って勝つ", ask: "はい・いいえ" };
+const DIRS = ["down", "up", "left", "right"];
+
+function evSetDirty(on) {
+  EV.dirty = on;
+  $("dirty").textContent = on ? "* 保存していない変更があります (イベント)" : "";
+}
+function evChanged() { evSetDirty(true); evWarnings(); evList(); }
+
+async function evOpen(keepSel, selectAt) {
+  const map = S.map.name;
+  const d = await api("GET", "/api/events/" + map);
+  const prev = EV.sel !== null && EV.objs[EV.sel] ? EV.objs[EV.sel].index : null;
+  EV.data = d;
+  EV.map = map;
+  EV.objs = d.objects.map((o) => ({ index: o.index, model: o.model, orig: JSON.stringify(o.model), call: o.call, line: o.line }));
+  EV.sel = null;
+  if (keepSel && prev !== null) EV.sel = EV.objs.findIndex((o) => o.index === prev);
+  if (selectAt) EV.sel = EV.objs.findIndex((o) => o.line === selectAt.line);
+  if (EV.sel < 0) EV.sel = null;
+  evSetDirty(false);
+  $("ev-title").textContent = "物 (" + map + ")";
+  evDatalists();
+  evList();
+  evRender();
+  evWarnings();
+}
+
+function evDatalists() {
+  const fill = (id, list) => {
+    const dl = $(id);
+    dl.innerHTML = "";
+    list.forEach((v) => dl.appendChild(el("option", { value: v })));
+  };
+  fill("ev-flags", EV.data.names.flags);
+  fill("ev-people", EV.data.names.people.concat(EV.data.names.members.map((m) => m[0])));
+}
+
+// ---- the list of things --------------------------------------------------
+
+function objLabel(o) {
+  const m = o.model;
+  const at = m.x !== undefined && m.x !== null ? " (" + m.x + ", " + m.y + ")" : "";
+  switch (m.kind) {
+    case "person": return "人 " + m.id + at;
+    case "chest": return "宝箱" + at + " " + (m.item || (m.gold !== null && m.gold !== undefined ? m.gold + " G" : ""));
+    case "music": return "音楽 " + m.name;
+    case "outside": return "外への道 → " + m.map + " (" + m.x + ", " + m.y + ")";
+    case "encounter": return "敵が出る " + (m.area ? "[" + m.area.join(",") + "]" : "(全体)") + " " + m.foes.join(" ");
+    case "ruby": return "Ruby のまま: " + (o.call || m.code.split("\n")[0]).slice(0, 30);
+    default: return (KIND_JA[m.kind] || m.kind) + at;
+  }
+}
+
+function evList() {
+  const list = $("ev-list");
+  list.innerHTML = "";
+  const groups = [["この地図の設定", (m) => ["music", "outside", "encounter", "arrive"].includes(m.kind)],
+    ["地図の上の物", (m) => ["person", "chest", "search", "step"].includes(m.kind)],
+    ["その他", (m) => !["music", "outside", "encounter", "arrive", "person", "chest", "search", "step"].includes(m.kind)]];
+  groups.forEach(([title, test]) => {
+    const items = EV.objs.map((o, i) => [o, i]).filter(([o]) => !o.dropped && test(o.model));
+    if (!items.length) return;
+    list.appendChild(el("div", { className: "uhead" }, title));
+    items.forEach(([o, i]) => {
+      const changed = o.index === null || JSON.stringify(o.model) !== o.orig;
+      const d = el("div", { className: "ev-item" + (i === EV.sel ? " sel" : "") + (changed ? " changed" : "") }, (changed ? "* " : "") + objLabel(o));
+      d.onclick = () => { EV.sel = i; evList(); evRender(); };
+      list.appendChild(d);
+    });
+  });
+}
+
+// ---- small inputs --------------------------------------------------------
+
+function evNum(v, set, opt) {
+  const i = el("input", { type: "number", value: v === null || v === undefined ? "" : v });
+  i.className = "num";
+  if (opt && opt.min !== undefined) i.min = opt.min;
+  i.oninput = () => {
+    const n = i.value === "" ? null : parseInt(i.value, 10);
+    if (i.value !== "" && isNaN(n)) return;
+    set(n);
+    evChanged();
+  };
+  return i;
+}
+function evText(v, set, list) {
+  const i = el("input", { value: v || "" });
+  if (list) i.setAttribute("list", list);
+  i.oninput = () => { set(i.value); evChanged(); };
+  return i;
+}
+function evSelect(v, options, set, blank) {
+  const s = el("select");
+  if (blank !== undefined) s.appendChild(el("option", { value: "" }, blank));
+  options.forEach((o) => {
+    const [val, label] = Array.isArray(o) ? o : [o, o];
+    s.appendChild(el("option", { value: val }, label));
+  });
+  if (v !== null && v !== undefined && !options.some((o) => (Array.isArray(o) ? o[0] : o) === v)) {
+    s.appendChild(el("option", { value: v }, v + " (無い)"));
+  }
+  s.value = v === null || v === undefined ? "" : v;
+  s.onchange = () => { set(s.value === "" ? null : s.value); evChanged(); };
+  return s;
+}
+const itemSel = (v, set, blank) => evSelect(v, EV.data.names.items, set, blank);
+const monsterSel = (v, set) => evSelect(v, EV.data.names.monsters.map((m) => [m[0], m[0] + " " + m[1]]), set);
+const memberSel = (v, set) => evSelect(v, EV.data.names.members.map((m) => [m[0], m[0] + " " + m[1]]), set);
+const mapSel = (v, set) => evSelect(v, EV.data.names.maps, set);
+const dirSel = (v, set, blank) => evSelect(v, DIRS, set, blank);
+
+// A list of names (shop goods, foes): one select each, add and drop.
+function evNameList(list, make, fresh) {
+  const box = el("span", { className: "ev-names" });
+  const draw = () => {
+    box.innerHTML = "";
+    list.forEach((v, i) => {
+      box.appendChild(make(v, (nv) => { list[i] = nv; }));
+      const x = el("button", { className: "mini", title: "外す" }, "×");
+      x.onclick = () => { list.splice(i, 1); evChanged(); draw(); };
+      box.appendChild(x);
+    });
+    const a = el("button", { className: "mini", title: "足す" }, "+");
+    a.onclick = () => { list.push(fresh()); evChanged(); draw(); };
+    box.appendChild(a);
+  };
+  draw();
+  return box;
+}
+
+function frow(label, ...nodes) {
+  const r = el("div", { className: "frow" });
+  r.appendChild(el("label", {}, label));
+  nodes.forEach((n) => r.appendChild(n));
+  return r;
+}
+
+// ---- the attributes ------------------------------------------------------
+
+function evForm() {
+  const f = $("ev-form");
+  f.innerHTML = "";
+  if (EV.sel === null) { f.textContent = "左の一覧か地図で物を選んでください"; return; }
+  const o = EV.objs[EV.sel];
+  const m = o.model;
+  const xy = () => [evNum(m.x, (n) => { m.x = n; }, { min: 0 }), evNum(m.y, (n) => { m.y = n; }, { min: 0 })];
+  switch (m.kind) {
+    case "person":
+      f.appendChild(frow("id", evText(m.id, (v) => { m.id = v; }, "ev-people")));
+      f.appendChild(frow("見た目", evSelect(m.look, EV.data.names.looks, (v) => { m.look = v; })));
+      f.appendChild(frow("場所", ...xy()));
+      f.appendChild(frow("向き", dirSel(m.dir, (v) => { m.dir = v; }, "(書かない: down)")));
+      f.appendChild(frow("歩く範囲", evNum(m.walk, (n) => { m.walk = n; }, { min: 0 }), el("span", { className: "hint" }, "空: 書かない (立っている)")));
+      f.appendChild(frow("いなくなる", evText(m.gone, (v) => { m.gone = v === "" ? null : v; }, "ev-flags"), el("span", { className: "hint" }, "このフラグが立つと")));
+      break;
+    case "chest":
+      f.appendChild(frow("場所", ...xy()));
+      f.appendChild(frow("中身", itemSel(m.item, (v) => { m.item = v; }, "(道具なし)")));
+      f.appendChild(frow("お金", evNum(m.gold, (n) => { m.gold = n; }, { min: 0 })));
+      break;
+    case "search": case "step":
+      f.appendChild(frow("場所", ...xy()));
+      break;
+    case "music":
+      f.appendChild(frow("曲", evSelect(m.name, EV.data.names.tunes, (v) => { m.name = v; })));
+      break;
+    case "outside":
+      f.appendChild(frow("地図", mapSel(m.map, (v) => { m.map = v; })));
+      f.appendChild(frow("場所", evNum(m.x, (n) => { m.x = n; }, { min: 0 }), evNum(m.y, (n) => { m.y = n; }, { min: 0 })));
+      f.appendChild(frow("向き", dirSel(m.dir, (v) => { m.dir = v; }, "(書かない: down)")));
+      break;
+    case "encounter":
+      f.appendChild(frow("およそ何歩に1回", evNum(m.every, (n) => { m.every = n; }, { min: 1 })));
+      f.appendChild(frow("敵", evNameList(m.foes, monsterSel, () => EV.data.names.monsters[0][0])));
+      f.appendChild(frow("最大の数", evNum(m.most, (n) => { m.most = n; }, { min: 1 }), el("span", { className: "hint" }, "空: 書かない (3)")));
+      {
+        const area = m.area || [null, null, null, null];
+        const set = (i) => (n) => {
+          area[i] = n;
+          m.area = area.every((v) => v === null) ? null : area;
+        };
+        f.appendChild(frow("範囲 x0 y0 x1 y1", ...[0, 1, 2, 3].map((i) => evNum(area[i], set(i), { min: 0 }))));
+      }
+      break;
+    case "arrive":
+      f.appendChild(el("div", { className: "hint" }, "歩いてこの地図に入ったときに動く (イベントや呪文で移ったときは動かない)"));
+      break;
+    case "ruby":
+      f.appendChild(el("div", { className: "hint" }, "エディタが形を読めない物です。書いたとおりに残ります。"));
+      f.appendChild(rubyArea(m, "code"));
+      break;
+  }
+  const del = el("button", {}, "この物を消す");
+  del.onclick = () => {
+    if (!confirm(objLabel(o) + " を消しますか (保存で書かれます)")) return;
+    if (o.index === null) EV.objs.splice(EV.sel, 1); else o.dropped = true;
+    EV.sel = null;
+    evChanged(); evList(); evRender();
+  };
+  f.appendChild(el("div", { className: "frow" })).appendChild(del);
+}
+
+function rubyArea(obj, key) {
+  const t = el("textarea", { className: "ruby", value: obj[key], spellcheck: false });
+  t.rows = Math.min(14, Math.max(2, obj[key].split("\n").length));
+  t.oninput = () => { obj[key] = t.value; delete obj.fixed; evChanged(); };
+  return t;
+}
+
+// ---- the blocks ----------------------------------------------------------
+
+function evRender() {
+  evForm();
+  const host = $("ev-blocks");
+  host.innerHTML = "";
+  if (EV.sel === null) { $("ev-body-title").textContent = "中身"; return; }
+  const o = EV.objs[EV.sel];
+  $("ev-body-title").textContent = "中身: " + objLabel(o);
+  if (!Array.isArray(o.model.body)) {
+    host.appendChild(el("div", { className: "hint" }, o.model.kind === "ruby" ? "(右の Ruby の箱で直します)" : "この物に中身 (do ... end) はありません"));
+    return;
+  }
+  host.appendChild(blockList(o.model.body));
+}
+
+function freshBlock(t) {
+  const n = EV.data.names;
+  switch (t) {
+    case "say": return { t: "say", text: "" };
+    case "ask": return { t: "if", unless: false, cond: [{ c: "ask", text: "" }], then: [], elifs: [], else: [] };
+    case "if": return { t: "if", unless: false, cond: [{ c: "flag", name: n.flags[0] || "flag" }], then: [], elifs: [], else: null };
+    case "choose": return { t: "choose", var: "i", text: "", labels: ["はい", "いいえ"], whens: [{ n: 0, body: [] }, { n: 1, body: [] }], else: null, inline: false };
+    case "set": case "clear": return { t, name: n.flags[0] || "flag" };
+    case "give": case "take": return { t, item: n.items[0] };
+    case "gold": return { t, n: 0 };
+    case "join": return { t, id: n.members[0][0] };
+    case "leave": return { t, id: n.people[0] || "" };
+    case "battle": return { t, foes: [n.monsters[0][0]], boss: false };
+    case "shop": return { t, items: [n.items[0]] };
+    case "inn": return { t, price: 5 };
+    case "warp": return { t, map: n.maps[0], x: 0, y: 0, dir: "down" };
+    case "comment": return { t, text: "# " };
+    case "ruby": return { t, code: "" };
+    default: return { t };
+  }
+}
+
+function addMenu(list, at) {
+  const s = el("select", { className: "ev-add" });
+  s.appendChild(el("option", { value: "" }, "+ 命令を足す"));
+  ADD_ORDER.forEach((t) => s.appendChild(el("option", { value: t }, t === "ask" ? "はい・いいえ" : CMD_JA[t])));
+  s.onchange = () => {
+    if (!s.value) return;
+    list.splice(at, 0, freshBlock(s.value));
+    evChanged(); evRender();
+  };
+  return s;
+}
+
+function blockList(list) {
+  const box = el("div", { className: "ev-list" });
+  list.forEach((b, i) => box.appendChild(blockView(list, i)));
+  box.appendChild(addMenu(list, list.length));
+  return box;
+}
+
+function blockView(list, i) {
+  const b = list[i];
+  const d = el("div", { className: "blk blk-" + b.t });
+  const head = el("div", { className: "bhead" });
+  const isAsk = b.t === "if" && b.cond.length === 1 && b.cond[0].c === "ask";
+  head.appendChild(el("span", { className: "bname" }, isAsk ? "はい・いいえ" : CMD_JA[b.t] || b.t));
+  const body = el("div", { className: "bbody" });
+  fields(b, head, body);
+  const tools = el("span", { className: "btools" });
+  [["↑", -1], ["↓", 1]].forEach(([l, dd]) => {
+    const x = el("button", { className: "mini" }, l);
+    x.onclick = () => {
+      const j = i + dd;
+      if (j < 0 || j >= list.length) return;
+      [list[i], list[j]] = [list[j], list[i]];
+      evChanged(); evRender();
+    };
+    tools.appendChild(x);
+  });
+  const ins = el("button", { className: "mini", title: "この上に足す" }, "+");
+  ins.onclick = () => { const s = addMenu(list, i); head.appendChild(s); s.focus(); };
+  const del = el("button", { className: "mini", title: "消す" }, "×");
+  del.onclick = () => { list.splice(i, 1); evChanged(); evRender(); };
+  tools.appendChild(ins);
+  tools.appendChild(del);
+  head.appendChild(tools);
+  d.appendChild(head);
+  if (body.childNodes.length) d.appendChild(body);
+  return d;
+}
+
+// A text the window shows: the lines as the window counts them.
+function windowText(obj, key) {
+  const box = el("div", { className: "wtext" });
+  const t = el("textarea", { value: obj[key] });
+  t.rows = Math.max(1, obj[key].split("\n").length);
+  const meter = el("div", { className: "meter" });
+  const upd = () => {
+    const w = EV.data.window;
+    const lines = t.value.split("\n");
+    meter.innerHTML = "";
+    lines.forEach((l, k) => {
+      const px = textWidth(l);
+      meter.appendChild(el("div", { className: px > w.text_w ? "error" : "" }, (k + 1) + ": " + px + "/" + w.text_w + " px" + (px > w.text_w ? " はみ出す (折り返される)" : "")));
+    });
+    if (lines.length > w.lines) meter.appendChild(el("div", { className: "error" }, lines.length + " 行 > 窓の " + w.lines + " 行 (始めの行が押し出される)"));
+  };
+  t.oninput = () => { obj[key] = t.value; t.rows = Math.max(1, t.value.split("\n").length); upd(); evChanged(); };
+  upd();
+  box.appendChild(t);
+  box.appendChild(meter);
+  return box;
+}
+
+function textWidth(s) {
+  const w = EV.data.window;
+  let n = 0;
+  for (const c of s) {
+    const cp = c.codePointAt(0);
+    n += cp < 0x80 ? w.half : cp >= 0xff61 && cp <= 0xff9f ? w.kana : w.full;
+  }
+  return n;
+}
+
+function condEditor(terms) {
+  const box = el("span", { className: "conds" });
+  const draw = () => {
+    box.innerHTML = "";
+    terms.forEach((c, i) => {
+      if (i > 0) box.appendChild(el("span", { className: "and" }, "かつ"));
+      if (c.c === "ask") { box.appendChild(windowText(c, "text")); return; }
+      const not = el("label", { className: "chk" });
+      const nb = el("input", { type: "checkbox", checked: !!c.not });
+      nb.onchange = () => { if (nb.checked) c.not = true; else delete c.not; evChanged(); };
+      not.appendChild(nb);
+      not.appendChild(document.createTextNode("でない"));
+      const kind = evSelect(c.c, Object.keys(COND_JA).filter((k) => k !== "ask" || terms.length === 1).map((k) => [k, COND_JA[k]]), (v) => {
+        const keep = c.not;
+        Object.keys(c).forEach((k) => delete c[k]);
+        Object.assign(c, condFresh(v));
+        if (keep && v !== "ask") c.not = true;
+        evRender();
+      });
+      box.appendChild(kind);
+      switch (c.c) {
+        case "flag": box.appendChild(evText(c.name, (v) => { c.name = v; }, "ev-flags")); break;
+        case "has": box.appendChild(itemSel(c.item, (v) => { c.item = v; })); break;
+        case "party": box.appendChild(memberSel(c.member, (v) => { c.member = v; })); break;
+        case "gold": box.appendChild(evNum(c.n, (n) => { c.n = n; }, { min: 0 })); break;
+        case "battle": battleFields(c, box); break;
+      }
+      box.appendChild(not);
+      if (terms.length > 1) {
+        const x = el("button", { className: "mini" }, "×");
+        x.onclick = () => { terms.splice(i, 1); evChanged(); draw(); };
+        box.appendChild(x);
+      }
+    });
+    if (!(terms.length === 1 && terms[0].c === "ask")) {
+      const a = el("button", { className: "mini", title: "条件を足す (かつ)" }, "+かつ");
+      a.onclick = () => { terms.push(condFresh("flag")); evChanged(); draw(); };
+      box.appendChild(a);
+    }
+  };
+  draw();
+  return box;
+}
+
+function condFresh(c) {
+  const n = EV.data.names;
+  switch (c) {
+    case "flag": return { c, name: n.flags[0] || "flag" };
+    case "has": return { c, item: n.items[0] };
+    case "party": return { c, member: n.members[0][0] };
+    case "gold": return { c, n: 0 };
+    case "battle": return { c, foes: [n.monsters[0][0]], boss: false };
+    default: return { c: "ask", text: "" };
+  }
+}
+
+function battleFields(b, into) {
+  into.appendChild(evNameList(b.foes, monsterSel, () => EV.data.names.monsters[0][0]));
+  const l = el("label", { className: "chk" });
+  const c = el("input", { type: "checkbox", checked: !!b.boss });
+  c.onchange = () => { b.boss = c.checked; evChanged(); };
+  l.appendChild(c);
+  l.appendChild(document.createTextNode("ボス (逃げられない)"));
+  into.appendChild(l);
+}
+
+function branch(title, list, extra) {
+  const d = el("div", { className: "branch" });
+  const h = el("div", { className: "brhead" }, title);
+  if (extra) h.appendChild(extra);
+  d.appendChild(h);
+  d.appendChild(blockList(list));
+  return d;
+}
+
+function fields(b, head, body) {
+  switch (b.t) {
+    case "say": body.appendChild(windowText(b, "text")); break;
+    case "set": case "clear": head.appendChild(evText(b.name, (v) => { b.name = v; }, "ev-flags")); break;
+    case "give": case "take": head.appendChild(itemSel(b.item, (v) => { b.item = v; })); break;
+    case "gold": head.appendChild(evNum(b.n, (n) => { b.n = n; })); head.appendChild(el("span", { className: "hint" }, "負の数で払う")); break;
+    case "inn": head.appendChild(evNum(b.price, (n) => { b.price = n; }, { min: 0 })); head.appendChild(el("span", { className: "hint" }, "G / 人")); break;
+    case "join": head.appendChild(memberSel(b.id, (v) => { b.id = v; })); break;
+    case "leave": head.appendChild(evText(b.id, (v) => { b.id = v; }, "ev-people")); break;
+    case "battle": battleFields(b, head); break;
+    case "shop": head.appendChild(evNameList(b.items, (v, set) => itemSel(v, set), () => EV.data.names.items[0])); break;
+    case "warp":
+      head.appendChild(mapSel(b.map, (v) => { b.map = v; }));
+      head.appendChild(evNum(b.x, (n) => { b.x = n; }, { min: 0 }));
+      head.appendChild(evNum(b.y, (n) => { b.y = n; }, { min: 0 }));
+      head.appendChild(dirSel(b.dir, (v) => { b.dir = v; }, "(書かない)"));
+      break;
+    case "comment": head.appendChild(evText(b.text, (v) => { b.text = v.startsWith("#") ? v : "# " + v; })); break;
+    case "ruby": body.appendChild(rubyArea(b, "code")); break;
+    case "if": {
+      const isAsk = b.cond.length === 1 && b.cond[0].c === "ask";
+      if (!isAsk) {
+        const u = el("label", { className: "chk" });
+        const ub = el("input", { type: "checkbox", checked: !!b.unless });
+        ub.onchange = () => { b.unless = ub.checked; if (b.unless) b.elifs = []; evChanged(); evRender(); };
+        u.appendChild(ub);
+        u.appendChild(document.createTextNode("unless (でなければ)"));
+        head.appendChild(u);
+      }
+      body.appendChild(el("div", { className: "brhead" }, isAsk ? "問い" : "条件")).appendChild(condEditor(b.cond));
+      body.appendChild(branch(isAsk ? "はい" : "そうなら", b.then));
+      b.elifs.forEach((e, k) => {
+        const x = el("button", { className: "mini" }, "×");
+        x.onclick = () => { b.elifs.splice(k, 1); evChanged(); evRender(); };
+        const d = branch("そうでなく、もし", e.body, x);
+        d.insertBefore(condEditor(e.cond), d.childNodes[1]);
+        body.appendChild(d);
+      });
+      if (!b.unless && !isAsk) {
+        const a = el("button", { className: "mini" }, "+ そうでなく、もし");
+        a.onclick = () => { b.elifs.push({ cond: [condFresh("flag")], body: [] }); evChanged(); evRender(); };
+        body.appendChild(a);
+      }
+      if (b.else === null) {
+        const a = el("button", { className: "mini" }, isAsk ? "+ いいえ" : "+ そうでなければ");
+        a.onclick = () => { b.else = []; evChanged(); evRender(); };
+        body.appendChild(a);
+      } else {
+        const x = el("button", { className: "mini" }, "×");
+        x.onclick = () => { b.else = null; evChanged(); evRender(); };
+        body.appendChild(branch(isAsk ? "いいえ" : "そうでなければ", b.else, x));
+      }
+      break;
+    }
+    case "choose": {
+      body.appendChild(windowText(b, "text"));
+      const labels = el("div", { className: "frow" });
+      labels.appendChild(el("label", {}, "答え"));
+      b.labels.forEach((l, k) => {
+        labels.appendChild(evText(l, (v) => { b.labels[k] = v; }));
+      });
+      const add = el("button", { className: "mini" }, "+");
+      add.onclick = () => { b.labels.push("答え"); b.whens.push({ n: b.labels.length - 1, body: [] }); evChanged(); evRender(); };
+      labels.appendChild(add);
+      if (b.labels.length > 2) {
+        const rm = el("button", { className: "mini", title: "最後の答えを外す" }, "−");
+        rm.onclick = () => {
+          const n = b.labels.length - 1;
+          b.labels.pop();
+          b.whens = b.whens.filter((w) => w.n !== n);
+          evChanged(); evRender();
+        };
+        labels.appendChild(rm);
+      }
+      body.appendChild(labels);
+      b.whens.forEach((w) => body.appendChild(branch("「" + (b.labels[w.n] !== undefined ? b.labels[w.n] : "?") + "」(" + w.n + ") を選んだら", w.body)));
+      const missing = b.labels.map((_, k) => k).filter((k) => !b.whens.some((w) => w.n === k));
+      if (b.else === null) {
+        const a = el("button", { className: "mini" }, "+ それ以外");
+        a.onclick = () => { b.else = []; evChanged(); evRender(); };
+        body.appendChild(a);
+        missing.forEach((k) => {
+          const m = el("button", { className: "mini" }, "+ 「" + b.labels[k] + "」");
+          m.onclick = () => { b.whens.push({ n: k, body: [] }); b.whens.sort((p, q) => p.n - q.n); evChanged(); evRender(); };
+          body.appendChild(m);
+        });
+      } else {
+        const x = el("button", { className: "mini" }, "×");
+        x.onclick = () => { b.else = null; evChanged(); evRender(); };
+        body.appendChild(branch("それ以外 (" + missing.map((k) => b.labels[k]).join("・") + ")", b.else, x));
+      }
+      break;
+    }
+  }
+}
+
+// ---- warnings ------------------------------------------------------------
+
+function eachText(list, fn) {
+  (list || []).forEach((b) => {
+    if (b.t === "say" || b.t === "choose") fn(b.text);
+    [b.cond].concat((b.elifs || []).map((e) => e.cond)).forEach((c) => (c || []).forEach((t) => { if (t.c === "ask") fn(t.text); }));
+    eachText(b.then, fn); eachText(b.else, fn);
+    (b.elifs || []).forEach((e) => eachText(e.body, fn));
+    (b.whens || []).forEach((w) => eachText(w.body, fn));
+  });
+}
+
+function evWarnings() {
+  const box = $("ev-warn");
+  box.innerHTML = "";
+  const w = EV.data.window;
+  let n = 0;
+  EV.objs.forEach((o, i) => {
+    if (o.dropped) return;
+    eachText(o.model.body, (s) => {
+      const lines = s.split("\n");
+      const wide = lines.find((l) => textWidth(l) > w.text_w);
+      const why = wide !== undefined ? "幅 " + textWidth(wide) + " px > " + w.text_w : lines.length > w.lines ? lines.length + " 行 > " + w.lines : null;
+      if (!why) return;
+      n++;
+      const d = el("div", { className: "use" }, objLabel(o) + ": " + why + "  「" + s.split("\n")[0] + "…」");
+      d.onclick = () => { EV.sel = i; evList(); evRender(); };
+      box.appendChild(d);
+    });
+  });
+  $("ev-warn-title").textContent = "はみ出し (" + n + ")  窓 " + w.text_w + " px・" + w.lines + " 行・" + w.font;
+}
+
+// ---- add, save -----------------------------------------------------------
+
+function evAdd(kind) {
+  const q = S.cursor || { x: 0, y: 0 };
+  const n = EV.data.names;
+  const m = {
+    person: { kind, id: "someone", look: n.looks[0], x: q.x, y: q.y, dir: "down", walk: null, gone: null, body: [{ t: "say", text: "" }] },
+    chest: { kind, x: q.x, y: q.y, item: n.items[0], gold: null },
+    search: { kind, x: q.x, y: q.y, body: [{ t: "say", text: "" }] },
+    step: { kind, x: q.x, y: q.y, body: [{ t: "say", text: "" }] },
+    encounter: { kind, every: 20, foes: [n.monsters[0][0]], most: null, area: null },
+    music: { kind, name: n.tunes[0] },
+    outside: { kind, map: n.maps[0], x: 0, y: 0, dir: "down" },
+    arrive: { kind, body: [] },
+  }[kind];
+  EV.objs.push({ index: null, model: m, orig: null });
+  EV.sel = EV.objs.length - 1;
+  evChanged(); evList(); evRender();
+}
+
+function evChanges() {
+  const out = [];
+  EV.objs.forEach((o) => {
+    if (o.index === null) out.push({ index: null, model: o.model });
+    else if (o.dropped) out.push({ index: o.index, model: null });
+    else if (JSON.stringify(o.model) !== o.orig) out.push({ index: o.index, model: o.model });
+  });
+  return out;
+}
+
+async function evSave() {
+  if (!EV.data) return false;
+  status("確かめて保存しています...");
+  try {
+    const r = await api("PUT", "/api/events/" + EV.map, { version: EV.data.version, changes: evChanges() });
+    log(r.written.length ? "保存: " + r.written.join(", ") + (r.backup ? " (前の版は " + r.backup + ")" : "") : "保存: 変更なし");
+    if (r.warnings.length) log("はみ出し " + r.warnings.length + " か所 (書きました):\n" + r.warnings.map((w) => w.label + ": " + w.why).join("\n"));
+    await evOpen(true);
+    if (typeof reopenMapIfClean === "function") await reopenMapIfClean();
+    if (S.dirty) log("地図のタブに保存していない変更があります。events が変わったので、地図の保存は読み直しを求められます", true);
+    status("保存しました");
+    return true;
+  } catch (e) {
+    log("保存できませんでした: " + e.message, true);
+    status("保存できませんでした (結果を見てください)", true);
+    return false;
+  }
+}
+
+// Try the selected thing: start on the square below it, facing it.
+async function evTry() {
+  if (EV.sel === null) { status("物を選んでください", true); return; }
+  const m = EV.objs[EV.sel].model;
+  if (EV.dirty && !(await evSave())) return;
+  if (m.x !== undefined && m.x !== null) {
+    S.cursor = m.kind === "step" ? { x: m.x, y: m.y + 1 } : { x: m.x, y: m.y + 1 };
+    $("try-dir").value = "up";
+  }
+  await tryRun();
+}
+
+$("ev-add").onchange = () => { const k = $("ev-add").value; $("ev-add").value = ""; if (k) evAdd(k); };
+$("ev-reload").onclick = () => {
+  if (EV.dirty && !confirm("保存していない変更を捨てて読み直しますか")) return;
+  evOpen(true).catch((e) => log(e.message, true));
+};
+$("ev-to-map").onclick = () => {
+  const o = EV.sel !== null ? EV.objs[EV.sel].model : null;
+  setTab("map").then(() => {
+    if (o && o.x !== undefined && o.x !== null) { S.cursor = { x: o.x, y: o.y }; sideInfo(); draw(); }
+  });
+};

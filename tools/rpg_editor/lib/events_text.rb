@@ -1,14 +1,13 @@
 # frozen_string_literal: true
 
-# The things a map's events file (scenario/events/<map>.rb, the scenario
-# language of engine/event.rb) places on squares: person, chest, search and
-# step, each a line at the left margin with "at: [X, Y]". The editor shows
-# them and moves them; only the two numbers of a moved line change, the rest
-# of the file stays as it is. Their contents are edited elsewhere (E4).
+# The things a map's events file places on squares (person, chest, search,
+# step: their "at: [X, Y]"), for the map screen: it shows them and moves
+# them. Read with EventScript (Prism), the one reader of the events; a move
+# changes the two numbers and nothing else of the file.
+require_relative "event_script"
+
 module RpgEditor
   class EventsText
-    PLACED = /\A(person|chest|search|step)\b(.*?)\bat:\s*\[\s*(\d+)\s*,\s*(\d+)\s*\]/
-
     attr_reader :path
 
     def self.read(path) = new(File.exist?(path) ? File.read(path, encoding: Encoding::UTF_8) : nil, path)
@@ -16,46 +15,43 @@ module RpgEditor
     def initialize(text, path)
       @path = path
       @text = text
-      @lines = text ? text.split("\n", -1) : []
+      @script = text && EventScript.new(text)
+    rescue EventScript::Invalid => e
+      raise ArgumentError, "#{path}: #{e.message}"
     end
 
     def exist? = !@text.nil?
 
+    # line: the object's first line (0-based), what a move names it by.
     def objects
-      @lines.each_with_index.filter_map do |l, i|
-        m = PLACED.match(l) or next
-        { line: i, kind: m[1], label: label(m[1], l), x: m[3].to_i, y: m[4].to_i }
+      return [] unless @script
+
+      @script.objects.filter_map do |o|
+        next unless EventScript::PLACED.include?(o[:call]) && o[:at]
+
+        { line: o[:line], index: o[:index], kind: o[:call], label: o[:label], x: o[:x], y: o[:y] }
       end
     end
 
-    # moves: [{line:, x:, y:, to_x:, to_y:}]; the line must still say x, y.
+    # moves: [{line:, x:, y:, to_x:, to_y:}]; the thing must still be at x, y.
     def move(moves)
-      moves.each do |mv|
+      edits = moves.map do |mv|
         mv = mv.transform_keys(&:to_s)
         i = Integer(mv["line"])
-        l = @lines[i] or raise ArgumentError, "#{@path}: no line #{i + 1}"
-        m = PLACED.match(l)
-        unless m && m[3].to_i == Integer(mv["x"]) && m[4].to_i == Integer(mv["y"])
+        o = @script&.objects&.find { |x| x[:line] == i && x[:at] }
+        raise ArgumentError, "#{@path}: nothing placed on line #{i + 1}" unless o
+        unless o[:x] == Integer(mv["x"]) && o[:y] == Integer(mv["y"])
           raise ArgumentError, "#{@path}:#{i + 1}: not the thing at (#{mv['x']}, #{mv['y']}) any more"
         end
 
-        a, b = m.begin(3), m.end(4)
-        seg = l[a...b].sub(/\A\d+/, Integer(mv["to_x"]).to_s).sub(/\d+\z/, Integer(mv["to_y"]).to_s)
-        @lines[i] = l[0...a] + seg + l[b..]
+        [[o[:at][0], Integer(mv["to_x"])], [o[:at][1], Integer(mv["to_y"])]]
       end
+      text = @text.dup
+      edits.flatten(1).sort_by { |(f, _), _| -f }.each { |(f, t), n| text[f...t] = n.to_s }
+      @text = text
+      @script = EventScript.new(text)
     end
 
-    def to_s = @lines.join("\n")
-
-    private
-
-    def label(kind, line)
-      case kind
-      when "person" then line[/\Aperson\s+:(\w+)/, 1] || "person"
-      when "chest"
-        line[/item:\s*"([^"]*)"/, 1] || (g = line[/gold:\s*(\d+)/, 1]) && "#{g} G" || "chest"
-      else kind
-      end
-    end
+    def to_s = @text.to_s
   end
 end
