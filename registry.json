@@ -1418,7 +1418,7 @@
       "min_os": "3.5.2",
       "stage": "dev",
       "base": "apps/rpg_demo/",
-      "sha256": "e0ddce6070cfafc4435aff59ac26998deace0747f5e21276036b5d517eeacbe3",
+      "sha256": "8f6c17d705ba4463a794500b20f9c15ec89a6b0745ca2039729c743a7bca1729",
       "image": {
         "path": "rpg_demo.png",
         "size": 6416

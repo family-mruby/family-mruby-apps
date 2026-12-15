@@ -32,7 +32,7 @@ art m own/mountain.png 16
 :  g  tile   1,1        -  walk
 ,  g  auto   3,0        -  walk
 ~  g  auto   0,10       -  block
-T  o  forest 3,7        .  block
+T  o  forest 3,7        .  walk
 t  o  tile   8,7        .  block
 H  o  tile   7,26       .  walk
 h  o  tile   8,27       .  block

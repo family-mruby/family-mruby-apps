@@ -186,7 +186,7 @@ F	my_pilot.rb	2855
 F	my_pilot.py	3224
 F	README.md	1114
 F	README.ja.md	2682
-A	rpg_demo	2.0.0	RPG Demo	RPGデモ	The Waking Dragon: a short original RPG. Travel the field, a town, a castle and two caves with up to four companions, and seal the dragon (30-60 min)	目覚めた竜: フィールド・町・城・ほら穴2つを4人までの仲間と旅して、竜を封じる短いRPG (30〜60分)	game	Family mruby	modern	426	240			e0ddce6070cfafc4435aff59ac26998deace0747f5e21276036b5d517eeacbe3	apps/rpg_demo/	rpg_demo.thumb.png	870		3.5.2	dev
+A	rpg_demo	2.0.0	RPG Demo	RPGデモ	The Waking Dragon: a short original RPG. Travel the field, a town, a castle and two caves with up to four companions, and seal the dragon (30-60 min)	目覚めた竜: フィールド・町・城・ほら穴2つを4人までの仲間と旅して、竜を封じる短いRPG (30〜60分)	game	Family mruby	modern	426	240			8f6c17d705ba4463a794500b20f9c15ec89a6b0745ca2039729c743a7bca1729	apps/rpg_demo/	rpg_demo.thumb.png	870		3.5.2	dev
 F	rpg_demo.app.toml	1444
 F	rpg_demo.app.rb	2665
 F	engine/battle.rb	16571
