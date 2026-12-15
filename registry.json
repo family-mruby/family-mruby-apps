@@ -1418,7 +1418,7 @@
       "min_os": "3.5.2",
       "stage": "dev",
       "base": "apps/rpg_demo/",
-      "sha256": "8f6c17d705ba4463a794500b20f9c15ec89a6b0745ca2039729c743a7bca1729",
+      "sha256": "ba600d10a81395cd466e6e56f8e52b5a13c2fc74734128b4b8028e073a0e0063",
       "image": {
         "path": "rpg_demo.png",
         "size": 6416
@@ -1590,7 +1590,7 @@
         },
         {
           "path": "scenario/gfx/tiles_world.png",
-          "size": 3012
+          "size": 3467
         },
         {
           "path": "scenario/events/castle.rb",
