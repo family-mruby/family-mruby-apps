@@ -32,7 +32,7 @@
     "あそんでくれて ありがとう！"
   ],
   "tilesets": ["world", "dungeon", "kenney"],
-  "maps": ["field", "town", "castle", "cave", "lair1", "lair2"],
+  "maps": ["field", "town", "castle", "cave", "lair1", "lair2", "tower1", "tower2"],
   "looks": ["Warrior-Blue", "Mage-Cyan", "Soldier-Red", "Archer-Green",
             "Warrior-Red", "Soldier-Blue", "Soldier-Yellow", "Mage-Red",
             "Archer-Purple", "Character-Base"],

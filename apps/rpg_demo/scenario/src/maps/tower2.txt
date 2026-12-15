@@ -1,0 +1,17 @@
+# The eastern watchtower, the top: the dragon's lizard captain holds the
+# hall; its one way in is a step event (scenario/events/tower2.rb).
+tiles dungeon
+border _
+---
+_________________
+_#####i###i#####_
+_#<,,,#,,,,,,,$#_
+_#,,,,#,,,S,,,,#_
+_#,o,,#,,,,,,,,#_
+_#,,,,####,#####_
+_#,,,,,,,,,,,,,#_
+_#,,o,,,,,,o,,,#_
+_###############_
+_________________
+---
+exit 2 2 tower1 16 3 down

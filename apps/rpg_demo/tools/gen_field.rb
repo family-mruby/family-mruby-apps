@@ -141,10 +141,15 @@ end
 put(5, 26, "-"); put(6, 26, "G"); put(7, 26, "-")
 blob(5, 36, 2, ".", only: %w[A a])
 
-# --- the middle: lake, woods
-blob(36, 26, 4, "~", wobble: 0.3); blob(39, 23, 2, "~")
+# --- the south-east: a highland (a plateau ringed by cliffs) with the
+# watchtower on top; the lake keeps the party off its western side, the
+# stairs are up its eastern face, so the way goes round it
+blob(37, 30, 7, "p", wobble: 0.22, only: %w[. : t])
+blob(27, 24, 3, "~", wobble: 0.3); blob(30, 21, 2, "~")
+
+# --- the middle: woods
 blob(18, 18, 3, "T"); blob(31, 19, 3, "T"); blob(42, 19, 3, "T")
-blob(18, 33, 3, "T"); blob(29, 33, 4, "T"); blob(43, 29, 3, "T")
+blob(18, 33, 3, "T"); blob(27, 34, 3, "T")
 blob(23, 28, 3, "T"); blob(4, 19, 3, "T"); blob(9, 21, 3, "T"); blob(10, 36, 3, "T")
 
 # --- the roads
@@ -188,14 +193,16 @@ end
   put(x, y, R.rand < 0.5 ? "t" : ":")
 end
 
-# --- mend the forests: drop squares make_maps cannot draw, until none
+# --- mend the forests and the plateau: drop squares make_maps cannot draw
+# (forest_tile's rules), until none
 N_, E_, S_, W_ = 1, 2, 4, 8
-loop do
+def mend(own, to)
+ loop do
   bad = []
   (0...H).each do |y|
     (0...W).each do |x|
-      next unless at(x, y) == "T"
-      t = ->(dx, dy) { at(x + dx, y + dy) == "T" }
+      next unless at(x, y) == own
+      t = ->(dx, dy) { at(x + dx, y + dy) == own }
       m = (t[0, -1] ? N_ : 0) | (t[1, 0] ? E_ : 0) | (t[0, 1] ? S_ : 0) | (t[-1, 0] ? W_ : 0)
       ok = (m & (N_ | S_)) != 0 && (m & (E_ | W_)) != 0
       if ok
@@ -210,11 +217,37 @@ loop do
     end
   end
   break if bad.empty?
-  bad.each { |x, y| put(x, y, ".") }
+  bad.each { |x, y| put(x, y, to) }
+ end
+end
+mend("T", ".")
+mend("p", ".")
+
+# the plateau: its top (every neighbour plateau) is walked on, the rest is
+# cliff; the stairs up the eastern face, nearest the middle row; the tower
+# on the top, as far west as it goes
+cells = (0...H).flat_map { |y| (0...W).map { |x| [x, y] } }.select { |x, y| at(x, y) == "p" }
+top = cells.select { |x, y| [-1, 0, 1].product([-1, 0, 1]).all? { |dx, dy| at(x + dx, y + dy) == "p" } }
+cells.each { |x, y| put(x, y, "^") }
+top.each { |x, y| put(x, y, "'") }
+face = cells.select do |x, y|
+  at(x + 1, y) == "." && at(x - 1, y) == "'" && at(x, y - 1) == "^" && at(x, y + 1) == "^" &&
+    at(x - 1, y - 1) != "." && at(x - 1, y + 1) != "."
+end
+abort "no eastern face for the stairs" if face.empty?
+sx, sy = face.min_by { |x, y| (y - 31).abs }
+put(sx, sy, ")")
+TOWER = top.select { |x, y| top.include?([x, y + 1]) }.min_by { |x, y| [x, y] }
+put(TOWER[0], TOWER[1], "Y"); put(TOWER[0], TOWER[1] + 1, "Y")
+# woods and a ridge of hills up there: the way to the tower winds
+blob(39, 33, 3, "F", only: ["'"]); blob(35, 26, 3, "F", only: ["'"])
+mend("F", "'")
+[[37, 29], [38, 29], [39, 29], [39, 30], [36, 31], [35, 31], [40, 34], [41, 33]].each do |x, y|
+  put(x, y, "b") if at(x, y) == "'"
 end
 
 # --- the gates cannot be walked round
-WALK = %w[. : , T G \[ \] H C O P]
+WALK = %w[. : , T G \[ \] H C O P ' ) Y F]
 def reach(from, shut)
   seen = { from => true }
   todo = [from]
@@ -224,7 +257,7 @@ def reach(from, shut)
       n = [x + dx, y + dy]
       next if seen[n] || !WALK.include?(at(*n)) || shut.include?(n)
       seen[n] = true
-      todo << n unless %w[H C P O].include?(at(*n))   # the exits lead off the map
+      todo << n unless %w[H C P O Y].include?(at(*n))   # the exits lead off the map
     end
   end
   seen
@@ -235,6 +268,8 @@ warn "the cave is reachable past the gate" if s[[5, 35]]
 warn "the lair is reachable past the gate" if s[[8, 3]]
 warn "the town is not reachable" unless s[[19, 25]]
 warn "the castle is not reachable" unless s[[24, 20]]
+warn "the tower is not reachable" unless s[[TOWER[0], TOWER[1] + 1]]
+warn "the tower (#{TOWER[0]}, #{TOWER[1]}), the stairs (#{sx}, #{sy})"
 s = reach([23, 22], [north])
 warn "the cave is not reachable" unless s[[5, 35]]
 warn "the lair is reachable without the north gate" if s[[8, 3]]

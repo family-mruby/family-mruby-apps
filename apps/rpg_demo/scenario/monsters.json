@@ -18,6 +18,7 @@
     {"id": "venom", "name": "ドクグモ", "pic": "m45_alt", "hp": 32, "power": 30, "armor": 18, "speed": 13, "exp": 22, "gold": 15, "skills": [["かみつき", 30], ["ねむりのこな", 10]]},
     {"id": "knight", "name": "ヤミヨロイ", "pic": "m33", "hp": 40, "power": 34, "armor": 34, "speed": 8, "exp": 32, "gold": 30},
     {"id": "wyrm", "name": "ハネヘビ", "pic": "m11_alt", "hp": 38, "power": 32, "armor": 20, "speed": 16, "exp": 30, "gold": 24, "skills": [["ねむりのこな", 15]]},
+    {"id": "gaz", "name": "ガズ", "pic": "m23", "big": true, "hp": 300, "power": 42, "armor": 24, "speed": 11, "exp": 200, "gold": 200, "acts": 2, "skills": [["ヒバナ", 25], ["かみつき", 20]]},
     {"id": "dragon", "name": "ガンクリュウ", "pic": "m44", "big": true, "hp": 420, "power": 44, "armor": 30, "speed": 12, "exp": 400, "gold": 500, "acts": 2, "skills": [["ひのいき", 30], ["ねむりのこな", 10]]}
   ]
 }

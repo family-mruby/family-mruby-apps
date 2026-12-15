@@ -330,7 +330,7 @@ def build_cells(map, set)
       d = KWALL[m] || (WRONG << "#{where_at.call(x, y)}: no wall piece for this shape" and [1, 1])
       [e.x + d[0], e.y + d[1]]
     when "forest"
-      forest_tile(e.x, e.y, mask.call(x, y, e.char, ground), open_corners.call(x, y, e.char, false), where_at.call(x, y))
+      forest_tile(e.x, e.y, mask.call(x, y, e.char, ground), open_corners.call(x, y, e.char, ground), where_at.call(x, y))
     when "wall" then WALL[mask.call(x, y, e.char, ground)].then { |dx, dy| [e.x + dx, e.y + dy] }
     when "stamp"
       dx = 0

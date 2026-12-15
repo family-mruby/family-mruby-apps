@@ -61,3 +61,18 @@ a  o  tile   m:1,0      .  block
 G  o  tile   19,29      .  walk
 [  o  tile   11,32      ~  walk
 ]  o  tile   13,32      ~  walk
+# The highland: a plateau whose rim is a cliff (blocks) and whose top is
+# walked on. The rim is drawn like a forest (Puny World lays out its plateau
+# and its inner corners as it does its square forest). The top is ' : a
+# see-through square over the plateau, so it counts as plateau to its
+# neighbours. = is the stairs up its southern face, ) up its eastern one.
+# Y is the watchtower (our own drawing, two squares tall).
+art tw own/tower.png 16
+^  g  forest 0,4        -  block
+'  o  tile   0,40       ^  walk
+=  o  tile   6,6        ^  walk
+)  o  tile   7,5        ^  walk
+Y  o  stamp  tw:0,0,1,2 ^  walk
+# woods and hills up on the highland
+F  o  forest 3,7        ^  walk
+b  o  tile   m:1,0      ^  block

@@ -1,0 +1,23 @@
+# The eastern watchtower, the ground floor: taken by the dragon's men.
+# Down the stairs at the south to the field, up at the north-east.
+tiles dungeon
+border _
+---
+___________________
+_#####i#####i#####_
+_#,,,,,,,,#,,,,,>#_
+_#,o,,,o,,#,,o,,,#_
+_#,,,,,,,,#,,,,,,#_
+_#,,,####,#,###,##_
+_#,,,#$,,,#,,,#,,#_
+_#,,,#,,o,,,,,#,,#_
+_#,,,#####,####,,#_
+_#,,,,,,,,,,,,,,,#_
+_#,o,,,,,,,,,,,o,#_
+_#,,,,,i###i,,,,,#_
+_#,,,,,,,,,,,,,,,#_
+_########<########_
+___________________
+---
+exit 9 13 field 32 29 right
+exit 16 2 tower2 2 3 down

@@ -5,6 +5,7 @@
     {"name": "どくけしそう", "kind": "tool", "price": 10, "cure": "poison"},
     {"name": "銅のかぎ", "kind": "key"},
     {"name": "封印の石", "kind": "key"},
+    {"name": "峠の通行手形", "kind": "key"},
 
     {"name": "こんぼう", "kind": "weapon", "price": 30, "power": 4, "who": ["yuu", "garo", "rita"]},
     {"name": "かしのつえ", "kind": "weapon", "price": 20, "power": 3, "who": ["mina"]},
