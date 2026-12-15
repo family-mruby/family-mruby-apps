@@ -212,7 +212,7 @@ F	my_pilot.py	3224
 F	README.md	1114
 F	README.ja.md	2682
 I	robo_explorer.png	4431
-A	rpg_demo	2.0.0	RPG Demo	RPGデモ	The Waking Dragon: a short original RPG. Travel the field, a town, a castle and two caves with up to four companions, and seal the dragon (30-60 min)	竜の封印: フィールド・町・城・洞穴2つを4人までの仲間と旅して、竜を封じる短いRPG (30〜60分)	game	Family mruby	modern	426	240			82cabf52701c51a45cf6100a75ff0ff77200a08171a80c5bc61bda45759333ae	apps/rpg_demo/				3.5.2	dev
+A	rpg_demo	2.0.0	RPG Demo	RPGデモ	The Waking Dragon: a short original RPG. Travel the field, a town, a castle and two caves with up to four companions, and seal the dragon (30-60 min)	竜の封印: フィールド・町・城・洞穴2つを4人までの仲間と旅して、竜を封じる短いRPG (30〜60分)	game	Family mruby	modern	426	240			b09b9957d42e7d6c32cf41397a543493738abf3523db83986d8f945b5c2acda1	apps/rpg_demo/				3.5.2	dev
 F	rpg_demo.app.toml	1438
 F	rpg_demo.app.rb	2685
 F	engine/battle.rb	16314
@@ -258,7 +258,7 @@ F	scenario/gfx/monsters.png	9483
 F	scenario/gfx/tiles_dungeon.png	999
 F	scenario/gfx/tiles_kenney.png	3737
 F	scenario/gfx/tiles_world.png	5556
-F	scenario/events/castle.rb	3784
+F	scenario/events/castle.rb	3802
 F	scenario/events/cave.rb	984
 F	scenario/events/field.rb	4618
 F	scenario/events/lair1.rb	217

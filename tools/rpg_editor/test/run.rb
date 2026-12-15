@@ -244,7 +244,7 @@ check.call("a line wider than the window and a fourth line are found, a line tha
            project.events.overflow("a\nb\nc\nd", win).to_s.include?("4 lines") &&
            project.events.overflow("あ" * 31 + "\nb\nc", win).nil?)
 found = maps.sum { |m| File.exist?(project.events_path(m)) ? project.events.warnings(RpgEditor::EventScript.new(File.read(project.events_path(m)))).size : 0 }
-check.call("the game's own text: #{found} say that does not fit (castle's arrive, four lines)", found == 1)
+check.call("the game's own text: #{found} say that does not fit", found.zero?)
 
 # 10. an old save
 out = `#{RbConfig.ruby.inspect} #{File.join(__dir__, 'old_save.rb').inspect} #{app.inspect} 2>&1`

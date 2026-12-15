@@ -1366,7 +1366,7 @@
       "min_os": "3.5.2",
       "stage": "dev",
       "base": "apps/rpg_demo/",
-      "sha256": "82cabf52701c51a45cf6100a75ff0ff77200a08171a80c5bc61bda45759333ae",
+      "sha256": "b09b9957d42e7d6c32cf41397a543493738abf3523db83986d8f945b5c2acda1",
       "images": [
         {
           "path": "rpg_demo.png",
@@ -1556,7 +1556,7 @@
         },
         {
           "path": "scenario/events/castle.rb",
-          "size": 3784
+          "size": 3802
         },
         {
           "path": "scenario/events/cave.rb",
