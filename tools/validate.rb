@@ -149,8 +149,48 @@ module Validate
       end
       e << "#{rel}: app_requires lists an app twice" if req.uniq.size != req.size
     end
+    e.concat(check_requires_min(manifests))
     e.concat(check_require_loops(manifests))
     e
+  end
+
+  # app_requires_min = { dep = "x.y.z" } is the oldest version of a
+  # dependency the app works with. A store that knows it updates an older
+  # installed copy before installing the app; the version in this registry
+  # has to be at least that, or the store could only refuse.
+  def self.check_requires_min(manifests)
+    e = []
+    manifests.each do |_id, (m, rel)|
+      mins = m["app_requires_min"]
+      next if mins.nil?
+      unless mins.is_a?(Hash)
+        e << "#{rel}: app_requires_min must be an inline table, as app_requires_min = { dep = \"1.2.0\" }"
+        next
+      end
+      req = m["app_requires"].is_a?(Array) ? m["app_requires"] : []
+      mins.each do |dep, ver|
+        unless ver =~ /\A\d+\.\d+\.\d+\z/
+          e << "#{rel}: app_requires_min #{dep} = #{ver.inspect} is not <n>.<n>.<n>"
+          next
+        end
+        unless req.include?(dep)
+          e << "#{rel}: app_requires_min names #{dep.inspect}, which app_requires does not list"
+          next
+        end
+        have = manifests[dep] && manifests[dep][0]["app_version"]
+        next unless have.is_a?(String) && have =~ /\A\d+\.\d+\.\d+\z/
+        if version_cmp(have, ver) < 0
+          e << "#{rel}: app_requires_min #{dep} = \"#{ver}\", but #{dep} here is only #{have}"
+        end
+      end
+    end
+    e
+  end
+
+  # -1, 0 or 1, comparing "1.2.0" with "1.10.0" part by part as numbers
+  # (the way the store compares them).
+  def self.version_cmp(x, y)
+    x.split(".").map(&:to_i) <=> y.split(".").map(&:to_i)
   end
 
   # A loop would have the store install forever (or refuse every app on it).

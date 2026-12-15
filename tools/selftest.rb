@@ -217,6 +217,38 @@ module Selftest
       add("#{d}/apps/paint_pad/paint_pad.app.toml", 'app_requires = ["hello_store"]')
     }, :no_error],
 
+    # ---- the lowest version of a dependency (app_requires_min) ----
+
+    ["a lowest version the dependency here meets", ->(d) {
+      add("#{d}/apps/wide_only/wide_only.app.toml",
+          %(app_requires = ["paint_pad"]\napp_requires_min = { paint_pad = "1.1.0" }))
+    }, :no_error],
+
+    ["a lowest version newer than the dependency here", ->(d) {
+      add("#{d}/apps/wide_only/wide_only.app.toml",
+          %(app_requires = ["paint_pad"]\napp_requires_min = { paint_pad = "1.10.0" }))
+    }, "but paint_pad here is only 1.1.0"],
+
+    ["a lowest version for an app not in app_requires", ->(d) {
+      add("#{d}/apps/wide_only/wide_only.app.toml",
+          %(app_requires = ["paint_pad"]\napp_requires_min = { hello_store = "1.0.0" }))
+    }, "which app_requires does not list"],
+
+    ["a lowest version that is not <n>.<n>.<n>", ->(d) {
+      add("#{d}/apps/wide_only/wide_only.app.toml",
+          %(app_requires = ["paint_pad"]\napp_requires_min = { paint_pad = "1.1" }))
+    }, "paint_pad = \"1.1\" is not <n>.<n>.<n>"],
+
+    ["a lowest version given as a string", ->(d) {
+      add("#{d}/apps/wide_only/wide_only.app.toml",
+          %(app_requires = ["paint_pad"]\napp_requires_min = "1.1.0"))
+    }, "app_requires_min must be an inline table"],
+
+    ["a lowest version given as a number", ->(d) {
+      add("#{d}/apps/wide_only/wide_only.app.toml",
+          %(app_requires = ["paint_pad"]\napp_requires_min = { paint_pad = 1 }))
+    }, "inline table entries must be key = \"string\""],
+
     ["a firmware version that is not <n>.<n>.<n>", ->(d) {
       add("#{d}/apps/paint_pad/paint_pad.app.toml", 'app_min_os = "3.3"')
     }, "app_min_os \"3.3\" is not"],
