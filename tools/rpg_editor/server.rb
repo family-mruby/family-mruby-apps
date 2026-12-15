@@ -15,7 +15,9 @@
 #   GET  /api/tilesets/SET/art/NAME.png   one art sheet (a prefab drawn from the sheets)
 #   GET  /api/maps/MAP                    rows, exits, edge, the events' placed things
 #   POST /api/maps/MAP/render             {rows} -> each square's pictures and flags
-#   PUT  /api/maps/MAP                    {rows, exits, edge, moves, version} -> written
+#   PUT  /api/maps/MAP                    {rows, exits, edge, places, moves, version} -> written
+#   POST /api/maps/MAP/quick              {kind: door|chest|move|inn, x, y, ..., version} -> written
+#   GET  /api/places                      every map's size and named places, every way between maps
 #   POST /api/bake                        tools/make_maps.rb, then tools/bake_gfx.rb
 #   POST /api/try                         {map, x, y, dir, level} -> a save there, the app run
 #   GET  /api/db                          the tables (items, monsters, spells, members), their fields
@@ -92,6 +94,8 @@ module RpgEditor
         d = body(req)
         json(p.render(Regexp.last_match(1), Array(d["rows"]).map(&:to_s), d["border"]))
       in ["PUT", %r{\A/api/maps/(\w+)\z}] then json(p.save_map(Regexp.last_match(1), body(req)))
+      in ["POST", %r{\A/api/maps/(\w+)/quick\z}] then json(p.quick(Regexp.last_match(1), body(req)))
+      in ["GET", "/api/places"] then json(p.places_read)
       in ["POST", "/api/bake"] then json(p.bake)
       in ["POST", "/api/try"] then json(p.try(body(req)))
       in ["GET", "/api/db"] then json(p.db.read)

@@ -33,6 +33,15 @@
 #    a run over HTTP can be followed and stopped. A rename reaches the
 #    expectations (a name that is a key keeps its place), a thing they use
 #    is not dropped, and the places come in the story's order.
+# 13. Named places (E8): every place and named destination reads and writes
+#    back the same, a place changed or added and put back gives the text
+#    again; every destination of the game resolves, and the ones rewritten
+#    to names land where their numbers did (the baked exits and edges, and
+#    the engine's own lookup of a warp's or outside's name in the baked map);
+#    a name a map does not have and a square outside the map are refused
+#    (the map's save, make_maps.rb, the events' save); a warp to a wall, a
+#    chest tile without its chest and a person in a wall are told; the
+#    things often made at once (door, chest, move, inn) write plain lines.
 # 12. Tiles and pictures, settings: every .tiles reads and writes back the
 #    same (also saved over HTTP); a tile added and dropped gives the file
 #    back; a character on the maps is not dropped; the looks reordered and
@@ -158,6 +167,8 @@ words_text = <<~RUBY
       say "c"
     elsif stats.wins > 3 && stats.play_time >= 60 && party.leader.knows?("ヒバナ") && !battle(:jelly)
       say "d"
+    elsif player.x >= 3 && player.y < 7
+      say "e"
     end
   end
 RUBY
@@ -168,7 +179,7 @@ kinds = terms.flatten.map { |t| t["c"] }.uniq.sort
 sets = wm["body"][0]["then"].map { |b| b["t"] }
 check.call("every condition form (#{kinds.size}: #{kinds.join(' ')}) and the value blocks (#{sets.uniq.join(' ')}) " \
            "are blocks, || is one, and written back the same",
-           kinds.size == 17 && sets == %w[var var var flagset selfset] && wm["body"][0]["or"] == true &&
+           kinds.size == 18 && sets == %w[var var var flagset selfset] && wm["body"][0]["or"] == true &&
            RpgEditor::EventScript.gen(JSON.parse(JSON.generate(wm))) == words_text.chomp)
 boxed = ["if !(money > 3)\nend", "if money > 3 || flags[:a] && flags[:b]\nend", "if flags[:a] == true\nend",
          "if flag?(:a)\nend", "vars[:a] = \"x\"", "vars[:a] *= 2"]
@@ -282,8 +293,8 @@ begin
     next check.call("GET #{m}", false) unless code == 200
 
     code, r = req.call(Net::HTTP::Put, "/api/maps/#{m}",
-                       { rows: d["rows"], exits: d["exits"], edge: d["edge"], moves: [], version: d["version"],
-                         force: true })
+                       { rows: d["rows"], exits: d["exits"], edge: d["edge"], places: d["places"], moves: [],
+                         version: d["version"], force: true })
     check.call("PUT #{m} unchanged (written: #{code == 200 ? r['written'].size : r})", code == 200 && r["written"].size >= 1)
   end
   check.call("after saving every map unchanged, git status of scenario/ is empty", git_dirty.call.empty?)
@@ -296,11 +307,18 @@ begin
   code, = req.call(Net::HTTP::Put, "/api/maps/#{m}", { rows: rows, version: d["version"] })
   check.call("a control character in a row is refused (#{code})", code == 422)
   ex = d["exits"].first || { "x" => 0, "y" => 0 }
+  wall = d["rows"].each_with_index.lazy.flat_map { |row, y| row.size.times.map { |x| [x, y] } }
+                  .find { |x, y| RpgEditor::Places.new(project).walk_of(m, x, y) == "block" }
   code, r = req.call(Net::HTTP::Put, "/api/maps/#{m}",
-                     { rows: d["rows"], exits: d["exits"] + [{ x: ex["x"], y: ex["y"], map: m, tx: -5, ty: -5 }],
+                     { rows: d["rows"], exits: d["exits"] + [{ x: ex["x"], y: ex["y"], map: m, tx: wall[0], ty: wall[1] }],
                        edge: d["edge"], version: d["version"] })
   check.call("an exit to a square one cannot stand on is refused by make_maps.rb (#{code})",
              code == 422 && r["error"].to_s.include?("cannot be stood on"))
+  code, r = req.call(Net::HTTP::Put, "/api/maps/#{m}",
+                     { rows: d["rows"], exits: d["exits"] + [{ x: ex["x"], y: ex["y"], map: m, tx: -5, ty: -5 }],
+                       edge: d["edge"], version: d["version"] })
+  check.call("an exit to a square outside the map is refused (#{code})",
+             code == 422 && r["error"].to_s.include?("outside the map"))
   check.call("... and nothing was written", File.read(project.map_path(m)) == before && git_dirty.call.empty?)
   code, = req.call(Net::HTTP::Put, "/api/maps/#{m}", { rows: d["rows"], version: "0" })
   check.call("a save over a file changed since it was opened is refused (#{code})", code == 409)
@@ -679,6 +697,191 @@ begin
   code2, = call.call(Net::HTTP::Put, "/api/settings/game", { version: s3["version"], game: s["game"] })
   check.call("game.json changed (#{code}: #{gdiff.size} lines) and back (#{code2}) leaves git status empty",
              code == 200 && gdiff.size == 2 && code2 == 200 && git_dirty_app.call.empty?)
+ensure
+  server.stop
+  th.join(2)
+end
+
+# 13. named places (E8)
+require "open3"
+require_relative "../../../apps/rpg_demo/tools/rdbin" unless defined?(RdBinReader)
+places = RpgEditor::Places.new(project)
+maps.each do |m|
+  path = project.map_path(m)
+  text = File.read(path)
+  t = RdMapText.new(text, path)
+  pls = t.places.map(&:to_h)
+  next if pls.empty?
+
+  moved = pls.map { |q| q.merge(x: q[:x] + 1, name: "#{q[:name]}_x", dir: "left") } + [{ name: "new_one", x: 0, y: 0 }]
+  t.set_commands(t.exits.map(&:to_h), t.edge&.to_h, moved)
+  t2 = RdMapText.new(t.to_s, path)
+  changed = t2.places.map(&:name) == moved.map { |q| q[:name] }
+  t2.set_commands(t2.exits.map(&:to_h), t2.edge&.to_h, t2.places.map(&:to_h).first(pls.size).zip(pls).map { |a, b| b.merge(line: a[:line]) })
+  check.call("#{m}: #{pls.size} place(s) renamed, moved and one added, then put back, gives the same text", changed && t2.to_s == text)
+end
+t = RdMapText.new("tiles world\nborder ~\n---\n..\n---\nexit 0 0 field 1 1\n", "draft")
+t.set_commands(t.exits.map(&:to_h), nil, [{ name: "here", x: 1, y: 0, dir: "up" }])
+check.call("a place on a map that had none goes before the first command",
+           t.to_s == "tiles world\nborder ~\n---\n..\n---\nplace here 1 0 up\nexit 0 0 field 1 1\n")
+all = places.links
+check.call("every destination of the game resolves (#{all.size}: #{all.count { |l| l[:place] }} by name)",
+           all.all? { |l| l[:to] } && maps.all? { |m| places.check(m)[:errors].empty? })
+check.call("the game's own maps and events have nothing to tell (warnings: #{maps.sum { |m| places.check(m)[:warnings].size }})",
+           maps.all? { |m| places.check(m)[:warnings].empty? })
+if project.id == "rpg_demo"
+  # The destinations as they were written in numbers before they were names.
+  before = {
+    "field" => [[24, 20, "castle", 12, 20, "up"], [25, 20, "castle", 12, 20, "up"], [19, 25, "town", 12, 18, "up"],
+                [5, 35, "cave", 2, 2, "down"], [36, 27, "tower1", 9, 12, "up"], [36, 28, "tower1", 9, 12, "up"]],
+    "cave" => [[3, 2, "field", 5, 36, "down"], [27, 2, "field", 19, 26, "down"]],
+    "lair1" => [[2, 2, "field", 8, 4, "down"], [27, 8, "lair2", 2, 3, "down"]],
+    "lair2" => [[2, 2, "lair1", 27, 7, "down"]],
+    "tower1" => [[9, 13, "field", 36, 29, "down"], [16, 2, "tower2", 2, 3, "down"]],
+    "tower2" => [[2, 2, "tower1", 16, 3, "down"]],
+    "castle" => [[nil, nil, "field", 24, 21, "down"]], "town" => [[nil, nil, "field", 19, 26, "down"]]
+  }
+  events_before = [["lair1", "outside", "field", 8, 4, "down"], ["lair2", "outside", "field", 8, 4, "down"],
+                   ["lair2", "warp", "field", 8, 4, "down"], ["tower1", "outside", "field", 36, 29, "down"],
+                   ["tower2", "outside", "field", 36, 29, "down"], ["cave", "outside", "field", 5, 36, "down"],
+                   ["field", "warp", "lair1", 2, 3, "down"]]
+  dirs = %w[down up left right]
+  baked = before.to_h do |m, _|
+    c = RdBinReader.read(File.join(app, "scenario", "maps", "#{m}.rdb"))
+    ex = c["EXIT"].unpack("vvCvvC" * (c["EXIT"].bytesize / 10)).each_slice(6).to_a
+    eto, ex_x, ex_y, edir = c["INFO"].unpack("v4CCvvC")[5..]
+    ex << [nil, nil, eto, ex_x, ex_y, edir] unless eto == 255
+    [m, ex]
+  end
+  want = before.transform_values { |l| l.map { |x, y, to, tx, ty, d| [x, y, maps.index(to), tx, ty, dirs.index(d)] } }
+  named = all.count { |l| %w[exit edge].include?(l[:kind]) && l[:place] }
+  check.call("the #{named} exits and edges written as names bake to the numbers they had (EXIT, INFO)", baked == want && named == 16)
+  # The engine's own lookup (engine/map.rb RdMap#place) in the baked maps.
+  evl = all.select { |l| %w[warp outside].include?(l[:kind]) }
+  script = <<~RUBY
+    class TileMap; def self.from_bytes(_) = new; def width = 0; def height = 0; end
+    load File.join(ARGV[0], "bin.rb"); load File.join(ARGV[0], "map.rb")
+    STDIN.read.split("\n").each { |q| m, n = q.split; puts RdMap.new(0, File.join(ARGV[1], m + ".rdb")).place(n).inspect }
+  RUBY
+  out, = Open3.capture2(RbConfig.ruby, "-e", script, File.join(app, "engine"), File.join(app, "scenario", "maps"),
+                        stdin_data: evl.map { |l| "#{l[:map]} #{l[:place]}" }.join("\n"))
+  got = evl.zip(out.lines.map { |v| eval(v) }).map do |l, pl|
+    d = l[:dir] || (pl && dirs[pl[2]])
+    [l[:from], l[:kind], l[:map], pl&.first, pl&.[](1), d]
+  end
+  check.call("the #{evl.size} warp and outside names, looked up by the engine in the baked maps, land where their numbers did",
+             evl.all? { |l| l[:place] } && got.sort == events_before.sort)
+end
+# A name a map does not have, a square outside it: refused before anything is written.
+m = maps.first
+draft = RdMapText.read(project.map_path(m))
+bad = draft.exits.map(&:to_h)
+target = bad.first || { x: 0, y: 0 }
+bad += [{ x: target[:x], y: target[:y], map: maps[1], place: "nowhere" }]
+draft.set_commands(bad, draft.edge&.to_h)
+out = project.scratch_bake({ project.map_path(m) => draft.to_s })
+check.call("make_maps.rb stops on a name the map does not have (#{out[:output].lines.grep(/no place/).first.to_s.strip.sub(/\A.*maps\//, '')})",
+           !out[:ok] && out[:output].include?("has no place nowhere"))
+draft = RdMapText.read(project.map_path(m))
+draft.set_commands(draft.exits.map(&:to_h), draft.edge&.to_h, draft.places.map(&:to_h) + [{ name: "far", x: 999, y: 0 }])
+out = project.scratch_bake({ project.map_path(m) => draft.to_s })
+check.call("make_maps.rb stops on a place outside the map", !out[:ok] && out[:output].include?("outside the map"))
+used = all.find { |l| l[:place] && l[:kind] == "warp" }
+pdraft = RdMapText.read(project.map_path(used[:map]))
+pdraft.set_commands(pdraft.exits.map(&:to_h), pdraft.edge&.to_h, pdraft.places.map(&:to_h).reject { |q| q[:name] == used[:place] })
+found = RpgEditor::Places.new(project, maps: { used[:map] => pdraft.to_s }).check(used[:map])
+check.call("dropping a place a warp uses is stopped (#{found[:errors].first})",
+           found[:errors].any? { |e| e.include?("has no place #{used[:place]}") })
+# What is told, not stopped.
+ev_m = used[:from]
+ev_text = File.read(project.events_path(ev_m))
+wl = places.links.find { |l| l[:kind] == "exit" && l[:from] == ev_m } || places.links.find { |l| l[:from] == ev_m }
+wall = nil
+pmap = RdMapText.read(project.map_path(ev_m))
+pmap.height.times { |y| pmap.width.times { |x| wall ||= [x, y] if places.walk_of(ev_m, x, y) == "block" } }
+told_text = ev_text + "\nstep at: [1, 1] do\n  warp :#{ev_m}, #{wall[0]}, #{wall[1]}\nend\n" \
+                      "\nperson :ghost, look: \"#{project.game['looks'][0]}\", at: [#{wall[0]}, #{wall[1]}] do\nend\n"
+chest_char = project.tiles(pmap.tiles).set[:entries].values.find { |e| e.walk == "chest" }&.char
+rows = pmap.rows.dup
+free = nil
+pmap.height.times { |y| pmap.width.times { |x| free ||= [x, y] if places.walk_of(ev_m, x, y) == "walk" } }
+rows[free[1]] = rows[free[1]].dup.tap { |r| r[free[0]] = chest_char } if chest_char
+pmap.rows = rows
+told = RpgEditor::Places.new(project, maps: { ev_m => pmap.to_s }, events: { ev_m => told_text }).check(ev_m)
+check.call("a warp to a wall, a person in a wall and a chest tile with no chest are told, not stopped (#{told[:warnings].size})",
+           told[:errors].empty? && told[:warnings].any? { |w| w.include?("cannot be stood on") } &&
+           told[:warnings].any? { |w| w.include?("ghost") } && (chest_char.nil? || told[:warnings].any? { |w| w.include?("no chest at:") }))
+server = RpgEditor.start(app, port: 0, quiet: true)
+th = Thread.new { server.run }
+begin
+  http = Net::HTTP.new("127.0.0.1", server.port)
+  http.read_timeout = 120
+  call = lambda do |klass, path, body = nil|
+    r = klass.new(path, "Content-Type" => "application/json", "X-Rpg-Editor" => "1")
+    r.body = JSON.generate(body) if body
+    res = http.request(r)
+    [res.code.to_i, (JSON.parse(res.body) rescue res.body)]
+  end
+  code, pr = call.call(Net::HTTP::Get, "/api/places")
+  check.call("GET /api/places: every map's places and the #{pr['links']&.size} ways (#{code})",
+             code == 200 && pr["links"].size == all.size && pr["maps"].keys == maps)
+  # warp and outside: a name the map does not have, a square outside it
+  code, ev = call.call(Net::HTTP::Get, "/api/events/#{ev_m}")
+  find_warp = lambda do |list|
+    Array(list).each do |b|
+      return b if b["t"] == "warp"
+
+      inner = [b["then"], b["else"]] + Array(b["elifs"]).map { |e| e["body"] } + Array(b["whens"]).map { |e| e["body"] }
+      inner.each { |l| (f = find_warp.call(l)) and return f }
+    end
+    nil
+  end
+  o = ev["objects"].find { |x| x["model"]["kind"] == "outside" } ||
+      ev["objects"].find { |x| find_warp.call(x["model"]["body"]) }
+  bad_place = JSON.parse(JSON.generate(o["model"]))
+  bad_xy = JSON.parse(JSON.generate(o["model"]))
+  if bad_place["kind"] == "outside"
+    bad_place.merge!("place" => "nowhere")
+    bad_xy = bad_xy.except("place").merge("x" => 999, "y" => 0)
+  else
+    w = find_warp.call(bad_place["body"])
+    w["place"] = "nowhere"
+    w2 = find_warp.call(bad_xy["body"])
+    w2.delete("place")
+    w2.merge!("x" => 999, "y" => 0)
+  end
+  code, res1 = call.call(Net::HTTP::Put, "/api/events/#{ev_m}", { version: ev["version"], changes: [{ index: o["index"], model: bad_place }] })
+  code2, res2 = call.call(Net::HTTP::Put, "/api/events/#{ev_m}", { version: ev["version"], changes: [{ index: o["index"], model: bad_xy }] })
+  check.call("an events save naming a place the map does not have (#{code}) or a square outside it (#{code2}) is refused",
+             code == 422 && res1["error"].include?("has no place nowhere") && code2 == 422 &&
+             res2["error"].include?("outside the map") && git_dirty_app.call.empty?)
+  # The things often made at once, each on a free square, then the files put back.
+  qm = maps.find { |x| x != ev_m } || ev_m
+  qmap = RdMapText.read(project.map_path(qm))
+  qplaces = RpgEditor::Places.new(project)
+  taken = qplaces.objects(qm).map { |x| [x[:x], x[:y]] } + qmap.exits.map { |e| [e.x, e.y] }
+  frees = []
+  qmap.height.times { |y| qmap.width.times { |x| frees << [x, y] if qplaces.walk_of(qm, x, y) == "walk" && !taken.include?([x, y]) } }
+  keep = { project.map_path(qm) => File.read(project.map_path(qm)) }
+  keep[project.events_path(qm)] = File.read(project.events_path(qm)) if File.exist?(project.events_path(qm))
+  dest = all.find { |l| l[:place] }
+  item = project.db.texts.then { |tx| JSON.parse(tx["items.json"])["items"][0]["name"] }
+  made = []
+  [{ kind: "chest", item: item }, { kind: "move", to: { map: dest[:map], place: dest[:place] } },
+   { kind: "door", to: { map: dest[:map], place: dest[:place] } }, { kind: "inn", price: 7 }].each_with_index do |q, i|
+    _, md = call.call(Net::HTTP::Get, "/api/maps/#{qm}")
+    x, y = frees[i * 7]
+    code, res = call.call(Net::HTTP::Post, "/api/maps/#{qm}/quick", q.merge(x: x, y: y, version: md["version"]))
+    made << [q[:kind], code, res.is_a?(Hash) ? res["written"]&.size || res["error"] : res]
+  end
+  mt = File.read(project.map_path(qm))
+  et = File.read(project.events_path(qm))
+  ok = made.all? { |_, c, _| c == 200 } && et.include?("chest at: [#{frees[0].join(', ')}], item: #{item.inspect}") &&
+       et.include?("step at: [#{frees[7].join(', ')}] do\n  warp :#{dest[:map]}, :#{dest[:place]}\nend") &&
+       mt.include?("exit #{frees[14].join(' ')} #{dest[:map]} #{dest[:place]}") && et.include?("  inn 7\nend")
+  keep.each { |path, text| File.write(path, text) }
+  check.call("door, chest, move and inn made at once (#{made.map { |k, c, n| "#{k} #{c} #{n}" }.join(', ')}) " \
+             "are plain lines; put back, git status is empty", ok && git_dirty_app.call.empty?)
 ensure
   server.stop
   th.join(2)

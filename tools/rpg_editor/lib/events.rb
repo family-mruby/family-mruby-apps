@@ -21,6 +21,7 @@ require "prism"
 require "tmpdir"
 require_relative "event_script"
 require_relative "refs"
+require_relative "places"
 
 module RpgEditor
   class Events
@@ -65,9 +66,13 @@ module RpgEditor
         written = new_text != t || body["force"] ? @p.write_files({ path(map) => new_text }) : nil
         out = text(map)
         { written: written ? [@p.rel(path(map))] : [], backup: written && @p.rel(written), version: version(out),
-          warnings: warnings(EventScript.new(out)) }
+          warnings: warnings(EventScript.new(out)), checks: Places.new(@p).check(map)[:warnings] }
       end
     end
+
+    # The checks of a save (raises Project::Refused), for a text another
+    # screen is about to write.
+    def verify(map, new_text, changes) = check(map, new_text, changes)
 
     # The lines of every say / ask / choose that the window would break or
     # push out: [{index, text, why}].
@@ -248,6 +253,7 @@ module RpgEditor
       file = refs.events_file(map)
       refs.dangling.select { |u| u.file == file }.each { |u| problems << "line #{u.line}: #{u.where}: no #{u.kind} #{u.name}" }
       refs.dynamic.select { |u| u.file == file }.each { |u| problems << "line #{u.line}: #{u.where}: a name made at run time" }
+      problems.concat(Places.new(@p, events: { map => new_text }).check(map)[:errors])
       raise Project::Refused, "nothing was written:\n#{problems.uniq.join("\n")}" unless problems.empty?
 
       engine_check(map, new_text)

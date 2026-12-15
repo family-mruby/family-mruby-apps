@@ -20,6 +20,7 @@ require_relative "events"
 require_relative "balance"
 require_relative "art"
 require_relative "settings"
+require_relative "places"
 
 module RpgEditor
   class Project
@@ -129,7 +130,7 @@ module RpgEditor
       raise Refused, e.message
     end
 
-    # data: {rows:, exits:, edge:, moves: [{line, x, y, to_x, to_y}], version:}
+    # data: {rows:, exits:, edge:, places:, moves: [{line, x, y, to_x, to_y}], version:}
     # Returns what was written. Nothing is written if the checks fail.
     def save_map(name, data)
       check_map_name(name)
@@ -143,7 +144,10 @@ module RpgEditor
 
         m = RdMapText.new(text, map_path(name))
         m.rows = data["rows"] if data["rows"]
-        m.set_commands(data["exits"] || [], data["edge"]) if data.key?("exits") || data.key?("edge")
+        if data.key?("exits") || data.key?("edge") || data.key?("places")
+          m.set_commands(data.key?("exits") ? data["exits"] : m.exits.map(&:to_h),
+                         data.key?("edge") ? data["edge"] : m.edge&.to_h, data["places"])
+        end
         moves = Array(data["moves"])
         check_moves(moves, m)
         ev.move(moves) unless moves.empty?
@@ -152,16 +156,104 @@ module RpgEditor
         files = {}
         files[map_path(name)] = new_text if new_text != text || data["force"]
         files[events_path(name)] = new_ev if new_ev && (new_ev != ev_text || data["force"])
+        found = Places.new(self, maps: { name => new_text }, events: new_ev ? { name => new_ev } : {}).check(name)
+        raise Refused, "nothing was written:\n#{found[:errors].join("\n")}" unless found[:errors].empty?
+
         check = scratch_bake(files)
         raise Refused, "make_maps.rb refused it, nothing was written:\n#{check[:output]}" unless check[:ok]
 
         backup = write_files(files)
-        { written: files.keys.map { |f| rel(f) }, backup: backup && rel(backup),
+        { written: files.keys.map { |f| rel(f) }, backup: backup && rel(backup), warnings: found[:warnings],
           version: version(File.read(map_path(name), encoding: Encoding::UTF_8),
                            ev.exist? ? File.read(events_path(name), encoding: Encoding::UTF_8) : "") }
       end
     rescue RdMapText::Invalid, ArgumentError => e
       raise Refused, e.message
+    end
+
+    # A thing often made, made at once on square (x, y) of map name as plain
+    # lines that can be changed one by one later. body: {kind, x, y, version}
+    # and by kind:
+    #   door   to: {map, place | tx, ty, dir}: an exit there; door: true puts
+    #          the tile set's door tile on the square too
+    #   chest  item: or gold:: the tile set's chest tile and `chest at:`
+    #   move   to: {map, place | tx, ty, dir}: a `step at:` whose body warps
+    #   inn    price:, look:: a person (innkeeper, innkeeper2, ..) who runs inn
+    # The map's text and its events are checked as a save checks them and
+    # written together, or neither.
+    def quick(name, data)
+      check_map_name(name)
+      @lock.synchronize do
+        text = File.read(map_path(name), encoding: Encoding::UTF_8)
+        ev_path = events_path(name)
+        ev_text = File.exist?(ev_path) ? File.read(ev_path, encoding: Encoding::UTF_8) : ""
+        if data["version"] != version(text, ev_text)
+          raise Refused.new("#{name} was changed on disk since it was opened; open it again", 409)
+        end
+
+        x = Integer(data["x"])
+        y = Integer(data["y"])
+        m = RdMapText.new(text, map_path(name))
+        raise Refused, "(#{x}, #{y}) is outside the map" unless x.between?(0, m.width - 1) && y.between?(0, m.height - 1)
+
+        set = tiles(m.tiles).set[:entries]
+        es = EventScript.new(ev_text)
+        dest = lambda do
+          to = data["to"].is_a?(Hash) ? data["to"] : {}
+          d = { "map" => to["map"].to_s, "place" => blank(to["place"]), "dir" => blank(to["dir"]) }
+          d.merge!("x" => Integer(to["tx"]), "y" => Integer(to["ty"])) unless d["place"]
+          d
+        end
+        models = []
+        case data["kind"]
+        when "door"
+          raise Refused, "(#{x}, #{y}) has an exit already" if m.exits.any? { |e| e.x == x && e.y == y }
+
+          d = dest.call
+          m.set_commands(m.exits.map(&:to_h) + [{ x: x, y: y, map: d["map"], place: d["place"],
+                                                  tx: d["x"], ty: d["y"], dir: d["dir"] }], m.edge&.to_h)
+          put_char(m, x, y, walk_char(set, "door")) if data["door"]
+        when "chest"
+          put_char(m, x, y, walk_char(set, "chest"))
+          item = blank(data["item"])
+          models << { "kind" => "chest", "x" => x, "y" => y, "item" => item,
+                      "gold" => item ? nil : Integer(data["gold"] || 0) }
+        when "move"
+          d = dest.call
+          models << { "kind" => "step", "x" => x, "y" => y, "body" => [{ "t" => "warp" }.merge(d.compact.merge("dir" => d["dir"]))] }
+        when "inn"
+          ids = es.objects.filter_map { |o| o[:model]["id"] if o[:kind] == "person" }
+          id = (["innkeeper"] + (2..99).map { |i| "innkeeper#{i}" }).find { |n| !ids.include?(n) }
+          look = blank(data["look"]) || game["looks"].first
+          models << { "kind" => "person", "id" => id, "look" => look, "x" => x, "y" => y, "dir" => nil, "walk" => nil,
+                      "gone" => nil, "body" => [{ "t" => "inn", "price" => Integer(data["price"] || 10) }] }
+        else raise Refused, "no kind #{data['kind'].inspect} (door, chest, move or inn)"
+        end
+        changes = models.map { |md| { "index" => nil, "model" => md } }
+        new_text = m.to_s
+        new_ev = changes.empty? ? ev_text : es.write(changes)
+        files = {}
+        files[map_path(name)] = new_text if new_text != text
+        files[ev_path] = new_ev if new_ev != ev_text
+        found = Places.new(self, maps: { name => new_text }, events: { name => new_ev }).check(name)
+        raise Refused, "nothing was written:\n#{found[:errors].join("\n")}" unless found[:errors].empty?
+
+        events.verify(name, new_ev, changes) unless changes.empty?
+        check = scratch_bake(files)
+        raise Refused, "make_maps.rb refused it, nothing was written:\n#{check[:output]}" unless check[:ok]
+
+        backup = write_files(files)
+        { written: files.keys.map { |f| rel(f) }, backup: backup && rel(backup), warnings: found[:warnings],
+          version: version(new_text, new_ev) }
+      end
+    rescue RdMapText::Invalid, EventScript::Invalid, ArgumentError, TypeError => e
+      raise Refused, e.message
+    end
+
+    # Every map's size and places, every way between the maps (Places).
+    def places_read
+      pl = Places.new(self)
+      { maps: pl.maps, links: pl.links, start: game["start"], home: game["home"] }
     end
 
     # make_maps.rb run on a copy of tools/ and scenario/ (art/ linked) with
@@ -242,6 +334,23 @@ module RpgEditor
     end
 
     private
+
+    def blank(v) = v.nil? || v.to_s.empty? ? nil : v.to_s
+
+    # The tile set's single over tile of that walk (door, chest).
+    def walk_char(set, walk)
+      e = set.values.find { |t| t.walk == walk && t.layer == "o" && t.how == "tile" }
+      raise Refused, "the tile set has no #{walk} tile" unless e
+
+      e.char
+    end
+
+    def put_char(map, x, y, ch)
+      rows = map.rows.dup
+      rows[y] = rows[y].dup
+      rows[y][x] = ch
+      map.rows = rows
+    end
 
     def check_moves(moves, map)
       moves.each do |mv|

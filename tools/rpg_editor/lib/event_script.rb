@@ -41,6 +41,7 @@
 #              {c: money, op, n}         money op n
 #              {c: facing, op, dir}      player.facing == :dir (op == or !=)
 #              {c: in, map}              player.in?(:map)
+#              {c: pos, axis, op, n}     player.x op n / player.y op n
 #              {c: stat, name, op, n}    stats.name op n
 #              {c: battle, foes, boss}   {c: ask, text} (alone)
 #            not: true for "!" (not on the comparisons: their op says it)
@@ -55,7 +56,8 @@
 #   heal/hurt/exp id, n   level_up id   (id "all": :all)   learn id, spell   equip id, item
 #   face_player / fade_out / fade_in / flash / game_over / save_menu
 #   condition term {c: pick, text, item}   pick_item("text") == "item"
-#   warp map, x, y, dir   battle foes, boss   shop items
+#   warp map, x, y, dir (or map, place, dir: a named place of the map)
+#   battle foes, boss   shop items
 #   church / recover / ending
 #   comment  text (a whole line "# ...")   blank (an empty line)
 #   ruby     code (indented as the block it is in; fixed: true when it
@@ -155,8 +157,7 @@ module RpgEditor
       case m["kind"]
       when "ruby" then m["code"].to_s
       when "music" then "music #{sym(m['name'])}"
-      when "outside"
-        "outside #{[sym(m['map']), int(m['x']), int(m['y']), m['dir'] && sym(m['dir'])].compact.join(', ')}"
+      when "outside" then "outside #{dest_args(m)}"
       when "encounter"
         a = ["every: #{int(m['every'])}", "foes: [#{Array(m['foes']).map { |f| sym(f) }.join(', ')}]"]
         a << "most: #{int(m['most'])}" unless m["most"].nil?
@@ -204,8 +205,7 @@ module RpgEditor
       when "gold" then "#{ind}gold #{int(b['n'])}"
       when "inn" then "#{ind}inn #{int(b['price'])}"
       when "join", "leave" then "#{ind}#{b['t']} #{sym(b['id'])}"
-      when "warp"
-        "#{ind}warp #{[sym(b['map']), int(b['x']), int(b['y']), b['dir'] && sym(b['dir'])].compact.join(', ')}"
+      when "warp" then "#{ind}warp #{dest_args(b)}"
       when "battle" then "#{ind}battle #{battle_args(b)}"
       when "shop" then "#{ind}shop #{Array(b['items']).map { |s| str(s) }.join(', ')}"
       when *BARE then "#{ind}#{b['t']}"
@@ -314,6 +314,10 @@ module RpgEditor
 
               "player.facing #{t['op']} #{sym(t['dir'])}"
             when "in" then "player.in?(#{sym(t['map'])})"
+            when "pos"
+              raise ArgumentError, "player.x or player.y, not #{t['axis'].inspect}" unless %w[x y].include?(t["axis"])
+
+              "player.#{t['axis']} #{cmp(t)}"
             when "stat"
               raise ArgumentError, "no stats.#{t['name']}" unless STATS.include?(t["name"])
 
@@ -336,7 +340,7 @@ module RpgEditor
       end.join(any ? " || " : " && ")
     end
 
-    COMPARED = %w[var size member count money facing stat pick].freeze
+    COMPARED = %w[var size member count money facing stat pick pos].freeze
 
     def self.cmp(t)
       raise ArgumentError, "no comparison #{t['op'].inspect}" unless OPS.include?(t["op"])
@@ -386,6 +390,12 @@ module RpgEditor
       raise ArgumentError, "a name is empty" if s.empty?
 
       s.match?(/\A[a-z_][A-Za-z0-9_]*[?!]?\z/) ? ":#{s}" : ":#{str(s)}"
+    end
+
+    # Where warp and outside lead: :map, x, y[, :dir] or :map, :place[, :dir].
+    def self.dest_args(m)
+      at = m["place"].nil? ? [int(m["x"]), int(m["y"])] : [sym(m["place"])]
+      [sym(m["map"]), *at, m["dir"] && sym(m["dir"])].compact.join(", ")
     end
 
     def self.int(n)
@@ -479,6 +489,20 @@ module RpgEditor
     def v_int(n) = n.is_a?(Prism::IntegerNode) ? n.value : nil
     def v_true(n) = n.is_a?(Prism::TrueNode)
 
+    # warp's and outside's arguments: {map, x, y, dir} or {map, place, dir}.
+    def dest_model(a)
+      if a[1].is_a?(Prism::SymbolNode)
+        return nil unless (2..3).cover?(a.size)
+
+        m = { "map" => v_sym(a[0]), "place" => v_sym(a[1]), "dir" => a[2] && v_sym(a[2]) }
+        return m["map"] && m["place"] && (a.size == 2 || m["dir"]) ? m : nil
+      end
+      return nil unless (3..4).cover?(a.size)
+
+      m = { "map" => v_sym(a[0]), "x" => v_int(a[1]), "y" => v_int(a[2]), "dir" => a[3] && v_sym(a[3]) }
+      m.values_at("map", "x", "y").all? && (a.size == 3 || m["dir"]) ? m : nil
+    end
+
     def v_at(n)
       return nil unless n.is_a?(Prism::ArrayNode) && n.elements.size == 2
 
@@ -496,11 +520,10 @@ module RpgEditor
         n = v_sym(a[0])
         n && a.size == 1 && k.empty? && node.block.nil? ? { "kind" => kind, "name" => n } : nil
       when "outside"
-        return nil unless (2..4).cover?(a.size - 0) && k.empty? && node.block.nil?
+        return nil unless k.empty? && node.block.nil?
 
-        m = { "kind" => kind, "map" => v_sym(a[0]), "x" => v_int(a[1]), "y" => v_int(a[2]),
-              "dir" => a[3] && v_sym(a[3]) }
-        m.values_at("map", "x", "y").all? && (a.size == 3 || m["dir"]) ? m : nil
+        d = dest_model(a)
+        d && { "kind" => kind }.merge(d)
       when "encounter"
         return nil unless a.empty? && node.block.nil? && (k.keys - %w[every foes most area]).empty?
 
@@ -701,11 +724,7 @@ module RpgEditor
           when "gold" then a.size == 1 && (v = v_int(a[0])) ? { "n" => v } : nil
           when "inn" then a.size == 1 && (v = v_int(a[0])) ? { "price" => v } : nil
           when "join", "leave" then a.size == 1 && (s = v_sym(a[0])) ? { "id" => s } : nil
-          when "warp"
-            if (3..4).cover?(a.size)
-              w = { "map" => v_sym(a[0]), "x" => v_int(a[1]), "y" => v_int(a[2]), "dir" => a[3] && v_sym(a[3]) }
-              w.values_at("map", "x", "y").all? && (a.size == 3 || w["dir"]) ? w : nil
-            end
+          when "warp" then dest_model(a)
           when "battle" then battle_model(a, k)
           when "shop"
             items = a.map { |x| v_str(x) }
@@ -869,7 +888,7 @@ module RpgEditor
     end
 
     # "thing op n": vars, the party's size, a member's number, the bag's
-    # count, money, the stats; and player.facing == :dir.
+    # count, money, the stats, player.x / player.y; and player.facing == :dir.
     def compare_term(x)
       op = x.name.to_s
       a = args(x)
@@ -895,6 +914,8 @@ module RpgEditor
           elsif l.arguments.nil? && l.name == :size && plain?(l.receiver, :party) then { "c" => "size" }
           elsif l.arguments.nil? && plain?(l.receiver, :stats) && EventScript::STATS.include?(l.name.to_s)
             { "c" => "stat", "name" => l.name.to_s }
+          elsif l.arguments.nil? && %i[x y].include?(l.name) && plain?(l.receiver, :player)
+            { "c" => "pos", "axis" => l.name.to_s }
           elsif l.arguments.nil? && EventScript::MEMBER_STATS.include?(l.name.to_s) && (w = who_of(l.receiver))
             { "c" => "member", "who" => w[0], "stat" => l.name.to_s }
           end
