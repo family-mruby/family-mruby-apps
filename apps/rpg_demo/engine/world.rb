@@ -63,6 +63,7 @@ class RdWorld
   # cancel: pressed since the last call. Returns ms until the next call.
   def update(now, dir, ok, cancel)
     @sound.tick(now)
+    stepped = false
     if @runner.running?
       @runner.ok if ok
       @runner.cancel if cancel
@@ -78,6 +79,7 @@ class RdWorld
       @want_menu ||= cancel
       @clock += FRAME_MS          # the walk's clock: a frame is FRAME_MS, however long it took
       if @walk.update(@clock)
+        stepped = true            # the next step (a key still held) starts next frame: no idle wait
         arrived
       end
       unless @walk.moving? || @runner.running?
@@ -104,7 +106,7 @@ class RdWorld
       @dirty = false
       draw(now)
     end
-    @walk.moving? || @runner.running? ? FRAME_MS : IDLE_MS
+    @walk.moving? || @runner.running? || stepped ? FRAME_MS : IDLE_MS
   end
 
   # Go to the map named, at its own (x, y), facing dir (for RdScript#warp).
