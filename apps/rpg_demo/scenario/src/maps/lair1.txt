@@ -16,5 +16,7 @@ ____#,,o,,,#_____#,,,,#__#####
 ____#,,,,$,#_____#,,$,#_______
 ____########_____######_______
 ---
-exit 2 2 field 8 4 down
-exit 27 8 lair2 2 3 down
+place stairs_up 2 3 down
+place stairs_down 27 7 down
+exit 2 2 field lair_gate
+exit 27 8 lair2 stairs_up

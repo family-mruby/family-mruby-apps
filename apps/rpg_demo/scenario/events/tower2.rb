@@ -1,7 +1,7 @@
 # The eastern watchtower, the top: Gaz, the dragon's lizard captain, keeps
 # the pass's warrant here. Beating him gets it back.
 music :dungeon
-outside :field, 36, 29, :down
+outside :field, :tower_gate
 encounter every: 14, foes: [:ember, :lizard, :venom, :golem]
 
 step at: [10, 5] do

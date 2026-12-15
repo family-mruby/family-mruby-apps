@@ -37,6 +37,8 @@ class RdMap
     @exits = @bin.offset("EXIT")
     @exit_count = @bin.length("EXIT") / 10
     @open = @bin.offset("OPEN")
+    @places = @bin.has?("PLAC") ? @bin.offset("PLAC") : 0
+    @places_end = @bin.has?("PLAC") ? @places + @bin.length("PLAC") : 0
   end
 
   def to_square(x, y) = [x + @pad_x, y + @pad_y]
@@ -86,6 +88,23 @@ class RdMap
     to = @bin.u8(@edge)
     return nil if to == NO_MAP
     [to, @bin.u16(@edge + 1), @bin.u16(@edge + 3), @bin.u8(@edge + 5)]
+  end
+
+  # The named place (a String) of this map: [x, y, direction] in the map's
+  # own coordinates (direction 255: keep facing), or nil. Read from the
+  # file's String; nothing is kept per place.
+  def place(name)
+    d = @bin.data
+    at = @places
+    while at < @places_end
+      n = d.getbyte(at)
+      if n == name.bytesize && d.byteslice(at + 1, n) == name
+        at += 1 + n
+        return [@bin.u16(at), @bin.u16(at + 2), @bin.u8(at + 4)]
+      end
+      at += 1 + n + 5
+    end
+    nil
   end
 
   private

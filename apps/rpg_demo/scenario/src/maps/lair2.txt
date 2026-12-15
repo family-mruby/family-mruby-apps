@@ -18,4 +18,5 @@ _____#,,o,,,####,,,,,,#_
 _____#,,,,,,#__########_
 _____########___________
 ---
-exit 2 2 lair1 27 7 down
+place stairs_up 2 3 down
+exit 2 2 lair1 stairs_down

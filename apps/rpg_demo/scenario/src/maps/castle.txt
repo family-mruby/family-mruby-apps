@@ -30,4 +30,5 @@ border %
 ##########PcccP##########
 llllllllll_ccc_llllllllll
 ---
-edge field 24 21 down
+place gate 12 20 up
+edge field castle_gate

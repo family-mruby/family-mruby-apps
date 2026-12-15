@@ -14,4 +14,5 @@ _#,,o,,,,,,o,,,#_
 _###############_
 _________________
 ---
-exit 2 2 tower1 16 3 down
+place stairs_down 2 3 down
+exit 2 2 tower1 stairs_up

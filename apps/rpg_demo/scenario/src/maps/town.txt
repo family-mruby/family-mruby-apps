@@ -26,5 +26,7 @@ T...;.......,.......;...T
 TTTTTTTTTTTT,TTTTTTTTTTTT
 TTTTTTTTTTTT,TTTTTTTTTTTT
 ---
+place gate 12 18 up
 # edge MAP X Y [DIR]: walking off the edge takes the party there
-edge field 19 26 down
+# (edge MAP NAME [DIR]: to the place of that name on MAP)
+edge field town_gate

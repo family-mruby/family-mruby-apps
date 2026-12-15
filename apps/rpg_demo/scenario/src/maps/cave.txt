@@ -17,5 +17,6 @@ ___#$#######.#____##########.#
 ___#.........#_____________#$#
 ___###########_____________###
 ---
-exit 3 2 field 5 36 down
-exit 27 2 field 19 26 down
+place stairs 2 2 down
+exit 3 2 field cave_gate
+exit 27 2 field town_gate

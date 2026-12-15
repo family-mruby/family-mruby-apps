@@ -1,6 +1,6 @@
 # The dragon's lair, the upper floor.
 music :dungeon
-outside :field, 8, 4, :down
+outside :field, :lair_gate
 encounter every: 14, foes: [:lizard, :ember, :venom, :bison, :golem]
 
 chest at: [9, 10], item: "上薬草"

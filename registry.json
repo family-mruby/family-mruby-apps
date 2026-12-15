@@ -1366,7 +1366,7 @@
       "min_os": "3.5.2",
       "stage": "dev",
       "base": "apps/rpg_demo/",
-      "sha256": "1c129507a04d2b7300ea89300265961b47191d9ff7f86947ee19acc3d58a056e",
+      "sha256": "82cabf52701c51a45cf6100a75ff0ff77200a08171a80c5bc61bda45759333ae",
       "images": [
         {
           "path": "rpg_demo.png",
@@ -1396,7 +1396,7 @@
         },
         {
           "path": "engine/event.rb",
-          "size": 19225
+          "size": 20094
         },
         {
           "path": "engine/game.rb",
@@ -1412,7 +1412,7 @@
         },
         {
           "path": "engine/map.rb",
-          "size": 3163
+          "size": 3792
         },
         {
           "path": "engine/menu.rb",
@@ -1476,7 +1476,7 @@
         },
         {
           "path": "engine/world.rb",
-          "size": 19581
+          "size": 19971
         },
         {
           "path": "scenario/game.json",
@@ -1500,35 +1500,35 @@
         },
         {
           "path": "scenario/maps/castle.rdb",
-          "size": 6401
+          "size": 6423
         },
         {
           "path": "scenario/maps/cave.rdb",
-          "size": 5251
+          "size": 5275
         },
         {
           "path": "scenario/maps/field.rdb",
-          "size": 13187
+          "size": 13277
         },
         {
           "path": "scenario/maps/lair1.rdb",
-          "size": 5251
+          "size": 5295
         },
         {
           "path": "scenario/maps/lair2.rdb",
-          "size": 4893
+          "size": 4920
         },
         {
           "path": "scenario/maps/tower1.rdb",
-          "size": 4750
+          "size": 4787
         },
         {
           "path": "scenario/maps/tower2.rdb",
-          "size": 3879
+          "size": 3908
         },
         {
           "path": "scenario/maps/town.rdb",
-          "size": 5924
+          "size": 5946
         },
         {
           "path": "scenario/gfx/big.png",
@@ -1560,27 +1560,27 @@
         },
         {
           "path": "scenario/events/cave.rb",
-          "size": 986
+          "size": 984
         },
         {
           "path": "scenario/events/field.rb",
-          "size": 4619
+          "size": 4618
         },
         {
           "path": "scenario/events/lair1.rb",
-          "size": 218
+          "size": 217
         },
         {
           "path": "scenario/events/lair2.rb",
-          "size": 1007
+          "size": 1005
         },
         {
           "path": "scenario/events/tower1.rb",
-          "size": 225
+          "size": 223
         },
         {
           "path": "scenario/events/tower2.rb",
-          "size": 841
+          "size": 839
         },
         {
           "path": "scenario/events/town.rb",

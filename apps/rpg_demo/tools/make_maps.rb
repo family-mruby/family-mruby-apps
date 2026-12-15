@@ -15,6 +15,9 @@
 #     CELL  one byte a square of the bordered map: bit 0 blocked, bit 1 border,
 #           bit 2 door, bit 3 locked (a door), bit 4 chest, bit 5 counter
 #     EXIT  10 bytes an exit: u16 x, y, u8 map, u16 x, y, u8 direction
+#     PLAC  (when it has any) the map's named places (place NAME X Y [DIR]), each: u8 name
+#           length, the name, u16 x, y, u8 direction (warp and outside
+#           in the events name them; exits and edges are baked as numbers)
 #     OPEN  256 bytes: for each over tile id, the over tile once opened
 #           (a door: 0xFF, nothing; a chest: the open chest)
 #
@@ -268,6 +271,41 @@ def read_map(name)
   { name: name, path: path, tiles: text.tiles, border: text.border, rows: rows, cmds: text.commands }
 end
 
+# Each map's named places: { map => { name => [x, y, direction] } }. A name
+# is said once on its map, and the square is on the map.
+def read_places(maps)
+  maps.to_h do |m|
+    w = m[:rows][0].size
+    h = m[:rows].size
+    places = {}
+    m[:cmds].each do |c|
+      next unless c[0] == "place"
+
+      where = "#{m[:path]}: #{c.join(' ')}"
+      abort "#{where}: expected place NAME X Y [DIR]" unless c.size.between?(4, 5)
+      abort "#{where}: a name is a-z, 0-9 and _" unless c[1].match?(RdMapText::NAME)
+      abort "#{where}: #{c[1]} is said twice" if places[c[1]]
+      x, y = Integer(c[2]), Integer(c[3])
+      abort "#{where}: (#{x}, #{y}) is outside the map" unless x.between?(0, w - 1) && y.between?(0, h - 1)
+      places[c[1]] = [x, y, dir_of(c[4], where)]
+    end
+    [m[:name], places]
+  end
+end
+
+# Where an exit or the edge leads: [x, y, direction] from the words after
+# its map (X Y [DIR], or NAME [DIR]: the place's square and, unless DIR is
+# written, its direction).
+def dest_of(places, map, words, where)
+  if words[0].to_s.match?(RdMapText::NUMBER)
+    abort "#{where}: expected X Y [DIR]" unless words.size.between?(2, 3)
+    return [Integer(words[0]), Integer(words[1]), dir_of(words[2], where)]
+  end
+  abort "#{where}: expected NAME [DIR] or X Y [DIR]" unless words.size.between?(1, 2)
+  x, y, dir = places[map]&.[](words[0]) || abort("#{where}: #{map} has no place #{words[0]}")
+  [x, y, words[1] ? dir_of(words[1], where) : dir]
+end
+
 # Every square: [ground tile xy, over tile xy or nil, flags]
 def build_cells(map, set)
   ent = set[:entries]
@@ -379,6 +417,7 @@ def make_maps(argv)
   map_names = game["maps"]
   sets = tilesets.to_h { |t| [t, read_tiles(t)] }
   maps = map_names.map { |m| read_map(m) }
+  places = read_places(maps)
 
   cells = {}
   maps.each do |m|
@@ -445,14 +484,15 @@ def make_maps(argv)
         x, y = Integer(c[1]), Integer(c[2])
         abort "#{where}: (#{x}, #{y}) is outside the map" unless x.between?(0, w - 1) && y.between?(0, h - 1)
         to = map_names.index(c[3]) || abort("#{where}: no map #{c[3]}")
-        tx, ty = Integer(c[4]), Integer(c[5])
+        tx, ty, dir = dest_of(places, c[3], c[4..], where)
         abort "#{where}: #{c[3]} (#{tx}, #{ty}) cannot be stood on" unless walkable.call(c[3], tx, ty)
-        exits << [x, y, to, tx, ty, dir_of(c[6], where)].pack("vvCvvC")
+        exits << [x, y, to, tx, ty, dir].pack("vvCvvC")
       when "edge"
         to = map_names.index(c[1]) || abort("#{where}: no map #{c[1]}")
-        tx, ty = Integer(c[2]), Integer(c[3])
+        tx, ty, dir = dest_of(places, c[1], c[2..], where)
         abort "#{where}: #{c[1]} (#{tx}, #{ty}) cannot be stood on" unless walkable.call(c[1], tx, ty)
-        edge = [to, tx, ty, dir_of(c[4], where)]
+        edge = [to, tx, ty, dir]
+      when "place" then nil   # read_places
       else abort "#{where}: unknown command"
       end
     end
@@ -463,8 +503,10 @@ def make_maps(argv)
            ground.pack("C*") + over.pack("C*")
     cell = grid.flatten(1).map { |_, _, f| f }.pack("C*")
     path = File.join(APP, "scenario", "maps", "#{m[:name]}.rdb")
-    RdBinWriter.write(path, { "INFO" => info, "FMAP" => fmap, "CELL" => cell, "EXIT" => exits,
-                              "OPEN" => opens[m[:tiles]] })
+    plac = places[m[:name]].map { |n, (x, y, d)| [n.bytesize].pack("C") + n.b + [x, y, d].pack("vvC") }.join.b
+    chunks = { "INFO" => info, "FMAP" => fmap, "CELL" => cell, "EXIT" => exits, "OPEN" => opens[m[:tiles]] }
+    chunks["PLAC"] = plac unless plac.empty?
+    RdBinWriter.write(path, chunks)
     puts "wrote #{path} (#{w}x#{h}, bordered #{bw}x#{bh}, #{exits.bytesize / 10} exits, #{File.size(path)} bytes)"
   end
 

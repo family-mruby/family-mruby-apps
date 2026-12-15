@@ -8,15 +8,26 @@
 #   ---
 #   the rows, one character a square
 #   ---
-#   commands: exit X Y MAP X Y [DIR], edge MAP X Y [DIR], comments
+#   commands: exit X Y MAP X Y [DIR], edge MAP X Y [DIR],
+#             place NAME X Y [DIR], comments
+#
+# A place is a named square of this map. An exit or the edge may lead to
+# one by its name instead of the numbers: exit X Y MAP NAME [DIR],
+# edge MAP NAME [DIR] (DIR, when written, wins over the place's own).
+# make_maps.rb turns the names into numbers when it bakes.
 #
 # This is the one place that layout is read. PC only.
 class RdMapText
   class Invalid < StandardError; end
 
   SEP = /\A---\s*\z/
-  Exit = Struct.new(:line, :x, :y, :map, :tx, :ty, :dir, keyword_init: true)
-  Edge = Struct.new(:line, :map, :tx, :ty, :dir, keyword_init: true)
+  NAME = /\A[a-z_][a-z0-9_]*\z/
+  NUMBER = /\A-?\d+\z/
+  DIRS = %w[down up left right].freeze
+  # tx, ty: the numbers, or nil when place names the square.
+  Exit = Struct.new(:line, :x, :y, :map, :tx, :ty, :place, :dir, keyword_init: true)
+  Edge = Struct.new(:line, :map, :tx, :ty, :place, :dir, keyword_init: true)
+  Place = Struct.new(:line, :name, :x, :y, :dir, keyword_init: true)
 
   attr_reader :head, :rows, :cmds, :path
 
@@ -69,21 +80,39 @@ class RdMapText
       f = l.strip.split
       next unless f[0] == "exit" && !l.start_with?("#")
 
-      Exit.new(line: i, x: f[1].to_i, y: f[2].to_i, map: f[3], tx: f[4].to_i, ty: f[5].to_i, dir: f[6])
+      tx, ty, place, dir = dest(f[4..])
+      Exit.new(line: i, x: f[1].to_i, y: f[2].to_i, map: f[3], tx: tx, ty: ty, place: place, dir: dir)
     end
   end
 
   def edge
     @cmds.each_with_index do |l, i|
       f = l.strip.split
-      return Edge.new(line: i, map: f[1], tx: f[2].to_i, ty: f[3].to_i, dir: f[4]) if f[0] == "edge"
+      next unless f[0] == "edge"
+
+      tx, ty, place, dir = dest(f[2..])
+      return Edge.new(line: i, map: f[1], tx: tx, ty: ty, place: place, dir: dir)
     end
     nil
   end
 
+  def places
+    @cmds.each_with_index.filter_map do |l, i|
+      f = l.strip.split
+      next unless f[0] == "place"
+
+      Place.new(line: i, name: f[1], x: f[2].to_i, y: f[3].to_i, dir: f[4])
+    end
+  end
+
+  # The words after the map of an exit or edge: [tx, ty, place, dir].
+  def dest(f)
+    f[0].to_s.match?(NUMBER) ? [f[0].to_i, f[1].to_i, nil, f[2]] : [nil, nil, f[0], f[1]]
+  end
+
   def to_h
     { name: File.basename(@path, ".txt"), tiles: tiles, border: border, width: width, height: height,
-      rows: @rows, exits: exits.map(&:to_h), edge: edge&.to_h }
+      rows: @rows, exits: exits.map(&:to_h), edge: edge&.to_h, places: places.map(&:to_h) }
   end
 
   # The rows replaced (each the same length, as make_maps wants).
@@ -96,11 +125,13 @@ class RdMapText
     @rows = rows
   end
 
-  # exits: [{line:, x:, y:, map:, tx:, ty:, dir:}]; an exit with the line it
-  # was read from keeps that line when nothing in it changed, one without
-  # (new) goes after the last exit. edge: the same for the one edge line,
-  # or nil to drop it.
-  def set_commands(exits, edge)
+  # exits: [{line:, x:, y:, map:, tx:, ty:, place:, dir:}] (place, or tx
+  # and ty); an exit with the line it was read from keeps that line when
+  # nothing in it changed, one without (new) goes after the last exit.
+  # edge: the same for the one edge line, or nil to drop it. places (nil:
+  # leave them as they are): [{line:, name:, x:, y:, dir:}], new ones after
+  # the last place (or before the first command).
+  def set_commands(exits, edge, places = nil)
     exits = exits.map { |e| norm_exit(e) }
     old = self.exits.to_h { |e| [e.line, e] }
     keep = {}
@@ -110,19 +141,30 @@ class RdMapText
     last_exit = old.keys.max
     old_edge = self.edge
     edge = edge && norm_edge(edge)
+    old_places = self.places.to_h { |p| [p.line, p] }
+    places = places&.map { |p| norm_place(p) }
+    keep_places = {}
+    places&.each { |p| keep_places[p.line] = p if p.line && old_places[p.line] }
+    added_places = (places || []).reject { |p| p.line && old_places[p.line] }
+    last_place = old_places.keys.max
     @cmds.each_with_index do |l, i|
       if old[i]
         e = keep[i]
         out << (e.nil? ? nil : same_exit?(old[i], e) ? l : exit_line(e))
       elsif old_edge && old_edge.line == i
         out << (edge.nil? ? nil : same_edge?(old_edge, edge) ? l : edge_line(edge))
+      elsif old_places[i] && places
+        p = keep_places[i]
+        out << (p.nil? ? nil : same_place?(old_places[i], p) ? l : place_line(p))
       else
         out << l
       end
       out.concat(added.map { |e| exit_line(e) }) if i == last_exit
+      out.concat(added_places.map { |p| place_line(p) }) if i == last_place
     end
     out.concat(added.map { |e| exit_line(e) }) if last_exit.nil?
     out << edge_line(edge) if edge && old_edge.nil?
+    out.unshift(*added_places.map { |p| place_line(p) }) if last_place.nil?
     @cmds = out.compact
   end
 
@@ -136,21 +178,51 @@ class RdMapText
 
   def norm_exit(e)
     e = e.transform_keys(&:to_s)
-    Exit.new(line: e["line"]&.to_i, x: Integer(e["x"]), y: Integer(e["y"]), map: e["map"].to_s,
-             tx: Integer(e["tx"]), ty: Integer(e["ty"]), dir: blank(e["dir"]))
+    place, tx, ty = norm_dest(e)
+    Exit.new(line: e["line"]&.to_i, x: Integer(e["x"]), y: Integer(e["y"]), map: word(e["map"], "map"),
+             tx: tx, ty: ty, place: place, dir: dir(e["dir"]))
   end
 
   def norm_edge(e)
     e = e.transform_keys(&:to_s)
-    Edge.new(line: e["line"]&.to_i, map: e["map"].to_s, tx: Integer(e["tx"]), ty: Integer(e["ty"]),
-             dir: blank(e["dir"]))
+    place, tx, ty = norm_dest(e)
+    Edge.new(line: e["line"]&.to_i, map: word(e["map"], "map"), tx: tx, ty: ty, place: place, dir: dir(e["dir"]))
+  end
+
+  def norm_place(p)
+    p = p.transform_keys(&:to_s)
+    Place.new(line: p["line"]&.to_i, name: word(p["name"], "place"), x: Integer(p["x"]), y: Integer(p["y"]),
+              dir: dir(p["dir"]))
+  end
+
+  # [place, tx, ty]: a place's name, or the numbers.
+  def norm_dest(e)
+    return [word(e["place"], "place"), nil, nil] if blank(e["place"])
+
+    [nil, Integer(e["tx"]), Integer(e["ty"])]
+  end
+
+  def word(v, what)
+    v = v.to_s
+    raise Invalid, "#{@path}: #{what} #{v.inspect}: a name is a-z, 0-9 and _" unless v.match?(NAME)
+
+    v
+  end
+
+  def dir(v)
+    v = blank(v)
+    raise Invalid, "#{@path}: no direction #{v.inspect}" if v && !DIRS.include?(v)
+
+    v
   end
 
   def blank(v) = v.nil? || v.to_s.empty? ? nil : v.to_s
 
-  def same_exit?(a, b) = %i[x y map tx ty dir].all? { |k| a[k] == b[k] }
-  def same_edge?(a, b) = %i[map tx ty dir].all? { |k| a[k] == b[k] }
+  def same_exit?(a, b) = %i[x y map tx ty place dir].all? { |k| a[k] == b[k] }
+  def same_edge?(a, b) = %i[map tx ty place dir].all? { |k| a[k] == b[k] }
+  def same_place?(a, b) = %i[name x y dir].all? { |k| a[k] == b[k] }
 
-  def exit_line(e) = ["exit", e.x, e.y, e.map, e.tx, e.ty, e.dir].compact.join(" ")
-  def edge_line(e) = ["edge", e.map, e.tx, e.ty, e.dir].compact.join(" ")
+  def exit_line(e) = ["exit", e.x, e.y, e.map, e.place || e.tx, e.place ? nil : e.ty, e.dir].compact.join(" ")
+  def edge_line(e) = ["edge", e.map, e.place || e.tx, e.place ? nil : e.ty, e.dir].compact.join(" ")
+  def place_line(p) = ["place", p.name, p.x, p.y, p.dir].compact.join(" ")
 end

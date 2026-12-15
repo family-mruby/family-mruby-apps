@@ -50,10 +50,18 @@ border ~
 ~~~~~~~~~~TTT.~~...t$:~~~~~~~::.::~~~~~~~~~..~~~
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 ---
+# place NAME X Y [DIR]: a named square of this map; exits, edges, warp and
+# outside lead to it by its name, facing DIR unless they say otherwise
+place castle_gate 24 21 down
+place town_gate 19 26 down
+place cave_gate 5 36 down
+place lair_gate 8 4 down
+place tower_gate 36 29 down
 # exit X Y MAP X Y [DIR]: stepping on (X, Y) takes the party to MAP's (X, Y)
-exit 24 20 castle 12 20 up
-exit 25 20 castle 12 20 up
-exit 19 25 town 12 18 up
-exit 5 35 cave 2 2 down
-exit 36 27 tower1 9 12 up
-exit 36 28 tower1 9 12 up
+# (exit X Y MAP NAME [DIR]: to the place of that name on MAP)
+exit 24 20 castle gate
+exit 25 20 castle gate
+exit 19 25 town gate
+exit 5 35 cave stairs
+exit 36 27 tower1 gate
+exit 36 28 tower1 gate

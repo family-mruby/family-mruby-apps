@@ -2,7 +2,7 @@
 # at the end of the eastern passage, and its stone guardian wakes on the
 # way in.
 music :dungeon
-outside :field, 5, 36, :down
+outside :field, :cave_gate
 encounter every: 16, foes: [:candle, :spider, :spikes, :bloodbat, :golem]
 
 person :rita, look: "Archer-Green", at: [11, 4], dir: :left do

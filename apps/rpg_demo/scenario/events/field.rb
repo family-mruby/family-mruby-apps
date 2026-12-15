@@ -47,7 +47,7 @@ step at: [8, 3] do
     say "洞穴は静まり返っている。"
   elsif bag.has?("封印の石")
     say "封印の石がかすかに光った……"
-    warp :lair1, 2, 3, :down
+    warp :lair1, :stairs_up
   else
     say "奥から恐ろしい唸り声が\n響いてくる。\n封印の石がなければ……。"
   end

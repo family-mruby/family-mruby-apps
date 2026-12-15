@@ -21,11 +21,16 @@
 #                                      # the first one the party stands in counts
 #   outside :field, 8, 22, :down       # a dungeon: where ヌケミチ leads (and
 #                                      # カエリミチ cannot be cast in it)
+#   outside :field, :lair_gate         # ... to a named place of the map
+#                                      # (src/maps/<map>.txt: place NAME X Y
+#                                      # [DIR]), facing its way unless a
+#                                      # direction is written
 #   arrive do ... end                  # runs on entering the map on foot (not
 #                                      # when an event or a spell moved the party)
 #   music :field                       # the map's tune (scenario/sounds/field.fmsq)
 #
-# Places are the map's own coordinates. walk: how far from home a person
+# Places are the map's own coordinates, or (warp, outside) a named place of
+# the map gone to. walk: how far from home a person
 # wanders (0: stands). The blocks run with an RdScript as self, from the top
 # down, in a Fiber: say waits for the player to read on, ask / choose for
 # an answer (see RdScript).
@@ -41,7 +46,8 @@ class RdMapDsl
     @searches = []               # [x, y, block]
     @steps = []                  # [x, y, block]
     @foes = nil                  # what `encounter` said: [[every, [monster id, ...], most, area], ...]
-    @way_out = nil               # what `outside` said: [map, x, y, dir]
+    @way_out = nil               # what `outside` said: [map, x, y, dir] or
+                                 # [map, place (a Symbol), nil, dir or nil]
     @on_arrive = nil
     @tune = nil                  # what `music` said: a scenario/sounds name
   end
@@ -54,8 +60,12 @@ class RdMapDsl
     @on_arrive = block
   end
 
-  def outside(map, x, y, dir = :down)
-    @way_out = [map.to_s, x, y, dir.to_s]
+  def outside(map, x, y = nil, dir = nil)
+    @way_out = if x.is_a?(Symbol)
+                 [map.to_s, x, nil, y && y.to_s]
+               else
+                 [map.to_s, x, y, (dir || :down).to_s]
+               end
   end
 
   def encounter(every:, foes:, most: 3, area: nil)
@@ -116,6 +126,8 @@ end
 #   set :f  clear :f       a flag on / off (the same as flags[:f] = ..)
 #   give "item"  take "item"  gold(n)   (n < 0 pays)
 #   warp :map, x, y, :dir  go to another map (the event goes on there)
+#   warp :map, :place      ... to a named place of it, facing its way (a
+#                          direction after the name wins)
 #   join :id               a member (members.json) joins the party, as strong
 #                          as its weakest; the person of that id on the map goes
 #                          with it (a person whose id walks in the party is
@@ -212,8 +224,12 @@ class RdScript
     say "#{m.name}が仲間に加わった！"
   end
 
-  def warp(map, x, y, dir = :keep)
-    @world.warp(map.to_s, x, y, dir == :keep ? RdWalk::KEEP : RdWalk::DIR_NAMES[dir.to_s])
+  def warp(map, x, y = nil, dir = :keep)
+    if x.is_a?(Symbol)           # a named place; y is the direction, if any
+      @world.warp(map.to_s, x, nil, y.nil? ? nil : RdWalk::DIR_NAMES[y.to_s])
+    else
+      @world.warp(map.to_s, x, y, dir == :keep ? RdWalk::KEEP : RdWalk::DIR_NAMES[dir.to_s])
+    end
   end
 
   def battle(*ids, boss: false)

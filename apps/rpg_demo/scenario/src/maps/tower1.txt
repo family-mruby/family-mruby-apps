@@ -19,5 +19,7 @@ _#,,,,,,,,,,,,,,,#_
 _########<########_
 ___________________
 ---
-exit 9 13 field 36 29 down
-exit 16 2 tower2 2 3 down
+place gate 9 12 up
+place stairs_up 16 3 down
+exit 9 13 field tower_gate
+exit 16 2 tower2 stairs_down

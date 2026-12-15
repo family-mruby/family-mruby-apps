@@ -120,7 +120,8 @@ class RdWorld
     @walk.moving? || @runner.running? || stepped ? FRAME_MS : IDLE_MS
   end
 
-  # Go to the map named, at its own (x, y), facing dir (for RdScript#warp).
+  # Go to the map named, at its own (x, y) or its place x (a Symbol), facing
+  # dir (for RdScript#warp).
   def warp(name, x, y, dir)
     go_to(@sc.map_index(name), x, y, dir)
   end
@@ -187,7 +188,7 @@ class RdWorld
   # Out of the dungeon, to the way outside (the spell ヌケミチ).
   def leave_dungeon
     o = @outside
-    go_to(@sc.map_index(o[0]), o[1], o[2], RdWalk::DIR_NAMES[o[3]])
+    go_to(@sc.map_index(o[0]), o[1], o[2], o[3] && RdWalk::DIR_NAMES[o[3]])
   end
 
   # Back where the party last stayed (the spell カエリミチ, and a wipe-out).
@@ -286,9 +287,18 @@ class RdWorld
     @view.map = @map
   end
 
-  # Go to map index's (x, y) in its own coordinates, facing dir.
+  # Go to map index's (x, y) in its own coordinates, facing dir. x may be
+  # the name of a place of that map (a Symbol; y nil), looked up once the
+  # map is read; dir nil: the place's own.
   def go_to(index, x, y, dir)
     show_map(index)
+    unless x.is_a?(Integer)
+      pl = @map.place(x.to_s) || raise("rpg_demo: #{@sc.map_name(index)} has no place #{x}")
+      x = pl[0]
+      y = pl[1]
+      dir = pl[2] if dir.nil?
+    end
+    dir = RdWalk::KEEP if dir.nil?
     opened = @game.opened(index)
     i = 0
     while i < opened.size
