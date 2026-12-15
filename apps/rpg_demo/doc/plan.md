@@ -87,6 +87,9 @@ Family mruby（Modern、426x240）で遊べる、見下ろし型の JRPG のデ�
 - 2026-12-15（第9段）: 林は Puny World の四角い森（1マス1本、内側の角つき）で描き、2マスより細い形は make_maps が止める。
   町と城の中身を描くタイルが Puny に足りない（家・城は1マスの記号、ダンジョンは洞窟向け）ので、
   屋内や町の部品がある CC0 の素材を足す。候補を並べた見本を見てもらってから決める
+- 2026-12-15（第9段）: 足す素材は Kenney の Roguelike pack と Roguelike Indoor pack（ユーザがおすすめを選んだ）。
+  町と城の中はこれで描き、フィールドと洞窟は Puny のまま。玉座だけは素材に無いので自分で描いた（`art/own/throne.png`）。
+  店はカウンター越しに話す（DQ のように）
 
 ## 素材（CC0 の候補。2026-12-14 に各ページのライセンス欄が CC0 であることを確かめた）
 
@@ -96,7 +99,7 @@ Family mruby（Modern、426x240）で遊べる、見下ろし型の JRPG のデ�
 | ダンジョン | 16x16 Puny Dungeon Tileset | Shade | 16×16。壁・床・水（動く）・松明・罠・宝箱・鍵 | https://opengameart.org/content/16x16-puny-dungeon-tileset |
 | 仲間・町の人 | Puny Characters | Shade | 32×32 の枠に 16×16 に収まる人。8方向の歩き・攻撃・倒れ | https://opengameart.org/content/puny-characters |
 | 戦闘のモンスター | 50+ Monsters Pack 2D | isaiah658 | 正面と背面の 64×64、56種。黒と4色だけ、色違いつき | https://opengameart.org/node/167826 |
-| 予備（町・小物） | Tiny Town / Tiny Dungeon | Kenney | 16×16、各130点。家具・宝箱・小物 | https://kenney.nl/assets/tiny-town 、https://kenney.nl/assets/tiny-dungeon |
+| 町・城の中（第9段） | Roguelike pack / Roguelike Indoor pack | Kenney | 16×16（1 px の隙間つき）。建物の壁と屋根、扉と窓、石畳、道、噴水、旗、家具、じゅうたん、燭台 | https://opengameart.org/node/39320 、https://opengameart.org/content/roguelike-indoor-pack |
 
 - 上の4つ（予備を除く）は第0段で `art/` に取り込み済み。出どころは `art/CREDITS.md`
 - Puny の3つは同じ作者なので絵柄がそろう。これを軸にする
@@ -110,7 +113,7 @@ Family mruby（Modern、426x240）で遊べる、見下ろし型の JRPG のデ�
 
 | ファイル | 作るツール | 中身 |
 |---|---|---|
-| `tiles_world.png`・`tiles_dungeon.png` | `tools/make_maps.rb` | 地図が使うタイルだけ（1行16枚、255枚まで） |
+| `tiles_world.png`・`tiles_dungeon.png`・`tiles_kenney.png` | `tools/make_maps.rb` | 地図が使うタイルだけ（1行16枚、255枚まで）。重ねた絵（家の壁に窓など）は1枚に焼く |
 | `chars.png` | `tools/bake_gfx.rb` | game.json の looks の順に1行1人。16×24 の枠（Puny の 32×32 の枠の y 0〜23。人は y 3〜23 にいる）が 下・上・左・右 × 2歩 = 8コマ。1枚の絵として読み、人ごとに枠を `source_rect=` で選ぶ |
 | `monsters.png` | `tools/bake_gfx.rb` | monsters.json のモンスターの正面 64×64、1行8体、その順（ボスは除く） |
 | `big.png` | `tools/bake_gfx.rb` | monsters.json のボス（`big`）を2倍の 128×128 にして横に並べたもの |
@@ -286,7 +289,7 @@ dungeon_tale のイベント（Fiber）・戦闘の計算・パーティ・セ�
 | 6 | シナリオ: 城・町・フィールド・ダンジョン2つ・ボス・エンディング。釣り合いの調整 | 済 |
 | 7 | 周り: タイトル、オープニング、エンディング（CC0 素材のクレジットも）、BGM と効果音 | 済 |
 | 8 | 仕上げ: 実機でのメモリと速さ、ストア用の画像、版 2.0.0、`rake` が通る | 済（公開は本体の次のリリース待ち） |
-| 9 | 地図の見直し（ユーザの声から）: 林の木の根元が欠けない置き方、城を城らしく、町を「草原に家を置いただけ」でなく | 作業中 |
+| 9 | 地図の見直し（ユーザの声から）: 林の木の根元が欠けない置き方、城を城らしく、町を「草原に家を置いただけ」でなく | 済 |
 
 各段の始めに、見た目や遊びの選択肢があれば聞いてから作る。
 

@@ -39,7 +39,7 @@ border ~
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 ---
 # exit X Y MAP X Y [DIR]: stepping on (X, Y) takes the party to MAP's (X, Y)
-exit 22 13 castle 12 18 up
-exit 23 13 castle 12 18 up
+exit 22 13 castle 12 20 up
+exit 23 13 castle 12 20 up
 exit 12 18 town 12 18 up
 exit 8 26 cave 2 2 down

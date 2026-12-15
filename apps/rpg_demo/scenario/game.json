@@ -16,6 +16,9 @@
     "Puny Characters",
     "Shade (CC0)",
     "",
+    "Roguelike pack / Roguelike Indoor pack",
+    "Kenney (CC0)",
+    "",
     "50+ Monsters Pack 2D",
     "isaiah658 (CC0)",
     "",
@@ -28,13 +31,13 @@
     "",
     "あそんでくれて ありがとう！"
   ],
-  "tilesets": ["world", "dungeon"],
+  "tilesets": ["world", "dungeon", "kenney"],
   "maps": ["field", "town", "castle", "cave", "lair1", "lair2"],
   "looks": ["Warrior-Blue", "Mage-Cyan", "Soldier-Red", "Archer-Green",
             "Warrior-Red", "Soldier-Blue", "Soldier-Yellow", "Mage-Red",
             "Archer-Purple", "Character-Base"],
-  "start": {"map": "castle", "x": 12, "y": 3, "dir": "up"},
-  "home": {"map": "castle", "x": 12, "y": 16, "dir": "up"},
+  "start": {"map": "castle", "x": 12, "y": 5, "dir": "up"},
+  "home": {"map": "castle", "x": 12, "y": 18, "dir": "up"},
   "key_item": "銅のかぎ",
   "party": ["yuu"]
 }

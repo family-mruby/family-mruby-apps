@@ -26,7 +26,7 @@ arrive do
   end
 end
 
-person :king, look: "Warrior-Red", at: [12, 2], dir: :down do
+person :king, look: "Warrior-Red", at: [12, 4], dir: :down do
   if flag?(:dragon_sealed)
     say "王「そなたたちは ミルデの ほこりだ。」"
   elsif has?("封印の石")
@@ -36,11 +36,11 @@ person :king, look: "Warrior-Red", at: [12, 2], dir: :down do
   end
 end
 
-person :garo, look: "Soldier-Red", at: [14, 3], dir: :left do
+person :garo, look: "Soldier-Red", at: [14, 5], dir: :left do
   say "ガロ「王さま、おまかせを。」"
 end
 
-person :minister, look: "Character-Base", at: [10, 3], dir: :right do
+person :minister, look: "Character-Base", at: [10, 5], dir: :right do
   if flag?(:dragon_sealed)
     say "大臣「ゆれが おさまって、\nやっと ねむれるわい。」"
   else
@@ -48,7 +48,7 @@ person :minister, look: "Character-Base", at: [10, 3], dir: :right do
   end
 end
 
-person :sage, look: "Mage-Red", at: [20, 2], dir: :down do
+person :sage, look: "Mage-Red", at: [20, 4], dir: :down do
   i = choose "老人「なにを ききたい？」", "竜", "封印", "べつに"
   case i
   when 0 then say "老人「ガンクリュウは ひを はく。\nたいりょくを たかめてから いけ。」"
@@ -57,12 +57,12 @@ person :sage, look: "Mage-Red", at: [20, 2], dir: :down do
   end
 end
 
-person :merchant, look: "Soldier-Yellow", at: [4, 12], dir: :right do
+person :merchant, look: "Soldier-Yellow", at: [5, 13], dir: :down do
   say "商人「城の 鍛冶の しなじなだよ。」"
   shop "鉄のやり", "魔法のつえ", "鋼のつるぎ", "大きな弓", "くさりかたびら", "魔法のローブ", "鉄のたて", "鉄かぶと"
 end
 
-person :healer, look: "Archer-Purple", at: [20, 12], dir: :left do
+person :healer, look: "Archer-Purple", at: [21, 14], dir: :down do
   if ask "シスター「おつかれでしょう。\nやすんで いきますか？」"
     recover
     say "みんなの キズが いえた。"
@@ -71,7 +71,7 @@ person :healer, look: "Archer-Purple", at: [20, 12], dir: :left do
   end
 end
 
-person :gate_guard, look: "Soldier-Blue", at: [10, 17], dir: :right do
+person :gate_guard, look: "Soldier-Blue", at: [9, 19], dir: :right do
   if flag?(:dragon_sealed)
     say "兵士「えいゆうの おかえりだ！」"
   else
@@ -79,9 +79,9 @@ person :gate_guard, look: "Soldier-Blue", at: [10, 17], dir: :right do
   end
 end
 
-person :soldier, look: "Soldier-Blue", at: [6, 8], walk: 3 do
+person :soldier, look: "Soldier-Blue", at: [6, 9], walk: 3 do
   say "兵士「ひがしの 部屋の シスターは\nただで キズを なおしてくれるぞ。」"
 end
 
-chest at: [2, 2], item: "鉄のたて"
-chest at: [5, 2], gold: 300
+chest at: [2, 3], item: "鉄のたて"
+chest at: [5, 3], gold: 300

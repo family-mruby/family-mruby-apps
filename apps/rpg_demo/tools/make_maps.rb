@@ -130,6 +130,26 @@ KWALL = {
   N | S | W => [5, 1], E | S | W => [6, 1]
 }.freeze
 
+# "kpath": Kenney's dirt, a 5x6 block at X,Y: 1-wide paths by the four
+# neighbours, and where the dirt is 2 squares wide or more a 3x3 blob (from
+# X+2,Y+2) with inner corners (X..X+1, Y+2..Y+3: open SE, SW / NE, NW).
+KPATH_THIN = {
+  E | S | W => [0, 0], N | S | W => [1, 0], E | S => [2, 0], S | W => [3, 0], N | S => [4, 0],
+  N | E | S => [0, 1], N | E | W => [1, 1], N | E => [2, 1], N | W => [3, 1], E | W => [4, 1],
+  N => [0, 4], S => [1, 4], W => [0, 5], E => [1, 5], N | E | S | W => [2, 5], 0 => [3, 5]
+}.freeze
+KPATH_INNER = { SE => [0, 2], SW => [1, 2], NE => [0, 3], NW => [1, 3] }.freeze
+
+def kpath_tile(x0, y0, m, open)
+  wide = [[N | E, NE], [E | S, SE], [S | W, SW], [W | N, NW]].any? { |sides, diag| (m & sides) == sides && (open & diag).zero? }
+  return KPATH_THIN[m].then { |dx, dy| [x0 + dx, y0 + dy] } unless wide
+  if m == (N | E | S | W)
+    dx, dy = KPATH_INNER[open] || [3, 3]
+    return [x0 + dx, y0 + dy]
+  end
+  blob3_tile(x0 + 2, y0 + 2, m)
+end
+
 # One picture on a sheet: [art name, x, y] in squares of that art.
 Spot = Struct.new(:art, :x, :y)
 
@@ -147,8 +167,21 @@ def read_tiles(name)
   path = File.join(SRC, "#{name}.tiles")
   arts = {}
   entries = {}
+  prefabs = {}
+  last = nil
   File.readlines(path, chomp: true).each_with_index do |line, i|
     f = line.split
+    # prefab NAME, then its rows: "| CELL CELL ..." (a CELL is [ART:]X,Y,
+    # several joined by +, or . for nothing). A stamp of @NAME draws it.
+    if f[0] == "prefab"
+      last = prefabs["@#{f[1]}"] = []
+      next
+    end
+    if f[0] == "|"
+      abort "#{path}:#{i + 1}: a | row outside a prefab" unless last
+      last << f[1..].map { |c| c == "." ? [] : c.split("+").map { |t| parse_spot(t, "#{path}:#{i + 1}") } }
+      next
+    end
     entry = f.size == 6 && f[0].size == 1 && %w[g o].include?(f[1])
     next if f.empty? || (line.start_with?("#") && !entry)   # "#" may be a map character
     if f[0] == "art"
@@ -161,26 +194,57 @@ def read_tiles(name)
     abort "#{where}: expected CHAR LAYER HOW X,Y ON WALK" unless f.size == 6 && f[0].size == 1
     # X,Y may be several pictures drawn on each other ("tile": A+B) or, for
     # "ends", the three ends L/M/R
-    spots = f[3].split(/[+\/]/).map { |t| parse_spot(t, where) }
-    art, xy = spots[0]
-    w, h = f[2] == "stamp" ? xy[2, 2] : [1, 1]
+    if f[2] == "stamp" && f[3].start_with?("@")
+      grid = prefabs[f[3]] || abort("#{where}: no prefab #{f[3]}")
+      art, xy = f[3], [0, 0]
+      w, h = grid.map(&:size).max, grid.size
+      spots = [[art, xy]]
+    else
+      spots = f[3].split(/[+\/]/).map { |t| parse_spot(t, where) }
+      art, xy = spots[0]
+      w, h = f[2] == "stamp" ? xy[2, 2] : [1, 1]
+    end
     spots = spots.map { |a, v| Spot.new(a, v[0], v[1]) }
     walk = f[5]
     opened = nil
-    if walk.start_with?("chest:")
-      a, v = parse_spot(walk.delete_prefix("chest:"), where)
+    # chest:X,Y (the open chest), door:X,Y / lock:X,Y (the open doorway; a
+    # plain door or lock leaves nothing on the square once open)
+    if walk =~ /\A(chest|door|lock):(.+)\z/
+      walk = $1
+      a, v = parse_spot($2, where)
       opened = [Spot.new(a, v[0], v[1])]
-      walk = "chest"
     end
-    abort "#{path}:#{i + 1}: WALK is walk, block, counter, door, lock or chest:X,Y" unless %w[walk block counter door lock chest].include?(walk)
+    abort "#{path}:#{i + 1}: WALK is walk, block, counter, door[:X,Y], lock[:X,Y] or chest:X,Y" unless %w[walk block counter door lock chest].include?(walk)
     abort "#{path}:#{i + 1}: a #{walk} must be an over tile" if %w[door lock chest].include?(walk) && f[1] != "o"
     entries[f[0]] = Entry.new(f[0], f[1], f[2], art, xy[0], xy[1], w, h, f[4] == "-" ? nil : f[4], walk, opened, spots)
   end
   abort "#{path}: no art line" if arts.empty?
+  prefabs.each { |name, grid| arts[name] = [grid, 16] }
   entries.each_value do |e|
     (e.spots + (e.opened || [])).each { |sp| abort "#{path}: #{e.char}: no art #{sp.art.inspect}" unless arts[sp.art] }
   end
   { arts: arts, entries: entries }
+end
+
+# The pictures of a tile set: { name => [ChunkyPNG image, pitch] }. A prefab
+# is drawn from the sheets into a picture of its own.
+def load_arts(set)
+  files = set[:arts].reject { |name, _| name.start_with?("@") }
+  arts = files.transform_values { |file, pitch| [ChunkyPNG::Image.from_file(File.join(APP, "art", file)), pitch] }
+  set[:arts].each do |name, (grid, _)|
+    next unless name.start_with?("@")
+    img = ChunkyPNG::Image.new(grid.map(&:size).max * 16, grid.size * 16, ChunkyPNG::Color::TRANSPARENT)
+    grid.each_with_index do |row, y|
+      row.each_with_index do |stack, x|
+        stack.each do |art, (sx, sy)|
+          src, pitch = arts[art] || abort("prefab #{name}: no art #{art.inspect}")
+          img.compose!(src.crop(sx * pitch, sy * pitch, 16, 16), x * 16, y * 16)
+        end
+      end
+    end
+    arts[name] = [img, 16]
+  end
+  arts
 end
 
 def read_map(name)
@@ -241,6 +305,14 @@ def build_cells(map, set)
     c = ground_of.call(char_at.call(x.clamp(0, bw - 1), y))
     c == own || ent[c].how == "kwall"
   end
+  # The diagonal squares that are not CHAR (or, for a ground, not on it).
+  open_corners = lambda do |x, y, own, ground|
+    [[1, -1, NE], [1, 1, SE], [-1, 1, SW], [-1, -1, NW]].sum do |dx, dy, bit|
+      c = char_at.call((x + dx).clamp(0, bw - 1), (y + dy).clamp(0, bh - 1))
+      c = ground_of.call(c) if ground
+      c == own ? 0 : bit
+    end
+  end
   where_at = ->(x, y) { "#{map[:path]}: (#{x - PAD_X}, #{y - PAD_Y})" }
   pick = lambda do |e, x, y, ground|
     return e.spots if e.how == "tile"
@@ -251,15 +323,14 @@ def build_cells(map, set)
     xy = case e.how
     when "auto" then auto_tile(e.x, e.y, mask.call(x, y, e.char, ground))
     when "blob3" then blob3_tile(e.x, e.y, mask.call(x, y, e.char, ground))
+    when "kpath"
+      kpath_tile(e.x, e.y, mask.call(x, y, e.char, ground), open_corners.call(x, y, e.char, ground))
     when "kwall"
       m = mask.call(x, y, e.char, ground)
       d = KWALL[m] || (WRONG << "#{where_at.call(x, y)}: no wall piece for this shape" and [1, 1])
       [e.x + d[0], e.y + d[1]]
     when "forest"
-      open = [[1, -1, NE], [1, 1, SE], [-1, 1, SW], [-1, -1, NW]].sum do |dx, dy, bit|
-        char_at.call((x + dx).clamp(0, bw - 1), (y + dy).clamp(0, bh - 1)) == e.char ? 0 : bit
-      end
-      forest_tile(e.x, e.y, mask.call(x, y, e.char, ground), open, where_at.call(x, y))
+      forest_tile(e.x, e.y, mask.call(x, y, e.char, ground), open_corners.call(x, y, e.char, false), where_at.call(x, y))
     when "wall" then WALL[mask.call(x, y, e.char, ground)].then { |dx, dy| [e.x + dx, e.y + dy] }
     when "stamp"
       dx = 0
@@ -277,6 +348,7 @@ def build_cells(map, set)
       e = ent[c] || abort("#{map[:path]}: #{c.inspect} is not in #{map[:tiles]}.tiles")
       g = ground_of.call(c)
       ground = pick.call(ent[g], x, y, true)
+      ground = pick.call(ent[ent[g].on], x, y, true) + ground if ent[g].on   # a ground on another
       over = e.layer == "o" ? pick.call(e, x, y, false) : nil
       flags = case e.walk
               when "block" then BLOCK
@@ -325,14 +397,14 @@ tilesets.each do |t|
     next unless %w[door lock chest].include?(e.walk)
     abort "#{t}.tiles: #{e.char}: a #{e.walk} must be a single tile" unless e.how == "tile"
     closed = reg[e.spots] or next
-    table[closed] = e.walk == "chest" ? (reg[e.opened] ||= reg.size) : EMPTY
+    table[closed] = e.opened ? (reg[e.opened] ||= reg.size) : EMPTY
   end
   opens[t] = table.pack("C*")
 end
 tilesets.each do |t|
   reg = ids[t]
   abort "#{t}: #{reg.size} tiles, at most #{EMPTY} fit" if reg.size > EMPTY
-  srcs = sets[t][:arts].transform_values { |file, pitch| [ChunkyPNG::Image.from_file(File.join(APP, "art", file)), pitch] }
+  srcs = load_arts(sets[t])
   rows = (reg.size + SHEET_COLS - 1) / SHEET_COLS
   out = RGB332.sheet(SHEET_COLS * 16, [rows, 1].max * 16)
   reg.each do |spots, id|
@@ -392,7 +464,7 @@ if (i = ARGV.index("--preview"))
   dir = ARGV[i + 1] || abort("--preview needs a directory")
   Dir.mkdir(dir) unless Dir.exist?(dir)
   arts = tilesets.to_h do |t|
-    [t, sets[t][:arts].transform_values { |file, pitch| [ChunkyPNG::Image.from_file(File.join(APP, "art", file)), pitch] }]
+    [t, load_arts(sets[t])]
   end
   maps.each do |m|
     srcs = arts[m[:tiles]]

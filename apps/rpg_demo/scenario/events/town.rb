@@ -1,14 +1,14 @@
 # The town of Kona: Mina joins here. The shopkeepers stand behind their
-# counters, before their houses.
+# stalls, before their shops.
 music :town
 
-person :mina, look: "Mage-Cyan", at: [18, 13], dir: :down do
+person :mina, look: "Mage-Cyan", at: [18, 14], dir: :down do
   say "ミナ「あなたたち、お城の 人？\n竜を 封じに いくのね。」"
   say "ミナ「封印の ことばは わたしの 家に\nつたわっているの。\nわたしも いっしょに いく！」"
   join :mina
 end
 
-person :fisher, look: "Soldier-Blue", at: [12, 8], dir: :down do
+person :fisher, look: "Soldier-Blue", at: [12, 10], dir: :down do
   if flag?(:dragon_sealed)
     say "男「ゆれが やんだら、池に\n魚が もどってきたよ。」"
   else
@@ -16,7 +16,7 @@ person :fisher, look: "Soldier-Blue", at: [12, 8], dir: :down do
   end
 end
 
-person :girl, look: "Archer-Purple", at: [4, 10], walk: 2 do
+person :girl, look: "Archer-Purple", at: [3, 16], walk: 2 do
   if in_party?(:rita)
     say "娘「リタ、ぶじだったのね！」"
   else
@@ -32,23 +32,23 @@ person :boy, look: "Soldier-Yellow", at: [16, 16], walk: 2 do
   end
 end
 
-person :old, look: "Warrior-Red", at: [8, 11], dir: :right do
+person :old, look: "Warrior-Red", at: [9, 15], dir: :right do
   say "老人「南西の ほら穴は 町の\n南を ずっと いった さきじゃ。\nどくけしそうを わすれずにな。」"
 end
 
-person :smith, look: "Warrior-Red", at: [3, 3], dir: :down do
+person :smith, look: "Warrior-Red", at: [3, 6], dir: :down do
   say "武器屋「ぶきと ぼうぐの みせだよ。」"
   shop "こんぼう", "銅のつるぎ", "短い弓", "かしのつえ", "皮のよろい", "旅人のローブ", "皮のたて", "皮のぼうし"
 end
 
-person :grocer, look: "Mage-Red", at: [7, 3], dir: :down do
+person :grocer, look: "Mage-Red", at: [7, 6], dir: :down do
   shop "やくそう", "上やくそう", "どくけしそう"
 end
 
-person :innkeeper, look: "Soldier-Blue", at: [11, 3], dir: :down do
+person :innkeeper, look: "Soldier-Blue", at: [12, 7], dir: :down do
   inn 3
 end
 
-person :priest, look: "Character-Base", at: [18, 3], dir: :down do
+person :priest, look: "Character-Base", at: [20, 6], dir: :down do
   church
 end

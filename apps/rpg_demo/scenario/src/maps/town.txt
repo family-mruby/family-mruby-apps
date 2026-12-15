@@ -1,30 +1,30 @@
-# The town of Kona, inside its wall. The shops along the north street (the
-# keepers stand behind their counters: talk across them), the inn and the
-# church; the pond in the square, the well, the fields, the houses in the
-# south, Mina's house in the east. The gate in the south wall leads back to
-# the field (walking off the edge).
-tiles world
-border .
+# The town of Kona, in its ring of trees. The shops along the north street
+# (the keepers stand behind their stalls: talk across them), the inn and the
+# church; the fountain in the square, the houses in the south, Mina's in the
+# east. The gap in the trees to the south leads back to the field (walking
+# off the edge).
+tiles kenney
+border T
 ---
-#########################
-#.r..f...........f...r..#
-#..n...h...II.....K.....#
-#.................,.....#
-#.qqq.vvv.qqq.....,.....#
-#,,,,,,,,,,,,,,,,,,,,,,,#
-#..e..e.....,......ccc..#
-#..,..,..,,,,,,,...ccc..#
-#..,,,,,,,,,,,,,........#
-#.w......,,~~~,,....:.f.#
-#........,,~~~,,..:.....#
-#.:......,,,,,,,.....:..#
-#...e....,,,,,,,..M..e..#
-#...,.......,.....,..,..#
-#...,,,,,,,,,,,,,,,,,,..#
-#r..........,.........r.#
-#...:.f.....,.....f.:...#
-#f..........,..........f#
-############.############
+TTTTTTTTTTTTTTTTTTTTTTTTT
+TTTTTTTTTTTTTTTTTTTTTTTTT
+T.SSS.SSS..IIIIII..CCC..T
+T.SSS.SSS..IIIIII..CCC..T
+T.SSS.SSS..IIIIII..CCC..T
+T.SSS.SSS..IIIIII..CCC.bT
+T.....:.:..IIIIII...,...T
+T.qQq.qQq...,.......,...T
+T,,,,,,,,,,,,,,,,,,,,,,,T
+T...........,...........T
+T.HH.HH..=======..HH.HH.T
+T.HH.HH..==ppp==..HH.HH.T
+T.HH.HH..==ppp==..HH.HH.T
+T.HH.HH..=======..HH.HH.T
+T.,,,,,,,,,,,,,,,,,,,,,.T
+T..:..b.....,.....b..:..T
+T...;.......,.......;...T
+TTTTTTTTTTTT,TTTTTTTTTTTT
+TTTTTTTTTTTT,TTTTTTTTTTTT
 ---
 # edge MAP X Y [DIR]: walking off the edge takes the party there
 edge field 12 19 down

@@ -1,29 +1,33 @@
-# Milde castle, inside. The king's hall at the top, the store room (locked)
-# to its west and the sage's room to its east; the merchant and the soldiers
-# in the wings. D a door, L a locked door, $ a chest (what is in it:
-# scenario/events/castle.rb). Walking out at the bottom leads to the field.
-tiles dungeon
-border _
+# Milde castle, inside (grey stone, Kenney). The king's hall at the top with
+# the throne, the store room (locked) to its west and the sage's room to its
+# east; the merchant's and the healer's rooms in the wings. A wall top (#)
+# shows its face to the south (u, l). D a door, L a locked door, $ a chest
+# (what is in it: scenario/events/castle.rb). Walking out at the bottom leads
+# to the field.
+tiles kenney
+border %
 ---
 #########################
-#......#.........#......#
-#.$..$.#.........#......#
-#......#.........#......#
-#......#i.......i#......#
-###L######.....######D###
-#.......................#
-#.i...................i.#
-#.......................#
-#.......................#
-#########.......#########
-#.......#.......#.......#
-#.......D.......D.......#
-#.......#.......#.......#
-#########.......#########
-#.......................#
-#.i...................i.#
-#.......................#
-###########.....#########
-############.############
+#uuuuuu#uuFuuuFuu#uXXuXX#
+#llllll#llflllfll#lxxlxx#
+#w$ww$w#i___K___i#wwwwww#
+#wwwwOw#A__ccc__A#wwwwww#
+#OwwwwO#___ccc___#wwwwww#
+##w#####A__ccc__A#####w##
+#lLlhlll___ccc___llhllDl#
+#__________ccc__________#
+#_i________ccc________i_#
+#__________ccc__________#
+###w####___ccc___####w###
+#lhwlhl#A__ccc__A#lhlwhl#
+#wwwwww#___ccc___#wwwwww#
+#wwwnNm#A__ccc__A#wwwwww#
+#wwwwww#___ccc___#wGwwGw#
+########A__ccc__A########
+#lllhlll___ccc___lllhlll#
+#_i________ccc________i_#
+#__________ccc__________#
+##########PcccP##########
+llllllllll_ccc_llllllllll
 ---
 edge field 22 14 down

@@ -13,12 +13,15 @@
 #            wall   picked from the 4x4 thin-wall block at X,Y (Puny Dungeon)
 #            stamp  a WxH picture whose top-left is at X,Y: write W,H after X,Y
 #                   (X,Y,W,H); the map must hold a WxH block of CHAR
-#     ON     the ground under an over tile, or - for a ground tile. To its
-#            neighbours an over square counts as ON (a torch keeps a wall whole)
+#     ON     the ground under an over tile. To its neighbours an over square
+#            counts as ON (a torch keeps a wall whole). For a ground tile, -
+#            or the ground drawn under it (when it has see-through parts)
 #     WALK   walk or block; for an over tile also
 #            counter      blocks, but the person beyond it can be talked to
-#            door         opens when walked into (and stays open)
-#            lock         a door that opens only with the key (game.json "key_item")
+#            door         opens when walked into (and stays open); door:X,Y
+#                         shows the tile X,Y once open (else nothing)
+#            lock         a door that opens only with the key (game.json "key_item");
+#                         lock:X,Y as door:X,Y
 #            chest:X,Y    a chest; X,Y is the open chest's tile. What is in it is
 #                         in the map's events file
 art world/punyworld-overworld-tileset.png

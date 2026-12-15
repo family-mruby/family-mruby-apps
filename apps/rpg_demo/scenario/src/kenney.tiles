@@ -1,0 +1,99 @@
+# Tile set "kenney": the town and the castle inside (Kenney's Roguelike pack
+# and Roguelike Indoor pack). The format is in world.tiles; here also
+#   art NAME PATH PITCH   a second sheet, its squares PITCH px apart; a place
+#                         on it is written NAME:X,Y
+#   prefab NAME, then "| CELL CELL ..." rows: a picture put together from the
+#                         sheets (a CELL is places joined by +, or .); a stamp
+#                         of @NAME draws it
+#   kpath   Kenney's dirt (thin paths and wide places); kwall Kenney's wall
+#   tops; ends L/M/R a row of three pieces (left end, middle, right end) that
+#   runs on into its own CHAR and into walls (a wall's face)
+art k kenney/roguelikeSheet_transparent.png 17
+art i kenney/roguelikeIndoor_transparent.png 17
+
+# --- buildings (front gables; the door is in the bottom row) ---
+prefab shop
+| k:20,21 k:25,21 k:21,21
+| k:24,21+k:20,22 k:25,21+k:25,22 k:26,21+k:21,22
+| k:18,15+k:20,23 k:18,15+k:22,22 k:18,15+k:21,23
+| k:14,15+k:46,5 k:13,15+k:33,0 k:16,15+k:46,5
+
+prefab house
+| k:34,21 k:35,21
+| k:34,22 k:35,22
+| k:17,15+k:34,23 k:19,15+k:35,23
+| k:14,15+k:32,0 k:16,15+k:46,5
+
+prefab church
+| k:13,21 k:18,21 k:14,21
+| k:17,21+k:13,22 k:18,21+k:18,22 k:19,21+k:14,22
+| k:25,15+k:13,23 k:25,15+k:15,22 k:25,15+k:14,23
+| k:21,15+k:42,5 k:20,15+k:38,0 k:23,15+k:42,5
+
+prefab inn
+| k:20,21 k:25,21 k:21,21 . . .
+| k:24,21+k:20,22 k:25,21+k:25,22 k:26,21+k:21,22 . . .
+| k:18,15+k:20,23 k:18,15+k:22,22 k:18,15+k:21,23 k:25,21 k:25,21 k:26,21
+| k:17,15+k:46,5 k:18,15+k:46,5 k:19,15 k:25,23 k:25,23 k:26,23
+| k:14,15 k:13,15+k:33,0 k:13,15 k:13,15+k:46,5 k:13,15+k:46,5 k:16,15
+
+prefab tree
+| k:13,10
+| k:13,11
+
+prefab pine
+| k:18,10
+| k:18,11
+
+prefab stall
+| k:10,1 k:10,0
+| k:11,5 k:12,4
+
+# --- the town ---
+.  g  tile   k:5,1          -  walk
+,  g  kpath  k:5,7          .  walk
+=  g  tile   k:7,1          -  walk
+p  g  blob3  k:2,3          =  block
+:  o  tile   k:28,9         .  walk
+;  o  tile   k:24,9         .  walk
+T  o  stamp  @tree          .  block
+Y  o  stamp  @pine          .  block
+b  o  tile   k:19,9         .  block
+o  o  tile   k:22,0         .  block
+s  o  tile   k:20,0         .  block
+S  o  stamp  @shop          .  block
+H  o  stamp  @house         .  block
+C  o  stamp  @church        .  block
+I  o  stamp  @inn           .  block
+q  o  tile   k:11,5         .  counter
+Q  o  tile   k:12,4         .  counter
+
+# --- the castle inside (grey stone; a wall top shows its face to the south:
+# u the upper face, l the lower face) ---
+art p dungeon/punyworld-dungeon-tileset.png 16
+art o own/throne.png 16
+
+#  g  kwall  k:20,12        -  block
+%  g  tile   p:3,11         -  block
+u  g  ends   k:24,15/k:25,15/k:26,15  -  block
+l  g  ends   k:21,15/k:20,15/k:23,15  -  block
+_  g  tile   k:7,2          -  walk
+w  g  tile   k:8,2          -  walk
+c  g  blob3  k:10,19        _  walk
+K  o  tile   o:0,0          _  block
+i  o  tile   i:16,7         _  block
+A  o  tile   i:16,4         _  block
+P  o  tile   i:16,0         _  block
+G  o  tile   i:16,0         w  block
+n  o  tile   k:20,6         w  counter
+N  o  tile   k:21,6         w  counter
+m  o  tile   k:22,6         w  counter
+O  o  tile   k:22,0         w  block
+h  o  tile   i:22,9         l  block
+X  o  tile   k:42,12        u  block
+x  o  tile   k:42,13        l  block
+F  o  tile   k:51,0         u  block
+f  o  tile   k:51,1         l  block
+D  o  tile   k:32,0         l  door:k:36,2
+L  o  tile   k:33,0         l  lock:k:36,2
+$  o  tile   p:21,18        w  chest:p:22,18
