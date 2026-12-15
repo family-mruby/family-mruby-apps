@@ -1,0 +1,653 @@
+// RPG Editor, the map screen. Plain JS, no libraries. The server
+// (tools/rpg_editor/server.rb) reads and writes the game's own files; this
+// page keeps the map being edited and asks the server how it looks.
+"use strict";
+
+const $ = (id) => document.getElementById(id);
+const T = 16;
+
+const S = {
+  project: null,
+  sets: {},          // name -> {arts: [{img, pitch}], palette: [...], byChar: {}}
+  map: null,         // {name, tiles, border, rows, exits, edge, objects, version}
+  cells: null,       // [[ [g spots], [o spots], flags ], ...] by row
+  wrong: [],
+  moves: {},         // events line -> {line, x, y, to_x, to_y}
+  tool: "pen",
+  char: null,
+  zoom: 2,
+  cursor: null,      // {x, y} the square last clicked
+  hover: null,
+  drag: null,
+  undo: [],
+  redo: [],
+  dirty: false,
+  selExit: null,     // index into map.exits
+};
+
+// ---- server --------------------------------------------------------------
+
+async function api(method, path, body) {
+  const opt = { method, headers: {} };
+  if (method !== "GET") opt.headers["X-Rpg-Editor"] = "1";
+  if (body !== undefined) {
+    opt.headers["Content-Type"] = "application/json";
+    opt.body = JSON.stringify(body);
+  }
+  const r = await fetch(path, opt);
+  const t = await r.text();
+  let d;
+  try { d = JSON.parse(t); } catch (e) { d = { error: t }; }
+  if (!r.ok) throw new Error(d.error || r.status + " " + r.statusText);
+  return d;
+}
+
+function log(text, error) {
+  const el = $("log");
+  const line = document.createElement("div");
+  line.textContent = "[" + new Date().toLocaleTimeString() + "] " + text;
+  if (error) line.className = "error";
+  el.appendChild(line);
+  el.scrollTop = el.scrollHeight;
+}
+function status(text, error) {
+  $("status").textContent = text;
+  $("status").className = error ? "error" : "";
+}
+
+// ---- loading -------------------------------------------------------------
+
+function loadImage(url) {
+  return new Promise((ok, ng) => {
+    const img = new Image();
+    img.onload = () => ok(img);
+    img.onerror = () => ng(new Error("cannot load " + url));
+    img.src = url;
+  });
+}
+
+async function tileset(name) {
+  if (S.sets[name]) return S.sets[name];
+  const d = await api("GET", "/api/tilesets/" + name);
+  const arts = await Promise.all(d.arts.map(async (a) => ({ img: await loadImage(a.url), pitch: a.pitch })));
+  const byChar = {};
+  d.palette.forEach((p) => { byChar[p.char] = p; });
+  S.sets[name] = { arts, palette: d.palette, byChar };
+  return S.sets[name];
+}
+
+async function start() {
+  S.project = await api("GET", "/api/project");
+  $("game-title").textContent = S.project.title + " (" + S.project.app + ")";
+  const sel = $("map-select");
+  S.project.maps.forEach((m) => {
+    const o = document.createElement("option");
+    o.value = m.name;
+    o.textContent = m.name + " (" + m.width + "x" + m.height + ", " + m.tiles + ")";
+    sel.appendChild(o);
+  });
+  const want = location.hash.slice(1);
+  const first = S.project.maps.find((m) => m.name === want) ? want : S.project.maps[0].name;
+  sel.value = first;
+  await openMap(first);
+}
+
+async function openMap(name) {
+  const m = await api("GET", "/api/maps/" + name);
+  const set = await tileset(m.tiles);
+  S.map = m;
+  S.moves = {};
+  S.undo = [];
+  S.redo = [];
+  S.selExit = null;
+  S.cursor = null;
+  setDirty(false);
+  location.hash = name;
+  $("map-title").textContent = "地図 " + name + " (" + m.width + "x" + m.height + ", 外は " + m.border + ")";
+  $("tileset-name").textContent = m.tiles;
+  buildPalette(set);
+  if (!S.char || !set.byChar[S.char]) selectChar(set.palette[0].char);
+  await rerender();
+  sideInfo();
+  exitPanel();
+  edgePanel();
+  status(name + " を開きました");
+}
+
+// ---- palette -------------------------------------------------------------
+
+function drawSpots(ctx, set, spots, dx, dy, size) {
+  spots.forEach(([a, x, y]) => {
+    const art = set.arts[a];
+    ctx.drawImage(art.img, x * art.pitch, y * art.pitch, T, T, dx, dy, size, size);
+  });
+}
+
+function buildPalette(set) {
+  const pal = $("palette");
+  pal.innerHTML = "";
+  set.palette.forEach((p) => {
+    const d = document.createElement("div");
+    d.className = "pal";
+    d.dataset.char = p.char;
+    d.title = p.char + "  " + (p.layer === "g" ? "地面" : "上") + " / " + p.how + " / " + p.walk;
+    const c = document.createElement("canvas");
+    c.width = T; c.height = T;
+    const ctx = c.getContext("2d");
+    ctx.imageSmoothingEnabled = false;
+    drawSpots(ctx, set, p.spots, 0, 0, T);
+    const s = document.createElement("span");
+    s.textContent = p.char;
+    d.appendChild(c);
+    d.appendChild(s);
+    d.onclick = () => selectChar(p.char);
+    pal.appendChild(d);
+  });
+}
+
+function selectChar(ch) {
+  S.char = ch;
+  document.querySelectorAll(".pal").forEach((d) => d.classList.toggle("sel", d.dataset.char === ch));
+  const p = curSet() && curSet().byChar[ch];
+  $("char-info").textContent = p
+    ? "文字 " + p.char + "  " + (p.layer === "g" ? "地面" : "上 (下は " + p.on + ")") + "\n" +
+      "形 " + p.how + (p.how === "stamp" ? " " + p.w + "x" + p.h : "") + "  " + walkName(p.walk)
+    : "";
+}
+
+function walkName(w) {
+  return { walk: "通れる", block: "通れない", counter: "カウンタ", door: "扉", lock: "鍵の扉", chest: "宝箱" }[w] || w;
+}
+
+const curSet = () => S.map && S.sets[S.map.tiles];
+
+// ---- drawing -------------------------------------------------------------
+
+function draw() {
+  const m = S.map;
+  if (!m || !S.cells) return;
+  const z = S.zoom, sz = T * z;
+  const cv = $("map");
+  cv.width = m.width * sz;
+  cv.height = m.height * sz;
+  const ctx = cv.getContext("2d");
+  ctx.imageSmoothingEnabled = false;
+  ctx.fillStyle = "#000";
+  ctx.fillRect(0, 0, cv.width, cv.height);
+  const set = curSet();
+  for (let y = 0; y < m.height; y++) {
+    for (let x = 0; x < m.width; x++) {
+      const c = S.cells[y][x];
+      drawSpots(ctx, set, c[0], x * sz, y * sz, sz);
+      drawSpots(ctx, set, c[1], x * sz, y * sz, sz);
+      if ($("show-block").checked && (c[2] & 1)) {
+        ctx.fillStyle = "rgba(255,0,0,0.8)";
+        ctx.fillRect(x * sz + sz / 2 - z, y * sz + sz / 2 - z, 2 * z, 2 * z);
+      }
+    }
+  }
+  if ($("show-grid").checked) {
+    ctx.strokeStyle = "rgba(255,255,255,0.15)";
+    ctx.lineWidth = 1;
+    for (let x = 0; x <= m.width; x++) { ctx.beginPath(); ctx.moveTo(x * sz + 0.5, 0); ctx.lineTo(x * sz + 0.5, cv.height); ctx.stroke(); }
+    for (let y = 0; y <= m.height; y++) { ctx.beginPath(); ctx.moveTo(0, y * sz + 0.5); ctx.lineTo(cv.width, y * sz + 0.5); ctx.stroke(); }
+  }
+  // exits: a yellow frame and where it leads
+  ctx.font = Math.max(9, 5 * z) + "px monospace";
+  m.exits.forEach((e, i) => {
+    ctx.strokeStyle = i === S.selExit ? "#ff6daa" : "#ffff00";
+    ctx.lineWidth = Math.max(2, z);
+    ctx.strokeRect(e.x * sz + 1, e.y * sz + 1, sz - 2, sz - 2);
+    ctx.fillStyle = "#ffff00";
+    ctx.fillText(">" + e.map, e.x * sz + 2, e.y * sz + sz - 3);
+  });
+  if ($("show-objects").checked) {
+    const marks = { person: ["#00b6ff", "P"], chest: ["#ffb600", "$"], search: ["#24ff24", "?"], step: ["#ff4900", "!"] };
+    objPositions().forEach((o) => {
+      const [col, ch] = marks[o.kind] || ["#fff", "*"];
+      ctx.fillStyle = col;
+      ctx.globalAlpha = 0.75;
+      ctx.fillRect(o.x * sz + sz / 4, o.y * sz + sz / 4, sz / 2, sz / 2);
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = "#000";
+      ctx.fillText(ch, o.x * sz + sz / 4 + 1, o.y * sz + sz * 3 / 4 - 2);
+    });
+  }
+  if (S.drag && S.drag.kind === "rect" && S.hover) {
+    const r = rectOf(S.drag.from, S.hover);
+    ctx.strokeStyle = "#ff6daa";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(r.x0 * sz, r.y0 * sz, (r.x1 - r.x0 + 1) * sz, (r.y1 - r.y0 + 1) * sz);
+  }
+  if (S.cursor) {
+    ctx.strokeStyle = "#fff";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(S.cursor.x * sz + 1, S.cursor.y * sz + 1, sz - 2, sz - 2);
+  }
+}
+
+// The things of the events file, where they stand now (moved or not).
+function objPositions() {
+  return S.map.objects.map((o) => {
+    const mv = S.moves[o.line];
+    return mv ? Object.assign({}, o, { x: mv.to_x, y: mv.to_y }) : o;
+  });
+}
+
+let renderTimer = null;
+let renderSeq = 0;
+function scheduleRender() {
+  clearTimeout(renderTimer);
+  renderTimer = setTimeout(rerender, 120);
+}
+
+async function rerender() {
+  const seq = ++renderSeq;
+  try {
+    const r = await api("POST", "/api/maps/" + S.map.name + "/render", { rows: S.map.rows });
+    if (seq !== renderSeq) return;
+    S.cells = r.cells;
+    S.wrong = r.wrong;
+    if (r.wrong.length) status("この形は焼けません: " + r.wrong[0] + (r.wrong.length > 1 ? " ほか " + (r.wrong.length - 1) : ""), true);
+  } catch (e) {
+    status(e.message, true);
+  }
+  draw();
+}
+
+// Paint at once with the palette's picture; the real shape comes from the
+// server a moment later.
+function paintQuick(x, y, ch) {
+  const p = curSet().byChar[ch];
+  if (!p || !S.cells) return;
+  S.cells[y][x] = [p.spots, [], S.cells[y][x][2]];
+}
+
+// ---- editing -------------------------------------------------------------
+
+function snapshot() {
+  return JSON.stringify({ rows: S.map.rows, exits: S.map.exits, edge: S.map.edge, moves: S.moves });
+}
+function pushUndo() {
+  S.undo.push(snapshot());
+  if (S.undo.length > 200) S.undo.shift();
+  S.redo = [];
+}
+function restore(snap) {
+  const d = JSON.parse(snap);
+  S.map.rows = d.rows;
+  S.map.exits = d.exits;
+  S.map.edge = d.edge;
+  S.moves = d.moves;
+  S.selExit = null;
+  setDirty(true);
+  exitPanel();
+  edgePanel();
+  sideInfo();
+  scheduleRender();
+  draw();
+}
+// The state before a change, kept once the change is made.
+function keepUndo(snap) {
+  S.undo.push(snap);
+  if (S.undo.length > 200) S.undo.shift();
+  S.redo = [];
+}
+function penAt(q) {
+  if (!paintAt(q.x, q.y)) return;
+  if (!S.drag.pushed) { keepUndo(S.drag.snap); S.drag.pushed = true; }
+  changed();
+}
+function undo() { if (S.undo.length) { S.redo.push(snapshot()); restore(S.undo.pop()); } }
+function redo() { if (S.redo.length) { S.undo.push(snapshot()); restore(S.redo.pop()); } }
+
+function setDirty(on) {
+  S.dirty = on;
+  $("dirty").textContent = on ? "* 保存していない変更があります" : "";
+}
+
+function charAt(x, y) { return S.map.rows[y][x]; }
+function setChar(x, y, ch) {
+  if (x < 0 || y < 0 || x >= S.map.width || y >= S.map.height) return false;
+  const r = S.map.rows[y];
+  if (r[x] === ch) return false;
+  S.map.rows[y] = r.slice(0, x) + ch + r.slice(x + 1);
+  paintQuick(x, y, ch);
+  return true;
+}
+
+// A stamp (a WxH picture) is painted as a whole block from the square.
+function paintAt(x, y) {
+  const p = curSet().byChar[S.char];
+  let changed = false;
+  const w = p && p.how === "stamp" ? p.w : 1, h = p && p.how === "stamp" ? p.h : 1;
+  for (let dy = 0; dy < h; dy++) for (let dx = 0; dx < w; dx++) changed = setChar(x + dx, y + dy, S.char) || changed;
+  return changed;
+}
+
+function rectOf(a, b) {
+  return { x0: Math.min(a.x, b.x), y0: Math.min(a.y, b.y), x1: Math.max(a.x, b.x), y1: Math.max(a.y, b.y) };
+}
+
+function fillAt(x, y) {
+  const from = charAt(x, y);
+  if (from === S.char) return false;
+  const todo = [[x, y]];
+  let n = 0;
+  while (todo.length) {
+    const [cx, cy] = todo.pop();
+    if (cx < 0 || cy < 0 || cx >= S.map.width || cy >= S.map.height || charAt(cx, cy) !== from) continue;
+    setChar(cx, cy, S.char);
+    n++;
+    todo.push([cx + 1, cy], [cx - 1, cy], [cx, cy + 1], [cx, cy - 1]);
+  }
+  return n > 0;
+}
+
+function changed() {
+  setDirty(true);
+  draw();
+  scheduleRender();
+}
+
+function squareOf(ev) {
+  const r = $("map").getBoundingClientRect();
+  const sz = T * S.zoom;
+  const x = Math.floor((ev.clientX - r.left) / sz), y = Math.floor((ev.clientY - r.top) / sz);
+  if (x < 0 || y < 0 || x >= S.map.width || y >= S.map.height) return null;
+  return { x, y };
+}
+
+function onDown(ev) {
+  if (!S.map || ev.button !== 0) return;
+  const q = squareOf(ev);
+  if (!q) return;
+  S.cursor = q;
+  switch (S.tool) {
+    case "pen":
+      S.drag = { kind: "pen", snap: snapshot(), pushed: false };
+      penAt(q);
+      break;
+    case "rect":
+      S.drag = { kind: "rect", from: q };
+      S.hover = q;
+      break;
+    case "fill": {
+      const snap = snapshot();
+      if (fillAt(q.x, q.y)) { keepUndo(snap); changed(); }
+      break;
+    }
+    case "pick":
+      selectChar(charAt(q.x, q.y));
+      break;
+    case "exit": {
+      const i = S.map.exits.findIndex((e) => e.x === q.x && e.y === q.y);
+      S.selExit = i >= 0 ? i : null;
+      exitPanel();
+      break;
+    }
+    case "move": {
+      const ei = S.map.exits.findIndex((e) => e.x === q.x && e.y === q.y);
+      const ob = objPositions().find((o) => o.x === q.x && o.y === q.y);
+      if (ob) S.drag = { kind: "obj", obj: ob, snap: snapshot() };
+      else if (ei >= 0) S.drag = { kind: "exit", index: ei, snap: snapshot() };
+      break;
+    }
+  }
+  sideInfo();
+  if (S.tool !== "pen") exitPanel();
+  draw();
+}
+
+function onMove(ev) {
+  if (!S.map) return;
+  const q = squareOf(ev);
+  S.hover = q;
+  $("pos").textContent = q ? "(" + q.x + ", " + q.y + ") " + charAt(q.x, q.y) : "";
+  if (!S.drag || !q) return;
+  if (S.drag.kind === "pen") {
+    penAt(q);
+  } else if (S.drag.kind === "rect") {
+    draw();
+  } else if (S.drag.kind === "obj" || S.drag.kind === "exit") {
+    S.cursor = q;
+    draw();
+    const sz = T * S.zoom, ctx = $("map").getContext("2d");
+    ctx.strokeStyle = "#ff6daa";
+    ctx.setLineDash([4, 3]);
+    ctx.strokeRect(q.x * sz + 2, q.y * sz + 2, sz - 4, sz - 4);
+    ctx.setLineDash([]);
+  }
+}
+
+function onUp() {
+  const d = S.drag;
+  S.drag = null;
+  if (!d || !S.hover) { draw(); return; }
+  const q = S.hover;
+  if (d.kind === "rect") {
+    const snap = snapshot();
+    const r = rectOf(d.from, q);
+    let any = false;
+    for (let y = r.y0; y <= r.y1; y++) for (let x = r.x0; x <= r.x1; x++) any = setChar(x, y, S.char) || any;
+    if (any) { keepUndo(snap); changed(); }
+  } else if (d.kind === "obj" && (q.x !== d.obj.x || q.y !== d.obj.y)) {
+    keepUndo(d.snap);
+    const orig = S.map.objects.find((o) => o.line === d.obj.line);
+    if (orig.x === q.x && orig.y === q.y) delete S.moves[orig.line];
+    else S.moves[orig.line] = { line: orig.line, x: orig.x, y: orig.y, to_x: q.x, to_y: q.y };
+    setDirty(true);
+    status(d.obj.kind + " " + d.obj.label + " を (" + q.x + ", " + q.y + ") へ");
+  } else if (d.kind === "exit") {
+    const e = S.map.exits[d.index];
+    if (e.x !== q.x || e.y !== q.y) {
+      keepUndo(d.snap);
+      e.x = q.x; e.y = q.y;
+      S.selExit = d.index;
+      setDirty(true);
+      exitPanel();
+    }
+  }
+  S.cursor = q;
+  sideInfo();
+  draw();
+}
+
+// ---- side panels ---------------------------------------------------------
+
+function sideInfo() {
+  const el = $("cell-info");
+  const q = S.cursor;
+  if (!q || !S.map) { el.textContent = "マスを選んでください"; return; }
+  const ch = charAt(q.x, q.y);
+  const p = curSet().byChar[ch];
+  const lines = ["(" + q.x + ", " + q.y + ")  文字 " + ch + (p ? "  " + p.how + " / " + walkName(p.walk) : "")];
+  objPositions().filter((o) => o.x === q.x && o.y === q.y).forEach((o) => lines.push(o.kind + " " + o.label));
+  S.map.exits.filter((e) => e.x === q.x && e.y === q.y).forEach((e) => lines.push("出口 → " + e.map + " (" + e.tx + ", " + e.ty + ")"));
+  el.textContent = lines.join("\n");
+  el.style.whiteSpace = "pre-wrap";
+}
+
+function mapOptions(sel) {
+  return S.project.maps.map((m) => "<option" + (m.name === sel ? " selected" : "") + ">" + m.name + "</option>").join("");
+}
+function dirOptions(sel) {
+  return ["", "down", "up", "left", "right"].map((d) => "<option value='" + d + "'" + ((sel || "") === d ? " selected" : "") + ">" + (d || "そのまま") + "</option>").join("");
+}
+
+function exitPanel() {
+  const el = $("exit-panel");
+  if (!S.map) return;
+  el.innerHTML = "";
+  S.map.exits.forEach((e, i) => {
+    const row = document.createElement("div");
+    row.className = "exit-row" + (i === S.selExit ? " sel" : "");
+    row.innerHTML =
+      "(<input type=number data-k=x value=" + e.x + ">,<input type=number data-k=y value=" + e.y + ">) → " +
+      "<select data-k=map>" + mapOptions(e.map) + "</select> " +
+      "(<input type=number data-k=tx value=" + e.tx + ">,<input type=number data-k=ty value=" + e.ty + ">) " +
+      "<select data-k=dir>" + dirOptions(e.dir) + "</select> <button data-del>消す</button>";
+    row.querySelectorAll("[data-k]").forEach((inp) => {
+      inp.onchange = () => {
+        pushUndo();
+        const k = inp.dataset.k;
+        e[k] = inp.type === "number" ? parseInt(inp.value, 10) : (inp.value || null);
+        S.selExit = i;
+        setDirty(true);
+        draw();
+      };
+    });
+    row.querySelector("[data-del]").onclick = () => {
+      pushUndo();
+      S.map.exits.splice(i, 1);
+      S.selExit = null;
+      setDirty(true);
+      exitPanel();
+      draw();
+    };
+    row.onclick = (ev) => { if (ev.target === row) { S.selExit = i; S.cursor = { x: e.x, y: e.y }; exitPanel(); draw(); } };
+    el.appendChild(row);
+  });
+  const add = document.createElement("button");
+  add.textContent = S.cursor ? "選んだマス (" + S.cursor.x + ", " + S.cursor.y + ") に出口を置く" : "マスを選ぶと出口を置けます";
+  add.disabled = !S.cursor;
+  add.onclick = () => {
+    pushUndo();
+    const other = S.project.maps.find((m) => m.name !== S.map.name) || S.project.maps[0];
+    S.map.exits.push({ x: S.cursor.x, y: S.cursor.y, map: other.name, tx: 0, ty: 0, dir: null });
+    S.selExit = S.map.exits.length - 1;
+    setDirty(true);
+    exitPanel();
+    draw();
+    status("行き先の地図と場所を決めてください (保存のときに行き先が通れるか確かめます)");
+  };
+  el.appendChild(add);
+}
+
+function edgePanel() {
+  const el = $("edge-panel");
+  if (!S.map) return;
+  const e = S.map.edge;
+  el.innerHTML = "";
+  if (!e) {
+    const b = document.createElement("button");
+    b.textContent = "端から出る先を決める";
+    b.onclick = () => {
+      pushUndo();
+      S.map.edge = { map: S.project.maps[0].name, tx: 0, ty: 0, dir: null };
+      setDirty(true);
+      edgePanel();
+    };
+    el.appendChild(b);
+    return;
+  }
+  const row = document.createElement("div");
+  row.innerHTML = "→ <select data-k=map>" + mapOptions(e.map) + "</select> " +
+    "(<input type=number data-k=tx value=" + e.tx + ">,<input type=number data-k=ty value=" + e.ty + ">) " +
+    "<select data-k=dir>" + dirOptions(e.dir) + "</select> <button data-del>消す</button>";
+  row.querySelectorAll("[data-k]").forEach((inp) => {
+    inp.onchange = () => {
+      pushUndo();
+      e[inp.dataset.k] = inp.type === "number" ? parseInt(inp.value, 10) : (inp.value || null);
+      setDirty(true);
+    };
+  });
+  row.querySelector("[data-del]").onclick = () => { pushUndo(); S.map.edge = null; setDirty(true); edgePanel(); };
+  el.appendChild(row);
+}
+
+// ---- save, bake, try -----------------------------------------------------
+
+async function save() {
+  if (!S.map) return false;
+  status("保存の前に make_maps.rb で確かめています...");
+  try {
+    const r = await api("PUT", "/api/maps/" + S.map.name, {
+      rows: S.map.rows, exits: S.map.exits, edge: S.map.edge,
+      moves: Object.values(S.moves), version: S.map.version,
+    });
+    const name = S.map.name, cur = S.cursor;
+    log(r.written.length ? "保存: " + r.written.join(", ") + (r.backup ? " (前の版は " + r.backup + ")" : "") : "保存: 変更なし");
+    await openMap(name);
+    S.cursor = cur;
+    sideInfo();
+    exitPanel();
+    draw();
+    status("保存しました");
+    return true;
+  } catch (e) {
+    log("保存できませんでした: " + e.message, true);
+    status("保存できませんでした (結果を見てください)", true);
+    return false;
+  }
+}
+
+async function bake() {
+  status("焼いています...");
+  const r = await api("POST", "/api/bake");
+  log("焼く: " + (r.ok ? "できました" : "失敗") + "\n" + r.output, !r.ok);
+  status(r.ok ? "焼きました" : "焼けませんでした", !r.ok);
+  return r.ok;
+}
+
+async function tryRun() {
+  if (!S.cursor) { status("始める場所のマスを選んでください", true); return; }
+  if (S.dirty && !(await save())) return;
+  try {
+    if (!(await bake())) return;
+    status("ランタイムで起動しています...");
+    const r = await api("POST", "/api/try", {
+      map: S.map.name, x: S.cursor.x, y: S.cursor.y, dir: $("try-dir").value,
+      level: parseInt($("try-level").value, 10) || 1, flags: $("try-flags").value, items: $("try-items").value,
+    });
+    log("試す: " + S.map.name + " (" + S.cursor.x + ", " + S.cursor.y + ") pid " + r.pid + (r.running ? " 動いています" : " 止まりました") +
+        (r.previous_save ? "\n前のセーブは " + r.previous_save + " に残しました" : "") +
+        (r.errors && r.errors.length ? "\n" + r.errors.join("\n") : ""), !r.running);
+    status(r.running ? "ランタイムで動いています" : "起動しましたが止まりました", !r.running);
+  } catch (e) {
+    log("試せませんでした: " + e.message, true);
+    status("試せませんでした", true);
+  }
+}
+
+// ---- wiring --------------------------------------------------------------
+
+function setTool(t) {
+  S.tool = t;
+  document.querySelectorAll(".tool").forEach((b) => b.classList.toggle("active", b.dataset.tool === t));
+  $("map").style.cursor = t === "move" ? "move" : "crosshair";
+}
+
+document.querySelectorAll(".tool").forEach((b) => { b.onclick = () => setTool(b.dataset.tool); });
+$("undo").onclick = undo;
+$("redo").onclick = redo;
+$("zoom").onchange = () => { S.zoom = parseInt($("zoom").value, 10); draw(); };
+["show-grid", "show-block", "show-objects"].forEach((id) => { $(id).onchange = draw; });
+$("map-select").onchange = async () => {
+  const name = $("map-select").value;
+  if (S.dirty && !confirm("保存していない変更を捨てて " + name + " を開きますか")) { $("map-select").value = S.map.name; return; }
+  await openMap(name);
+};
+$("m-save").onclick = save;
+$("m-bake").onclick = () => bake().catch((e) => log(e.message, true));
+$("m-try").onclick = tryRun;
+$("log-clear").onclick = () => { $("log").innerHTML = ""; };
+const cv = $("map");
+cv.addEventListener("mousedown", onDown);
+window.addEventListener("mousemove", (ev) => { if (S.map && (ev.target === cv || S.drag)) onMove(ev); });
+window.addEventListener("mouseup", onUp);
+window.addEventListener("keydown", (ev) => {
+  if (ev.target.tagName === "INPUT" || ev.target.tagName === "SELECT") return;
+  const k = ev.key.toLowerCase();
+  if (ev.ctrlKey || ev.metaKey) {
+    if (k === "z" && !ev.shiftKey) { undo(); ev.preventDefault(); }
+    else if (k === "y" || (k === "z" && ev.shiftKey)) { redo(); ev.preventDefault(); }
+    else if (k === "s") { save(); ev.preventDefault(); }
+    return;
+  }
+  const tools = { b: "pen", r: "rect", f: "fill", i: "pick", e: "exit", m: "move" };
+  if (tools[k]) setTool(tools[k]);
+});
+window.addEventListener("beforeunload", (ev) => { if (S.dirty) { ev.preventDefault(); ev.returnValue = ""; } });
+
+start().catch((e) => { status(e.message, true); log(e.message, true); });

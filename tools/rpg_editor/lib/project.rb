@@ -1,0 +1,256 @@
+# frozen_string_literal: true
+
+# One game (apps/<id>) opened in the editor. Its source files are the truth:
+# scenario/game.json, scenario/src/<set>.tiles, scenario/src/maps/<map>.txt
+# and scenario/events/<map>.rb are read and written as they are; the editor
+# keeps no files of its own beside them. Before a file is written the
+# game's tools/make_maps.rb is run on a scratch copy with the new text in
+# it (the same checks the bake makes); a file is written only if that
+# passes, and the version it replaces is kept under .work/rpg_editor/.
+require "json"
+require "digest"
+require "fileutils"
+require "open3"
+require "rbconfig"
+require "tmpdir"
+require_relative "map_text"
+require_relative "events_text"
+require_relative "tiles"
+
+module RpgEditor
+  class Project
+    class Refused < StandardError
+      attr_reader :status
+
+      def initialize(msg, status = 422)
+        super(msg)
+        @status = status
+      end
+    end
+
+    DIRS = %w[down up left right].freeze
+
+    attr_reader :app, :id, :root
+
+    def initialize(app_dir)
+      @app = File.expand_path(app_dir)
+      @id = File.basename(@app)
+      raise Refused, "#{@app}: no scenario/game.json" unless File.file?(game_path)
+
+      # The checkout the app lives in (apps/<id>); .work/ there is git-ignored.
+      @root = File.expand_path("../..", @app)
+      @lock = Mutex.new
+      @tiles = {}
+    end
+
+    def ruby = RbConfig.ruby
+    def game_path = File.join(@app, "scenario", "game.json")
+    def game = JSON.parse(File.read(game_path, encoding: Encoding::UTF_8))
+    def map_path(name) = File.join(@app, "scenario", "src", "maps", "#{name}.txt")
+    def events_path(name) = File.join(@app, "scenario", "events", "#{name}.rb")
+    def work = File.join(@root, ".work", "rpg_editor")
+
+    def summary
+      g = game
+      maps = g["maps"].map do |m|
+        t = MapText.read(map_path(m))
+        { name: m, tiles: t.tiles, width: t.width, height: t.height }
+      end
+      { id: @id, app: rel(@app), title: g["title"], tilesets: g["tilesets"], maps: maps, start: g["start"] }
+    end
+
+    # --- tiles ----------------------------------------------------------------
+
+    def make_maps_module
+      stamp = mtime(File.join(@app, "tools", "make_maps.rb"))
+      if @mm_stamp != stamp
+        @mm = Tiles.load_make_maps(@app)
+        @mm_stamp = stamp
+        @tiles.clear
+      end
+      @mm
+    end
+
+    def tiles(name)
+      raise Refused.new("no tile set #{name}", 404) unless game["tilesets"].include?(name)
+
+      mm = make_maps_module
+      path = File.join(@app, "scenario", "src", "#{name}.tiles")
+      stamp = mtime(path)
+      cached = @tiles[name]
+      return cached[1] if cached && cached[0] == stamp
+
+      t = Tiles.new(@app, name, mm)
+      @tiles[name] = [stamp, t]
+      t
+    rescue ToolAbort => e
+      raise Refused, e.message
+    end
+
+    def tileset(name)
+      t = tiles(name)
+      { name: name, arts: t.art_list, palette: t.palette }
+    end
+
+    # --- maps -----------------------------------------------------------------
+
+    def check_map_name(name)
+      raise Refused.new("no map #{name}", 404) unless game["maps"].include?(name)
+    end
+
+    def read_map(name)
+      check_map_name(name)
+      text = File.read(map_path(name), encoding: Encoding::UTF_8)
+      m = MapText.new(text, map_path(name))
+      ev = EventsText.read(events_path(name))
+      ev_text = ev.exist? ? File.read(events_path(name), encoding: Encoding::UTF_8) : ""
+      m.to_h.merge(objects: ev.objects, version: version(text, ev_text))
+    rescue MapText::Invalid => e
+      raise Refused, e.message
+    end
+
+    def render(name, rows, border = nil)
+      check_map_name(name)
+      m = MapText.read(map_path(name))
+      tiles(m.tiles).render(rows, border || m.border)
+    rescue ToolAbort => e
+      raise Refused, e.message
+    end
+
+    # data: {rows:, exits:, edge:, moves: [{line, x, y, to_x, to_y}], version:}
+    # Returns what was written. Nothing is written if the checks fail.
+    def save_map(name, data)
+      check_map_name(name)
+      @lock.synchronize do
+        text = File.read(map_path(name), encoding: Encoding::UTF_8)
+        ev = EventsText.read(events_path(name))
+        ev_text = ev.exist? ? File.read(events_path(name), encoding: Encoding::UTF_8) : ""
+        if data["version"] && data["version"] != version(text, ev_text)
+          raise Refused.new("#{name} was changed on disk since it was opened; open it again", 409)
+        end
+
+        m = MapText.new(text, map_path(name))
+        m.rows = data["rows"] if data["rows"]
+        m.set_commands(data["exits"] || [], data["edge"]) if data.key?("exits") || data.key?("edge")
+        moves = Array(data["moves"])
+        check_moves(moves, m)
+        ev.move(moves) unless moves.empty?
+        new_text = m.to_s
+        new_ev = ev.exist? ? ev.to_s : nil
+        files = {}
+        files[map_path(name)] = new_text if new_text != text || data["force"]
+        files[events_path(name)] = new_ev if new_ev && (new_ev != ev_text || data["force"])
+        check = scratch_bake(files)
+        raise Refused, "make_maps.rb refused it, nothing was written:\n#{check[:output]}" unless check[:ok]
+
+        backup = write_files(files)
+        { written: files.keys.map { |f| rel(f) }, backup: backup && rel(backup),
+          version: version(File.read(map_path(name), encoding: Encoding::UTF_8),
+                           ev.exist? ? File.read(events_path(name), encoding: Encoding::UTF_8) : "") }
+      end
+    rescue MapText::Invalid, ArgumentError => e
+      raise Refused, e.message
+    end
+
+    # make_maps.rb run on a copy of tools/ and scenario/ (art/ linked) with
+    # some files replaced: { path => text }. Its own checks, nothing in the
+    # game touched.
+    def scratch_bake(files = {})
+      Dir.mktmpdir("rpg_editor") do |tmp|
+        copy = File.join(tmp, @id)
+        FileUtils.mkdir_p(copy)
+        FileUtils.cp_r(File.join(@app, "tools"), copy)
+        FileUtils.cp_r(File.join(@app, "scenario"), copy)
+        File.symlink(File.join(@app, "art"), File.join(copy, "art"))
+        files.each do |path, text|
+          File.write(File.join(copy, path.delete_prefix("#{@app}/")), text)
+        end
+        out, st = Open3.capture2e(ruby, File.join(copy, "tools", "make_maps.rb"), chdir: tmp)
+        { ok: st.success?, output: out.gsub(tmp, "(scratch)") }
+      end
+    end
+
+    # --- bake and try ---------------------------------------------------------
+
+    def bake
+      @lock.synchronize do
+        out, st = Open3.capture2e(ruby, File.join(@app, "tools", "make_maps.rb"), chdir: @root)
+        { ok: st.success?, output: out }
+      end
+    end
+
+    # A save that starts the game at map (x, y), put where the runtime's
+    # /home is, then the app started there (tools/fmrb_dev.rb run).
+    def try(params)
+      map = params["map"].to_s
+      check_map_name(map)
+      x = Integer(params["x"])
+      y = Integer(params["y"])
+      dir = DIRS.include?(params["dir"]) ? params["dir"] : "down"
+      level = Integer(params["level"] || 1).clamp(1, 99)
+      require File.join(@root, "tools", "fmrb_dev", "runtime")
+      rt = FmrbDev::Runtime.new(FmrbDev::Config.new(@root))
+      @lock.synchronize do
+        rt.require_up
+        save = make_save(map, x, y, dir, level, params["flags"].to_s, params["items"].to_s)
+        home = File.join(rt.user_dir, "home")
+        FileUtils.mkdir_p(home)
+        dest = File.join(home, "#{@id}.save.json")
+        kept = nil
+        if File.exist?(dest)
+          kept = File.join(work, "saves", "#{stamp}-#{@id}.save.json")
+          FileUtils.mkdir_p(File.dirname(kept))
+          FileUtils.cp(dest, kept)
+        end
+        File.write(dest, save)
+        r = rt.run_app(@app)
+        r.merge(save: { map: map, x: x, y: y, dir: dir, level: level }, previous_save: kept && rel(kept))
+      end
+    rescue FmrbDev::Error => e
+      raise Refused, e.message
+    end
+
+    def make_save(map, x, y, dir, level, flags, items)
+      args = [ruby, File.join(__dir__, "mksave.rb"), @app, map, x, y, dir, level, flags, items].map(&:to_s)
+      out, err, st = Open3.capture3(*args)
+      raise Refused, "making the save failed:\n#{err}" unless st.success?
+
+      out
+    end
+
+    def rel(path)
+      path.start_with?("#{@root}/") ? path.delete_prefix("#{@root}/") : path
+    end
+
+    private
+
+    def check_moves(moves, map)
+      moves.each do |mv|
+        tx = Integer(mv["to_x"])
+        ty = Integer(mv["to_y"])
+        unless tx.between?(0, map.width - 1) && ty.between?(0, map.height - 1)
+          raise Refused, "(#{tx}, #{ty}) is outside the map"
+        end
+      end
+    end
+
+    def write_files(files)
+      return nil if files.empty?
+
+      dir = File.join(work, "backup", stamp)
+      files.each do |path, text|
+        keep = File.join(dir, path.delete_prefix("#{@app}/"))
+        FileUtils.mkdir_p(File.dirname(keep))
+        FileUtils.cp(path, keep) if File.exist?(path)
+        tmp = "#{path}.rpg_editor.tmp"
+        File.write(tmp, text)
+        File.rename(tmp, path)
+      end
+      dir
+    end
+
+    def stamp = Time.now.strftime("%Y%m%d-%H%M%S-%L")
+    def version(*texts) = Digest::SHA256.hexdigest(texts.join("\0"))[0, 16]
+    def mtime(path) = File.exist?(path) ? File.mtime(path).to_f : 0
+  end
+end

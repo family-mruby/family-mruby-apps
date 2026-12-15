@@ -1,0 +1,116 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# The RPG editor: a page in the browser over this small server, which reads
+# and writes the game's own source files.
+#
+#   ruby tools/rpg_editor/server.rb apps/rpg_demo [--port N]
+#
+# then open http://localhost:N/ (default 8750). It listens on 127.0.0.1 only.
+# Needs Ruby 3.3 or later (Prism) and chunky_png, as the game's tools do.
+#
+# API (JSON; a request that changes something must carry X-Rpg-Editor: 1):
+#   GET  /api/project                     the game: maps, tile sets, start
+#   GET  /api/tilesets/SET                palette (each character, its picture), art sheets
+#   GET  /api/tilesets/SET/art/NAME.png   one art sheet (a prefab drawn from the sheets)
+#   GET  /api/maps/MAP                    rows, exits, edge, the events' placed things
+#   POST /api/maps/MAP/render             {rows} -> each square's pictures and flags
+#   PUT  /api/maps/MAP                    {rows, exits, edge, moves, version} -> written
+#   POST /api/bake                        tools/make_maps.rb
+#   POST /api/try                         {map, x, y, dir, level} -> a save there, the app run
+Encoding.default_external = Encoding::UTF_8
+$stdout.sync = true
+require "json"
+require "optparse"
+require_relative "lib/http"
+require_relative "lib/project"
+
+module RpgEditor
+  PUBLIC = File.join(__dir__, "public")
+  TYPES = { ".html" => "text/html; charset=utf-8", ".js" => "text/javascript; charset=utf-8",
+            ".css" => "text/css; charset=utf-8", ".png" => "image/png" }.freeze
+
+  class App
+    def initialize(project, port)
+      @project = project
+      @port = port
+    end
+
+    def call(req)
+      host = req.headers["host"].to_s.sub(/:\d+\z/, "")
+      return text(403, "this server answers localhost only") unless %w[localhost 127.0.0.1 [::1]].include?(host)
+      if req.method != "GET" && req.headers["x-rpg-editor"] != "1"
+        return text(403, "a change needs the X-Rpg-Editor: 1 header")
+      end
+
+      route(req)
+    rescue Project::Refused => e
+      json({ error: e.message }, e.status)
+    rescue JSON::ParserError, ArgumentError, TypeError => e
+      json({ error: e.message }, 400)
+    end
+
+    private
+
+    def route(req)
+      p = @project
+      case [req.method, req.path]
+      in ["GET", "/"] then static("index.html")
+      in ["GET", %r{\A/([\w.-]+\.(?:js|css|html|png))\z}] then static(Regexp.last_match(1))
+      in ["GET", "/api/project"] then json(p.summary)
+      in ["GET", %r{\A/api/tilesets/(\w+)\z}] then json(p.tileset(Regexp.last_match(1)))
+      in ["GET", %r{\A/api/tilesets/(\w+)/art/([@\w]+)\.png\z}]
+        [200, { "Content-Type" => "image/png" }, p.tiles(Regexp.last_match(1)).art_png(Regexp.last_match(2))]
+      in ["GET", %r{\A/api/maps/(\w+)\z}] then json(p.read_map(Regexp.last_match(1)))
+      in ["POST", %r{\A/api/maps/(\w+)/render\z}]
+        d = body(req)
+        json(p.render(Regexp.last_match(1), Array(d["rows"]).map(&:to_s), d["border"]))
+      in ["PUT", %r{\A/api/maps/(\w+)\z}] then json(p.save_map(Regexp.last_match(1), body(req)))
+      in ["POST", "/api/bake"] then json(p.bake)
+      in ["POST", "/api/try"] then json(p.try(body(req)))
+      in [_, %r{\A/api/}] then json({ error: "no such API: #{req.method} #{req.path}" }, 404)
+      else text(404, "not found")
+      end
+    end
+
+    def body(req)
+      d = req.body.empty? ? {} : JSON.parse(req.body)
+      raise ArgumentError, "the body must be a JSON object" unless d.is_a?(Hash)
+
+      d
+    end
+
+    def static(name)
+      path = File.join(PUBLIC, name)
+      return text(404, "not found") unless File.file?(path)
+
+      [200, { "Content-Type" => TYPES[File.extname(name)] || "application/octet-stream" }, File.binread(path)]
+    end
+
+    def json(obj, status = 200) = [status, { "Content-Type" => "application/json; charset=utf-8" }, JSON.generate(obj)]
+    def text(status, msg) = [status, { "Content-Type" => "text/plain; charset=utf-8" }, msg]
+  end
+
+  def self.start(app_dir, port: 8750, quiet: false)
+    project = Project.new(app_dir)
+    server = Http.new("127.0.0.1", port) { |req| App.new(project, port).call(req) }
+    puts "rpg_editor: #{project.rel(project.app)} at http://localhost:#{server.port}/ (Ctrl-C to stop)" unless quiet
+    server
+  end
+end
+
+if $PROGRAM_NAME == __FILE__
+  port = 8750
+  OptionParser.new do |o|
+    o.banner = "usage: ruby tools/rpg_editor/server.rb APP_DIR [--port N]"
+    o.on("--port N", Integer) { |n| port = n }
+  end.parse!
+  app = ARGV.shift or abort "usage: ruby tools/rpg_editor/server.rb APP_DIR [--port N]"
+  begin
+    server = RpgEditor.start(app, port: port)
+  rescue RpgEditor::Project::Refused, Errno::EADDRINUSE => e
+    abort "rpg_editor: #{e.message}"
+  end
+  trap("INT") { server.stop }
+  server.run
+end

@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>RPG Editor</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="menubar">
+  <span class="brand">RPG Editor</span>
+  <span id="game-title"></span>
+  <button id="m-save" title="保存 (Ctrl+S)">保存</button>
+  <button id="m-bake" title="make_maps.rb で焼く">焼く</button>
+  <button id="m-try" title="選んだマスから始めるセーブを作り、ランタイムで起動">ランタイムで試す</button>
+  <span class="spacer"></span>
+  <span id="dirty"></span>
+</div>
+<div id="tabs">
+  <button class="tab active" data-tab="map">地図</button>
+  <button class="tab" disabled title="E4">イベント</button>
+  <button class="tab" disabled title="E3">データベース</button>
+  <button class="tab" disabled title="E5">戦闘バランス</button>
+  <button class="tab" disabled title="E6">タイルと絵</button>
+  <button class="tab" disabled title="E7">ゲームの設定</button>
+</div>
+<div id="toolbar">
+  <label>地図 <select id="map-select"></select></label>
+  <span class="sep"></span>
+  <button class="tool active" data-tool="pen" title="塗る (B)">塗る</button>
+  <button class="tool" data-tool="rect" title="四角で塗る (R)">四角</button>
+  <button class="tool" data-tool="fill" title="塗りつぶし (F)">塗りつぶし</button>
+  <button class="tool" data-tool="pick" title="スポイト (I)">スポイト</button>
+  <button class="tool" data-tool="exit" title="出口 (E)">出口</button>
+  <button class="tool" data-tool="move" title="物を動かす (M)">動かす</button>
+  <span class="sep"></span>
+  <button id="undo" title="元に戻す (Ctrl+Z)">戻す</button>
+  <button id="redo" title="やり直す (Ctrl+Y)">やり直す</button>
+  <span class="sep"></span>
+  <label>拡大 <select id="zoom"><option value="1">1x</option><option value="2" selected>2x</option><option value="3">3x</option><option value="4">4x</option></select></label>
+  <label><input type="checkbox" id="show-grid"> 格子</label>
+  <label><input type="checkbox" id="show-block"> 通れない</label>
+  <label><input type="checkbox" id="show-objects" checked> 物</label>
+</div>
+<div id="main">
+  <div id="palette-pane" class="window">
+    <div class="wtitle">タイル <span id="tileset-name"></span></div>
+    <div id="palette"></div>
+    <div id="char-info"></div>
+  </div>
+  <div id="map-pane" class="window">
+    <div class="wtitle" id="map-title">地図</div>
+    <div id="map-scroll"><canvas id="map"></canvas></div>
+  </div>
+  <div id="side-pane" class="window">
+    <div class="wtitle">マス</div>
+    <div id="cell-info">マスを選んでください</div>
+    <div class="wtitle">出口</div>
+    <div id="exit-panel"></div>
+    <div class="wtitle">端から出る (edge)</div>
+    <div id="edge-panel"></div>
+    <div class="wtitle">ランタイムで試す</div>
+    <div id="try-panel">
+      <label>レベル <input id="try-level" type="number" min="1" max="99" value="1"></label>
+      <label>向き <select id="try-dir"><option>down</option><option>up</option><option>left</option><option>right</option></select></label>
+      <label>フラグ <input id="try-flags" placeholder="quest,..."></label>
+      <label>持ち物 <input id="try-items" placeholder="上薬草,..."></label>
+    </div>
+  </div>
+</div>
+<div id="log-pane" class="window">
+  <div class="wtitle">結果 <button id="log-clear">消す</button></div>
+  <pre id="log"></pre>
+</div>
+<div id="statusbar"><span id="status"></span><span class="spacer"></span><span id="pos"></span></div>
+<script src="app.js"></script>
+</body>
+</html>

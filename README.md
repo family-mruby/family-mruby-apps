@@ -193,6 +193,11 @@ fork and opening it on GitHub).
   release's API type signatures (`.work/sig`, RBS from fmruby-core at the
   release's tag; `rake sig` fetches them again). It survives
   `runtime_down`; delete it to start from a fresh machine.
+- `tools/rpg_editor/` (being made): a map editor for `apps/rpg_demo` in the
+  browser, over a small Ruby server (standard library and chunky_png only):
+  `ruby tools/rpg_editor/server.rb apps/rpg_demo [--port 8750]`, then open
+  `http://localhost:8750/`. It reads and writes the game's own source files;
+  `rake rpg_editor` checks that saving every map unchanged leaves no diff.
 - `.env` (not in git), optional settings:
   `FMRB_APPS_PORT` (the debug server's port on 127.0.0.1, default 15565),
   `FMRB_APPS_CONTAINER` (default `fmrb-apps-runtime`; give a second checkout
