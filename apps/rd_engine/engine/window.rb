@@ -11,6 +11,7 @@
 #   waiting=     blink the "read on" mark while true
 #   clear_text   empty the box, keep it up
 #   char_ms=     typing speed (back to CHAR_MS on close)
+#   voice=       the voice characters tick in (RdSound::VOICES; nil: the game's)
 #   choose(labels) / move(d) / choice / hide_choice
 #   update(now)  type and blink; true when the screen changed
 class RdWindow
@@ -33,7 +34,9 @@ class RdWindow
   BOX_Y = H - BOX_H
   Y = 240 - H - 4                # where the canvas sits on the screen
 
-  def initialize(app)
+  # sound: the RdSound (a character ticks as it appears); voice: the game's
+  # voice (RdSound.voice), nil for none.
+  def initialize(app, sound, voice)
     @c = app.create_canvas_gfx(width: W, height: H, z_offset: Z_OFFSET, transparent: true, transparent_color: KEY)
     @c.set_font(:ja, 12)
     @shown = false
@@ -43,6 +46,9 @@ class RdWindow
     @pos = 0                     # bytes of it shown
     @t = 0                       # when the next character is due
     @char_ms = CHAR_MS
+    @sound = sound
+    @base_voice = voice
+    @voice = voice
     @waiting = false
     @blink = false
     @labels = nil
@@ -84,6 +90,13 @@ class RdWindow
     @char_ms = ms
   end
 
+  # Whose voice the text ticks in (a person's, RdSound.voice); nil: the game's.
+  def voice=(v)
+    @voice = v.nil? ? @base_voice : v
+  end
+
+  def voice = @voice
+
   def close
     @char_ms = CHAR_MS
     @lines = []
@@ -120,6 +133,7 @@ class RdWindow
   # Type what is due by now, blink the mark. True when something was drawn.
   def update(now)
     drew = false
+    tick = false
     if @cur.nil? && !@queue.empty?
       start_line(@queue.shift)
       drew = true
@@ -130,12 +144,14 @@ class RdWindow
           @cur = nil
           start_line(@queue.shift) unless @queue.empty?
         else
+          tick = true unless pause_char?(@cur, @pos)
           @pos = next_char(@cur, @pos)
         end
         @t += @char_ms
         drew = true
       end
       @t = now if @cur.nil?
+      @sound.blip(now, @voice) if tick
     elsif @waiting
       b = (now / BLINK_MS) % 2 == 0
       if b != @blink
@@ -175,6 +191,25 @@ class RdWindow
       end
       @queue << s.byteslice(start, pos - start)
       i += 1
+    end
+  end
+
+  # A character that makes no sound as it appears: a space (also U+3000),
+  # a comma or a full stop (",." U+3001 U+3002 U+FF0C U+FF0E), the middle
+  # dot U+30FB or the ellipsis U+2026. Read by bytes.
+  def pause_char?(s, pos)
+    b = s.getbyte(pos)
+    return b == 0x20 || b == 0x2C || b == 0x2E if b < 0x80
+    c = s.getbyte(pos + 1)
+    d = s.getbyte(pos + 2)
+    if b == 0xE3
+      (c == 0x80 && d <= 0x82) || (c == 0x83 && d == 0xBB)    # U+3000-3002, U+30FB
+    elsif b == 0xE2
+      c == 0x80 && d == 0xA6                                  # U+2026
+    elsif b == 0xEF
+      c == 0xBC && (d == 0x8C || d == 0x8E)                   # U+FF0C, U+FF0E
+    else
+      false
     end
   end
 

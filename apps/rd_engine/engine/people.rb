@@ -13,7 +13,7 @@ class RdPeople
 
   attr_reader :size
 
-  # list: [[look row, x, y, dir, walk, block, id], ...] in squares.
+  # list: [[look row, x, y, dir, walk, block, id, voice], ...] in squares.
   def initialize(view, map, list)
     @view = view
     @map = map
@@ -30,6 +30,7 @@ class RdPeople
     @next = Array.new(@size, 0)  # when a wanderer next tries a step
     @blocks = []
     @ids = []
+    @voices = []
     @sprites = []
     now = Machine.board_millis
     i = 0
@@ -42,6 +43,7 @@ class RdPeople
       @next[i] = now + rest
       @blocks << p[5]
       @ids << p[6]
+      @voices << p[7]
       @sprites << view.person(p[0])
       i += 1
     end
@@ -58,6 +60,7 @@ class RdPeople
   end
 
   def block(i) = @blocks[i]
+  def voice(i) = @voices[i]
   def id(i) = @ids[i]
   def x(i) = @xs[i]
   def y(i) = @ys[i]

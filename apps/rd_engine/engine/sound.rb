@@ -8,6 +8,12 @@
 # The effects are notes on the SUB APU (note_on_raw allocates nothing), their
 # later steps run by tick from the app's update. One effect at a time.
 #
+# Typed text ticks: a short square-wave blip as a character of a message
+# appears (blip, from RdWindow), in one of the VOICES -- the game's
+# (game.json "voice") or a person's (person ... voice:). At most one every
+# BLIP_GAP ms, so fast text (a battle's) sounds every few characters; never
+# over an effect that is still sounding (the blip waits, the effect goes on).
+#
 # Without sound (no FmrbAudio, a file missing, the player turned it off)
 # everything here does nothing and the game plays on. Copied from Nova
 # Front's NfSound and changed.
@@ -37,6 +43,17 @@ class RdSound
     fall: [[0, P2, 392, 6, 1], [100, P2, 311, 6, 1], [200, P2, 262, 6, 1], [320, P2, -1, 0, 0]]
   }
 
+  # The voices of typed text: [channel, freq, volume 0-15, duty 0-3]. Plain
+  # blips of this engine's own choosing; none is "none" (silent).
+  VOICES = {
+    high: [P2, 1100, 5, 1],
+    low: [P2, 370, 7, 1],
+    soft: [P2, 740, 4, 2]
+  }
+  BLIP_MS = 20      # a blip is cut at the first tick after this (about a
+                    # frame, 34 ms, as ticks come once a frame)
+  BLIP_GAP = 60     # ms from one blip to the next, at least
+
   # How long each short tune lasts (ms), so a scene can wait it out.
   LENGTH = { win: 3200, level: 2250, inn: 3650 }
 
@@ -54,6 +71,7 @@ class RdSound
     @tune = nil       # the tune asked for last, played or not
     @synced = {}      # tunes already copied to @cache
     @queue = []       # the effect's pending steps: [at, channel, freq, volume, duty]
+    @blip_at = -BLIP_GAP
     @audio = nil
     begin
       @audio = FmrbAudio.new(app)
@@ -100,6 +118,29 @@ class RdSound
       i += 1
     end
     tick(now)
+  end
+
+  # A character of a message appeared: a blip in voice (a VOICES name, or
+  # nil / :none for none), unless one sounded less than BLIP_GAP ago or an
+  # effect is still sounding.
+  def blip(now, voice)
+    v = VOICES[voice]
+    return unless v && @audio && @on
+    tick(now)
+    return unless @queue.empty?
+    return if now - @blip_at < BLIP_GAP
+    @blip_at = now
+    @audio.note_on_raw(v[0], v[1], v[2], v[3], 0)
+    @queue << [now + BLIP_MS, v[0], -1, 0, 0]
+  end
+
+  # A voice's name as game.json or an event writes it ("high", :low, "none",
+  # nil): its Symbol, or nil for none. Raises for a name that is no voice.
+  def self.voice(name)
+    return nil if name.nil? || name.to_s == "none"
+    v = name.to_sym
+    raise ArgumentError, "rd_engine: no voice #{name}" unless VOICES.key?(v)
+    v
   end
 
   # Runs the effect's steps that are due. From the app's update, every frame.

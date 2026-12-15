@@ -1,6 +1,7 @@
 # rd_engine とゲームの約束
 
 - 2026-12-16: rpg_demo の engine/ を 1 つのアプリ (rd_engine) に切り出したときに書いた (版 1.0.0)
+- 2026-12-16: 台詞の音 (game.json の `voice`、`person ... voice:`) を足した (版 1.1.0)
 
 rd_engine は見下ろし型の RPG のエンジン。ゲームは別のアプリ (`apps/<id>`) で、物語 (`scenario/`) だけを持ち、
 `app_requires = ["rd_engine"]` で端末の `/app/usr/rd_engine/` にあるこのエンジンを読む。
@@ -41,7 +42,7 @@ end
 
 | ファイル | 中身 |
 |---|---|
-| `game.json` | `title` `subtitle` (空なら題の下に何も出さない) `title_map` `opening` (ページの行の配列) `credits` (行の配列) `tilesets` `maps` (この順が焼いた地図の番号) `looks` (chars.png の行の順) `start` `home` (`{map, x, y, dir}`) `party` (初めの仲間の id) `key_item` (鍵のかかった扉を開ける道具の名前、無くてよい) |
+| `game.json` | `title` `subtitle` (空なら題の下に何も出さない) `title_map` `opening` (ページの行の配列) `credits` (行の配列) `tilesets` `maps` (この順が焼いた地図の番号) `looks` (chars.png の行の順) `start` `home` (`{map, x, y, dir}`) `party` (初めの仲間の id) `key_item` (鍵のかかった扉を開ける道具の名前、無くてよい) `voice` (台詞を 1 文字ずつ出すときの音: `high` `low` `soft`、`none` か書かなければ鳴らない。1.1.0 から) |
 | `members.json` | `levels` (Lv ごとの経験値) と `members` (`id` `name` `look` `hp` `mp` `power` `armor` `speed` `equip` (4 つ) `grow`) |
 | `items.json` | `items`: `name` `kind` (tool・key・weapon・armor・shield・helmet) と値段・強さ・`who` |
 | `spells.json` | `spells`: 仲間の呪文とモンスターの技 (`name` `who` `level` `mp` `kind` ...) |
@@ -78,9 +79,15 @@ shop・inn・church ほか) 。イベントが読むもの (`party` `bag` `money
 `flags` `vars`) も同じ一覧にあり、中身は `engine/script_view.rb` の小さな見せ方。名前で指すもの:
 
 - 効果音: `RdSound::SE` の名前 (`engine/sound.rb`)
+- 台詞の音: `RdSound::VOICES` の名前 (同じファイル)。`person ... voice: :low` でその人の台詞だけ変わる
+  (`:none` で鳴らない)。書かなければ game.json の `voice`。1.1.0 から
 - フキダシ: `RdEffects::BALLOONS` の名前 (`engine/effects.rb`)
 
 RPG エディタはこの 3 つのファイルからイベントの言葉と名前の一覧を読む。
+
+台詞の音は、文字が出るたびに SUB APU の矩形波で短く鳴る (空白・句読点・中黒・三点リーダでは鳴らない)。
+続けて鳴るのは BLIP_GAP (60 ms) に 1 回までなので、速い文字 (戦闘) では数文字に 1 回になる。ほかの効果音が
+鳴っている間は鳴らさない。タイトルの「音: なし」と端末の音量に従う。戦闘の文はゲームの `voice` で鳴る。
 
 ## 4. セーブ
 

@@ -1282,7 +1282,7 @@
     },
     {
       "id": "rd_engine",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "name": "RPG Engine",
       "name_ja": "RPGエンジン",
       "description": "The engine the RPG games made with the RPG editor run on (RPG Demo and others). Installed with them; opened by itself it only says what it is",
@@ -1297,7 +1297,7 @@
       "min_os": "3.5.2",
       "stage": "dev",
       "base": "apps/rd_engine/",
-      "sha256": "cbf17565bd6adfa8a1676025f3f39be5f0fd16404cc884a0223e2d98a8c42470",
+      "sha256": "46a5f185e6d96b322dc690b3671fd5825feeceb349a42413c0531eef926ba0a5",
       "images": [
         {
           "path": "rd_engine.png",
@@ -1331,7 +1331,7 @@
         },
         {
           "path": "engine/event.rb",
-          "size": 20092
+          "size": 20736
         },
         {
           "path": "engine/game.rb",
@@ -1363,7 +1363,7 @@
         },
         {
           "path": "engine/people.rb",
-          "size": 4624
+          "size": 4698
         },
         {
           "path": "engine/save.rb",
@@ -1371,7 +1371,7 @@
         },
         {
           "path": "engine/scenario.rb",
-          "size": 3679
+          "size": 3810
         },
         {
           "path": "engine/script_view.rb",
@@ -1383,7 +1383,7 @@
         },
         {
           "path": "engine/sound.rb",
-          "size": 4685
+          "size": 6326
         },
         {
           "path": "engine/spells.rb",
@@ -1407,11 +1407,11 @@
         },
         {
           "path": "engine/window.rb",
-          "size": 6187
+          "size": 7424
         },
         {
           "path": "engine/world.rb",
-          "size": 19971
+          "size": 20170
         }
       ]
     },
@@ -1502,12 +1502,12 @@
         "rd_engine"
       ],
       "requires_min": {
-        "rd_engine": "1.0.0"
+        "rd_engine": "1.1.0"
       },
       "min_os": "3.5.2",
       "stage": "dev",
       "base": "apps/rpg_demo/",
-      "sha256": "0047e5c03f5608a10bd55720bf9e997e9d86ed6259836780d271b195e07b3c74",
+      "sha256": "8b80e8dc9b37f148f3ef063f323055597733672dfd94ab91fd7d3745b29479cc",
       "images": [
         {
           "path": "rpg_demo.png",
@@ -1525,7 +1525,7 @@
         },
         {
           "path": "scenario/game.json",
-          "size": 1311
+          "size": 1330
         },
         {
           "path": "scenario/members.json",

@@ -9,6 +9,10 @@
 #                                      # not there once the flag is set
 #   person :ghost, look: "Mage-Red", at: [3, 3], appear: :night do ... end
 #                                      # there only once the flag is set
+#   person :elder, look: "Mage-Blue", at: [5, 5], voice: :low do ... end
+#                                      # its talk ticks in this voice
+#                                      # (RdSound::VOICES, :none: silent;
+#                                      # without it, game.json's "voice")
 #   chest at: [2, 2], item: "銅の鍵"
 #   chest at: [13, 2], gold: 120
 #   search at: [16, 5] do ... end      # the action key on or before it
@@ -41,7 +45,7 @@ class RdMapDsl
   attr_reader :people, :chests, :searches, :steps, :foes, :way_out, :on_arrive, :tune
 
   def initialize
-    @people = []                 # [id, look, x, y, dir, walk, block, gone, appear]
+    @people = []                 # [id, look, x, y, dir, walk, block, gone, appear, voice]
     @chests = []                 # [x, y, item or nil, gold]
     @searches = []               # [x, y, block]
     @steps = []                  # [x, y, block]
@@ -72,9 +76,10 @@ class RdMapDsl
     (@foes ||= []) << [every, foes.map { |f| f.to_s }, most, area]
   end
 
-  def person(id, look:, at:, dir: :down, walk: 0, gone: nil, appear: nil, &block)
+  def person(id, look:, at:, dir: :down, walk: 0, gone: nil, appear: nil, voice: nil, &block)
     d = RdWalk::DIR_NAMES[dir.to_s] || raise(ArgumentError, "rd_engine: #{id}: no direction #{dir}")
-    @people << [id, look, at[0], at[1], d, walk, block, gone&.to_s, appear&.to_s]
+    v = voice.nil? ? nil : (voice.to_s == "none" ? :none : RdSound.voice(voice))
+    @people << [id, look, at[0], at[1], d, walk, block, gone&.to_s, appear&.to_s, v]
   end
 
   def chest(at:, item: nil, gold: 0)
@@ -450,8 +455,10 @@ class RdEventRunner
 
   def running? = !@fiber.nil?
 
-  # owner: what the event belongs to, for `me` (RdWorld#owner), or nil.
-  def start(block, owner = nil)
+  # owner: what the event belongs to, for `me` (RdWorld#owner), or nil;
+  # voice: the voice its text ticks in (a person's), nil for the game's.
+  def start(block, owner = nil, voice = nil)
+    @window.voice = voice
     @script.begin_event(owner)
     @fiber = Fiber.new do
       begin
@@ -609,6 +616,13 @@ class RdEventRunner
   end
 
   def clear = @window.clear_text
+
+  # The voice text ticks in (RdWindow#voice=; nil: the game's).
+  def voice = @window.voice
+  def voice=(v)
+    @window.voice = v
+  end
+
   def char_ms=(ms)
     @window.char_ms = ms
   end

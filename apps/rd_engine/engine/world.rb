@@ -33,7 +33,7 @@ class RdWorld
     set = @settings.read
     @sound = RdSound.new(app, gfx, scenario.dir, set.nil? || set["sound"] != false)
     @view = RdView.new(app, gfx, scenario)
-    @window = RdWindow.new(app)
+    @window = RdWindow.new(app, @sound, RdSound.voice(scenario.voice))
     @runner = RdEventRunner.new(@window, RdPanes.new(app), @game, self, @sound)
     @stage = RdStage.new(app, @runner, scenario, @sound)
     @effects = RdEffects.new(app, @runner)
@@ -210,7 +210,10 @@ class RdWorld
     kinds = ids.map { |id| @sc.monster(id) }
     @fighting = true
     @sound.bgm(boss ? :boss : :battle)
+    voice = @runner.voice
+    @runner.voice = nil          # the battle's lines tick in the game's voice
     result = RdBattle.new(@game, @runner, @stage, kinds, boss, @sc.items, @sc.spells).run
+    @runner.voice = voice
     @game.count_up("battles")
     @game.count_up("wins") if result == RdBattle::WON
     @game.count_up("escapes") if result == RdBattle::FLED
@@ -332,7 +335,7 @@ class RdWorld
         p = dsl.people[i]
         unless @game.member?(p[0].to_s) || (p[7] && @game.flag?(p[7])) || (p[8] && !@game.flag?(p[8]))
           sq = @map.to_square(p[2], p[3])
-          list << [@sc.look_row(p[1]), sq[0], sq[1], p[4], p[5], p[6], p[0]]
+          list << [@sc.look_row(p[1]), sq[0], sq[1], p[4], p[5], p[6], p[0], p[9]]
         end
         i += 1
       end
@@ -476,7 +479,7 @@ class RdWorld
       @people.face(i, OPPOSITE[@walk.dirs[0]])
       @dirty = true
       b = @people.block(i)
-      @runner.start(b || NOTHING, b && person_owner(i))
+      @runner.start(b || NOTHING, b && person_owner(i), b && @people.voice(i))
     elsif @map.chest?(x, y)
       open_chest(x, y)
     else

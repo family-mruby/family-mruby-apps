@@ -200,14 +200,14 @@ A	raycaster	1.0.0	Raycaster	迷路	Walk a 3D maze (a raycaster, compiled with Sp
 F	raycaster.app.toml	564
 F	raycaster.app.rb	23589
 I	raycaster.png	1897
-A	rd_engine	1.0.0	RPG Engine	RPGエンジン	The engine the RPG games made with the RPG editor run on (RPG Demo and others). Installed with them; opened by itself it only says what it is	RPG エディタで作った RPG (RPGデモなど) が動くエンジン。ゲームと一緒に入る。これだけを開くと何かを言うだけ	other	Family mruby	modern					cbf17565bd6adfa8a1676025f3f39be5f0fd16404cc884a0223e2d98a8c42470	apps/rd_engine/				3.5.2	dev
+A	rd_engine	1.1.0	RPG Engine	RPGエンジン	The engine the RPG games made with the RPG editor run on (RPG Demo and others). Installed with them; opened by itself it only says what it is	RPG エディタで作った RPG (RPGデモなど) が動くエンジン。ゲームと一緒に入る。これだけを開くと何かを言うだけ	other	Family mruby	modern					46a5f185e6d96b322dc690b3671fd5825feeceb349a42413c0531eef926ba0a5	apps/rd_engine/				3.5.2	dev
 F	rd_engine.app.toml	1202
 F	rd_engine.app.rb	1920
 F	rd_engine.rb	3548
 F	engine/battle.rb	16308
 F	engine/bin.rb	1425
 F	engine/effects.rb	3177
-F	engine/event.rb	20092
+F	engine/event.rb	20736
 F	engine/game.rb	5690
 F	engine/items.rb	1512
 F	engine/json.rb	5054
@@ -215,19 +215,19 @@ F	engine/map.rb	3786
 F	engine/menu.rb	8723
 F	engine/panes.rb	7332
 F	engine/party.rb	4801
-F	engine/people.rb	4624
+F	engine/people.rb	4698
 F	engine/save.rb	837
-F	engine/scenario.rb	3679
+F	engine/scenario.rb	3810
 F	engine/script_view.rb	5590
 F	engine/shop.rb	5846
-F	engine/sound.rb	4685
+F	engine/sound.rb	6326
 F	engine/spells.rb	2041
 F	engine/stage.rb	5046
 F	engine/title.rb	2605
 F	engine/view.rb	4082
 F	engine/walk.rb	4001
-F	engine/window.rb	6187
-F	engine/world.rb	19971
+F	engine/window.rb	7424
+F	engine/world.rb	20170
 I	rd_engine.png	1928
 A	robo_explorer	1.0.1	RoboExplorer	ロボットエクスプローラー	A maze robot you drive from your own program (RoboPilot in Ruby, RoboPilot.py in Python)	自分のプログラムで動かす迷路のロボット (Ruby の RoboPilot、Python の RoboPilot.py)	demo	Family mruby	retro,modern					7e803b25aa8585349edfd81ac9fc4739e4ddc3a8fb4548eacd373034e1dd88a9	apps/robo_explorer/				3.5.2
 F	robo_explorer.app.toml	949
@@ -241,10 +241,10 @@ F	my_pilot.py	3224
 F	README.md	1114
 F	README.ja.md	2682
 I	robo_explorer.png	4431
-A	rpg_demo	2.0.0	RPG Demo	RPGデモ	The Waking Dragon: a short original RPG. Travel the field, a town, a castle and two caves with up to four companions, and seal the dragon (30-60 min)	竜の封印: フィールド・町・城・洞穴2つを4人までの仲間と旅して、竜を封じる短いRPG (30〜60分)	game	Family mruby	modern	426	240			0047e5c03f5608a10bd55720bf9e997e9d86ed6259836780d271b195e07b3c74	apps/rpg_demo/			rd_engine	3.5.2	dev
+A	rpg_demo	2.0.0	RPG Demo	RPGデモ	The Waking Dragon: a short original RPG. Travel the field, a town, a castle and two caves with up to four companions, and seal the dragon (30-60 min)	竜の封印: フィールド・町・城・洞穴2つを4人までの仲間と旅して、竜を封じる短いRPG (30〜60分)	game	Family mruby	modern	426	240			8b80e8dc9b37f148f3ef063f323055597733672dfd94ab91fd7d3745b29479cc	apps/rpg_demo/			rd_engine	3.5.2	dev
 F	rpg_demo.app.toml	1623
 F	rpg_demo.app.rb	376
-F	scenario/game.json	1311
+F	scenario/game.json	1330
 F	scenario/members.json	1216
 F	scenario/monsters.json	3197
 F	scenario/items.json	2296
@@ -282,7 +282,7 @@ F	scenario/sounds/title.fmsq	948
 F	scenario/sounds/town.fmsq	822
 F	scenario/sounds/win.fmsq	235
 I	rpg_demo.png	9600
-Q	rd_engine	1.0.0
+Q	rd_engine	1.1.0
 A	shooter	1.0.0	Shooter	シューター	A side-scrolling shooting game	横スクロールのシューティング	game	Family mruby	retro,modern					292a53e52b8262669d6f947c05c6bcb040189d919aca10c6f6990e901317cc75	apps/shooter/				3.5.2
 F	shooter.app.toml	996
 F	shooter.app.rb	34003

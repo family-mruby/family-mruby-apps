@@ -4,7 +4,8 @@
 # drifts under it, the opening's pages and the credits' lines), the tile
 # sets, the maps (in the order the made map files number them), the looks
 # (rows of gfx/chars.png), where the game starts, who is in the party and
-# the item that opens locked doors.
+# the item that opens locked doors, and the voice text ticks in ("voice":
+# a name of RdSound::VOICES, or "none" / left out for none).
 # scenario/events/<map>.rb holds a map's people and events (engine/event.rb).
 # Replacing scenario/ makes another story.
 #
@@ -17,7 +18,7 @@
 # them out in this order), and "cell" is added here saying which.
 class RdScenario
   attr_reader :title, :subtitle, :title_map, :opening, :credits, :start, :home, :key_item, :items, :spells,
-              :dir
+              :dir, :voice
 
   # dir: the scenario's directory, ending in "/".
   def initialize(dir)
@@ -35,6 +36,7 @@ class RdScenario
     @home = g["home"]
     @party = g["party"]
     @key_item = g["key_item"]
+    @voice = g["voice"]
     @items = RdItems.new(dir + "items.json")
     @spells = RdSpells.new(dir + "spells.json")
     @monsters = RdJson.parse(File.read(dir + "monsters.json"))["monsters"]
