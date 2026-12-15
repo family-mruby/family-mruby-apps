@@ -93,3 +93,11 @@ B  o  stamp  l:3,0,2,2  .  block
 (  o  tile   5,5        ^  walk
 _  o  tile   6,6        ^  walk
 kin %&(_Y
+# What the dead ends hold (scenario/events/field.rb says what): chests ($ on
+# the grass, { on the highland), signs (!) and old stones (@, Kenney's
+# tablet), read with the action key
+art k kenney/roguelikeSheet_transparent.png 17
+$  o  tile   2,29       .  chest:3,29
+{  o  tile   2,29       ^  chest:3,29
+!  o  tile   7,30       .  block
+@  o  tile   k:51,11    .  block

@@ -15,6 +15,8 @@
     {"name": "魔法のつえ", "kind": "weapon", "price": 200, "power": 7, "who": ["mina"]},
     {"name": "鋼のつるぎ", "kind": "weapon", "price": 600, "power": 20, "who": ["yuu"]},
     {"name": "大きな弓", "kind": "weapon", "price": 350, "power": 15, "who": ["rita"]},
+    {"name": "いにしえの剣", "kind": "weapon", "price": 1000, "power": 24, "who": ["yuu"]},
+    {"name": "銀の弓", "kind": "weapon", "price": 700, "power": 18, "who": ["rita"]},
 
     {"name": "布の服", "kind": "armor", "price": 10, "armor": 2, "who": ["yuu", "mina", "garo", "rita"]},
     {"name": "皮のよろい", "kind": "armor", "price": 60, "armor": 5, "who": ["yuu", "garo", "rita"]},
@@ -26,6 +28,7 @@
     {"name": "鉄のたて", "kind": "shield", "price": 200, "armor": 7, "who": ["yuu", "garo"]},
 
     {"name": "皮のぼうし", "kind": "helmet", "price": 40, "armor": 2, "who": ["yuu", "mina", "garo", "rita"]},
-    {"name": "鉄かぶと", "kind": "helmet", "price": 180, "armor": 5, "who": ["yuu", "garo"]}
+    {"name": "鉄かぶと", "kind": "helmet", "price": 180, "armor": 5, "who": ["yuu", "garo"]},
+    {"name": "星のかんむり", "kind": "helmet", "price": 800, "armor": 6, "who": ["yuu", "mina", "garo", "rita"]}
   ]
 }

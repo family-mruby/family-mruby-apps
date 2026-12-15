@@ -186,7 +186,7 @@ F	my_pilot.rb	2855
 F	my_pilot.py	3224
 F	README.md	1114
 F	README.ja.md	2682
-A	rpg_demo	2.0.0	RPG Demo	RPGデモ	The Waking Dragon: a short original RPG. Travel the field, a town, a castle and two caves with up to four companions, and seal the dragon (30-60 min)	目覚めた竜: フィールド・町・城・ほら穴2つを4人までの仲間と旅して、竜を封じる短いRPG (30〜60分)	game	Family mruby	modern	426	240			a7155f4cd684722848242cbc66dbb6f26ba5a01fbec449164782cad40cea30d3	apps/rpg_demo/	rpg_demo.thumb.png	870		3.5.2	dev
+A	rpg_demo	2.0.0	RPG Demo	RPGデモ	The Waking Dragon: a short original RPG. Travel the field, a town, a castle and two caves with up to four companions, and seal the dragon (30-60 min)	目覚めた竜: フィールド・町・城・ほら穴2つを4人までの仲間と旅して、竜を封じる短いRPG (30〜60分)	game	Family mruby	modern	426	240			0eeca23a7a4bc33e7198f1d8b975435d166237e7cfec0251b23bb5f8ea57d5ad	apps/rpg_demo/	rpg_demo.thumb.png	870		3.5.2	dev
 F	rpg_demo.app.toml	1444
 F	rpg_demo.app.rb	2665
 F	engine/battle.rb	16571
@@ -214,7 +214,7 @@ F	engine/world.rb	15057
 F	scenario/game.json	1378
 F	scenario/members.json	1243
 F	scenario/monsters.json	3230
-F	scenario/items.json	2091
+F	scenario/items.json	2398
 F	scenario/spells.json	1601
 F	scenario/maps/castle.rdb	6401
 F	scenario/maps/cave.rdb	5251
@@ -229,14 +229,14 @@ F	scenario/gfx/chars.png	4275
 F	scenario/gfx/monsters.png	9483
 F	scenario/gfx/tiles_dungeon.png	999
 F	scenario/gfx/tiles_kenney.png	3737
-F	scenario/gfx/tiles_world.png	5281
+F	scenario/gfx/tiles_world.png	5556
 F	scenario/events/castle.rb	4069
 F	scenario/events/cave.rb	1067
-F	scenario/events/field.rb	2896
+F	scenario/events/field.rb	4908
 F	scenario/events/lair1.rb	224
 F	scenario/events/lair2.rb	1085
 F	scenario/events/tower1.rb	231
-F	scenario/events/tower2.rb	885
+F	scenario/events/tower2.rb	884
 F	scenario/events/town.rb	2015
 F	scenario/sounds/battle.fmsq	1437
 F	scenario/sounds/boss.fmsq	1445

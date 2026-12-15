@@ -52,3 +52,65 @@ step at: [8, 3] do
     say "おくから おそろしい うなり声が\nひびいてくる。\n封印の石が なければ……。"
   end
 end
+
+# What the dead ends hold (tools/gen_field.rb puts the chests, signs and
+# stones there): a chest or a hidden find, and a word from a sign or a
+# stone, which tells of the hidden ones.
+chest at: [20, 38], item: "上やくそう"
+chest at: [3, 37], item: "どくけしそう"
+chest at: [39, 34], item: "いにしえの剣"
+
+search at: [17, 28] do
+  say "立て札に こう 書いてある。\n「この さき 海。\nなにも ないぞ。」"
+end
+
+search at: [29, 28] do
+  say "古い 石碑だ。\n「高台の 物見は、竜の くるを\n火で しらせる ために たてられた」"
+end
+
+search at: [2, 11] do
+  say "古い 石碑だ。\n「この 山なみが 千年の あいだ\n竜の ねむりを まもってきた」"
+end
+
+search at: [45, 6] do
+  say "苔むした 石碑だ。\n「森の 南の はずれ、海を のぞむ\n草の 根もとに 星を うめる」"
+end
+
+search at: [45, 11] do
+  if flag?(:found_crown)
+    say "とくに 変わったものは ない。"
+  else
+    set :found_crown
+    give "星のかんむり"
+    say "草の 根もとに なにか うまっている。\nユウは 星のかんむりを 見つけた！"
+  end
+end
+
+search at: [3, 3] do
+  say "石碑に きざまれている。\n「狩人 ここに ねむる。\n竜に 弓を ひいた ただ ひとりの 者」"
+  say "「その 弓は 西の はしに\nいまも ねむる」"
+end
+
+search at: [1, 3] do
+  if flag?(:found_bow)
+    say "とくに 変わったものは ない。"
+  else
+    set :found_bow
+    give "銀の弓"
+    say "土の 中に 細長い 包みが ある。\nユウは 銀の弓を 見つけた！"
+  end
+end
+
+search at: [45, 37] do
+  say "朽ちかけた 立て札だ。\n「灯台守の 小屋 あと。\nたくわえは 足もとに」"
+end
+
+search at: [43, 38] do
+  if flag?(:found_jar)
+    say "とくに 変わったものは ない。"
+  else
+    set :found_jar
+    gold 200
+    say "土の 中に 古い つぼが ある。\n200ゴールドを 手に入れた！"
+  end
+end

@@ -462,6 +462,19 @@ each_cell do |x, y|
   put(x, y, c) if c
 end
 
+# --- what the dead ends hold: chests ($, { on the highland), signs (!) and
+# old stones (@), and the hidden places the stones speak of (nothing is put
+# there; scenario/events/field.rb has them all). Each must stand on open
+# ground the party can reach.
+THINGS = [[20, 38, "$"], [3, 37, "$"], [39, 34, "{"], [17, 28, "!"], [45, 37, "!"],
+          [29, 28, "@"], [45, 6, "@"], [3, 3, "@"], [2, 11, "@"]]
+HIDDEN = [[45, 11], [1, 3], [43, 38]]
+OPEN = %w[. : ; * u ']
+(THINGS.map { |x, y, _| [x, y] } + HIDDEN).each do |x, y|
+  abort "(#{x}, #{y}) is #{at(x, y).inspect}, not open ground" unless OPEN.include?(at(x, y))
+end
+THINGS.each { |x, y, c| put(x, y, c) }
+
 # --- checks: the gates cannot be walked round, everything is reached
 BAD = []
 west, north = [6, 26], [23, 13]
@@ -477,6 +490,10 @@ BAD << "the cave is not reachable" unless s[[5, 35]]
 BAD << "the lair is reachable without the north gate" if s[[8, 3]]
 s = reach([24, 21], [])
 BAD << "the lair is not reachable" unless s[[8, 3]]
+THINGS.each do |x, y, c|
+  BAD << "the #{c} at (#{x}, #{y}) cannot be reached" unless DIRS4.any? { |dx, dy| s[[x + dx, y + dy]] }
+end
+HIDDEN.each { |x, y| BAD << "the hidden place (#{x}, #{y}) cannot be reached" unless s[[x, y]] }
 %w[[17,5] [18,5] [13,25] [14,25]].each do |b|
   x, y = b.delete("[]").split(",").map(&:to_i)
   BAD << "bridge #{b} not over water" unless at(x, y - 1) == "~" && at(x, y + 1) == "~"
