@@ -14,6 +14,10 @@
 #   big.png       its big ones (bosses), drawn twice the size, 128x128, in a row
 #
 # Colours and see-through pixels are rgb332.rb's. PC only (chunky_png).
+#
+# The sheets are made by chars_sheet and monster_sheets; the RPG editor
+# (tools/rpg_editor) loads this file for them, to show a look or a monster
+# as the game will. It bakes only when it is the program.
 require "json"
 require_relative "rgb332"
 
@@ -39,7 +43,8 @@ def save(img, name)
   puts "wrote #{path} (#{img.width}x#{img.height}, #{File.size(path)} bytes)"
 end
 
-def bake_chars(looks)
+# One row per look: the 8 cells, cut from art/characters/<look>.png.
+def chars_sheet(looks)
   out = RGB332.sheet(CHAR_W * DIRS.size * STEPS.size, CHAR_H * looks.size)
   looks.each_with_index do |name, row|
     src = png(File.join(ART, "characters", "#{name}.png"))
@@ -50,7 +55,7 @@ def bake_chars(looks)
       end
     end
   end
-  save(out, "chars.png")
+  out
 end
 
 def monster_png(pic)
@@ -60,8 +65,9 @@ def monster_png(pic)
 end
 
 # The monsters of scenario/monsters.json, in its order: the small ones to
-# monsters.png, the big ones (bosses) at twice the size to big.png, a row each.
-def bake_monsters(list)
+# monsters.png, the big ones (bosses) at twice the size to big.png, a row
+# each. [monsters.png, big.png or nil when there is none]
+def monster_sheets(list)
   small = list.reject { |m| m["big"] }
   big = list.select { |m| m["big"] }
   rows = (small.size + MON_COLS - 1) / MON_COLS
@@ -69,17 +75,20 @@ def bake_monsters(list)
   small.each_with_index do |m, i|
     RGB332.blit(monster_png(m["pic"]), 0, 0, MON, MON, out, (i % MON_COLS) * MON, (i / MON_COLS) * MON)
   end
-  save(out, "monsters.png")
-  return if big.empty?
-  out = RGB332.sheet(MON * 2 * big.size, MON * 2)
+  return [out, nil] if big.empty?
+  twice_out = RGB332.sheet(MON * 2 * big.size, MON * 2)
   big.each_with_index do |m, i|
     twice = monster_png(m["pic"]).resample_nearest_neighbor(MON * 2, MON * 2)
-    RGB332.blit(twice, 0, 0, MON * 2, MON * 2, out, i * MON * 2, 0)
+    RGB332.blit(twice, 0, 0, MON * 2, MON * 2, twice_out, i * MON * 2, 0)
   end
-  save(out, "big.png")
+  [out, twice_out]
 end
 
-game = JSON.parse(File.read(File.join(APP, "scenario", "game.json")))
-Dir.mkdir(OUT) unless Dir.exist?(OUT)
-bake_chars(game["looks"])
-bake_monsters(JSON.parse(File.read(File.join(APP, "scenario", "monsters.json")))["monsters"])
+if $PROGRAM_NAME == __FILE__
+  game = JSON.parse(File.read(File.join(APP, "scenario", "game.json")))
+  Dir.mkdir(OUT) unless Dir.exist?(OUT)
+  save(chars_sheet(game["looks"]), "chars.png")
+  small, big = monster_sheets(JSON.parse(File.read(File.join(APP, "scenario", "monsters.json")))["monsters"])
+  save(small, "monsters.png")
+  save(big, "big.png") if big
+end
