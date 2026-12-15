@@ -243,6 +243,12 @@ canvas.tl-pic.big { width: 64px; height: 64px; margin-bottom: 4px; }
 #gs-side { width: 520px; flex: none; overflow-y: auto; margin-left: 6px; }
 #gs-game .frow > label:first-child, #gs-toml .frow > label:first-child { width: 9em; }
 #gs-game textarea, #gs-toml textarea { flex: 1; min-width: 18em; font: inherit; }
+.gs-pre-item { margin: 3px 0; white-space: pre-wrap; }
+.gs-pre-item .st { display: inline-block; width: 5em; font-weight: bold; }
+.gs-pre-item.ok .st { color: #1d7a1d; }
+.gs-pre-item.ng .st { color: #b60000; }
+.gs-pre-item.note .st { color: #8a6d00; }
+.gs-pre-item .hint { display: block; margin-left: 5em; }
 .gs-sub { margin-top: 6px; color: #6d0000; font-weight: bold; }
 .gs-list { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 .gs-item { border: 1px solid #b69292; padding: 0 3px; background: #fff7f4; }

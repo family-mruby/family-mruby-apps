@@ -42,6 +42,7 @@
 #    (the map's save, make_maps.rb, the events' save); a warp to a wall, a
 #    chest tile without its chest and a person in a wall are told; the
 #    things often made at once (door, chest, move, inn) write plain lines.
+# 14. The engine as its own app and a new game (see the section).
 # 12. Tiles and pictures, settings: every .tiles reads and writes back the
 #    same (also saved over HTTP); a tile added and dropped gives the file
 #    back; a character on the maps is not dropped; the looks reordered and
@@ -885,6 +886,82 @@ begin
 ensure
   server.stop
   th.join(2)
+end
+
+# 14. The engine as its own app and a new game (E9): the engine's version is
+# written once; a game made from the template in a scratch directory
+# passes validate, opens in the editor (every tab's reading, a save, the
+# bake), runs where the runtime would put it (what it requires first) and
+# says what it lacks for the store; bad ids are refused; the editor opens
+# another game.
+require "tmpdir"
+require_relative "../lib/new_game"
+eng = project.engine_app
+eng_ver = File.read(File.join(eng, "rd_engine.rb"))[/RD_ENGINE_VERSION = "([^"]+)"/, 1]
+check.call("rd_engine.rb says the version its manifest says (#{eng_ver})",
+           eng_ver && File.read(File.join(eng, "rd_engine.app.toml")).include?("app_version = \"#{eng_ver}\""))
+require File.join(project.root, "tools", "fmrb_dev", "runtime")
+rt = FmrbDev::Runtime.new(FmrbDev::Config.new(project.root))
+check.call("#{project.id} runs with what it requires installed first (#{rt.requires_of(app).map { |d| File.basename(d) }.join(', ')})",
+           rt.requires_of(app) == [eng])
+Dir.mktmpdir("rpg_new_game_test") do |tmp|
+  t0 = Time.now
+  ng = RpgEditor::NewGame.create("e9_trial", "試しの旅", parent: tmp)
+  check.call("a new game is made from the template (#{(Time.now - t0).round(1)} s: " \
+             "#{Dir.glob('**/*', base: ng).count { |f| File.file?(File.join(ng, f)) }} files)",
+             File.file?(File.join(ng, "e9_trial.app.rb")) && File.file?(File.join(ng, "scenario", "maps", "field.rdb")))
+  require File.join(project.root, "tools", "validate")
+  errs = Validate.run_app(project.root, ng)
+  check.call("the new game passes validate (#{errs.size} problems)#{errs.empty? ? '' : ': ' + errs.join('; ')}", errs.empty?)
+  check.call("the new game runs where the runtime puts it, rd_engine first", rt.requires_of(ng) == [eng])
+  refused = [["Bad", "x"], ["rd_engine", "x"], ["e9_trial", "x"], ["ok_id", ""]].map do |id, title|
+    RpgEditor::NewGame.create(id, title, parent: tmp)
+    false
+  rescue RpgEditor::NewGame::Refused
+    true
+  end
+  check.call("a bad id, the engine's id, one already there and no title are refused", refused.all?)
+  srv = RpgEditor.start(ng, port: 0, quiet: true)
+  sth = Thread.new { srv.run }
+  begin
+    h2 = Net::HTTP.new("127.0.0.1", srv.port)
+    h2.read_timeout = 120
+    rq = lambda do |klass, path, body = nil|
+      r = klass.new(path, { "Content-Type" => "application/json", "Host" => "localhost:#{srv.port}", "X-Rpg-Editor" => "1" })
+      r.body = JSON.generate(body) if body
+      res = h2.request(r)
+      [res.code.to_i, res["Content-Type"].to_s.include?("json") ? JSON.parse(res.body) : res.body]
+    end
+    reads = %w[/api/project /api/tilesets/world /api/maps/field /api/places /api/db /api/events/field /api/balance
+               /api/tiles/world /api/art /api/gfx /api/settings /api/gfx/look/Soldier-Blue.png /api/art/monsters/m32.png]
+    codes = reads.map { |pth| rq.call(Net::HTTP::Get, pth)[0] }
+    check.call("the new game opens in the editor: every tab reads (#{codes.count(200)}/#{reads.size} answered 200)",
+               codes.all?(200))
+    _, mp = rq.call(Net::HTTP::Get, "/api/maps/field")
+    before = File.read(File.join(ng, "scenario", "src", "maps", "field.txt"))
+    code, = rq.call(Net::HTTP::Put, "/api/maps/field", { "rows" => mp["rows"], "version" => mp["version"], "force" => true })
+    check.call("its map saved unchanged (#{code}) is the same text", code == 200 && File.read(File.join(ng, "scenario", "src", "maps", "field.txt")) == before)
+    code, bk = rq.call(Net::HTTP::Post, "/api/bake", {})
+    check.call("it bakes (#{code})", code == 200 && bk["ok"])
+    code, pre = rq.call(Net::HTTP::Get, "/api/prestore")
+    ng_keys = pre["items"].select { |i| i["state"] == "ng" }.map { |i| i["label"] }
+    check.call("before the store: validate passes and what is left is the template's texts (#{ng_keys.join(', ')})",
+               code == 200 && pre["items"].first["state"] == "ok" && ng_keys.sort == ["作者 (app_author)", "説明 (en)", "説明 (ja)"].sort &&
+               pre["items"].any? { |i| i["key"] == "pictures" && i["state"] == "note" } &&
+               pre["items"].any? { |i| i["key"] == "baked" && i["state"] == "ok" })
+    code, = rq.call(Net::HTTP::Post, "/api/new_game", { "id" => "e9_trial", "title" => "x" })
+    check.call("a new game over one already there is refused (#{code})", code == 422)
+    code, op = rq.call(Net::HTTP::Post, "/api/open", { "id" => project.id })
+    _, pj = rq.call(Net::HTTP::Get, "/api/project")
+    check.call("the editor opens another game (#{code}: #{op.is_a?(Hash) ? op['app'] : op})", code == 200 && pj["id"] == project.id)
+    code, pre = rq.call(Net::HTTP::Get, "/api/prestore")
+    check.call("before the store, #{project.id}: validate and its requirements pass (#{pre['problems']} to fix: " \
+               "#{pre['items'].select { |i| i['state'] == 'ng' }.map { |i| i['label'] }.join(', ')})",
+               code == 200 && pre["items"].select { |i| %i[validate requires].map(&:to_s).include?(i["key"]) }.all? { |i| i["state"] == "ok" })
+  ensure
+    srv.stop
+    sth.join(2)
+  end
 end
 
 # The bake: the maps and the sheets made again are the same bytes.

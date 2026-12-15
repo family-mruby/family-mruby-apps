@@ -1,0 +1,8 @@
+{
+  "items": [
+    {"name": "薬草", "kind": "tool", "price": 8, "heal": 30},
+
+    {"name": "棍棒", "kind": "weapon", "price": 30, "power": 4, "who": ["hero"]},
+    {"name": "布の服", "kind": "armor", "price": 10, "armor": 2, "who": ["hero"]}
+  ]
+}

@@ -254,6 +254,26 @@ async function gsSave() {
   status("保存しました");
 }
 
+// Before the store: GET /api/prestore (lib/prestore.rb), each item ok / ng / note.
+async function gsPrestore() {
+  const box = $("gs-pre");
+  box.innerHTML = "";
+  box.appendChild(el("span", { className: "hint" }, "確かめています (焼き直して比べる)…"));
+  const r = await api("GET", "/api/prestore");
+  box.innerHTML = "";
+  const names = { ok: "よい", ng: "足りない", note: "注意" };
+  box.appendChild(el("div", { className: r.problems ? "error" : "hint" },
+    r.problems ? "足りないもの " + r.problems + " 件" : "足りないものはない (出すのは main への取り込みで、ここではしない)"));
+  r.items.forEach((i) => {
+    const d = el("div", { className: "gs-pre-item " + i.state });
+    d.append(el("span", { className: "st" }, names[i.state] || i.state), el("b", {}, i.label + ": "), el("span", {}, i.detail));
+    if (i.hint && i.state !== "ok") d.appendChild(el("span", { className: "hint" }, i.hint));
+    box.appendChild(d);
+  });
+}
+
+$("gs-prestore").onclick = () => gsPrestore().catch((e) => log(e.message, true));
+
 $("gs-reload").onclick = () => {
   if ((GS.gameDirty || GS.tomlDirty) && !confirm("保存していない変更を捨てて読み直しますか")) return;
   gsOpen().catch((e) => log(e.message, true));

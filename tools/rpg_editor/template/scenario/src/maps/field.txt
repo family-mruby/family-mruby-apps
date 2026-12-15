@@ -1,0 +1,25 @@
+# The field: the first map. Water all round; a path, a pond, woods.
+# tiles: the tile set; border: what lies beyond the edge (drawn, not walked)
+tiles world
+border ~
+---
+~~~~~~~~~~~~~~~~~~~~~~~~
+~~..TTTT.............:~~
+~~..TTTT.:..........:.~~
+~~.........,,,,,,.....~~
+~~.:..t....,....,..t..~~
+~~.........,....,.....~~
+~~..~~~....,....,.....~~
+~~..~~~....,,,,,,.....~~
+~~.........,..........~~
+~~...:.....,....TTTT..~~
+~~.........,....TTTT..~~
+~~..!......,..........~~
+~~.........,.......$..~~
+~~:..t.....,..:.......~~
+~~..........:.........~~
+~~~~~~~~~~~~~~~~~~~~~~~~
+---
+# place NAME X Y [DIR]: a named square of this map; exits, edges, warp and
+# outside lead to it by its name, facing DIR unless they say otherwise
+place start 11 9 up

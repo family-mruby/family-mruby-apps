@@ -14,6 +14,8 @@
   <button id="m-try" title="選んだマスから始めるセーブを作り、ランタイムで起動">ランタイムで試す</button>
   <span class="spacer"></span>
   <span id="dirty"></span>
+  <button id="m-open" title="別のゲームを開く (このゲームの隣か apps/ の)">開く</button>
+  <button id="m-new" title="rd_engine で動く新しいゲームを作る (apps/ID)">新しいゲーム</button>
 </div>
 <div id="tabs">
   <button class="tab active" data-tab="map">地図</button>
@@ -253,6 +255,8 @@
     <div id="gs-toml" class="pad"></div>
     <div class="wtitle" id="gs-warn-title">はみ出し</div>
     <div id="gs-warn" class="pad"></div>
+    <div class="wtitle">出す前の確認 <button id="gs-prestore" class="mini" title="validate・絵・版・説明・依存・素材・焼いたもの">確かめる</button></div>
+    <div id="gs-pre" class="pad"><span class="hint">App Store に出す前に足りないものを一覧にする (出すこと自体はしない)</span></div>
   </div>
 </div>
 <datalist id="ev-flags"></datalist>

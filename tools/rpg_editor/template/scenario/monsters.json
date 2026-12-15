@@ -1,0 +1,6 @@
+{
+  "monsters": [
+    {"id": "jelly", "name": "プルゼリー", "pic": "m32", "hp": 7, "power": 9, "armor": 4, "speed": 3, "exp": 2, "gold": 3},
+    {"id": "bat", "name": "ヨルコウモリ", "pic": "m14", "hp": 9, "power": 11, "armor": 5, "speed": 12, "exp": 3, "gold": 4}
+  ]
+}

@@ -1,0 +1,5 @@
+{
+  "spells": [
+    {"name": "イヤシ", "who": "hero", "level": 2, "mp": 3, "kind": "heal", "range": [25, 35], "field": true}
+  ]
+}

@@ -4,9 +4,10 @@
 # The RPG editor: a page in the browser over this small server, which reads
 # and writes the game's own source files.
 #
-#   ruby tools/rpg_editor/server.rb apps/rpg_demo [--port N]
+#   ruby tools/rpg_editor/server.rb apps/<id> [--port N]
 #
-# then open http://localhost:N/ (default 8750). It listens on 127.0.0.1 only.
+# then open http://localhost:N/ (default 8750). Any game on rd_engine opens
+# (apps/rpg_demo, or one made with new_game.rb or the page's "new game"). It listens on 127.0.0.1 only.
 # Needs Ruby 3.3 or later (Prism) and chunky_png, as the game's tools do.
 #
 # API (JSON; a request that changes something must carry X-Rpg-Editor: 1):
@@ -46,12 +47,17 @@
 #   PUT  /api/settings/game               {version, game} -> written
 #   PUT  /api/settings/toml               {version, toml} -> written
 #   GET  /api/appfile/NAME.png            a picture of the app's directory
+#   GET  /api/prestore                    before the store: what the game still lacks (Prestore)
+#   POST /api/new_game                    {id, title} -> a new game beside this one (NewGame)
+#   POST /api/open                        {id} -> the editor opens that game (beside this one or in apps/)
 Encoding.default_external = Encoding::UTF_8
 $stdout.sync = true
 require "json"
 require "optparse"
 require_relative "lib/http"
 require_relative "lib/project"
+require_relative "lib/new_game"
+require_relative "lib/prestore"
 
 module RpgEditor
   PUBLIC = File.join(__dir__, "public")
@@ -59,8 +65,10 @@ module RpgEditor
             ".css" => "text/css; charset=utf-8", ".png" => "image/png" }.freeze
 
   class App
-    def initialize(project, port)
-      @project = project
+    # holder: {project:}, the game open now (POST /api/open changes it).
+    def initialize(holder, port)
+      @holder = holder
+      @project = holder[:project]
       @port = port
     end
 
@@ -74,6 +82,8 @@ module RpgEditor
       route(req)
     rescue Project::Refused => e
       json({ error: e.message }, e.status)
+    rescue NewGame::Refused => e
+      json({ error: e.message }, 422)
     rescue JSON::ParserError, ArgumentError, TypeError => e
       json({ error: e.message }, 400)
     end
@@ -129,9 +139,31 @@ module RpgEditor
       in ["PUT", "/api/settings/game"] then json(p.settings.save_game(body(req)))
       in ["PUT", "/api/settings/toml"] then json(p.settings.save_toml(body(req)))
       in ["GET", %r{\A/api/appfile/([\w.-]+\.png)\z}] then png(p.settings.picture(Regexp.last_match(1)))
+      in ["GET", "/api/prestore"] then json(Prestore.new(p).run)
+      in ["POST", "/api/new_game"]
+        d = body(req)
+        dir = NewGame.create(d["id"].to_s, d["title"].to_s, parent: File.dirname(p.app))
+        json({ id: File.basename(dir), app: p.rel(dir) })
+      in ["POST", "/api/open"] then json(open_game(body(req)["id"].to_s))
       in [_, %r{\A/api/}] then json({ error: "no such API: #{req.method} #{req.path}" }, 404)
       else text(404, "not found")
       end
+    end
+
+    # Another game: a directory beside the open one or under apps/, with a
+    # scenario/game.json. The page reloads after it.
+    def open_game(id)
+      raise Project::Refused, "no game #{id.inspect}" unless id.match?(NewGame::ID)
+
+      cur = @project.app
+      dir = [File.join(File.dirname(cur), id), File.join(@project.root, "apps", id)].find do |d|
+        File.file?(File.join(d, "scenario", "game.json"))
+      end
+      raise Project::Refused.new("no game #{id} beside #{@project.rel(File.dirname(cur))} or in apps/", 404) unless dir
+
+      @project.balance.stop
+      @holder[:project] = Project.new(dir)
+      { id: id, app: @project.rel(dir) }
     end
 
     def body(req)
@@ -154,8 +186,9 @@ module RpgEditor
   end
 
   def self.start(app_dir, port: 8750, quiet: false)
-    project = Project.new(app_dir)
-    server = Http.new("127.0.0.1", port) { |req| App.new(project, port).call(req) }
+    holder = { project: Project.new(app_dir) }
+    server = Http.new("127.0.0.1", port) { |req| App.new(holder, port).call(req) }
+    project = holder[:project]
     puts "rpg_editor: #{project.rel(project.app)} at http://localhost:#{server.port}/ (Ctrl-C to stop)" unless quiet
     server
   end

@@ -748,6 +748,35 @@ document.querySelectorAll(".tab[data-tab]").forEach((b) => {
 });
 $("m-save").onclick = saveActive;
 $("m-bake").onclick = () => bake().catch((e) => log(e.message, true));
+
+// Another game, or a new one (POST /api/new_game, lib/new_game.rb): the
+// server opens it and the page starts again on it.
+async function openGame(id) {
+  const dirty = S.dirty || (typeof GS !== "undefined" && (GS.gameDirty || GS.tomlDirty));
+  if (dirty && !confirm("保存していない変更を捨てて開きますか")) return;
+  const r = await api("POST", "/api/open", { id });
+  status(r.app + " を開きます");
+  location.reload();
+}
+
+$("m-open").onclick = () => {
+  const id = prompt("開くゲームの id (このゲームの隣か apps/ のディレクトリの名前)");
+  if (id) openGame(id.trim()).catch((e) => log(e.message, true));
+};
+
+$("m-new").onclick = async () => {
+  try {
+    const id = prompt("新しいゲームの id (a-z・0-9・_ の 31 文字まで。apps/ID と app_id になる)");
+    if (!id) return;
+    const title = prompt("題名");
+    if (!title) return;
+    status("作っています (雛形を写して焼く)…");
+    const r = await api("POST", "/api/new_game", { id: id.trim(), title: title.trim() });
+    log("作った: " + r.app + " (rd_engine で動く。地図 1 枚・仲間 1 人・話す人 1 人)");
+    status("作りました: " + r.app);
+    if (confirm(r.app + " を作りました。開きますか")) await openGame(r.id);
+  } catch (e) { log(e.message, true); }
+};
 $("m-try").onclick = () => (activeTab === "events" ? evTry() : tryRun());
 $("log-clear").onclick = () => { $("log").innerHTML = ""; };
 const cv = $("map");

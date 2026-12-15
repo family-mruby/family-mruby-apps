@@ -1,0 +1,29 @@
+{
+  "title": {{TITLE_JSON}},
+  "subtitle": "",
+  "title_map": "field",
+  "opening": [
+    ["ここから物語が始まる。"]
+  ],
+  "credits": [
+    {{TITLE_JSON}},
+    "",
+    "絵",
+    "Puny World / Puny Characters",
+    "Shade (CC0)",
+    "",
+    "50+ Monsters Pack 2D",
+    "isaiah658 (CC0)",
+    "",
+    "音楽",
+    "Family mruby (RPG Demo)",
+    "",
+    "遊んでくれてありがとう！"
+  ],
+  "tilesets": ["world"],
+  "maps": ["field"],
+  "looks": ["Warrior-Blue", "Soldier-Blue"],
+  "start": {"map": "field", "x": 11, "y": 9, "dir": "up"},
+  "home": {"map": "field", "x": 11, "y": 9, "dir": "up"},
+  "party": ["hero"]
+}

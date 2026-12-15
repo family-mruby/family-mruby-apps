@@ -1,0 +1,39 @@
+# Tile set "world": the field (Puny World). The engine's tools/make_maps.rb
+# (apps/rd_engine/tools) reads this; it is not installed on the board.
+#
+#   art PATH                the picture under art/ the tiles come from
+#   art NAME PATH PITCH     another picture: its tiles are written NAME:X,Y
+#   CHAR LAYER HOW X,Y ON WALK
+#     LAYER  g = ground, o = over (drawn on top of ON's ground tile)
+#     HOW    tile   the tile at X,Y
+#            auto   picked by the four neighbours of the same CHAR from the
+#                   strip-and-blob block that starts at X,Y (Puny's dirt and water)
+#            blob3  picked from the 3x3 block at X,Y (a town wall one square thick)
+#            forest picked from Puny World's square forest at X,Y and its inner
+#                   corners (make_maps.rb, forest_tile: at least 2 squares thick)
+#            wall   picked from the 4x4 thin-wall block at X,Y (Puny Dungeon)
+#            vary   one of the pictures X,Y/X,Y/..., picked by the square's place
+#            stamp  a WxH picture whose top-left is at X,Y: write W,H after X,Y
+#                   (X,Y,W,H); the map must hold a WxH block of CHAR
+#     ON     the ground under an over tile. To its neighbours an over square
+#            counts as ON (a torch keeps a wall whole). For a ground tile, -
+#            or the ground drawn under it (when it has see-through parts)
+#     WALK   walk or block; for an over tile also
+#            counter      blocks, but the person beyond it can be talked to
+#            door         opens when walked into (and stays open); door:X,Y
+#                         shows the tile X,Y once open (else nothing)
+#            lock         a door that opens only with the key (game.json "key_item");
+#                         lock:X,Y as door:X,Y
+#            chest:X,Y    a chest; X,Y is the open chest's tile. What is in it is
+#                         in the map's events file
+art world/punyworld-overworld-tileset.png
+
+.  g  tile   0,0        -  walk
+:  g  vary   1,0/2,0/0,1/1,1/2,1/0,2/1,2/2,2  -  walk
+,  g  auto   3,0        -  walk
+~  g  auto   0,10       -  block
+T  o  forest 3,7        .  walk
+t  o  tile   8,7        .  block
+# a chest (what is in it is in scenario/events/field.rb) and a sign
+$  o  tile   2,29       .  chest:3,29
+!  o  tile   7,30       .  block
