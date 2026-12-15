@@ -16,6 +16,9 @@
 #   items.json   who: [member ids]              spells.json  who: member id
 #   monsters.json skills: [[spell, percent]]    members.json equip: [items]
 #   game.json    key_item: item, party: [member ids]
+#   src/balance.json (the battle balance's expectations, the editor's own)
+#                party: [member ids], equip: {member: [items]}, bag: {item: n}
+#                (a name that is a key has :key at the end of its path)
 #   events       give/take/has? "item", shop "item", .., chest item: "item",
 #                battle :monster, .., encounter foes: [:monster, ..],
 #                join/in_party? :member, person/leave :id when it is a member's,
@@ -42,6 +45,7 @@ module RpgEditor
       "member" => ["members.json", "members", "id"]
     }.freeze
     FILES = %w[items.json spells.json monsters.json members.json game.json].freeze
+    BALANCE = "src/balance.json"
 
     # file: relative to the app (scenario/...); from/to: byte offsets of the
     # name in an events file; path: where it is in a JSON file.
@@ -56,7 +60,7 @@ module RpgEditor
     def initialize(app, data: nil, events: nil)
       @app = app
       @texts = {}
-      @data = data || FILES.to_h { |f| [f, JSON.parse(read("scenario/#{f}"))] }
+      @data = data || FILES.to_h { |f| [f, JSON.parse(read("scenario/#{f}"))] }.merge(balance_data)
       @events = events || Dir[File.join(@app, "scenario", "events", "*.rb")].sort.to_h do |p|
         [File.basename(p, ".rb"), File.read(p, encoding: Encoding::UTF_8)]
       end
@@ -85,6 +89,10 @@ module RpgEditor
     private
 
     def read(rel) = @texts[rel] ||= File.read(File.join(@app, rel), encoding: Encoding::UTF_8)
+
+    def balance_data
+      File.exist?(File.join(@app, "scenario", BALANCE)) ? { BALANCE => JSON.parse(read("scenario/#{BALANCE}")) } : {}
+    end
 
     # --- the JSON files -------------------------------------------------------
 
@@ -115,6 +123,7 @@ module RpgEditor
       g = d["game.json"] || {}
       add.call("item", g["key_item"], "game.json", ["key_item"], :ref, "key_item") if g["key_item"]
       Array(g["party"]).each_with_index { |m, j| add.call("member", m, "game.json", ["party", j], :ref, "party") }
+      balance_uses(d[BALANCE], add)
       known = out.map { |u| [u.file, u.path] }
 
       # Any other string in the files that is a name, or holds one.
@@ -131,6 +140,27 @@ module RpgEditor
         end
       end
       out
+    end
+
+    # The expectations of the battle balance: who comes, what they wear,
+    # what is in the bag. A name that is a key: path [..., name, :key].
+    def balance_uses(b, add)
+      return unless b.is_a?(Hash) && b["expect"].is_a?(Hash)
+
+      b["expect"].each do |key, e|
+        next unless e.is_a?(Hash)
+
+        Array(e["party"]).each_with_index { |m, j| add.call("member", m, BALANCE, ["expect", key, "party", j], :ref, "#{key}: party") }
+        (e["equip"].is_a?(Hash) ? e["equip"] : {}).each do |m, list|
+          add.call("member", m, BALANCE, ["expect", key, "equip", m, :key], :ref, "#{key}: equip")
+          Array(list).each_with_index do |n, j|
+            add.call("item", n, BALANCE, ["expect", key, "equip", m, j], :ref, "#{key}: equip of #{m}") if n.is_a?(String) && !n.empty?
+          end
+        end
+        (e["bag"].is_a?(Hash) ? e["bag"] : {}).each_key do |n|
+          add.call("item", n, BALANCE, ["expect", key, "bag", n, :key], :ref, "#{key}: bag")
+        end
+      end
     end
 
     def strings(v, path = [], out = [])
@@ -160,7 +190,7 @@ module RpgEditor
       return nil unless text
 
       jt = (@jts ||= {})[file] ||= JsonText.new(text)
-      n = jt.at(path)
+      n = jt.at(path.last == :key ? path[0..-3] : path)
       n && jt.line_of(n)
     rescue JsonText::Invalid
       nil

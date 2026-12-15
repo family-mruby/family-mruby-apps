@@ -83,7 +83,13 @@ module RpgEditor
     def file_of(table) = "#{table}.json"
     def read_text(file) = File.read(path(file), encoding: Encoding::UTF_8)
 
-    def texts = (TABLES.keys.map { |t| file_of(t) } + ["game.json"]).to_h { |f| [f, read_text(f)] }
+    # The tables, game.json, and the battle balance's expectations (they
+    # name members and items too) when the game has them.
+    def texts
+      files = TABLES.keys.map { |t| file_of(t) } + ["game.json"]
+      files << Refs::BALANCE if File.exist?(path(Refs::BALANCE))
+      files.to_h { |f| [f, read_text(f)] }
+    end
 
     def events_texts
       Dir[File.join(app, "scenario", "events", "*.rb")].sort.to_h do |p|
@@ -161,7 +167,7 @@ module RpgEditor
 
         files = {}
         docs.each do |f, doc|
-          next if f == "game.json"
+          next if f == "game.json" || f == Refs::BALANCE
 
           s = doc.write(data[f], ids[f] || {})
           files[path(f)] = s if s != t[f] || body["force"]
@@ -333,7 +339,9 @@ module RpgEditor
       end
       files = {}
       changed_json.each_key do |f|
-        files[path(f)] = docs[f].write(data[f])
+        # The expectations are written whole, one place a line, as the
+        # balance tab writes them (a renamed key keeps its place).
+        files[path(f)] = f == Refs::BALANCE ? @p.balance.render(data[f]) : docs[f].write(data[f])
       end
       ev.each do |map, text|
         list = ev_changes["scenario/events/#{map}.rb"]
@@ -346,7 +354,7 @@ module RpgEditor
       # The edits, line by line, as the screen lists them.
       edits = []
       files.each do |p, new_text|
-        old = p.end_with?(".json") ? t[File.basename(p)] : ev[File.basename(p, ".rb")]
+        old = p.end_with?(".json") ? t[p.delete_prefix("#{path("")}")] : ev[File.basename(p, ".rb")]
         old_lines = old.split("\n", -1)
         new_lines = new_text.split("\n", -1)
         old_lines.each_index do |n|
@@ -378,7 +386,17 @@ module RpgEditor
       u ? u.where : "the #{kind} itself"
     end
 
+    # A value at path set to v; at a path ending in :key, the key renamed
+    # to v where it stands.
     def set_in(data, path, v)
+      if path.last == :key
+        *head, old, _ = path
+        h = head.reduce(data) { |d, k| d[k] }
+        pairs = h.map { |k, x| [k == old ? v : k, x] }
+        h.clear
+        pairs.each { |k, x| h[k] = x }
+        return
+      end
       *head, last = path
       head.reduce(data) { |d, k| d[k] }[last] = v
     end

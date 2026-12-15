@@ -29,7 +29,9 @@
 #    (app_files), reads and writes back the same bytes (also saved over
 #    HTTP); the engine's battles with one seed give the same table twice;
 #    Lv 1 beats one monster of the first land and loses to the last boss;
-#    a run over HTTP can be followed and stopped.
+#    a run over HTTP can be followed and stopped. A rename reaches the
+#    expectations (a name that is a key keeps its place), a thing they use
+#    is not dropped, and the places come in the story's order.
 Encoding.default_external = Encoding::UTF_8
 require "json"
 require "net/http"
@@ -303,6 +305,30 @@ begin
     code, = req.call(Net::HTTP::Post, "/api/db/rename", { kind: kind, from: to, to: from, version: plan["version"] })
     check.call("... and back: git status of scenario/ is empty (#{code})", code == 200 && git_dirty.call.empty?)
   end
+  # The battle balance's expectations name members and items too (E5).
+  bpath = File.join(app, RpgEditor::Balance::FILE)
+  bbefore = File.read(bpath)
+  {
+    "item" => ["薬草", "やくそう"], "member" => ["garo", "garoo"]
+  }.each do |kind, (from, to)|
+    n = RpgEditor::Refs.new(app).uses_of(kind, from).count { |u| u.file.end_with?("balance.json") }
+    _, plan = req.call(Net::HTTP::Post, "/api/db/rename/plan", { kind: kind, from: from, to: to })
+    code, = req.call(Net::HTTP::Post, "/api/db/rename", { kind: kind, from: from, to: to, version: plan["version"] })
+    b = JSON.parse(File.read(bpath))["expect"]
+    keyed = kind == "item" ? b["field:1"]["bag"].keys == [to, "毒消し草"] : b["field:1"]["equip"].keys == ["yuu", to]
+    bal_ok = project.balance.read[:problems].empty?
+    _, plan = req.call(Net::HTTP::Post, "/api/db/rename/plan", { kind: kind, from: to, to: from })
+    code2, = req.call(Net::HTTP::Post, "/api/db/rename", { kind: kind, from: to, to: from, version: plan["version"] })
+    check.call("rename #{kind} #{from} -> #{to} reaches balance.json (#{n} uses; a key keeps its place; " \
+               "the expectations still read) and back (#{code}, #{code2})",
+               n.positive? && code == 200 && keyed && bal_ok && code2 == 200 && File.read(bpath) == bbefore && git_dirty.call.empty?)
+  end
+  _, dbd = req.call(Net::HTTP::Get, "/api/db")
+  b = db_body.call(dbd)
+  b["items"] = b["items"].reject { |e| e["row"]["name"] == "毒消し草" }
+  code, r = req.call(Net::HTTP::Put, "/api/db", b)
+  check.call("dropping an item the expectations use is refused, naming balance.json among the places (#{code})",
+             code == 422 && r["error"].include?("balance.json") && git_dirty.call.empty?)
   _, plan = req.call(Net::HTTP::Post, "/api/db/rename/plan", { kind: "item", from: "薬草", to: "上薬草" })
   check.call("a rename onto a name that is taken is refused", plan.is_a?(Hash) && plan["error"].to_s.include?("already"))
   code, = req.call(Net::HTTP::Post, "/api/db/rename", { kind: "item", from: "薬草", to: "やくそう", version: "0" })
@@ -356,6 +382,10 @@ check.call("the expectations (#{RpgEditor::Balance::FILE}) are not installed on 
            installed.none? { |f| f.start_with?("scenario/src") })
 btext = File.read(bal.path)
 check.call("balance.json reads and writes back the same", bal.render(JSON.parse(btext)) == btext)
+order = bal.read[:regions].map { |r| r["key"] }
+lvs = order.map { |k| bal.send(:resolve, JSON.parse(btext)["expect"], k)&.fetch("level") }
+check.call("the places in the story's order, by the level expected (#{order.first} .. #{order.last})",
+           lvs.compact.each_cons(2).all? { |a, b| a <= b } && order.first == "field:3" && order.last == "lair2:battle:dragon")
 places = bal.places["regions"]
 check.call("the places: #{places.count { |r| r['kind'] == 'encounter' }} encounters, " \
            "#{places.count { |r| r['boss'] }} bosses, every group's chances add up to 1",

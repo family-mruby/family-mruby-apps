@@ -56,7 +56,8 @@ module RpgEditor
       db = @p.db.read
       t = db[:tables]
       {
-        file: FILE, version: version(text), regions: list["regions"], policies: list["policies"],
+        file: FILE, version: version(text), regions: story_order(list["regions"], data["expect"] || {}),
+        policies: list["policies"],
         seed: data["seed"] || DEFAULTS["seed"], runs: data["runs"] || DEFAULTS["runs"],
         policy: data["policy"] || DEFAULTS["policy"], expect: data["expect"] || {},
         problems: problems(data["expect"] || {}, db),
@@ -223,6 +224,17 @@ module RpgEditor
       raise Project::Refused, "the engine cannot list the battles: #{d && d['error'] || err}" unless st.success? && d
 
       d
+    end
+
+    # The places in the order the story reaches them: by the level the
+    # party is expected to have there, then as the expectations are
+    # written, then as the maps list them; a place with no expectation last.
+    def story_order(regions, expect)
+      keys = expect.keys
+      regions.each_with_index.sort_by do |r, i|
+        lv = resolve(expect, r["key"])&.fetch("level", nil)
+        [lv.is_a?(Integer) ? lv : Float::INFINITY, keys.index(r["key"]) || keys.size, i]
+      end.map(&:first)
     end
 
     def resolve(expect, key, seen = [])
