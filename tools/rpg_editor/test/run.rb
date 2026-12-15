@@ -25,6 +25,11 @@
 #    at nothing, a map that is not there, broken Ruby and an old version are
 #    refused.
 # 10. A save from before a rename continues (old_save.rb, the game's engine).
+# 11. Battle balance: the expectations file is not installed on the device
+#    (app_files), reads and writes back the same bytes (also saved over
+#    HTTP); the engine's battles with one seed give the same table twice;
+#    Lv 1 beats one monster of the first land and loses to the last boss;
+#    a run over HTTP can be followed and stopped.
 Encoding.default_external = Encoding::UTF_8
 require "json"
 require "net/http"
@@ -334,6 +339,78 @@ begin
   check.call("a change without X-Rpg-Editor: 1 is refused (#{code})", code == 403)
   code, d = req.call(Net::HTTP::Post, "/api/maps/#{m}/render", { rows: d["rows"] })
   check.call("render gives every square (#{code})", code == 200 && d["wrong"].empty? && d["cells"].size == project.summary[:maps].first[:height])
+ensure
+  server.stop
+  th.join(2)
+end
+
+# 11. battle balance
+require "open3"
+require "rbconfig"
+require File.join(project.root, "tools", "manifest")
+bal = project.balance
+installed = Manifest.install_files(Manifest.load(app))
+check.call("the expectations (#{RpgEditor::Balance::FILE}) are not installed on the device " \
+           "(#{installed.size} files installed, scenario/ ones: #{installed.count { |f| f.start_with?('scenario/') }})",
+           File.exist?(bal.path) && !installed.include?(RpgEditor::Balance::FILE) &&
+           installed.none? { |f| f.start_with?("scenario/src") })
+btext = File.read(bal.path)
+check.call("balance.json reads and writes back the same", bal.render(JSON.parse(btext)) == btext)
+places = bal.places["regions"]
+check.call("the places: #{places.count { |r| r['kind'] == 'encounter' }} encounters, " \
+           "#{places.count { |r| r['boss'] }} bosses, every group's chances add up to 1",
+           places.any? && places.all? { |r| (r["groups"].sum { |g| g["p"] } - 1).abs < 1e-9 })
+sim = lambda do |job|
+  out, st = Open3.capture2(RbConfig.ruby, RpgEditor::Balance::SIM, "run", app, stdin_data: JSON.generate(job))
+  rows = out.lines.map { |l| JSON.parse(l) }.filter_map { |d| d["row"]&.except("ms") }
+  st.success? ? rows : nil
+end
+expect = JSON.parse(btext)["expect"]
+first = places.find { |r| r["key"] == "field:3" }
+pick = %w[field:3 cave:battle:guardian].map { |k| places.find { |r| r["key"] == k }.merge("expect" => bal.resolve(expect, k)) }
+job = { "seed" => 7, "runs" => 20, "policy" => "basic", "regions" => pick }
+a = sim.call(job)
+b = sim.call(job)
+c = sim.call(job.merge("seed" => 8))
+check.call("the same seed gives the same table (#{a&.size} groups), another seed another",
+           a && a.size == first["groups"].size + 1 && a == b && a != c && a.none? { |r| r["error"] })
+lv1 = { "level" => 1, "party" => ["yuu"] }
+one = sim.call({ "seed" => 1, "runs" => 100, "policy" => "basic",
+                 "regions" => [{ "key" => "t", "groups" => [{ "ids" => [first["foes"][0]], "p" => 1.0 }], "expect" => lv1 }] })
+boss = places.select { |r| r["boss"] }.max_by { |r| bal.resolve(expect, r["key"])["level"] }   # the last one met
+last = sim.call({ "seed" => 1, "runs" => 100, "policy" => "basic",
+                  "regions" => [boss.merge("expect" => lv1.merge("party" => JSON.parse(File.read(File.join(app, 'scenario', 'game.json')))['party']))] })
+check.call("Lv 1 beats one #{first['foes'][0]} (#{one&.first&.fetch('won')}/100) and loses to #{boss['foes'].join(',')} " \
+           "(#{last&.first&.fetch('won')}/100)", one && one[0]["won"] >= 95 && last && last[0]["won"] <= 5)
+server = RpgEditor.start(app, port: 0, quiet: true)
+th = Thread.new { server.run }
+begin
+  http = Net::HTTP.new("127.0.0.1", server.port)
+  http.read_timeout = 60
+  call = lambda do |klass, path, body = nil|
+    r = klass.new(path, "Content-Type" => "application/json", "X-Rpg-Editor" => "1")
+    r.body = JSON.generate(body) if body
+    res = http.request(r)
+    [res.code.to_i, JSON.parse(res.body)]
+  end
+  code, d = call.call(Net::HTTP::Get, "/api/balance")
+  code2, = call.call(Net::HTTP::Put, "/api/balance", d.slice("version", "seed", "runs", "policy", "expect").merge("force" => true))
+  check.call("the expectations saved unchanged over HTTP (#{code}, #{code2}) leave git status empty",
+             code == 200 && code2 == 200 && d["problems"].empty? && git_dirty.call.empty?)
+  bad = d["expect"].merge("field:3" => d["expect"]["field:3"].merge("party" => ["nobody"]))
+  code, = call.call(Net::HTTP::Put, "/api/balance", d.slice("version").merge("expect" => bad))
+  check.call("an expectation naming no member is refused (#{code})", code == 422 && git_dirty.call.empty?)
+  code, s = call.call(Net::HTTP::Post, "/api/balance/run", { "runs" => 10, "seed" => 1, "policy" => "attack", "keys" => ["field:3"] })
+  t0 = Time.now
+  s = call.call(Net::HTTP::Get, "/api/balance/job")[1] while s["state"] == "running" && Time.now - t0 < 60
+  check.call("a run over HTTP (#{code}): #{s['state']}, #{s['done']}/#{s['total']} groups, a summary for field:3",
+             code == 200 && s["state"] == "done" && s["done"] == first["groups"].size && s["summary"].first["key"] == "field:3")
+  call.call(Net::HTTP::Post, "/api/balance/run", { "runs" => 2000 })
+  code, s = call.call(Net::HTTP::Post, "/api/balance/stop")
+  sleep 0.5
+  code2, s2 = call.call(Net::HTTP::Get, "/api/balance/job")
+  check.call("a run is stopped (#{s['state']}, #{s2['done']} of #{s2['total']} groups; its process gone)",
+             code == 200 && s2["state"] == "stopped" && `pgrep -f "balance_sim[.]rb run #{app}"`.strip.empty?)
 ensure
   server.stop
   th.join(2)

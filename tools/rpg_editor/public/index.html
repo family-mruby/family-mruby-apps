@@ -19,7 +19,7 @@
   <button class="tab active" data-tab="map">地図</button>
   <button class="tab" data-tab="events">イベント</button>
   <button class="tab" data-tab="db">データベース</button>
-  <button class="tab" disabled title="E5">戦闘バランス</button>
+  <button class="tab" data-tab="balance">戦闘バランス</button>
   <button class="tab" disabled title="E6">タイルと絵</button>
   <button class="tab" disabled title="E7">ゲームの設定</button>
 </div>
@@ -125,6 +125,37 @@
     <div id="ev-warn"></div>
   </div>
 </div>
+<div id="bl-toolbar" class="hidden">
+  <label>方針 <select id="bl-policy"></select></label>
+  <label>1 組 <input id="bl-runs" type="number" min="1" max="5000"> 回</label>
+  <label>種 <input id="bl-seed" type="number"></label>
+  <button id="bl-run" title="見込みのある地方を全部回す">全部回す</button>
+  <button id="bl-stop" title="回しているのを止める" disabled>止める</button>
+  <progress id="bl-progress" value="0" max="1"></progress>
+  <span id="bl-state"></span>
+  <span class="sep"></span>
+  <button id="bl-reload" title="ファイルから読み直す">読み直す</button>
+  <span id="bl-file" class="hint"></span>
+</div>
+<div id="bl-main" class="hidden">
+  <div id="bl-left">
+    <div id="bl-places-pane" class="window">
+      <div class="wtitle">地方 (勝つ割合は出る組の割合で重み付け。手数はターンの数、残HP・MPは勝ったときの隊の残り)</div>
+      <div class="bl-scroll"><table id="bl-places" class="bl-grid"></table></div>
+    </div>
+    <div id="bl-groups-pane" class="window">
+      <div class="wtitle" id="bl-groups-title">敵の組</div>
+      <div class="bl-scroll"><table id="bl-groups" class="bl-grid"></table></div>
+    </div>
+  </div>
+  <div id="bl-side" class="window">
+    <div class="wtitle" id="bl-form-title">着いたときの見込み</div>
+    <div id="bl-form"></div>
+    <div class="wtitle">仲間の伸び (線、装備なし) と地方の敵 (横棒、● 道中 ◆ 戦い)
+      <select id="bl-stat"><option value="power">攻撃</option><option value="armor">守り</option><option value="hp">HP</option><option value="speed">速さ</option></select></div>
+    <div><canvas id="bl-chart" width="440" height="330"></canvas></div>
+  </div>
+</div>
 <datalist id="ev-flags"></datalist>
 <datalist id="ev-people"></datalist>
 <datalist id="db-spell-names"></datalist>
@@ -142,5 +173,6 @@
 <script src="app.js"></script>
 <script src="db.js"></script>
 <script src="events.js"></script>
+<script src="balance.js"></script>
 </body>
 </html>

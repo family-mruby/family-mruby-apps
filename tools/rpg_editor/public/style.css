@@ -164,3 +164,30 @@ input.num { width: 4.5em; }
 .ev-names { display: inline-flex; gap: 2px; align-items: center; flex-wrap: wrap; }
 .hint { color: #777; font-size: 12px; }
 .bbody > button.mini, .branch > button.mini { align-self: flex-start; }
+
+/* the battle balance */
+#bl-toolbar {
+  background: var(--window); border: 2px solid var(--border); margin: 0 6px; padding: 4px 6px;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px;
+}
+#bl-toolbar .sep { width: 10px; }
+#bl-toolbar input[type=number] { width: 5em; }
+#bl-main { flex: 1; display: flex; gap: 6px; padding: 6px; min-height: 0; }
+#bl-left { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+#bl-places-pane { flex: 1; min-height: 0; }
+#bl-groups-pane { flex: 1; min-height: 0; }
+.bl-scroll { overflow: auto; flex: 1; }
+.bl-grid { border-collapse: collapse; white-space: nowrap; }
+.bl-grid th { position: sticky; top: 0; background: #ffdbd4; border-bottom: 2px solid var(--border); padding: 1px 6px; text-align: left; }
+.bl-grid td { border-bottom: 1px dotted #b69292; padding: 1px 6px; }
+.bl-grid td.num { text-align: right; }
+.bl-grid td.bad { color: #b60000; font-weight: bold; }
+#bl-places tr { cursor: pointer; }
+#bl-places tr.sel td { background: var(--hi); }
+#bl-places tr.j-hard td:last-child { color: #b60000; font-weight: bold; }
+#bl-places tr.j-easy td:last-child { color: #2455da; font-weight: bold; }
+a.dblink { color: #6d0000; }
+#bl-side { width: 480px; overflow-y: auto; overflow-x: hidden; }
+#bl-side > div:not(.wtitle) { padding: 4px 6px; }
+#bl-side select { font-size: 12px; }
+#bl-chart { border: 1px solid #ddd; cursor: pointer; }

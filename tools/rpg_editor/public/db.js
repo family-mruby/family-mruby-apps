@@ -541,6 +541,19 @@ function dbLevelTable(series, n) {
   }
 }
 
+// Open the database tab at a row (table: items, monsters, ...; key: its
+// name or id), from another tab.
+async function dbJump(table, key) {
+  DB.table = table;
+  await setTab("db");
+  const i = dbRows().findIndex((e) => e.row[keyOf()] === key);
+  DB.sel = i >= 0 ? i : null;
+  dbTabs();
+  dbRender();
+  const tr = $("db-grid").querySelector("tr.sel");
+  if (tr) tr.scrollIntoView({ block: "center" });
+}
+
 // ---- wiring --------------------------------------------------------------
 
 $("db-add").onclick = () => dbAdd(false);

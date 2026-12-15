@@ -26,6 +26,11 @@
 #   GET  /api/art/monsters/NAME.png       a monster's picture
 #   GET  /api/events/MAP                  the map's events as objects and blocks, names to pick, the window
 #   PUT  /api/events/MAP                  {version, changes: [{index, model}]} -> written
+#   GET  /api/balance                     the places monsters are met, the expectations, the tables
+#   PUT  /api/balance                     {version, seed, runs, policy, expect} -> written
+#   POST /api/balance/run                 {seed, runs, policy, expect, keys} -> a run started
+#   GET  /api/balance/job?from=N          the run's state, its rows from N, each place's summary
+#   POST /api/balance/stop                the run stopped
 Encoding.default_external = Encoding::UTF_8
 $stdout.sync = true
 require "json"
@@ -89,6 +94,11 @@ module RpgEditor
         [200, { "Content-Type" => "image/png" }, p.db.pic_png(Regexp.last_match(1))]
       in ["GET", %r{\A/api/events/(\w+)\z}] then json(p.events.read(Regexp.last_match(1)))
       in ["PUT", %r{\A/api/events/(\w+)\z}] then json(p.events.save(Regexp.last_match(1), body(req)))
+      in ["GET", "/api/balance"] then json(p.balance.read)
+      in ["PUT", "/api/balance"] then json(p.balance.save(body(req)))
+      in ["POST", "/api/balance/run"] then json(p.balance.start(body(req)))
+      in ["GET", "/api/balance/job"] then json(p.balance.status(req.query["from"].to_i))
+      in ["POST", "/api/balance/stop"] then json(p.balance.stop)
       in [_, %r{\A/api/}] then json({ error: "no such API: #{req.method} #{req.path}" }, 404)
       else text(404, "not found")
       end

@@ -646,8 +646,12 @@ async function setTab(t) {
   ["toolbar", "main"].forEach((id) => $(id).classList.toggle("hidden", t !== "map"));
   ["db-toolbar", "db-main"].forEach((id) => $(id).classList.toggle("hidden", t !== "db"));
   ["ev-toolbar", "ev-main"].forEach((id) => $(id).classList.toggle("hidden", t !== "events"));
-  $("m-try").disabled = t === "db";
-  if (t === "db" && !DB.dirty) await dbOpen(true);
+  ["bl-toolbar", "bl-main"].forEach((id) => $(id).classList.toggle("hidden", t !== "balance"));
+  $("m-try").disabled = t === "db" || t === "balance";
+  if (t === "balance") {
+    if (!BL.data || !BL.dirty) await blOpen();
+    else blSetDirty(true);
+  } else if (t === "db" && !DB.dirty) await dbOpen(true);
   else if (t === "map") setDirty(S.dirty);
   else if (t === "events") {
     $("ev-map-name").textContent = "地図 " + S.map.name + " (地図のタブで選ぶ)";
@@ -671,7 +675,8 @@ async function openEvent(obj) {
   EV.dirty = false;
   await setTab("events");
 }
-const saveActive = () => (activeTab === "db" ? dbSave() : activeTab === "events" ? evSave() : save());
+const saveActive = () => (activeTab === "db" ? dbSave() : activeTab === "events" ? evSave()
+  : activeTab === "balance" ? blSave().catch((e) => log(e.message, true)) : save());
 
 // After a rename wrote the events: the open map again, unless it has changes.
 async function reopenMapIfClean() {
@@ -710,6 +715,6 @@ window.addEventListener("keydown", (ev) => {
   const tools = { b: "pen", r: "rect", f: "fill", i: "pick", e: "exit", m: "move" };
   if (tools[k]) setTool(tools[k]);
 });
-window.addEventListener("beforeunload", (ev) => { if (S.dirty || DB.dirty || EV.dirty) { ev.preventDefault(); ev.returnValue = ""; } });
+window.addEventListener("beforeunload", (ev) => { if (S.dirty || DB.dirty || EV.dirty || BL.dirty) { ev.preventDefault(); ev.returnValue = ""; } });
 
 start().catch((e) => { status(e.message, true); log(e.message, true); });

@@ -1,0 +1,21 @@
+{
+  "about": "The RPG editor's battle balance (tools/rpg_editor): how the party is expected to come to each place. The editor's own data; not installed on the device (not in app_files).",
+  "seed": 1,
+  "runs": 200,
+  "policy": "basic",
+  "expect": {
+    "field:3": {"note": "城とコナのまわり", "level": 1, "party": ["yuu", "garo"], "bag": {"薬草": 3}},
+    "field:1": {"note": "南西 (川の向こう)", "level": 3, "party": ["yuu", "garo", "mina"], "equip": {"yuu": ["銅の剣", "布の服", null, null], "garo": ["棍棒", "皮の鎧", null, "皮の帽子"]}, "bag": {"薬草": 4, "毒消し草": 2}},
+    "cave:0": {"note": "封印の洞穴", "level": 4, "party": ["yuu", "garo", "mina"], "equip": {"yuu": ["銅の剣", "皮の鎧", "皮の盾", null], "garo": ["銅の剣", "皮の鎧", null, "皮の帽子"], "mina": ["樫の杖", "旅人のローブ", null, null]}, "bag": {"薬草": 5, "毒消し草": 2}},
+    "cave:battle:spider,spider": {"note": "リタを助ける", "same_as": "cave:0"},
+    "cave:battle:guardian": {"note": "石の番人", "level": 5, "party": ["yuu", "garo", "mina", "rita"], "equip": {"yuu": ["銅の剣", "皮の鎧", "皮の盾", null], "garo": ["銅の剣", "皮の鎧", null, "皮の帽子"], "mina": ["樫の杖", "旅人のローブ", null, null], "rita": ["短い弓", "布の服", null, null]}, "bag": {"薬草": 5, "毒消し草": 2}},
+    "field:2": {"note": "南東 (高台のまわり)", "level": 6, "party": ["yuu", "garo", "mina", "rita"], "equip": {"yuu": ["銅の剣", "皮の鎧", "皮の盾", null], "garo": ["銅の剣", "皮の鎧", null, "皮の帽子"], "mina": ["樫の杖", "旅人のローブ", null, null], "rita": ["短い弓", "皮の鎧", null, null]}, "bag": {"薬草": 5, "毒消し草": 2}},
+    "tower1:0": {"note": "物見の塔", "level": 7, "party": ["yuu", "garo", "mina", "rita"], "equip": {"yuu": ["古の剣", "皮の鎧", "鉄の盾", null], "garo": ["鉄の槍", "皮の鎧", "皮の盾", "皮の帽子"], "mina": ["魔法の杖", "旅人のローブ", null, null], "rita": ["短い弓", "皮の鎧", null, null]}, "bag": {"薬草": 5, "上薬草": 1, "毒消し草": 2}},
+    "tower2:0": {"note": "物見の塔の上", "level": 8, "party": ["yuu", "garo", "mina", "rita"], "equip": {"yuu": ["古の剣", "皮の鎧", "鉄の盾", null], "garo": ["鉄の槍", "鎖帷子", "皮の盾", "皮の帽子"], "mina": ["魔法の杖", "旅人のローブ", null, null], "rita": ["大きな弓", "皮の鎧", null, null]}, "bag": {"薬草": 5, "上薬草": 2, "毒消し草": 2}},
+    "tower2:battle:gaz": {"note": "ガズ", "same_as": "tower2:0"},
+    "field:0": {"note": "北 (山の向こう)", "level": 9, "party": ["yuu", "garo", "mina", "rita"], "equip": {"yuu": ["古の剣", "鎖帷子", "鉄の盾", "鉄兜"], "garo": ["鉄の槍", "鎖帷子", "皮の盾", "皮の帽子"], "mina": ["魔法の杖", "魔法のローブ", null, "星の冠"], "rita": ["銀の弓", "旅人のローブ", null, null]}, "bag": {"薬草": 5, "上薬草": 2, "毒消し草": 2}},
+    "lair1:0": {"note": "竜の巣", "same_as": "field:0"},
+    "lair2:0": {"note": "竜の巣の奥", "level": 10, "party": ["yuu", "garo", "mina", "rita"], "equip": {"yuu": ["古の剣", "鎖帷子", "鉄の盾", "鉄兜"], "garo": ["鉄の槍", "鎖帷子", "鉄の盾", "鉄兜"], "mina": ["魔法の杖", "魔法のローブ", null, "星の冠"], "rita": ["銀の弓", "魔法のローブ", null, null]}, "bag": {"薬草": 5, "上薬草": 3, "毒消し草": 2}},
+    "lair2:battle:dragon": {"note": "ガンクリュウ", "level": 11, "party": ["yuu", "garo", "mina", "rita"], "equip": {"yuu": ["古の剣", "鎖帷子", "鉄の盾", "鉄兜"], "garo": ["鉄の槍", "鎖帷子", "鉄の盾", "鉄兜"], "mina": ["魔法の杖", "魔法のローブ", null, "星の冠"], "rita": ["銀の弓", "魔法のローブ", null, null]}, "bag": {"薬草": 5, "上薬草": 3, "毒消し草": 2}}
+  }
+}
