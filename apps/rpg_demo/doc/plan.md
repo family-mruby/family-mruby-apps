@@ -296,4 +296,6 @@ dungeon_tale のイベント（Fiber）・戦闘の計算・パーティ・セ�
   `runtime/release.env` をその版に、manifest の `app_min_os` をその版にし、`stage = "dev"` を外す。
   そのリリースの端末でもう一度通して遊ぶ
 - dev/games を main へ PR（registry を作り直して）
+- 本体側と見ている2つ（notes.md の「GPD で遊んだ声から」）: 城で上に歩くと画面の一番下に一瞬白い線、
+  1マスごとに地図の canvas の present で約 17 ms 止まる（スクロールの引っ掛かり）
 
