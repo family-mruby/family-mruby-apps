@@ -2,6 +2,7 @@
 # tools/make_maps.rb reads this; it is not installed on the board.
 #
 #   art PATH                the picture under art/ the tiles come from
+#   art NAME PATH PITCH     another picture: its tiles are written NAME:X,Y
 #   CHAR LAYER HOW X,Y ON WALK
 #     LAYER  g = ground, o = over (drawn on top of ON's ground tile)
 #     HOW    tile   the tile at X,Y
@@ -25,6 +26,7 @@
 #            chest:X,Y    a chest; X,Y is the open chest's tile. What is in it is
 #                         in the map's events file
 art world/punyworld-overworld-tileset.png
+art m own/mountain.png 16
 
 .  g  tile   0,0        -  walk
 :  g  tile   1,1        -  walk
@@ -50,3 +52,12 @@ C  o  stamp  12,26,2,2  .  walk
 O  o  tile   20,4       .  walk
 P  o  tile   19,4       .  walk
 w  o  tile   4,30       .  block
+# The lie of the land: peaks and hills (our own drawing: Puny World has none),
+# the gatehouses of the passes (a wall and its gateway, where a guard stands),
+# and the bridges over the rivers (a river under them stays whole)
+A  o  tile   m:0,0      .  block
+a  o  tile   m:1,0      .  block
+-  o  tile   16,29      .  block
+G  o  tile   19,29      .  walk
+[  o  tile   11,32      ~  walk
+]  o  tile   13,32      ~  walk

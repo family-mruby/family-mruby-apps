@@ -30,4 +30,4 @@ border %
 ##########PcccP##########
 llllllllll_ccc_llllllllll
 ---
-edge field 22 14 down
+edge field 24 21 down

@@ -1418,7 +1418,7 @@
       "min_os": "3.5.2",
       "stage": "dev",
       "base": "apps/rpg_demo/",
-      "sha256": "9bfb364832bb26e2bcbd4f7f00b66d4ea552e9efead413175fdc417faedf5ea3",
+      "sha256": "e0ddce6070cfafc4435aff59ac26998deace0747f5e21276036b5d517eeacbe3",
       "image": {
         "path": "rpg_demo.png",
         "size": 6416
@@ -1446,7 +1446,7 @@
         },
         {
           "path": "engine/event.rb",
-          "size": 9628
+          "size": 10253
         },
         {
           "path": "engine/game.rb",
@@ -1522,7 +1522,7 @@
         },
         {
           "path": "engine/world.rb",
-          "size": 14430
+          "size": 15057
         },
         {
           "path": "scenario/game.json",
@@ -1554,7 +1554,7 @@
         },
         {
           "path": "scenario/maps/field.rdb",
-          "size": 10335
+          "size": 13167
         },
         {
           "path": "scenario/maps/lair1.rdb",
@@ -1590,7 +1590,7 @@
         },
         {
           "path": "scenario/gfx/tiles_world.png",
-          "size": 2668
+          "size": 3012
         },
         {
           "path": "scenario/events/castle.rb",
@@ -1602,15 +1602,15 @@
         },
         {
           "path": "scenario/events/field.rb",
-          "size": 575
+          "size": 2153
         },
         {
           "path": "scenario/events/lair1.rb",
-          "size": 225
+          "size": 224
         },
         {
           "path": "scenario/events/lair2.rb",
-          "size": 1087
+          "size": 1085
         },
         {
           "path": "scenario/events/town.rb",

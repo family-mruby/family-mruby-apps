@@ -1,6 +1,6 @@
 # The dragon's lair, the deep floor: the dragon waits in its hall.
 music :dungeon
-outside :field, 30, 4, :down
+outside :field, 8, 4, :down
 encounter every: 14, foes: [:lizard, :venom, :bison, :knight, :wyrm]
 
 step at: [13, 9] do
@@ -13,7 +13,7 @@ step at: [13, 9] do
       take "封印の石"
       set :dragon_sealed
       say "山の ゆれが ぴたりと やんだ。\nさあ、王さまに しらせに かえろう。"
-      warp :field, 30, 4, :down
+      warp :field, 8, 4, :down
     end
   end
 end

@@ -1,45 +1,57 @@
-# The field: the kingdom of Milde. The castle in the middle, the town of Kona
-# to its south-west, the cave of the seal in the far south-west, and the
-# dragon's lair in a clearing of the northern woods, at the mountains' foot
-# (its mouth is a step event in scenario/events/field.rb: it lets the party
-# in only with the seal stone).
+# The field: the kingdom of Milde, in three lands. The middle: the castle,
+# the town of Kona, the lake. Over the western river, past the gatehouse at
+# a valley's mouth (its guard lets the party by once Mina walks with it):
+# the cave of the seal. Beyond the range in the north (one pass, with a
+# gatehouse that opens to the seal stone): the woods and the dragon's lair
+# at the peaks' foot (its mouth is a step event in scenario/events/field.rb,
+# with the guards and the lands' monsters).
 # tiles: the tile set; border: what lies beyond the edge (drawn, not walked)
 tiles world
 border ~
 ---
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-~~~~TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT~~~~
-~~~TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT~~
-~~TTTTTTTTTTTTTTTTTTTTTTTTTT..O...TTTTTTTTT~
-~~TTTTTTTTTTTTTTTTTTTTTTTTTT......TTTTTTTTT~
-~~TTTTTTTTTTTTTTTTTTTTTTTT........:.TTTTTTT~
-~~TTTTTTTT....TTTTTTTTTTTT......t...TTTTTT~~
-~~TTTTTTTT......TTTTTTTT..............TTT~~~
-~~..TTTT............TTTT..............TT~~~~
-~~..........TTT....t....................t~~~
-~~...t......TTT..........................~~~
-~~.....................,,,,,,.............~~
-~~.TT.................CC....,........t....~~
-~~.TT....:............CC....,.............~~
-~~...............,,,,,,,,,,,,.....~~~~....~~
-~~...............,..........:....~~~~~~...~~
-~~~..............,..............~~~~~~~~..~~
-~~~....:.........,..............~~~~~~~~..~~
-~~~.........H,,,,,......TTT......~~~~~~...~~
-~~~.........,...........TTT.......~~~~....~~
-~~~~........,.......:...TTT...............~~
-~~~~........,.....................TTT.....~~
-~~~.....,,,,,..........t..........TTT....~~~
-~~~.....,......TT.......................~~~~
-~~~~....,......TT........................~~~
-~~~~TT..,......................:........~~~~
-~~~.TT..P..............~~~~............~~~~~
-~~~~...................~~~~~~.........~~~~~~
-~~~~~~~~...........~~~~~~~~~~~~~~~~~~~~~~~~~
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA~~
+~~AAAAAAAAAAAaAAAAAAAAAAAAAAAAAaaAAAAAAAAAAAAA~~
+~~.aaaa.O.aaa....~~...........................~~
+~.......,........~~.......TTTT....TTTTTTTTTTT.~~
+~.TTTT..,,,,,,,,,[],,,,,..TTTT....TTTTTTTTTTT..~
+~.TTTT...........~~....,..TTTT....TTTTTTTTTTT..~
+~.TTTT...TTTTT...~~....,..TTTT........TTTTTTT..~
+~.TTTT...TTTTT.~~~~~~..,..............TTTTTTT..~
+~.TTTT...TTTTT.~~~~~~..,......TTTTT.t.TTTTTTT..~
+~......t.......~~~~~~..,......TTTTT............~
+~Aaaaaaaaaaaaaaa~~~~aA.,.AaaaaaaaaaaaaaaaaaaaaA~
+~AAAAAAAAAAAAAAAAAAAAA.,.AAAAAAAAAAAAAAAAAAAAAA~
+~AAAAAAAAAAAAAAAAAAAAA-G-AAAAAAAAAAAAAAAAAAAAAA~
+~AAAAAAAAAAAAAAAAAAAAA.,.AAAAAAAAAAAAAAAAAAAAAA~
+~.aa...aaa...~~aaa...A.,.A..aa...a....aaa......~
+~.TT...TTTTT.~~........,................TTTTT..~
+~.TT...TTTTT.~~.TTTT...,.....TTTTT......TTTTT..~
+~......TTTTT.~~.TTTT...,.....TTTTT......TTTTT..~
+~....:.......~~.TTTT...,CC...TTTTT.:....TTTTT..~
+~............~~.....t..,CC..............TTTTT..~
+~.TT.....t...~~........,,,..............TTTTT..~
+~.TT......:..~~....,,,,,.......................~
+~.TT.........~~....,........t......~~~~....:...~
+~............~~....,.............~~~~~~~.......~
+~.....,,,,,,,[],,,,H.......:.....~~~~~~~TTTT...~
+~aaaa-G-aaaaa~~..................~~~~~~~TTTT...~
+~AAAAa,..aaaa~~................t.~~~~~~~TTTT...~
+~AAAAa,.aAAAA~~......TTT.........~~~~~~~TTTT...~
+~AAAAa,.aAAAA~~......TTT..........~~~~.........~
+~AAAAa,.aAAAA~~...............:...............~~
+~AAAAa,.aAAAA~~.TTTT......................t...~~
+~AAAAa,.aAAAA~~.TTTT..:....TTTTT..............~~
+~AAAAa,.aAAAA~~.TTTT.......TTTTT....t........~~~
+~aa...,..aaaa~~............TTTTT.............~~~
+~....P,..TTTT~~............TTTTT.............~~~
+~~.t.....TTTT~~...:.....t....................~~~
+~~~......TTTT~~.........................~~~~~~~~
+~~~~~~~......~~.......................~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 ---
 # exit X Y MAP X Y [DIR]: stepping on (X, Y) takes the party to MAP's (X, Y)
-exit 22 13 castle 12 20 up
-exit 23 13 castle 12 20 up
-exit 12 18 town 12 18 up
-exit 8 26 cave 2 2 down
+exit 24 20 castle 12 20 up
+exit 25 20 castle 12 20 up
+exit 19 25 town 12 18 up
+exit 5 35 cave 2 2 down

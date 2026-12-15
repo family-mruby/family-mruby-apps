@@ -27,4 +27,4 @@ TTTTTTTTTTTT,TTTTTTTTTTTT
 TTTTTTTTTTTT,TTTTTTTTTTTT
 ---
 # edge MAP X Y [DIR]: walking off the edge takes the party there
-edge field 12 19 down
+edge field 19 26 down

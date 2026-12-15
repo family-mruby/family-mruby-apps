@@ -120,6 +120,12 @@ class RdWorld
      "y" => @walk.ys[0] - @map.pad_y, "dir" => RdWalk::DIR_NAMES.key(@walk.dirs[0])}
   end
 
+  # The person of this id leaves the map (for RdScript#leave).
+  def leave(id)
+    @people.leave(id.to_sym)
+    @dirty = true
+  end
+
   # The member of this id joins the party (for RdScript#join): the person
   # of the same id on this map walks off with it. The new RdMember.
   def join(id)
@@ -257,7 +263,7 @@ class RdWorld
     @people&.destroy
     @people = nil
     @map = nil
-    @searches = @steps = @chests = @encounter = @outside = @arrive = @tune = nil
+    @searches = @steps = @chests = @encounters = @encounter = @outside = @arrive = @tune = nil
     GC.start
     @map = RdMap.new(index, @sc.map_path(index))
     @view.map = @map
@@ -274,9 +280,10 @@ class RdWorld
     end
     load_events(@sc.events(index))
     @sound.bgm(@tune)
-    @countdown = @encounter ? GRACE + calm : 0
     sq = @map.to_square(x, y)
     @walk.enter(@map, sq[0], sq[1], dir)
+    @encounter = zone(x, y)
+    @countdown = @encounter ? GRACE + calm : 0
     puts "rpg_demo: map #{@sc.map_name(index)} (#{x}, #{y})"
     @dirty = true
     @settle = true
@@ -296,7 +303,7 @@ class RdWorld
       i = 0
       while i < dsl.people.size
         p = dsl.people[i]
-        unless @game.member?(p[0].to_s)
+        unless @game.member?(p[0].to_s) || (p[7] && @game.flag?(p[7]))
           sq = @map.to_square(p[2], p[3])
           list << [@sc.look_row(p[1]), sq[0], sq[1], p[4], p[5], p[6], p[0]]
         end
@@ -305,7 +312,7 @@ class RdWorld
       squares(dsl.chests, @chests)
       squares(dsl.searches, @searches)
       squares(dsl.steps, @steps)
-      @encounter = dsl.foes
+      @encounters = dsl.foes
       @outside = dsl.way_out
       @arrive = dsl.on_arrive
       @tune = dsl.tune
@@ -367,7 +374,7 @@ class RdWorld
     e = find(@steps, x, y)
     if e
       @runner.start(e[2])
-    elsif @encounter
+    elsif (@encounter = zone(x - @map.pad_x, y - @map.pad_y))
       @countdown -= 1
       if @countdown <= 0
         ids = foes
@@ -385,6 +392,20 @@ class RdWorld
       m.hp -= 1 if m.poisoned? && m.hp > 1
       i += 1
     end
+  end
+
+  # The monsters met at the map's (x, y): the first encounter whose area holds
+  # it (one without an area holds every square), or nil.
+  def zone(x, y)
+    list = @encounters
+    return nil unless list
+    i = 0
+    while i < list.size
+      a = list[i][3]
+      return list[i] if a.nil? || (x >= a[0] && y >= a[1] && x <= a[2] && y <= a[3])
+      i += 1
+    end
+    nil
   end
 
   # Steps until the next monsters: about @encounter's every, on average.

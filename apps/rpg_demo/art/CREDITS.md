@@ -17,6 +17,8 @@ Checked on 2026-12-14 against each page's license field on OpenGameArt.
 Notes:
 
 - `own/throne.png`: the throne in the castle, drawn for this game (Kenney's and Puny's sheets have none).
+- `own/mountain.png`: a peak and a hill for the field, drawn for this game in Puny World's rock colours
+  (Puny World has no mountains).
 
 - The Puny zips carry no LICENSE file. The OpenGameArt pages say CC0; the author's itch.io
   page shows CC BY 4.0 in its metadata. We go by the OpenGameArt release (CC0) and credit

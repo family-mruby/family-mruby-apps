@@ -5,6 +5,8 @@
 #     say "兵士「ようこそ。」"
 #   end
 #   person :girl, look: "Archer-Purple", at: [4, 6], walk: 2 do ... end
+#   person :guard, look: "Soldier-Blue", at: [9, 4], gone: :gate_open do ... end
+#                                      # not there once the flag is set
 #   chest at: [2, 2], item: "銅のかぎ"
 #   chest at: [13, 2], gold: 120
 #   search at: [16, 5] do ... end      # the action key on or before it
@@ -12,6 +14,9 @@
 #   encounter every: 20, foes: [:jelly, :bat], most: 3
 #                                      # monsters met on this map: about once
 #                                      # in `every` steps, 1 to `most` of them
+#   encounter every: 18, foes: [:bee], area: [0, 0, 20, 10]
+#                                      # ... in the rectangle (x0, y0)-(x1, y1);
+#                                      # the first one the party stands in counts
 #   outside :field, 8, 22, :down       # a dungeon: where ヌケミチ leads (and
 #                                      # カエリミチ cannot be cast in it)
 #   arrive do ... end                  # runs on entering the map on foot (not
@@ -33,7 +38,7 @@ class RdMapDsl
     @chests = []                 # [x, y, item or nil, gold]
     @searches = []               # [x, y, block]
     @steps = []                  # [x, y, block]
-    @foes = nil                  # what `encounter` said: [every, [monster id, ...], most]
+    @foes = nil                  # what `encounter` said: [[every, [monster id, ...], most, area], ...]
     @way_out = nil               # what `outside` said: [map, x, y, dir]
     @on_arrive = nil
     @tune = nil                  # what `music` said: a scenario/sounds name
@@ -51,13 +56,13 @@ class RdMapDsl
     @way_out = [map.to_s, x, y, dir.to_s]
   end
 
-  def encounter(every:, foes:, most: 3)
-    @foes = [every, foes.map { |f| f.to_s }, most]
+  def encounter(every:, foes:, most: 3, area: nil)
+    (@foes ||= []) << [every, foes.map { |f| f.to_s }, most, area]
   end
 
-  def person(id, look:, at:, dir: :down, walk: 0, &block)
+  def person(id, look:, at:, dir: :down, walk: 0, gone: nil, &block)
     d = RdWalk::DIR_NAMES[dir.to_s] || raise(ArgumentError, "rpg_demo: #{id}: no direction #{dir}")
-    @people << [id, look, at[0], at[1], d, walk, block]
+    @people << [id, look, at[0], at[1], d, walk, block, gone&.to_s]
   end
 
   def chest(at:, item: nil, gold: 0)
@@ -86,6 +91,8 @@ end
 #                          with it (a person whose id walks in the party is
 #                          not put on its map)
 #   in_party?(:id)
+#   leave :id              the person of that id on this map goes away (until
+#                          the map is entered again: pair it with gone:)
 #   battle :id, .. [boss: true]
 #                          fight these monsters (a boss cannot be fled):
 #                          true if won. A wipe-out ends the event there.
@@ -119,6 +126,7 @@ class RdScript
   end
 
   def in_party?(id) = @game.member?(id.to_s)
+  def leave(id) = @world.leave(id)
 
   def join(id)
     m = @world.join(id.to_s)
