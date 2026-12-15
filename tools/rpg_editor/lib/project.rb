@@ -13,7 +13,6 @@ require "fileutils"
 require "open3"
 require "rbconfig"
 require "tmpdir"
-require_relative "map_text"
 require_relative "events_text"
 require_relative "tiles"
 
@@ -39,6 +38,8 @@ module RpgEditor
 
       # The checkout the app lives in (apps/<id>); .work/ there is git-ignored.
       @root = File.expand_path("../..", @app)
+      # How the game reads a map's source (RdMapText): its own tools' reader.
+      require File.join(@app, "tools", "map_text")
       @lock = Mutex.new
       @tiles = {}
     end
@@ -53,7 +54,7 @@ module RpgEditor
     def summary
       g = game
       maps = g["maps"].map do |m|
-        t = MapText.read(map_path(m))
+        t = RdMapText.read(map_path(m))
         { name: m, tiles: t.tiles, width: t.width, height: t.height }
       end
       { id: @id, app: rel(@app), title: g["title"], tilesets: g["tilesets"], maps: maps, start: g["start"] }
@@ -101,17 +102,17 @@ module RpgEditor
     def read_map(name)
       check_map_name(name)
       text = File.read(map_path(name), encoding: Encoding::UTF_8)
-      m = MapText.new(text, map_path(name))
+      m = RdMapText.new(text, map_path(name))
       ev = EventsText.read(events_path(name))
       ev_text = ev.exist? ? File.read(events_path(name), encoding: Encoding::UTF_8) : ""
       m.to_h.merge(objects: ev.objects, version: version(text, ev_text))
-    rescue MapText::Invalid => e
+    rescue RdMapText::Invalid => e
       raise Refused, e.message
     end
 
     def render(name, rows, border = nil)
       check_map_name(name)
-      m = MapText.read(map_path(name))
+      m = RdMapText.read(map_path(name))
       tiles(m.tiles).render(rows, border || m.border)
     rescue ToolAbort => e
       raise Refused, e.message
@@ -129,7 +130,7 @@ module RpgEditor
           raise Refused.new("#{name} was changed on disk since it was opened; open it again", 409)
         end
 
-        m = MapText.new(text, map_path(name))
+        m = RdMapText.new(text, map_path(name))
         m.rows = data["rows"] if data["rows"]
         m.set_commands(data["exits"] || [], data["edge"]) if data.key?("exits") || data.key?("edge")
         moves = Array(data["moves"])
@@ -148,7 +149,7 @@ module RpgEditor
           version: version(File.read(map_path(name), encoding: Encoding::UTF_8),
                            ev.exist? ? File.read(events_path(name), encoding: Encoding::UTF_8) : "") }
       end
-    rescue MapText::Invalid, ArgumentError => e
+    rescue RdMapText::Invalid, ArgumentError => e
       raise Refused, e.message
     end
 

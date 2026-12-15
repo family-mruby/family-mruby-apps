@@ -2,41 +2,32 @@
 
 # What the map characters look like, taken from the game's own
 # tools/make_maps.rb so the editor draws a map exactly as the bake does:
-# its definitions (read_tiles, load_arts, build_cells and the shape tables)
-# are loaded into a module of their own; the part of the script that reads
-# every map and writes the files is not run (only its top-level `def`s,
-# constants and requires are evaluated, found with Prism). Its `abort`
+# the script is loaded into a module of its own (its definitions:
+# read_tiles, load_arts, build_cells and the shape tables); its bake runs
+# only when it is the program, so loading it bakes nothing. Its `abort`
 # raises here.
-require "json"
-require "prism"
-
 module RpgEditor
   class ToolAbort < StandardError; end
 
   class Tiles
-    KEEP = [Prism::DefNode, Prism::ConstantWriteNode].freeze
+    NEEDS = %i[read_tiles load_arts build_cells].freeze
 
     def self.load_make_maps(app_dir)
       path = File.join(app_dir, "tools", "make_maps.rb")
-      src = File.read(path, encoding: Encoding::UTF_8)
-      res = Prism.parse(src)
-      raise ToolAbort, "#{path}: #{res.errors.first.message}" unless res.success?
-
       mod = Module.new
       mod.module_eval do
         def abort(msg = nil) = raise(RpgEditor::ToolAbort, msg.to_s)
       end
-      found = []
-      res.value.statements.body.each do |node|
-        req = node.is_a?(Prism::CallNode) && %i[require require_relative].include?(node.name) && node.receiver.nil?
-        next unless req || KEEP.any? { |k| node.is_a?(k) }
-
-        found << node.name if node.is_a?(Prism::DefNode)
-        mod.module_eval(node.slice, path, node.location.start_line)
+      begin
+        load(path, mod)
+      rescue SyntaxError, ScriptError => e
+        raise ToolAbort, "#{path}: #{e.message}"
       end
-      missing = %i[read_tiles load_arts build_cells] - found
+      defs = mod.private_instance_methods(false)
+      missing = NEEDS - defs
       raise ToolAbort, "#{path}: the editor needs #{missing.join(', ')} and did not find it" unless missing.empty?
 
+      mod.send(:public, *defs)
       mod.extend(mod)
       mod
     end

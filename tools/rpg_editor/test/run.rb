@@ -31,7 +31,7 @@ maps = project.game["maps"]
 # 1. in memory
 maps.each do |m|
   path = project.map_path(m)
-  check.call("#{m}.txt reads and writes back the same", RpgEditor::MapText.read(path).to_s == File.read(path))
+  check.call("#{m}.txt reads and writes back the same", RdMapText.read(path).to_s == File.read(path))
   ev = project.events_path(m)
   next unless File.exist?(ev)
 
@@ -42,11 +42,11 @@ end
 maps.each do |m|
   path = project.map_path(m)
   text = File.read(path)
-  t = RpgEditor::MapText.new(text, path)
+  t = RdMapText.new(text, path)
   exits = t.exits.map(&:to_h)
   edge = t.edge&.to_h
   t.set_commands(exits + [{ x: 0, y: 0, map: m, tx: 1, ty: 1 }], nil)
-  t2 = RpgEditor::MapText.new(t.to_s, path)
+  t2 = RdMapText.new(t.to_s, path)
   added = t2.exits.size == exits.size + 1 && t2.edge.nil?
   t2.set_commands(t2.exits.map(&:to_h).first(exits.size), edge)
   check.call("#{m}: an exit added and the edge dropped, then put back, gives the same text", added && t2.to_s == text)
