@@ -49,6 +49,12 @@
 #   var name, op (= += -=), n       vars[:name] op n
 #   flagset name, value (true/false)  flags[:name] = value
 #   selfset name, value (true/false)  me.self[:name] = value
+#   number name, text, max          vars[:name] = number "text", max: n
+#   wait ms   shake ms (nil: shake)   se name   bgm name (nil: bgm)
+#   balloon id, kind   move id, dirs   turn id, dir   (id nil: me; balloon id player: :player)
+#   heal/hurt/exp id, n   level_up id   (id "all": :all)   learn id, spell   equip id, item
+#   face_player / fade_out / fade_in / flash / game_over / save_menu
+#   condition term {c: pick, text, item}   pick_item("text") == "item"
 #   warp map, x, y, dir   battle foes, boss   shop items
 #   church / recover / ending
 #   comment  text (a whole line "# ...")   blank (an empty line)
@@ -63,7 +69,10 @@ module RpgEditor
     PLACED = %w[person chest search step].freeze
     SETTINGS = %w[music outside encounter arrive].freeze
     KINDS = (PLACED + SETTINGS).freeze
-    SIMPLE = %w[set clear give take gold join leave inn warp battle shop church recover ending].freeze
+    SIMPLE = %w[set clear give take gold join leave inn warp battle shop church recover ending
+                wait shake se bgm balloon move turn heal hurt exp level_up learn equip
+                face_player fade_out fade_in flash game_over save_menu].freeze
+    BARE = %w[church recover ending face_player fade_out fade_in flash game_over save_menu].freeze
     DIRS = %w[down up left right].freeze
     OPS = %w[== != >= <= > <].freeze
     MEMBER_STATS = %w[level hp max_hp mp max_mp exp next_exp power armor speed].freeze
@@ -163,6 +172,7 @@ module RpgEditor
         a << "dir: #{sym(m['dir'])}" unless m["dir"].nil?
         a << "walk: #{int(m['walk'])}" unless m["walk"].nil?
         a << "gone: #{sym(m['gone'])}" unless m["gone"].nil?
+        a << "appear: #{sym(m['appear'])}" unless m["appear"].nil?
         with_body("person #{a.join(', ')}", m["body"])
       when "search", "step"
         with_body("#{m['kind']} at: [#{int(m['x'])}, #{int(m['y'])}]", m["body"])
@@ -198,7 +208,23 @@ module RpgEditor
         "#{ind}warp #{[sym(b['map']), int(b['x']), int(b['y']), b['dir'] && sym(b['dir'])].compact.join(', ')}"
       when "battle" then "#{ind}battle #{battle_args(b)}"
       when "shop" then "#{ind}shop #{Array(b['items']).map { |s| str(s) }.join(', ')}"
-      when "church", "recover", "ending" then "#{ind}#{b['t']}"
+      when *BARE then "#{ind}#{b['t']}"
+      when "wait" then "#{ind}wait #{int(b['ms'])}"
+      when "shake" then b["ms"].nil? ? "#{ind}shake" : "#{ind}shake #{int(b['ms'])}"
+      when "se" then "#{ind}se #{sym(b['name'])}"
+      when "bgm" then b["name"].nil? ? "#{ind}bgm" : "#{ind}bgm #{sym(b['name'])}"
+      when "balloon" then "#{ind}balloon #{actor(b['id'])}, #{sym(b['kind'])}"
+      when "move"
+        dirs = Array(b["dirs"])
+        raise ArgumentError, "move needs a direction" if dirs.empty?
+
+        "#{ind}move #{actor(b['id'])}, #{dirs.map { |d| sym(d) }.join(', ')}"
+      when "turn" then "#{ind}turn #{actor(b['id'])}, #{sym(b['dir'])}"
+      when "heal", "hurt", "exp" then "#{ind}#{b['t']} #{sym(b['id'])}, #{int(b['n'])}"
+      when "level_up" then "#{ind}level_up #{sym(b['id'])}"
+      when "learn" then "#{ind}learn #{sym(b['id'])}, #{str(b['spell'])}"
+      when "equip" then "#{ind}equip #{sym(b['id'])}, #{str(b['item'])}"
+      when "number" then "#{ind}vars[#{sym(b['name'])}] = number #{str(b['text'])}, max: #{int(b['max'])}"
       when "var"
         raise ArgumentError, "no assignment #{b['op'].inspect}" unless VAR_OPS.include?(b["op"])
 
@@ -292,6 +318,7 @@ module RpgEditor
               raise ArgumentError, "no stats.#{t['name']}" unless STATS.include?(t["name"])
 
               "stats.#{t['name']} #{cmp(t)}"
+            when "pick" then "pick_item(#{str(t['text'])}) == #{str(t['item'])}"
             when "battle" then "battle(#{battle_args(t)})"
             when "ask"
               raise ArgumentError, "ask stands alone in a condition" unless terms.size == 1
@@ -309,7 +336,7 @@ module RpgEditor
       end.join(any ? " || " : " && ")
     end
 
-    COMPARED = %w[var size member count money facing stat].freeze
+    COMPARED = %w[var size member count money facing stat pick].freeze
 
     def self.cmp(t)
       raise ArgumentError, "no comparison #{t['op'].inspect}" unless OPS.include?(t["op"])
@@ -318,6 +345,9 @@ module RpgEditor
     end
 
     def self.who(id) = id.nil? ? "party.leader" : "party[#{sym(id)}]"
+
+    # Who a verb moves: a person's id, or me (nil).
+    def self.actor(id) = id.nil? ? "me" : sym(id)
 
     def self.bool(v)
       raise ArgumentError, "true or false expected, got #{v.inspect}" unless [true, false].include?(v)
@@ -488,14 +518,15 @@ module RpgEditor
               "item" => k["item"] && v_str(k["item"]), "gold" => k["gold"] && v_int(k["gold"]) }
         at && (k["item"].nil? || m["item"]) && (k["gold"].nil? || m["gold"]) ? m : nil
       when "person"
-        return nil unless a.size == 1 && (k.keys - %w[look at dir walk gone]).empty?
+        return nil unless a.size == 1 && (k.keys - %w[look at dir walk gone appear]).empty?
 
         at = v_at(k["at"])
         body = body_of(node)
         m = { "kind" => kind, "id" => v_sym(a[0]), "look" => v_str(k["look"]), "x" => at&.first, "y" => at&.last,
               "dir" => k["dir"] && v_sym(k["dir"]), "walk" => k["walk"] && v_int(k["walk"]),
               "gone" => k["gone"] && v_sym(k["gone"]), "body" => body }
-        ok = m["id"] && m["look"] && at && body && %w[dir walk gone].all? { |f| k[f].nil? || !m[f].nil? }
+        m = m.merge("appear" => v_sym(k["appear"]), "body" => m.delete("body")) if k["appear"]
+        ok = m["id"] && m["look"] && at && body && %w[dir walk gone appear].all? { |f| k[f].nil? || !m[f].nil? }
         ok ? m : nil
       when "search", "step"
         return nil unless a.empty? && k.keys == ["at"]
@@ -603,7 +634,9 @@ module RpgEditor
       return nil unless a.size == 2 && (name = v_sym(a[0]))
 
       r = n.receiver
-      if plain?(r, :vars)
+      if plain?(r, :vars) && (nm = number_call(a[1]))
+        { "t" => "number", "name" => name }.merge(nm)
+      elsif plain?(r, :vars)
         (v = v_int(a[1])) ? { "t" => "var", "name" => name, "op" => "=", "n" => v } : nil
       elsif plain?(r, :flags) && (b = v_bool(a[1])) != nil
         { "t" => "flagset", "name" => name, "value" => b }
@@ -627,6 +660,24 @@ module RpgEditor
     # A bare call of name: `vars`, `party` (no receiver, arguments or block).
     def plain?(n, name)
       n.is_a?(Prism::CallNode) && n.receiver.nil? && n.name == name && n.arguments.nil? && n.block.nil?
+    end
+
+    # number "text", max: n
+    def number_call(n)
+      return nil unless n.is_a?(Prism::CallNode) && n.receiver.nil? && n.name == :number && n.block.nil?
+
+      a = args(n)
+      k = kwargs(n)
+      return nil unless a.size == 1 && (t = v_str(a[0])) && k.keys == ["max"] && (m = v_int(k["max"]))
+
+      { "text" => t, "max" => m }
+    end
+
+    # A verb's person: :id => [id], me => [nil].
+    def v_actor(n)
+      if n.is_a?(Prism::CallNode) && n.receiver.nil? && n.name == :me && n.arguments.nil? && n.block.nil? then [nil]
+      elsif (s = v_sym(n)) then [s]
+      end
     end
 
     def v_bool(n)
@@ -659,7 +710,32 @@ module RpgEditor
           when "shop"
             items = a.map { |x| v_str(x) }
             !items.empty? && items.all? ? { "items" => items } : nil
-          when "church", "recover", "ending" then a.empty? ? {} : nil
+          when *BARE then a.empty? ? {} : nil
+          when "wait" then a.size == 1 && (v = v_int(a[0])) ? { "ms" => v } : nil
+          when "shake"
+            if a.empty? then { "ms" => nil }
+            elsif a.size == 1 && (v = v_int(a[0])) then { "ms" => v }
+            end
+          when "se" then a.size == 1 && (s = v_sym(a[0])) ? { "name" => s } : nil
+          when "bgm"
+            if a.empty? then { "name" => nil }
+            elsif a.size == 1 && (s = v_sym(a[0])) then { "name" => s }
+            end
+          when "balloon"
+            w = v_actor(a[0])
+            a.size == 2 && w && (s = v_sym(a[1])) ? { "id" => w[0], "kind" => s } : nil
+          when "move"
+            w = v_actor(a[0])
+            dirs = a[1..].to_a.map { |x| v_sym(x) }
+            w && !dirs.empty? && dirs.all? ? { "id" => w[0], "dirs" => dirs } : nil
+          when "turn"
+            w = v_actor(a[0])
+            a.size == 2 && w && (s = v_sym(a[1])) ? { "id" => w[0], "dir" => s } : nil
+          when "heal", "hurt", "exp"
+            a.size == 2 && (s = v_sym(a[0])) && (v = v_int(a[1])) ? { "id" => s, "n" => v } : nil
+          when "level_up" then a.size == 1 && (s = v_sym(a[0])) ? { "id" => s } : nil
+          when "learn" then a.size == 2 && (s = v_sym(a[0])) && (t = v_str(a[1])) ? { "id" => s, "spell" => t } : nil
+          when "equip" then a.size == 2 && (s = v_sym(a[0])) && (t = v_str(a[1])) ? { "id" => s, "item" => t } : nil
           end
       m && { "t" => name }.merge(m)
     end
@@ -800,6 +876,10 @@ module RpgEditor
       return nil unless EventScript::OPS.include?(op) && a.size == 1 && kwargs(x).empty?
 
       l = x.receiver
+      if op == "==" && l.is_a?(Prism::CallNode) && l.receiver.nil? && l.name == :pick_item && l.block.nil? &&
+         args(l).size == 1 && (t = v_str(args(l)[0])) && l.opening_loc && (it = v_str(a[0]))
+        return { "c" => "pick", "text" => t, "item" => it }
+      end
       if l.is_a?(Prism::CallNode) && l.name == :facing && plain?(l.receiver, :player) && l.arguments.nil?
         return %w[== !=].include?(op) && (d = v_sym(a[0])) ? { "c" => "facing", "op" => op, "dir" => d } : nil
       end

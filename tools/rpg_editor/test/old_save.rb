@@ -85,11 +85,13 @@ g.first_run("town/girl")
 g.count_up("steps")
 g.count_up("wins")
 g.play(61_500)
+g.party[0].learn(JSON.parse(File.read(File.join(app, "scenario", "spells.json")))["spells"].last["name"])
 s3 = g.save({ "map" => "castle", "x" => 1, "y" => 1, "dir" => "down" })
 r5 = continue.call(s3)
 check.call("vars, an event's own record, its first run and the stats are saved (version #{s3['version']}) and read back",
            r5.var("talks") == 3 && r5.own("castle/king", "told") == true && !r5.first_run("town/girl") &&
-           r5.first_run("town/boy") && r5.stat("steps") == 1 && r5.stat("wins") == 1 && r5.play_ms == 61_000)
+           r5.first_run("town/boy") && r5.stat("steps") == 1 && r5.stat("wins") == 1 && r5.play_ms == 61_000 &&
+           r5.party[0].spells.map { |s| s["name"] }.include?(s3["members"][0]["learnt"][0]))
 
 # The scenario's own mistakes still stop the engine.
 raised = lambda do |&b|

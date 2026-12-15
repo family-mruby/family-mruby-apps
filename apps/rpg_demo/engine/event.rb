@@ -7,6 +7,8 @@
 #   person :girl, look: "Archer-Purple", at: [4, 6], walk: 2 do ... end
 #   person :guard, look: "Soldier-Blue", at: [9, 4], gone: :gate_open do ... end
 #                                      # not there once the flag is set
+#   person :ghost, look: "Mage-Red", at: [3, 3], appear: :night do ... end
+#                                      # there only once the flag is set
 #   chest at: [2, 2], item: "銅の鍵"
 #   chest at: [13, 2], gold: 120
 #   search at: [16, 5] do ... end      # the action key on or before it
@@ -34,7 +36,7 @@ class RdMapDsl
   attr_reader :people, :chests, :searches, :steps, :foes, :way_out, :on_arrive, :tune
 
   def initialize
-    @people = []                 # [id, look, x, y, dir, walk, block]
+    @people = []                 # [id, look, x, y, dir, walk, block, gone, appear]
     @chests = []                 # [x, y, item or nil, gold]
     @searches = []               # [x, y, block]
     @steps = []                  # [x, y, block]
@@ -60,9 +62,9 @@ class RdMapDsl
     (@foes ||= []) << [every, foes.map { |f| f.to_s }, most, area]
   end
 
-  def person(id, look:, at:, dir: :down, walk: 0, gone: nil, &block)
+  def person(id, look:, at:, dir: :down, walk: 0, gone: nil, appear: nil, &block)
     d = RdWalk::DIR_NAMES[dir.to_s] || raise(ArgumentError, "rpg_demo: #{id}: no direction #{dir}")
-    @people << [id, look, at[0], at[1], d, walk, block, gone&.to_s]
+    @people << [id, look, at[0], at[1], d, walk, block, gone&.to_s, appear&.to_s]
   end
 
   def chest(at:, item: nil, gold: 0)
@@ -129,6 +131,38 @@ end
 #   church                 bring the fallen back, for gold
 #   recover                everyone standing gets HP and MP back (for nothing)
 #   ending                 the credits, then the title (the event's last word)
+#
+#   wait ms                nothing for ms (this and the screen's verbs below
+#                          close the message box first)
+#   balloon :id, :surprise a balloon over the person (:player: the leader, me:
+#                          this event's person) -- :surprise :question :music
+#                          :heart :anger :silence :sweat (RdEffects)
+#   move :id, :up, :left ..
+#                          the person walks a square each way (a blocked way
+#                          only turns it); me for this event's person
+#   turn :id, :left        the person faces that way; face_player: this
+#                          event's person faces the party
+#   fade_out / fade_in     the screen to black and back (the window still shows)
+#   shake [ms]  flash      the screen shakes / flashes white
+#   se :name               a sound effect (RdSound::SE)
+#   bgm :name / bgm        a tune instead of the map's / the map's again
+#   heal :id, n            HP back to a member standing (:all: everyone)
+#   hurt :id, n            HP away (:all: everyone); one at 0 falls, and if
+#                          all fall the party wakes at home (as a lost battle)
+#   exp :id, n             experience (:all: everyone standing); levels gained
+#                          are shown as after a battle
+#   level_up :id           up one level (:all: everyone standing), shown
+#   learn :id, "spell"     the member knows the spell from now on (saved)
+#   equip :id, "name"      the member wears it (a gift: the bag is not asked);
+#                          what was in its place goes into the bag
+#   number "text", max: 99 the player picks a number 0..max: it
+#   pick_item "text"       the player picks a thing from the bag: its name,
+#                          or nil (cancelled, or the bag is empty)
+#   game_over              dark, GAME OVER, then the title (the event's last word)
+#   save_menu              the save screen of the menu
+#
+# Methods written in scenario/events/common.rb become this class's: every
+# event can call them.
 class RdScript
   def initialize(runner, game, world)
     @runner = runner
@@ -194,6 +228,128 @@ class RdScript
   def ending = @world.ending
   def title_screen = @world.title_screen
 
+  # The showing verbs close the message box first: what was said is read.
+  def wait(ms)
+    @runner.hush
+    @runner.sleep(ms)
+  end
+
+  def balloon(id, kind)
+    @runner.hush
+    @world.balloon(who(id), kind)
+  end
+
+  def move(id, *dirs)
+    @runner.hush
+    @world.move_person(who(id), dirs)
+  end
+
+  def turn(id, dir) = @world.turn_person(who(id), dir)
+  def face_player = @world.face_party(@me.id)
+
+  def fade_out
+    @runner.hush
+    @world.effects.fade_out
+  end
+
+  def fade_in
+    @runner.hush
+    @world.effects.fade_in
+  end
+
+  def shake(ms = 400)
+    @runner.hush
+    @world.shake(ms)
+  end
+
+  def flash
+    @runner.hush
+    @world.effects.flash
+  end
+
+  def se(name)
+    raise ArgumentError, "rpg_demo: no sound effect #{name}" unless RdSound::SE[name.to_sym]
+    @world.sound.se(name.to_sym)
+  end
+
+  def bgm(name = nil) = @world.tune(name && name.to_s)
+
+  def heal(id, n)
+    list = members(id)
+    i = 0
+    while i < list.size
+      list[i].heal(n) if list[i].alive?
+      i += 1
+    end
+  end
+
+  def hurt(id, n)
+    list = members(id)
+    i = 0
+    while i < list.size
+      list[i].hurt(n) if list[i].alive?
+      i += 1
+    end
+    @world.fall unless @game.alive?
+  end
+
+  def exp(id, n)
+    list = members(id)
+    i = 0
+    while i < list.size
+      m = list[i]
+      if m.alive? || id.to_s != "all"
+        m.exp += n
+        grown(m)
+      end
+      i += 1
+    end
+  end
+
+  def level_up(id)
+    list = members(id)
+    i = 0
+    while i < list.size
+      m = list[i]
+      need = m.next_exp
+      if need && (m.alive? || id.to_s != "all")
+        m.exp = need if m.exp < need
+        grown(m)
+      end
+      i += 1
+    end
+  end
+
+  def learn(id, spell) = member(id).learn(spell)
+
+  def equip(id, item)
+    @world.items.slot(item) || raise(ArgumentError, "rpg_demo: #{item} is not worn")
+    old = member(id).wear(item)
+    @game.give(old) if old
+  end
+
+  def number(text, max: 99) = @runner.number(text, max)
+
+  def pick_item(text)
+    bag = @game.bag
+    return nil if bag.empty?
+    labels = []
+    i = 0
+    while i < bag.size
+      labels << [bag[i][0], bag[i][1]]
+      i += 1
+    end
+    @runner.show(text)
+    list = @runner.panes.list(PICK_X, PICK_Y, PICK_W, labels, nil, rows: 5)
+    k = @runner.pick(list)
+    @runner.panes.remove(list)
+    @runner.hush
+    k < 0 ? nil : bag[k][0]
+  end
+
+  def game_over = @world.game_over
+  def save_menu = @world.save_menu
+
   def recover
     party = @game.party
     i = 0
@@ -203,6 +359,51 @@ class RdScript
     end
   end
   def menu = @world.menu
+
+  PICK_X = 220                   # where pick_item's list stands
+  PICK_Y = 20
+  PICK_W = 190
+
+  private
+
+  # The members an id means: :all is the whole party.
+  def members(id)
+    return @game.party if id.to_s == "all"
+    [member(id)]
+  end
+
+  def member(id)
+    list = @game.party
+    s = id.to_s
+    i = 0
+    while i < list.size
+      return list[i] if list[i].id == s
+      i += 1
+    end
+    raise ArgumentError, "rpg_demo: #{id} is not in the party"
+  end
+
+  # me (the view) means this event's person.
+  def who(id) = id.is_a?(RdMeView) ? id.id : id
+
+  # Levels gained since the experience changed, shown as after a battle.
+  def grown(m)
+    jingled = false
+    while m.level_up
+      unless jingled
+        @world.sound.jingle(:level)
+        jingled = true
+      end
+      say "#{m.name}はレベル#{m.level}に上がった！"
+      spells = @world.spells.learnt_at(m.id, m.level)
+      i = 0
+      while i < spells.size
+        say "#{m.name}は#{spells[i]["name"]}を覚えた！"
+        i += 1
+      end
+    end
+    @world.resume_music if jingled
+  end
 end
 
 # Raised in an event's fiber when the party was wiped out: the event stops.
@@ -266,11 +467,24 @@ class RdEventRunner
         go(@pane.index)
       end
     when :key then go(nil)
+    when :number
+      @sound.se(:ok)
+      go(@num)
     end
+  end
+
+  # Left or right (d: -1 or 1): a number being picked goes by tens.
+  def side(d)
+    return unless @wait == :number
+    @sound.se(:move)
+    set_number(@num + d * 10)
   end
 
   def move(d)
     case @wait
+    when :number
+      @sound.se(:move)
+      set_number(@num - d)
     when :choice
       @sound.se(:move)
       @window.move(d)
@@ -351,6 +565,21 @@ class RdEventRunner
     i
   end
 
+  # A number 0..max picked with the arrows (up and down by one, left and
+  # right by ten), text shown above it.
+  def number(text, max)
+    show(text)
+    @num = 0
+    @num_max = max
+    @num_pane = @panes.text(NUM_X, NUM_Y, NUM_W, [""])
+    set_number(0)
+    n = wait(:number)
+    @panes.remove(@num_pane)
+    @num_pane = nil
+    hush
+    n
+  end
+
   # Wait for the action or cancel key (after showing something).
   def wait_key = wait(:key)
 
@@ -369,6 +598,21 @@ class RdEventRunner
   end
 
   private
+
+  NUM_X = 318                    # the number's box, above the message box's right
+  NUM_Y = 124
+  NUM_W = 96
+
+  # Up past max goes round to 0, down past 0 to max; by tens it stops at the ends.
+  def set_number(n)
+    if n > @num_max
+      n = @num == @num_max ? 0 : @num_max
+    elsif n < 0
+      n = @num == 0 ? @num_max : 0
+    end
+    @num = n
+    @num_pane.lines = [["▲▼", n.to_s]]
+  end
 
   def wait(what)
     @wait = what

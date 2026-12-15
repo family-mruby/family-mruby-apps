@@ -47,6 +47,9 @@ class RdMenu
     end
   end
 
+  # The save screen alone (RdScript#save_menu).
+  def save_menu = save
+
   private
 
   def gold_line = ["G", @game.gold]

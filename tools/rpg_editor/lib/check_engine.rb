@@ -11,7 +11,8 @@
 # monster's skill is looked up (the engine's own JSON reader, RdJson).
 # With MAP, its events file as well: read as RdScenario#events reads it
 # (RdMapDsl), every person's look, the encounters' monsters and the way
-# outside looked up. Prints "ok" or the first error (exit 1).
+# outside looked up. scenario/events/common.rb, when there is one, is read
+# into RdScript as the board reads it. Prints "ok" or the first error (exit 1).
 engine, dir, map = ARGV
 abort "usage: check_engine.rb ENGINE_DIR SCENARIO_DIR [MAP]" unless dir
 dir = File.join(dir, "")
@@ -41,6 +42,7 @@ begin
     Array(e["skills"]).each { |s, _| sc.spells[s] }
   end
   sc.items[sc.key_item] if sc.key_item
+  RdScript.class_eval(&eval("proc do\n" + sc.common + "\nend")) if sc.common
   if map
     dsl = sc.events(sc.map_index(map)) or raise "no events file for #{map}"
     dsl.people.each { |pe| sc.look_row(pe[1]) }

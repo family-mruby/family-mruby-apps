@@ -61,6 +61,30 @@ class RdPeople
   def id(i) = @ids[i]
   def x(i) = @xs[i]
   def y(i) = @ys[i]
+  def dir(i) = @dirs[i]
+
+  # The person of this id (still on the map), or nil.
+  def find(id)
+    i = @ids.index(id)
+    i && @sprites[i] ? i : nil
+  end
+
+  # Turn person i to d and step that way if it can (an event moves it):
+  # true when it stepped. The step slides over STEP_MS.
+  def step(i, d, now, walk)
+    @dirs[i] = d
+    nx = @xs[i] + RdWalk::DX[d]
+    ny = @ys[i] + RdWalk::DY[d]
+    return false if @map.blocked?(nx, ny) || walk.on?(nx, ny) || at(nx, ny)
+    @fx[i] = @xs[i]
+    @fy[i] = @ys[i]
+    @xs[i] = nx
+    @ys[i] = ny
+    @hx[i] = nx                  # it stays near where it was taken
+    @hy[i] = ny
+    @t0[i] = now
+    true
+  end
 
   def face(i, dir)
     @dirs[i] = dir

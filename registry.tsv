@@ -212,22 +212,23 @@ F	my_pilot.py	3224
 F	README.md	1114
 F	README.ja.md	2682
 I	robo_explorer.png	4431
-A	rpg_demo	2.0.0	RPG Demo	RPGデモ	The Waking Dragon: a short original RPG. Travel the field, a town, a castle and two caves with up to four companions, and seal the dragon (30-60 min)	竜の封印: フィールド・町・城・洞穴2つを4人までの仲間と旅して、竜を封じる短いRPG (30〜60分)	game	Family mruby	modern	426	240			76c115608e18d4741eaba5c5ca28515fa2dda38054aed34ac902bd223d569112	apps/rpg_demo/				3.5.2	dev
+A	rpg_demo	2.0.0	RPG Demo	RPGデモ	The Waking Dragon: a short original RPG. Travel the field, a town, a castle and two caves with up to four companions, and seal the dragon (30-60 min)	竜の封印: フィールド・町・城・洞穴2つを4人までの仲間と旅して、竜を封じる短いRPG (30〜60分)	game	Family mruby	modern	426	240			1c129507a04d2b7300ea89300265961b47191d9ff7f86947ee19acc3d58a056e	apps/rpg_demo/				3.5.2	dev
 F	rpg_demo.app.toml	1438
-F	rpg_demo.app.rb	2677
+F	rpg_demo.app.rb	2685
 F	engine/battle.rb	16314
 F	engine/bin.rb	1431
-F	engine/event.rb	12494
+F	engine/effects.rb	3182
+F	engine/event.rb	19225
 F	engine/game.rb	5696
 F	engine/items.rb	1517
 F	engine/json.rb	5060
 F	engine/map.rb	3163
-F	engine/menu.rb	8657
+F	engine/menu.rb	8729
 F	engine/panes.rb	7249
-F	engine/party.rb	4163
-F	engine/people.rb	3974
+F	engine/party.rb	4807
+F	engine/people.rb	4630
 F	engine/save.rb	842
-F	engine/scenario.rb	3514
+F	engine/scenario.rb	3685
 F	engine/script_view.rb	5595
 F	engine/shop.rb	5852
 F	engine/sound.rb	4516
@@ -237,7 +238,7 @@ F	engine/title.rb	2611
 F	engine/view.rb	4088
 F	engine/walk.rb	4007
 F	engine/window.rb	6193
-F	engine/world.rb	16397
+F	engine/world.rb	19581
 F	scenario/game.json	1311
 F	scenario/members.json	1216
 F	scenario/monsters.json	3197

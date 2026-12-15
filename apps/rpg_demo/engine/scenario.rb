@@ -79,6 +79,12 @@ class RdScenario
   def look_row(name) = @looks.index(name) || raise("no look #{name}")
   def gfx(name) = @dir + "gfx/" + name
 
+  # scenario/events/common.rb (the events' shared methods), or nil.
+  def common
+    path = @dir + "events/common.rb"
+    File.exist?(path) ? File.read(path) : nil
+  end
+
   # Map index's events, read from its file (an RdMapDsl), or nil if it has
   # none. Compiled each time the map is entered: the code goes with the map
   # at the next GC, so only the map in use is held.

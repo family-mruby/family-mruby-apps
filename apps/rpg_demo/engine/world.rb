@@ -16,8 +16,14 @@ class RdWorld
   NOTHING = proc { say "特に変わったものはない。" }
   GRACE = 4                      # steps on a map before monsters can turn up
   PAN_MS = 60                    # the title's map moves a pixel this often
+  WOKE = "……無事に目を覚ました。\nお金が半分になっている。"
+  SHAKE = 3                      # px the view moves aside in a shake
+  SHAKE_MS = 50
 
-  attr_reader :shop, :sound
+  attr_reader :shop, :sound, :effects
+
+  def spells = @sc.spells
+  def items = @sc.items
 
   def initialize(app, gfx, scenario)
     @sc = scenario
@@ -30,6 +36,9 @@ class RdWorld
     @window = RdWindow.new(app)
     @runner = RdEventRunner.new(@window, RdPanes.new(app), @game, self, @sound)
     @stage = RdStage.new(app, @runner, scenario, @sound)
+    @effects = RdEffects.new(app, @runner)
+    @shake_x = 0
+    common(scenario)
     @shop = RdShop.new(@runner, @game, scenario.items, self)
     @fighting = false
     @people = nil
@@ -69,6 +78,7 @@ class RdWorld
       @runner.ok if ok
       @runner.cancel if cancel
       @runner.move(dir == RdWalk::UP ? -1 : 1) if dir == RdWalk::UP || dir == RdWalk::DOWN
+      @runner.side(dir == RdWalk::LEFT ? -1 : 1) if dir == RdWalk::LEFT || dir == RdWalk::RIGHT
       @dirty = true if @runner.update(now)
       unless @runner.running?   # an event, a battle or the menu is over: a pause
         @settle = true
@@ -212,7 +222,7 @@ class RdWorld
     @runner.clear
     @countdown = calm
     if result == RdBattle::LOST
-      @runner.say("……無事に目を覚ました。\nお金が半分になっている。")
+      @runner.say(WOKE)
       raise RdWipedOut
     end
     result
@@ -223,6 +233,8 @@ class RdWorld
   # The title over the title map, which drifts by (the party is not on it).
   def title
     @titling = true
+    @effects.clear
+    @shake_x = 0
     @party.each { |p| p.destroy }
     @party = []
     @walk = RdWalk.new(0)
@@ -308,7 +320,7 @@ class RdWorld
       i = 0
       while i < dsl.people.size
         p = dsl.people[i]
-        unless @game.member?(p[0].to_s) || (p[7] && @game.flag?(p[7]))
+        unless @game.member?(p[0].to_s) || (p[7] && @game.flag?(p[7])) || (p[8] && !@game.flag?(p[8]))
           sq = @map.to_square(p[2], p[3])
           list << [@sc.look_row(p[1]), sq[0], sq[1], p[4], p[5], p[6], p[0]]
         end
@@ -499,6 +511,112 @@ class RdWorld
     @dirty = true
   end
 
+  public
+
+  # ---- for RdScript's verbs, in the event's fiber ----
+
+  # Everyone fell outside a battle (RdScript#hurt): the party wakes at home
+  # as after a lost battle, and the event stops.
+  def fall
+    home
+    @dirty = true
+    @runner.say(WOKE)
+    raise RdWipedOut
+  end
+
+  # The person of id (a Symbol) on this map, or nil.
+  def person(id) = @people.find(id.to_sym)
+
+  # Walk the person of id a square each way of dirs (names), waiting for
+  # each step; a blocked way only turns it.
+  def move_person(id, dirs)
+    i = person(id) or return
+    k = 0
+    while k < dirs.size
+      d = RdWalk::DIR_NAMES[dirs[k].to_s] || raise(ArgumentError, "rpg_demo: no direction #{dirs[k]}")
+      @people.step(i, d, Machine.board_millis, @walk)
+      @dirty = true
+      @runner.sleep(RdPeople::STEP_MS + FRAME_MS)
+      k += 1
+    end
+  end
+
+  def turn_person(id, dir)
+    i = person(id) or return
+    @people.face(i, RdWalk::DIR_NAMES[dir.to_s] || raise(ArgumentError, "rpg_demo: no direction #{dir}"))
+    @dirty = true
+  end
+
+  # The person of id faces the party's leader.
+  def face_party(id)
+    i = person(id) or return
+    dx = @walk.xs[0] - @people.x(i)
+    dy = @walk.ys[0] - @people.y(i)
+    d = if dx.abs > dy.abs then dx < 0 ? RdWalk::LEFT : RdWalk::RIGHT
+        else dy < 0 ? RdWalk::UP : RdWalk::DOWN
+        end
+    @people.face(i, d)
+    @dirty = true
+  end
+
+  # A balloon over the person of id (:player: the leader).
+  def balloon(id, kind)
+    if id.to_s == "player"
+      x = @walk.px(0, @clock)
+      y = @walk.py(0, @clock)
+    else
+      i = person(id) or return
+      x = @people.x(i) * RdView::TILE
+      y = @people.y(i) * RdView::TILE
+    end
+    @effects.balloon(kind, x - @view.view_x + RdView::TILE / 2, y - @view.view_y - (RdView::PERSON_H - RdView::TILE))
+  end
+
+  # The view shakes side to side for about ms.
+  def shake(ms)
+    n = ms / SHAKE_MS
+    n = 2 if n < 2
+    k = 0
+    while k < n
+      @shake_x = k.even? ? SHAKE : -SHAKE
+      @dirty = true
+      @runner.sleep(SHAKE_MS)
+      k += 1
+    end
+    @shake_x = 0
+    @dirty = true
+  end
+
+  # A tune instead of the map's (nil: the map's again).
+  def tune(name)
+    if name
+      @sound.bgm(name)
+    else
+      resume_music
+    end
+  end
+
+  # The game is over: dark, the words, then the title (the event stops).
+  def game_over
+    @runner.hush
+    @effects.fade_out
+    @runner.panes.card(["", "", "", "", "GAME OVER"])
+    @runner.wait_key
+    @to_title = true
+    raise RdWipedOut
+  end
+
+  def save_menu = RdMenu.new(@runner, @game, @sc.items, self).save_menu
+
+  private
+
+  # scenario/events/common.rb: methods every event can call (they become
+  # RdScript's).
+  def common(sc)
+    src = sc.common
+    RdScript.class_eval(&eval("proc do\n" + src + "\nend")) if src
+  end
+
   # ---- what an event belongs to (RdScript's `me`): [id, key, x, y] ----
   # The key names it in the save (its first run, its own records): the
   # map's name and the person's id or the place.
@@ -537,7 +655,7 @@ class RdWorld
   def draw(now)
     t0 = Machine.board_millis
     c = @clock
-    @view.look_at(@walk.px(0, c) - LEAD_X, @walk.py(0, c) - LEAD_Y)
+    @view.look_at(@walk.px(0, c) - LEAD_X + @shake_x, @walk.py(0, c) - LEAD_Y)
     i = @walk.size - 1
     while i >= 0
       @view.place(@party[i], @walk.px(i, c), @walk.py(i, c), @walk.dirs[i] * 2 + @anim, @walk.size - i)

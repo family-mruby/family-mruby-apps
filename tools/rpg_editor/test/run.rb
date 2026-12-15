@@ -181,6 +181,50 @@ check.call("the records: a flag, var or me.self name only ever read is told (#{r
            recs.unwritten.map(&:name).sort == %w[a x:1:b] && RpgEditor::Refs.new(app).unwritten.empty?)
 check.call("the names read through the views are followed (party[:mina], equipped?, knows?, bag[...])",
            %w[member item spell].all? { |k| recs.uses.any? { |u| u.kind == k && u.how == :ref && u.where.include?(".") } })
+# The verbs (E7): every one is a block and comes back the same.
+verbs_text = <<~RUBY
+  person :p, look: "Mage-Red", at: [1, 2], gone: :a, appear: :b do
+    wait 500
+    shake
+    shake 800
+    se :chest
+    bgm :boss
+    bgm
+    balloon :p, :surprise
+    balloon me, :heart
+    balloon :player, :question
+    move :p, :up, :up, :left
+    move me, :down
+    turn :p, :left
+    face_player
+    fade_out
+    fade_in
+    flash
+    heal :all, 10
+    hurt :yuu, 5
+    exp :all, 100
+    level_up :yuu
+    learn :yuu, "ヒバナ"
+    equip :yuu, "棍棒"
+    vars[:n] = number "いくつ？", max: 99
+    if pick_item("どれを？") == "薬草"
+      game_over
+    end
+    save_menu
+  end
+RUBY
+vm = RpgEditor::EventScript.new(verbs_text).objects[0][:model]
+vts = vm["body"].map { |b| b["t"] }.uniq
+check.call("the verbs (#{vts.size - 1} kinds, person appear:, pick_item) are blocks and written back the same",
+           vts.size == 20 && !vts.include?("ruby") && vm["appear"] == "b" &&
+           vm["body"].find { |b| b["t"] == "if" }["cond"][0]["c"] == "pick" &&
+           RpgEditor::EventScript.gen(JSON.parse(JSON.generate(vm))) == verbs_text.chomp)
+vrefs = RpgEditor::Refs.new(app, events: { "x" => verbs_text })
+check.call("the verbs' names are followed (members but not :all, the spell learnt, the item worn) and nothing dangles",
+           vrefs.uses.any? { |u| u.kind == "spell" && u.where == "learn" } &&
+           vrefs.uses.any? { |u| u.kind == "item" && u.where == "equip" } &&
+           vrefs.uses.none? { |u| u.name == "all" } && vrefs.dangling.empty? &&
+           vrefs.records.any? { |r| r.name == "b" && r.reads.size == 1 })
 win = project.events.window
 check.call("the window is read from the engine (#{win[:text_w]} px, #{win[:lines]} lines, #{win[:font]})",
            win[:text_w] == 382 && win[:lines] == 3 && win[:full] == 12)
@@ -306,6 +350,9 @@ begin
     "a monster that does not exist" => ->(m) { m["body"] << { "t" => "battle", "foes" => ["nobody"], "boss" => false } },
     "a warp to no map" => ->(m) { m["body"] << { "t" => "warp", "map" => "nowhere", "x" => 1, "y" => 1, "dir" => nil } },
     "a look that does not exist" => ->(m) { m["look"] = "Nobody" },
+    "a sound effect that does not exist" => ->(m) { m["body"] << { "t" => "se", "name" => "boom" } },
+    "a balloon that does not exist" => ->(m) { m["body"] << { "t" => "balloon", "id" => nil, "kind" => "wink" } },
+    "a spell that does not exist" => ->(m) { m["body"] << { "t" => "learn", "id" => "yuu", "spell" => "無い呪文" } },
     "a Ruby box that closes the block early" => ->(m) { m["body"] << { "t" => "ruby", "code" => "end\nsay 1" } },
     "Ruby that does not parse" => ->(m) { m["body"] << { "t" => "ruby", "code" => "say(" } }
   }.each do |what, edit|

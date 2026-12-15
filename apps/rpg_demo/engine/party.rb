@@ -6,7 +6,8 @@
 # [fewest, most]); the levels table there is the experience each level needs.
 # power and armor are its own plus what it wears (RdItems). save / load give
 # and take plain data for the save file. Its spells come with its level
-# (RdSpells). Poison stays until cured (it is saved); sleep lasts a battle.
+# (RdSpells), and with what an event taught it (learn, saved). Poison
+# stays until cured (it is saved); sleep lasts a battle.
 class RdMember
   STATS = ["hp", "mp", "power", "armor", "speed"]
 
@@ -34,6 +35,7 @@ class RdMember
     @base_armor = entry["armor"]
     @speed = entry["speed"]
     @equip = (entry["equip"] || [nil, nil, nil, nil]).dup
+    @learnt = []                 # spell names an event taught (RdScript#learn)
   end
 
   def alive? = @hp > 0
@@ -51,8 +53,24 @@ class RdMember
     was
   end
 
-  # The spells it knows (spells.json entries).
-  def spells = @book.known(@id, @level)
+  # The spells it knows (spells.json entries): its level's, then those
+  # taught.
+  def spells
+    list = @book.known(@id, @level)
+    i = 0
+    while i < @learnt.size
+      s = @book[@learnt[i]]
+      list << s unless list.index(s)
+      i += 1
+    end
+    list
+  end
+
+  # Teach it a spell (by name; RdSpells raises for one it does not have).
+  def learn(name)
+    @book[name]
+    @learnt << name unless @learnt.index(name)
+  end
   def spells? = !spells.empty?
 
   # The strength of a blow: its own and its weapon's.
@@ -141,9 +159,11 @@ class RdMember
   end
 
   def save
-    {"id" => @id, "level" => @level, "exp" => @exp, "hp" => @hp, "mp" => @mp,
+    d = {"id" => @id, "level" => @level, "exp" => @exp, "hp" => @hp, "mp" => @mp,
      "max_hp" => @max_hp, "max_mp" => @max_mp, "power" => @base_power,
      "armor" => @base_armor, "speed" => @speed, "equip" => @equip, "poison" => @poison}
+    d["learnt"] = @learnt unless @learnt.empty?
+    d
   end
 
   def load(d)
@@ -158,5 +178,7 @@ class RdMember
     @speed = d["speed"]
     @equip = d["equip"].map { |n| n && @items.known?(n) ? n : nil }   # an old save's renamed things are gone
     @poison = d["poison"] == true
+    @learnt = []
+    (d["learnt"] || []).each { |n| @learnt << n if @book.known?(n) }   # renamed since: gone
   end
 end

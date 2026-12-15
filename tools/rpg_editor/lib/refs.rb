@@ -23,6 +23,8 @@
 #                chest item: "item", .equipped?("item"), .knows?("spell"),
 #                battle :monster, .., encounter foes: [:monster, ..],
 #                join :member, party.include?(:member), party[:member],
+#                heal/hurt/exp/level_up/learn/equip :member (not :all),
+#                learn :member, "spell", equip :member, "item",
 #                person/leave :id when it is a member's,
 #                and any other string that is exactly an item's or a spell's name
 # Shown but not changed: a name inside a longer string (how: :mention, e.g.
@@ -279,8 +281,11 @@ module RpgEditor
           add("flag", a[0].unescaped, :w, node)
         elsif r.nil? && node.name == :person
           kw = a.grep(Prism::KeywordHashNode).flat_map(&:elements)
-          g = kw.find { |e| e.key.is_a?(Prism::SymbolNode) && e.key.unescaped == "gone" }
-          add("flag", g.value.unescaped, :r, g) if g && g.value.is_a?(Prism::SymbolNode)
+          kw.each do |e|
+            next unless e.key.is_a?(Prism::SymbolNode) && %w[gone appear].include?(e.key.unescaped)
+
+            add("flag", e.value.unescaped, :r, e) if e.value.is_a?(Prism::SymbolNode)
+          end
         elsif %i[[] []=].include?(node.name) && a[0].is_a?(Prism::SymbolNode) && (kind = record_kind(r))
           add(kind, record_name(kind, a[0].unescaped), node.name == :[]= ? :w : :r, node)
         end
@@ -319,7 +324,7 @@ module RpgEditor
 
     class EventsVisitor < Prism::Visitor
       ITEM1 = %i[give take].freeze
-      MEMBER1 = %i[join].freeze
+      MEMBER1 = %i[join heal hurt exp level_up learn equip].freeze
       PERSON1 = %i[person leave].freeze
 
       attr_reader :found
@@ -354,7 +359,11 @@ module RpgEditor
             elsif foes
               literal(foes, :symbol, "monster", "encounter foes:")
             end
-          when *MEMBER1 then pos.first(1).each { |a| literal(a, :symbol, "member", w) }
+          when *MEMBER1
+            a = pos.first
+            literal(a, :symbol, "member", w) unless a.is_a?(Prism::SymbolNode) && a.unescaped == "all" && node.name != :join
+            literal(pos[1], :string, "spell", w) if node.name == :learn && pos[1]
+            literal(pos[1], :string, "item", w) if node.name == :equip && pos[1]
           when *PERSON1
             a = pos.first
             if a.is_a?(Prism::SymbolNode)

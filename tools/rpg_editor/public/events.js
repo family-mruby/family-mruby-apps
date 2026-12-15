@@ -19,15 +19,22 @@ const KIND_JA = { person: "人", chest: "宝箱", search: "調べる", step: "�
 const CMD_JA = { say: "言う", if: "もし", choose: "選ぶ", set: "フラグを立てる", clear: "フラグを消す",
   var: "変数", flagset: "フラグに入れる", selfset: "この物の記録に入れる", give: "渡す",
   take: "取る", gold: "お金", join: "仲間に入れる", leave: "立ち去る", battle: "戦う", shop: "店", inn: "宿",
-  church: "教会", recover: "回復", warp: "移る", ending: "おしまい", comment: "メモ (#)", blank: "空行", ruby: "Ruby のまま" };
+  church: "教会", recover: "回復", warp: "移る", ending: "おしまい", comment: "メモ (#)", blank: "空行", ruby: "Ruby のまま",
+  wait: "待つ", balloon: "フキダシ", move: "人を動かす", turn: "向かせる", face_player: "こちらを向く",
+  fade_out: "暗くする", fade_in: "明るくする", shake: "揺らす", flash: "光らせる", se: "効果音", bgm: "曲を変える",
+  heal: "HP を戻す", hurt: "ダメージ", exp: "経験値", level_up: "レベルを上げる", learn: "呪文を覚える", equip: "装備させる",
+  number: "数を入れる", game_over: "ゲームオーバー", save_menu: "セーブの画面" };
 const ADD_ORDER = ["say", "ask", "choose", "if", "set", "clear", "var", "flagset", "selfset", "give", "take", "gold", "battle", "join", "leave",
-  "shop", "inn", "church", "recover", "warp", "ending", "comment", "blank", "ruby"];
+  "shop", "inn", "church", "recover", "warp", "wait", "balloon", "move", "turn", "face_player", "fade_out", "fade_in",
+  "shake", "flash", "se", "bgm", "heal", "hurt", "exp", "level_up", "learn", "equip", "number", "ending", "game_over",
+  "save_menu", "comment", "blank", "ruby"];
 // The condition terms, in the order the menu shows them (event_script.rb).
 const COND_JA = { flag: "フラグ", var: "変数", self: "この物の記録", first: "初めて動いた",
   party: "仲間にいる", size: "仲間の人数", member: "仲間の数値", state: "仲間の状態", equipped: "装備している",
   knows: "呪文を覚えている", has: "持ち物", count: "持ち物の数", money: "お金", facing: "向き", in: "いる地図",
-  stat: "記録の数", battle: "戦って勝つ", ask: "はい・いいえ" };
-const COMPARED = ["var", "size", "member", "count", "money", "facing", "stat"];
+  stat: "記録の数", pick: "選んだ持ち物", battle: "戦って勝つ", ask: "はい・いいえ" };
+const COMPARED = ["var", "size", "member", "count", "money", "facing", "stat", "pick"];
+const BALLOON_JA = { surprise: "！", question: "？", music: "♪", heart: "♥", anger: "怒", silence: "…", sweat: "汗" };
 const OPS = ["==", "!=", ">=", "<=", ">", "<"];
 const STAT_JA = { level: "レベル", hp: "HP", max_hp: "最大HP", mp: "MP", max_mp: "最大MP", exp: "経験値",
   next_exp: "次の経験値", power: "攻撃力", armor: "守備力", speed: "素早さ" };
@@ -150,6 +157,20 @@ const opSel = (v, set, ops) => evSelect(v, ops || OPS, set);
 // A member by id, or the leader (null: party.leader).
 const whoSel = (v, set) => evSelect(v === undefined ? null : v, EV.data.names.members.map((m) => [m[0], m[0] + " " + m[1]]), set, "先頭の仲間");
 const spellSel = (v, set) => evSelect(v, EV.data.names.spells, set);
+// A member or everyone (:all).
+const memberAllSel = (v, set, all) => evSelect(v, (all ? [["all", "全員 (:all)"]] : []).concat(EV.data.names.members.map((m) => [m[0], m[0] + " " + m[1]])), set);
+// A person on the map, or this event's person (null: me).
+const actorText = (v, set, player) => {
+  const box = el("span");
+  const s = evSelect(v === null ? "@me" : "@id", [["@me", "この人 (me)"], ["@id", "id"]].concat(player ? [["@player", "先頭 (:player)"]] : []), (x) => {
+    if (x === "@me") set(null); else if (x === "@player") set("player"); else set(EV.data.names.people[0] || "someone");
+    evRender();
+  });
+  if (v === "player" && player) s.value = "@player";
+  box.appendChild(s);
+  if (v !== null && v !== "player") box.appendChild(evText(v, set, "ev-people"));
+  return box;
+};
 const boolSel = (v, set) => {
   const s = el("select");
   [["true", "true (はい)"], ["false", "false (いいえ)"]].forEach(([a, l]) => s.appendChild(el("option", { value: a }, l)));
@@ -201,6 +222,7 @@ function evForm() {
       f.appendChild(frow("向き", dirSel(m.dir, (v) => { m.dir = v; }, "(書かない: down)")));
       f.appendChild(frow("歩く範囲", evNum(m.walk, (n) => { m.walk = n; }, { min: 0 }), el("span", { className: "hint" }, "空: 書かない (立っている)")));
       f.appendChild(frow("いなくなる", evText(m.gone, (v) => { m.gone = v === "" ? null : v; }, "ev-flags"), el("span", { className: "hint" }, "このフラグが立つと")));
+      f.appendChild(frow("現れる", evText(m.appear, (v) => { if (v === "") delete m.appear; else m.appear = v; }, "ev-flags"), el("span", { className: "hint" }, "このフラグが立ってから")));
       break;
     case "chest":
       f.appendChild(frow("場所", ...xy()));
@@ -291,6 +313,18 @@ function freshBlock(t) {
     case "shop": return { t, items: [n.items[0]] };
     case "inn": return { t, price: 5 };
     case "warp": return { t, map: n.maps[0], x: 0, y: 0, dir: "down" };
+    case "wait": return { t, ms: 500 };
+    case "shake": return { t, ms: null };
+    case "se": return { t, name: n.sounds[0] };
+    case "bgm": return { t, name: null };
+    case "balloon": return { t, id: null, kind: n.balloons[0] };
+    case "move": return { t, id: null, dirs: ["down"] };
+    case "turn": return { t, id: null, dir: "down" };
+    case "heal": case "hurt": case "exp": return { t, id: "all", n: 10 };
+    case "level_up": return { t, id: n.members[0][0] };
+    case "learn": return { t, id: n.members[0][0], spell: n.spells[0] };
+    case "equip": return { t, id: n.members[0][0], item: n.items[0] };
+    case "number": return { t, name: n.vars[0] || "count", text: "", max: 99 };
     case "comment": return { t, text: "# " };
     case "ruby": return { t, code: "" };
     default: return { t };
@@ -448,6 +482,11 @@ function condEditor(holder) {
           box.appendChild(evSelect(c.name, EV.data.names.stats.map((k) => [k, STATS_JA[k] || k]), (v) => { c.name = v; }));
           cmp();
           break;
+        case "pick":
+          box.appendChild(windowText(c, "text"));
+          box.appendChild(el("span", { className: "hint" }, "で選んだのが"));
+          box.appendChild(itemSel(c.item, (v) => { c.item = v; }));
+          break;
         case "battle": battleFields(c, box); break;
       }
       if (!COMPARED.includes(c.c)) {
@@ -494,6 +533,7 @@ function condFresh(c) {
     case "facing": return { c, op: "==", dir: "up" };
     case "in": return { c, map: n.maps[0] };
     case "stat": return { c, name: "steps", op: ">=", n: 0 };
+    case "pick": return { c, text: "どれを？", item: n.items[0] };
     case "battle": return { c, foes: [n.monsters[0][0]], boss: false };
     default: return { c: "ask", text: "" };
   }
@@ -541,6 +581,33 @@ function fields(b, head, body) {
       head.appendChild(evNum(b.x, (n) => { b.x = n; }, { min: 0 }));
       head.appendChild(evNum(b.y, (n) => { b.y = n; }, { min: 0 }));
       head.appendChild(dirSel(b.dir, (v) => { b.dir = v; }, "(書かない)"));
+      break;
+    case "wait": head.appendChild(evNum(b.ms, (n) => { b.ms = n; }, { min: 0 })); head.appendChild(el("span", { className: "hint" }, "ms")); break;
+    case "shake": head.appendChild(evNum(b.ms, (n) => { b.ms = n; }, { min: 0 })); head.appendChild(el("span", { className: "hint" }, "ms (空: 書かない、400)")); break;
+    case "se": head.appendChild(evSelect(b.name, EV.data.names.sounds, (v) => { b.name = v; })); break;
+    case "bgm": head.appendChild(evSelect(b.name, EV.data.names.tunes, (v) => { b.name = v; }, "(地図の曲に戻す)")); break;
+    case "balloon":
+      head.appendChild(actorText(b.id, (v) => { b.id = v; }, true));
+      head.appendChild(evSelect(b.kind, EV.data.names.balloons.map((k) => [k, (BALLOON_JA[k] || "") + " " + k]), (v) => { b.kind = v; }));
+      break;
+    case "move":
+      head.appendChild(actorText(b.id, (v) => { b.id = v; }));
+      head.appendChild(evNameList(b.dirs, (v, set) => dirSel(v, set), () => "down"));
+      break;
+    case "turn": head.appendChild(actorText(b.id, (v) => { b.id = v; })); head.appendChild(dirSel(b.dir, (v) => { b.dir = v; })); break;
+    case "heal": case "hurt": case "exp":
+      head.appendChild(memberAllSel(b.id, (v) => { b.id = v; }, true));
+      head.appendChild(evNum(b.n, (n) => { b.n = n; }, { min: 0 }));
+      break;
+    case "level_up": head.appendChild(memberAllSel(b.id, (v) => { b.id = v; }, true)); break;
+    case "learn": head.appendChild(memberAllSel(b.id, (v) => { b.id = v; })); head.appendChild(spellSel(b.spell, (v) => { b.spell = v; })); break;
+    case "equip": head.appendChild(memberAllSel(b.id, (v) => { b.id = v; })); head.appendChild(itemSel(b.item, (v) => { b.item = v; })); break;
+    case "number":
+      head.appendChild(el("span", { className: "hint" }, "変数"));
+      head.appendChild(evText(b.name, (v) => { b.name = v; }, "ev-vars"));
+      head.appendChild(el("span", { className: "hint" }, "最大"));
+      head.appendChild(evNum(b.max, (n) => { b.max = n; }, { min: 0 }));
+      body.appendChild(windowText(b, "text"));
       break;
     case "comment": head.appendChild(evText(b.text, (v) => { b.text = v.startsWith("#") ? v : "# " + v; })); break;
     case "ruby": body.appendChild(rubyArea(b, "code")); break;
@@ -625,8 +692,8 @@ function fields(b, head, body) {
 
 function eachText(list, fn) {
   (list || []).forEach((b) => {
-    if (b.t === "say" || b.t === "choose") fn(b.text);
-    [b.cond].concat((b.elifs || []).map((e) => e.cond)).forEach((c) => (c || []).forEach((t) => { if (t.c === "ask") fn(t.text); }));
+    if (b.t === "say" || b.t === "choose" || b.t === "number") fn(b.text);
+    [b.cond].concat((b.elifs || []).map((e) => e.cond)).forEach((c) => (c || []).forEach((t) => { if (t.c === "ask" || t.c === "pick") fn(t.text); }));
     eachText(b.then, fn); eachText(b.else, fn);
     (b.elifs || []).forEach((e) => eachText(e.body, fn));
     (b.whens || []).forEach((w) => eachText(w.body, fn));

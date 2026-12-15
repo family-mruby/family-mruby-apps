@@ -151,9 +151,10 @@ module RpgEditor
         EventScript.new(s).objects.each do |o|
           m = o[:model]
           flags << m["gone"] if m["gone"]
+          flags << m["appear"] if m["appear"]
           each_block(m) do |b|
             flags << b["name"] if %w[set clear flagset].include?(b["t"])
-            vars << b["name"] if b["t"] == "var"
+            vars << b["name"] if %w[var number].include?(b["t"])
             selfs << b["name"] if b["t"] == "selfset"
             (Array(b["cond"]) + Array(b["elifs"]).flat_map { |e| Array(e["cond"]) }).each do |c|
               flags << c["name"] if c["c"] == "flag"
@@ -170,7 +171,23 @@ module RpgEditor
         members: data["members.json"]["members"].map { |m| [m["id"], m["name"]] },
         maps: g["maps"], looks: g["looks"], tunes: tunes, flags: flags.uniq.sort, people: people,
         vars: vars.uniq.sort, selfs: selfs.uniq.sort, spells: refs.names("spell"),
-        member_stats: EventScript::MEMBER_STATS, member_states: EventScript::MEMBER_STATES, stats: EventScript::STATS }
+        member_stats: EventScript::MEMBER_STATS, member_states: EventScript::MEMBER_STATES, stats: EventScript::STATS,
+        sounds: engine_keys("sound.rb", "SE"), balloons: engine_keys("effects.rb", "BALLOONS") }
+    end
+
+    # The Symbol keys of a Hash constant of an engine file (the sound
+    # effects, the balloons), read with Prism.
+    def engine_keys(file, const)
+      res = Prism.parse(File.read(File.join(app, "engine", file), encoding: Encoding::UTF_8))
+      stack = [res.value]
+      while (n = stack.pop)
+        if n.is_a?(Prism::ConstantWriteNode) && n.name.to_s == const && n.value.is_a?(Prism::HashNode)
+          return n.value.elements.filter_map { |e| e.key.is_a?(Prism::SymbolNode) ? e.key.unescaped : nil }
+        end
+
+        stack.concat(n.compact_child_nodes)
+      end
+      []
     end
 
     # The flags, vars and me.self names read somewhere but written nowhere
@@ -208,11 +225,21 @@ module RpgEditor
         when "music" then problems << "#{where}: no tune scenario/sounds/#{m['name']}.fmsq" unless tunes.include?(m["name"])
         end
         %w[dir].each { |f| problems << "#{where}: no direction #{m[f]}" if m[f] && !EventScript::DIRS.include?(m[f]) }
+        sounds = engine_keys("sound.rb", "SE")
+        balloons = engine_keys("effects.rb", "BALLOONS")
         each_block(m) do |b|
-          next unless b["t"] == "warp"
-
-          problems << "#{where}: warp to no map #{b['map']}" unless g["maps"].include?(b["map"])
-          problems << "#{where}: warp: no direction #{b['dir']}" if b["dir"] && !EventScript::DIRS.include?(b["dir"])
+          case b["t"]
+          when "warp"
+            problems << "#{where}: warp to no map #{b['map']}" unless g["maps"].include?(b["map"])
+            problems << "#{where}: warp: no direction #{b['dir']}" if b["dir"] && !EventScript::DIRS.include?(b["dir"])
+          when "se" then problems << "#{where}: no sound effect #{b['name']}" unless sounds.include?(b["name"])
+          when "bgm" then problems << "#{where}: no tune scenario/sounds/#{b['name']}.fmsq" if b["name"] && !tunes.include?(b["name"])
+          when "balloon" then problems << "#{where}: no balloon #{b['kind']}" unless balloons.include?(b["kind"])
+          when "move", "turn"
+            (b["dirs"] || [b["dir"]]).each do |d|
+              problems << "#{where}: #{b['t']}: no direction #{d}" unless EventScript::DIRS.include?(d)
+            end
+          end
         end
       end
       db = @p.db
@@ -249,9 +276,9 @@ module RpgEditor
 
     def each_text(m, &blk)
       each_block(m) do |b|
-        blk.call(b["text"]) if %w[say choose].include?(b["t"])
+        blk.call(b["text"]) if %w[say choose number].include?(b["t"])
         conds = Array(b["cond"]) + Array(b["elifs"]).flat_map { |e| Array(e["cond"]) }
-        conds.each { |c| blk.call(c["text"]) if c["c"] == "ask" }
+        conds.each { |c| blk.call(c["text"]) if %w[ask pick].include?(c["c"]) }
       end
     end
 

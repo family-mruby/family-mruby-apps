@@ -95,7 +95,10 @@ end
 ブロック: `say` (文字列の値) / `if`・`unless`・`elsif`・`else` (条件は `flags[:f]`・`vars[:v] >= n`・`me.self[:a]`・
 `party[:id].level >= n`・`bag.has?("x")`・`money >= n`・`player.in?(:map)`・`stats.wins > n` などの決まった形
 (一覧は `lib/event_script.rb` の冒頭) と `battle` `ask` を、全部 `&&` か全部 `||` でつなぎ、比べる形以外は `!` 付き可) /
-`vars[:v] = n`・`+= n`・`-= n`、`flags[:f] = true/false`、`me.self[:a] = true/false` / `i = choose ...` と `case i when ... then` /
+`vars[:v] = n`・`+= n`・`-= n`、`flags[:f] = true/false`、`me.self[:a] = true/false` /
+演出と数の動詞 (`wait` `balloon` `move` `turn` `face_player` `fade_out` `fade_in` `shake` `flash` `se` `bgm`
+`heal` `hurt` `exp` `level_up` `learn` `equip` `game_over` `save_menu`)、`vars[:v] = number "...", max: n`、
+条件の `pick_item("...") == "品"` / `i = choose ...` と `case i when ... then` /
 `set` `clear` `give` `take` `gold` `battle` `join` `leave` `shop` `inn` `church` `recover` `warp` `ending` /
 中身の中のコメント行と空行。
 
