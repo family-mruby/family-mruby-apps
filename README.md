@@ -396,16 +396,38 @@ when an installed app still uses it. `rake validate` checks that each id is
 an app here, that the list does not go round in a loop, and that each one
 runs everywhere your `app_env` says yours does.
 
+When your app needs a newer version of a dependency than the one a board may
+already have, say the oldest one it works with in `app_requires_min`, an
+inline table from the dependency's id to a version:
+
+```toml
+app_requires = ["rd_engine"]
+app_requires_min = { rd_engine = "1.2.0" }
+```
+
+Only the ids you write there have a lowest version; the others are installed
+by name as before. When the installed copy is older, the store updates it
+before it installs your app, and the details say so ("also updates RD Engine
+to 1.2.0"); if the version in this repository is itself older, the store
+will not install your app. `rake validate` checks that each id is also in
+`app_requires`, that each version is `<n>.<n>.<n>`, and that the dependency
+here is at least that version. Updating a dependency updates it for every
+app that uses it, so a dependency's newer version has to keep working for
+the apps written against its older ones.
+
 `app_min_os` is the oldest Family mruby your app runs on, for an app that
 needs something the firmware only gained in that version. A store on an older
 firmware still lists the app, marked with the version it needs, and will not
 install it.
 
-Both keys are ignored by a store older than them: it installs the app
-alone, on any firmware. An app that depends on another should therefore say
-something understandable when that other one is missing -- the AREA512 games
-catch the `LoadError` of their `require` and raise a sentence naming the app
-to install.
+These keys are ignored by a store older than them: it installs the app
+alone, on any firmware, and a store older than `app_requires_min` leaves an
+older installed dependency as it is. An app that needs a lowest version
+should therefore also say `app_min_os` with the first firmware whose store
+knows `app_requires_min`, so that an older store does not install it. And
+an app that depends on another should say something understandable when that
+other one is missing -- the AREA512 games catch the `LoadError` of their
+`require` and raise a sentence naming the app to install.
 
 ### Category and where it ran
 

@@ -6,11 +6,13 @@
 # (fmruby-core main/app/fmrb_app_spawner.c, "Comment-embedded toml").
 #
 # Only the subset of TOML the device's own readers use is supported: flat
-# `key = value` lines with strings, integers, booleans and single-line arrays
-# of strings. Tables and multi-line values are deliberately not supported --
-# the device's Ruby-side reader (launcher.rb parse_app_toml) is a line loop
-# and cannot see them either, so accepting them here would let an author write
-# something that works in CI and not on the machine.
+# `key = value` lines with strings, integers, booleans, single-line arrays
+# of strings, and single-line inline tables of strings
+# (app_requires_min = { rd_engine = "1.2.0" }). Tables ([name] headers) and
+# multi-line values are deliberately not supported -- an author would write
+# something that works in CI and not on the machine. The inline table is fine
+# there: the device's TOML reader (tomlc99) parses it, and the metadata walk
+# the launcher uses skips a table value rather than failing on it.
 
 module Manifest
   # The device reads only the first 512 bytes of a .rb looking for the fence,
@@ -198,6 +200,7 @@ module Manifest
     when /\A-?\d+\z/        then raw.to_i
     when "true"             then true
     when "false"            then false
+    when /\A\{(.*)\}\z/ then inline_table(Regexp.last_match(1).strip, where, lineno)
     when /\A\[(.*)\]\z/
       inner = Regexp.last_match(1).strip
       return [] if inner.empty?
@@ -211,5 +214,23 @@ module Manifest
     else
       raise Error, "#{where}:#{lineno}: unsupported value: #{raw}"
     end
+  end
+
+  # { key = "value", other = "value" } with bare keys and string values only:
+  # the one use is app_requires_min, whose keys are app ids and whose values
+  # are versions. A comma or a brace inside a value is not expected and not
+  # handled.
+  def self.inline_table(inner, where, lineno)
+    out = {}
+    return out if inner.empty?
+    inner.split(",").each do |pair|
+      unless pair.strip =~ /\A([A-Za-z0-9_-]+)\s*=\s*"(.*)"\z/
+        raise Error, "#{where}:#{lineno}: inline table entries must be key = \"string\": #{pair.strip}"
+      end
+      key = Regexp.last_match(1)
+      raise Error, "#{where}:#{lineno}: inline table names #{key} twice" if out.key?(key)
+      out[key] = Regexp.last_match(2)
+    end
+    out
   end
 end

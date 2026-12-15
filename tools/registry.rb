@@ -52,6 +52,10 @@ module Registry
     # What the store installs first, and the oldest firmware the app runs
     # on. Both only when said, so an app without them reads as before.
     e["requires"] = m["app_requires"] if m["app_requires"].is_a?(Array) && !m["app_requires"].empty?
+    # The oldest version of each dependency the app works with, for the ones
+    # it says one for (app_requires_min): the store updates an older copy
+    # before it installs the app.
+    e["requires_min"] = m["app_requires_min"] if m["app_requires_min"].is_a?(Hash) && !m["app_requires_min"].empty?
     e["min_os"]   = m["app_min_os"] if m["app_min_os"]
 
     # An app still being made (stage = "dev"): in the list like any other,
@@ -128,6 +132,8 @@ module Registry
   #   A <TAB> id ... thumb_size      one per app, fields in a fixed order
   #   F <TAB> path <TAB> size        the files of the app above it, in order
   #   I <TAB> path <TAB> size        the pictures of the app above it, in order
+  #   Q <TAB> id <TAB> version       the oldest version of a dependency the
+  #                                  app above it works with (requires_min)
   #
   # A reader skips a line whose first field it does not know, so a later
   # version can add line types without breaking an older store. Fields are
@@ -145,6 +151,10 @@ module Registry
   # empty frame it always drew before a picture came. The two go when the
   # version is next raised. The pictures are I lines now, after the app's F
   # lines; a store that predates them skips them as lines it does not know.
+  # The Q lines came the same way, after the I lines: a store that predates
+  # them installs a missing dependency by its name alone and leaves an older
+  # installed copy as it is (an app that needs the newer one says app_min_os
+  # to keep such a store from installing it).
   TSV_VERSION = 1
 
   APP_FIELDS = %w[
@@ -178,6 +188,9 @@ module Registry
       end
       (a["images"] || []).each do |f|
         out << "I\t" << field(f["path"]) << "\t" << field(f["size"]) << "\n"
+      end
+      (a["requires_min"] || {}).each do |id, ver|
+        out << "Q\t" << field(id) << "\t" << field(ver) << "\n"
       end
     end
     out
