@@ -19,6 +19,8 @@ Notes:
 - `own/throne.png`: the throne in the castle, drawn for this game (Kenney's and Puny's sheets have none).
 - `own/mountain.png`: a peak and a hill for the field, drawn for this game in Puny World's rock colours
   (Puny World has no mountains).
+- `own/land.png`: field pieces drawn for this game on Puny World's grass and in mountain.png's rock colours:
+  mounds, tall grass, flowers, and a big peak (2x2 squares).
 - `own/tower.png`: the eastern watchtower on the field (16x32), drawn for this game in Puny World's
   castle-wall colours.
 

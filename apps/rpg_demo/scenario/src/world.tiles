@@ -12,6 +12,7 @@
 #            forest picked from Puny World's square forest at X,Y and its inner
 #                   corners (make_maps.rb, forest_tile: at least 2 squares thick)
 #            wall   picked from the 4x4 thin-wall block at X,Y (Puny Dungeon)
+#            vary   one of the pictures X,Y/X,Y/..., picked by the square's place
 #            stamp  a WxH picture whose top-left is at X,Y: write W,H after X,Y
 #                   (X,Y,W,H); the map must hold a WxH block of CHAR
 #     ON     the ground under an over tile. To its neighbours an over square
@@ -29,7 +30,7 @@ art world/punyworld-overworld-tileset.png
 art m own/mountain.png 16
 
 .  g  tile   0,0        -  walk
-:  g  tile   1,1        -  walk
+:  g  vary   1,0/2,0/0,1/1,1/2,1/0,2/1,2/2,2  -  walk
 ,  g  auto   3,0        -  walk
 ~  g  auto   0,10       -  block
 T  o  forest 3,7        .  walk
@@ -76,3 +77,11 @@ Y  o  stamp  tw:0,0,1,2 ^  walk
 # woods and hills up on the highland
 F  o  forest 3,7        ^  walk
 b  o  tile   m:1,0      ^  block
+# The grass in patches (our own drawing, on Puny World's grass): tall grass,
+# flowers, low mounds by the hills (walked over); and the big peak, 2x2
+# squares, that stands among the small ones in the ranges
+art l own/land.png 16
+;  g  vary   l:1,0/l:0,1  -  walk
+*  g  vary   l:2,0/l:1,1  -  walk
+u  g  vary   l:0,0/l:2,1  -  walk
+B  o  stamp  l:3,0,2,2  .  block

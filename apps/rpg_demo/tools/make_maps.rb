@@ -316,6 +316,8 @@ def build_cells(map, set)
   where_at = ->(x, y) { "#{map[:path]}: (#{x - PAD_X}, #{y - PAD_Y})" }
   pick = lambda do |e, x, y, ground|
     return e.spots if e.how == "tile"
+    # one of the pictures A/B/..., the same for a square every time
+    return [e.spots[((x * 73_856_093) ^ (y * 19_349_663)) % e.spots.size]] if e.how == "vary"
     if e.how == "ends"
       i = joins.call(x - 1, y, e.char) ? (joins.call(x + 1, y, e.char) ? 1 : 2) : (joins.call(x + 1, y, e.char) ? 0 : 1)
       return [e.spots[i]]
