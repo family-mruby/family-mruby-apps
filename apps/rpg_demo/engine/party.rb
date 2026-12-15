@@ -156,7 +156,7 @@ class RdMember
     @base_power = d["power"]
     @base_armor = d["armor"]
     @speed = d["speed"]
-    @equip = d["equip"]
+    @equip = d["equip"].map { |n| n && @items.known?(n) ? n : nil }   # an old save's renamed things are gone
     @poison = d["poison"] == true
   end
 end

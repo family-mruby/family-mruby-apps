@@ -143,7 +143,7 @@ class RdWorld
   def title_screen
     d = @save.read
     if RdTitle.new(@runner, @sc, @sound, @settings).run(!d.nil?) == RdTitle::CONTINUE
-      @game.load(d) { |id| @sc.member(id) }
+      @game.load(d, @sc.items, proc { @sc.members }) { |id| @sc.find_member(id) }
       s = d["where"]
     else
       @game.reset(@sc.members, @sc.home)

@@ -118,14 +118,21 @@ class RdGame
     @party << m
   end
 
-  # d: what save gave. make: a block that makes the RdMember of an id (the
+  # d: what save gave; items: the RdItems. make: a block that makes the
+  # RdMember of an id, or nil for an id the scenario no longer has (the
   # party is the save's, in its order).
-  def load(d, &make)
+  #
+  # A save may be older than a renaming: things the items table does not
+  # know are left out of the bag (and RdMember#load takes them off), and a
+  # member it does not know stays out of the party. If no one is left, the
+  # party is the one a new game starts with (first: a proc making it).
+  def load(d, items, first, &make)
     @home = d["home"]
     @gold = d["gold"]
     @flags = {}
     d["flags"].each { |f| @flags[f] = true }
-    @bag = d["bag"]
+    @bag = []
+    d["bag"].each { |e| @bag << e if items.known?(e[0]) }
     @opened = {}
     d["opened"].each { |k, v| @opened[k.to_i] = v }
     list = d["members"]
@@ -133,10 +140,13 @@ class RdGame
     i = 0
     while i < list.size
       m = make.call(list[i]["id"])
-      m.load(list[i])
-      @party << m
+      if m
+        m.load(list[i])
+        @party << m
+      end
       i += 1
     end
+    @party = first.call if @party.empty?
   end
 
   private

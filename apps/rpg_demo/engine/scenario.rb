@@ -59,10 +59,14 @@ class RdScenario
 
   # A new RdMember of this id, at level 1 (members.json is read each time:
   # the table is wanted only when someone joins).
-  def member(id)
+  def member(id) = find_member(id) || raise("no member #{id}")
+
+  # The same, or nil when members.json has no such id (a save from before
+  # the member was renamed).
+  def find_member(id)
     t = RdJson.parse(File.read(@dir + "members.json"))
-    e = t["members"].find { |m| m["id"] == id } || raise("no member #{id}")
-    RdMember.new(e, t["levels"], @items, @spells)
+    e = t["members"].find { |m| m["id"] == id }
+    e ? RdMember.new(e, t["levels"], @items, @spells) : nil
   end
 
   def monster(id) = @monsters.find { |m| m["id"] == id } || raise("no monster #{id}")
