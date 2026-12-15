@@ -2,6 +2,7 @@
 
 - 2026-12-16: rpg_demo の engine/ を 1 つのアプリ (rd_engine) に切り出したときに書いた (版 1.0.0)
 - 2026-12-16: 台詞の音 (game.json の `voice`、`person ... voice:`) を足した (版 1.1.0)
+- 2026-12-16: 戦闘の選ぶ箱を画面の左に置いた (版 1.1.1。約束は変わらない)
 
 rd_engine は見下ろし型の RPG のエンジン。ゲームは別のアプリ (`apps/<id>`) で、物語 (`scenario/`) だけを持ち、
 `app_requires = ["rd_engine"]` で端末の `/app/usr/rd_engine/` にあるこのエンジンを読む。

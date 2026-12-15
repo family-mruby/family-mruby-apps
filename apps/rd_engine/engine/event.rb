@@ -627,6 +627,11 @@ class RdEventRunner
     @window.char_ms = ms
   end
 
+  # The choice box at the left (true in a battle) or the right.
+  def choice_left=(on)
+    @window.choice_left = on
+  end
+
   private
 
   NUM_X = 318                    # the number's box, above the message box's right

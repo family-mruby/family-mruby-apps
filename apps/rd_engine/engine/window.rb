@@ -13,6 +13,9 @@
 #   char_ms=     typing speed (back to CHAR_MS on close)
 #   voice=       the voice characters tick in (RdSound::VOICES; nil: the game's)
 #   choose(labels) / move(d) / choice / hide_choice
+#   choice_left= the choice box at the left (a battle: the monsters are
+#                in the middle, the party's boxes along the top); back to
+#                the right on close
 #   update(now)  type and blink; true when the screen changed
 class RdWindow
   KEY = 0x01                     # the canvas's see-through colour
@@ -53,6 +56,7 @@ class RdWindow
     @blink = false
     @labels = nil
     @choice = 0
+    @choice_left = false
     @visible = true
     blank
   end
@@ -97,8 +101,13 @@ class RdWindow
 
   def voice = @voice
 
+  def choice_left=(on)
+    @choice_left = on
+  end
+
   def close
     @char_ms = CHAR_MS
+    @choice_left = false
     @lines = []
     @queue = []
     @cur = nil
@@ -258,7 +267,7 @@ class RdWindow
     show(false)
   end
 
-  # Right-aligned just above the message box.
+  # Right-aligned just above the message box (left-aligned in a battle).
   def draw_choice
     h = @labels.size * MENU_ROW + 14
     w = MENU_W                   # wider for long names (a monster's)
@@ -268,7 +277,7 @@ class RdWindow
       w = lw if lw > w
       i += 1
     end
-    x = W - w - 8
+    x = @choice_left ? 8 : W - w - 8
     y = BOX_Y - 2 - h
     frame(x, y, w, h)
     i = 0

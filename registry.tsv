@@ -200,14 +200,14 @@ A	raycaster	1.0.0	Raycaster	迷路	Walk a 3D maze (a raycaster, compiled with Sp
 F	raycaster.app.toml	564
 F	raycaster.app.rb	23589
 I	raycaster.png	1897
-A	rd_engine	1.1.0	RPG Engine	RPGエンジン	The engine the RPG games made with the RPG editor run on (RPG Demo and others). Installed with them; opened by itself it only says what it is	RPG エディタで作った RPG (RPGデモなど) が動くエンジン。ゲームと一緒に入る。これだけを開くと何かを言うだけ	other	Family mruby	modern					77d76f8e2f6ab5a07b57ad8df036774657b844125452eb5e8044a7ba45ebb55c	apps/rd_engine/				3.5.2	dev
+A	rd_engine	1.1.1	RPG Engine	RPGエンジン	The engine the RPG games made with the RPG editor run on (RPG Demo and others). Installed with them; opened by itself it only says what it is	RPG エディタで作った RPG (RPGデモなど) が動くエンジン。ゲームと一緒に入る。これだけを開くと何かを言うだけ	other	Family mruby	modern					dacf1272f13fb5331b7849cf69140186f27975709851d5b433bffcd09267dfed	apps/rd_engine/				3.5.2	dev
 F	rd_engine.app.toml	1202
 F	rd_engine.app.rb	1920
 F	rd_engine.rb	3548
 F	engine/battle.rb	16308
 F	engine/bin.rb	1425
 F	engine/effects.rb	3177
-F	engine/event.rb	20736
+F	engine/event.rb	20859
 F	engine/game.rb	5690
 F	engine/items.rb	1512
 F	engine/json.rb	5054
@@ -222,12 +222,12 @@ F	engine/script_view.rb	5590
 F	engine/shop.rb	5846
 F	engine/sound.rb	6326
 F	engine/spells.rb	2041
-F	engine/stage.rb	5046
+F	engine/stage.rb	5052
 F	engine/title.rb	2605
 F	engine/view.rb	4082
 F	engine/walk.rb	4001
-F	engine/window.rb	7424
-F	engine/world.rb	20555
+F	engine/window.rb	7754
+F	engine/world.rb	20655
 I	rd_engine.png	1928
 A	robo_explorer	1.0.1	RoboExplorer	ロボットエクスプローラー	A maze robot you drive from your own program (RoboPilot in Ruby, RoboPilot.py in Python)	自分のプログラムで動かす迷路のロボット (Ruby の RoboPilot、Python の RoboPilot.py)	demo	Family mruby	retro,modern					7e803b25aa8585349edfd81ac9fc4739e4ddc3a8fb4548eacd373034e1dd88a9	apps/robo_explorer/				3.5.2
 F	robo_explorer.app.toml	949

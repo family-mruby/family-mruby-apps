@@ -1282,7 +1282,7 @@
     },
     {
       "id": "rd_engine",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "name": "RPG Engine",
       "name_ja": "RPGエンジン",
       "description": "The engine the RPG games made with the RPG editor run on (RPG Demo and others). Installed with them; opened by itself it only says what it is",
@@ -1297,7 +1297,7 @@
       "min_os": "3.5.2",
       "stage": "dev",
       "base": "apps/rd_engine/",
-      "sha256": "77d76f8e2f6ab5a07b57ad8df036774657b844125452eb5e8044a7ba45ebb55c",
+      "sha256": "dacf1272f13fb5331b7849cf69140186f27975709851d5b433bffcd09267dfed",
       "images": [
         {
           "path": "rd_engine.png",
@@ -1331,7 +1331,7 @@
         },
         {
           "path": "engine/event.rb",
-          "size": 20736
+          "size": 20859
         },
         {
           "path": "engine/game.rb",
@@ -1391,7 +1391,7 @@
         },
         {
           "path": "engine/stage.rb",
-          "size": 5046
+          "size": 5052
         },
         {
           "path": "engine/title.rb",
@@ -1407,11 +1407,11 @@
         },
         {
           "path": "engine/window.rb",
-          "size": 7424
+          "size": 7754
         },
         {
           "path": "engine/world.rb",
-          "size": 20555
+          "size": 20655
         }
       ]
     },

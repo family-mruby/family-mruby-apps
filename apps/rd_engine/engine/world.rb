@@ -214,7 +214,9 @@ class RdWorld
     @sound.bgm(boss ? :boss : :battle)
     voice = @runner.voice
     @runner.voice = nil          # the battle's lines tick in the game's voice
+    @runner.choice_left = true   # the battle's choices at the left
     result = RdBattle.new(@game, @runner, @stage, kinds, boss, @sc.items, @sc.spells).run
+    @runner.choice_left = false
     @runner.voice = voice
     @game.count_up("battles")
     @game.count_up("wins") if result == RdBattle::WON

@@ -24,7 +24,7 @@ class RdStage
   BOX_H = 50
   BOX_GAP = 4
   LINE_H = 14
-  CHOICE_W = 110                 # what the choice box of monster names takes at the right
+  CHOICE_W = 110                 # what the choice box of monster names takes at the left
 
   # sound: the RdSound (the battle's effects and jingles go through here).
   def initialize(app, io, scenario, sound)
@@ -136,9 +136,9 @@ class RdStage
       return
     end
     img = image("monsters.png")
-    # Three leave the choice box (at the right) no room: they sit left of it.
-    room = foes.size >= 3 ? W - CHOICE_W : W
-    x = SHAKE + (room - foes.size * MON - (foes.size - 1) * GAP) / 2
+    # Three leave the choice box (at the left) no room: they sit right of it.
+    left = foes.size >= 3 ? CHOICE_W : 0
+    x = SHAKE + left + (W - left - foes.size * MON - (foes.size - 1) * GAP) / 2
     i = 0
     while i < foes.size
       cell = foes[i].kind["cell"]
