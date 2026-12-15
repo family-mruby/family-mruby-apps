@@ -43,7 +43,7 @@ E1 で止めていた「make_maps.rb・preview_map.rb が lib/map_text.rb の読
 
 ## 作業場所
 
-- `/home/kishima/fmrb/wt/rpg-editor` (ブランチ dev/rpg-editor) だけ。ユーザの checkout は触らない
+- `~/fmrb/wt/rpg-editor` (ブランチ dev/rpg-editor) だけ。ユーザの checkout は触らない
 - 公開リポジトリ: コードのコメントは ASCII、実在の IP・ホスト名・端末名を書かない
 - ランタイムを使うなら E1 と同じく別の名前のコンテナで、終わったら down
 

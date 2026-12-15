@@ -7,7 +7,7 @@
 - サーバが PC の Ruby でゲームのエンジンの戦闘 (`engine/battle.rb`) を何百回か回し、表にする:
   「この顔ぶれ・Lv・装備で、この敵の組に勝つ割合、平均の手数、残る HP・MP、使った道具」
 - 回し方は、ユーザの checkout の `.work/test_rpg_walk.rb` の戦闘の試し (FakeIo・FakeStage) が手がかり
-  (読むだけ。/home/kishima/fmrb/family-mruby-apps/.work/test_rpg_walk.rb)。プレイヤーの手は
+  (読むだけ。~/fmrb/family-mruby-apps/.work/test_rpg_walk.rb)。プレイヤーの手は
   簡単な決まった方針 (攻撃・弱れば回復・呪文の使い方) で、方針を画面で選べると良い
 - **地方ごと**: events の `encounter` (地図・area ごとの foes と most) から、出る組を並べ、それぞれの勝つ割合を
   出す。ボス (`battle ..., boss:`) も並べる
@@ -23,7 +23,7 @@
 
 - エンジンは読むだけで動かす。エンジンが PC で回せない所 (端末だけの API) は、E2 の check_engine と同じく
   偽物で埋める。エンジンを直す要があれば、美しい形になる場合だけ (E2 の指示書の冒頭の許可)、遊びを変えない
-- `/home/kishima/fmrb/wt/rpg-editor` (dev/rpg-editor) だけで作業。ユーザの checkout は読むだけ
+- `~/fmrb/wt/rpg-editor` (dev/rpg-editor) だけで作業。ユーザの checkout は読むだけ
 - 公開リポジトリ: コメントは ASCII、実在の IP・ホスト名・端末名を書かない
 - ランタイムは要らない見込み。使うなら別の名前のコンテナで、終わったら down
 

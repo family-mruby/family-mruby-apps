@@ -34,7 +34,7 @@ Family mruby の画面に合わせる: メニューバー・タブ・ツール�
 
 ## 作業場所
 
-- `/home/kishima/fmrb/wt/rpg-editor` (ブランチ dev/rpg-editor、dev/games から)。ここだけで作業する。
+- `~/fmrb/wt/rpg-editor` (ブランチ dev/rpg-editor、dev/games から)。ここだけで作業する。
   ユーザの checkout (~/fmrb/family-mruby-apps) は触らない。別のセッションが dev/games で rpg_demo を作っている
 - `apps/rpg_demo/` の engine・scenario・tools は読むだけ。直す必要が出たら止めて報告する
   (地図の読み方を 1 か所にまとめるためにツールを直すときも、先に報告)

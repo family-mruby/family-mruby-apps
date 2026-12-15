@@ -35,7 +35,7 @@
 
 ## 作業場所・止まる条件
 
-- `/home/kishima/fmrb/wt/rpg-editor` (dev/rpg-editor) だけ。ユーザの checkout は触らない
+- `~/fmrb/wt/rpg-editor` (dev/rpg-editor) だけ。ユーザの checkout は触らない
 - 公開リポジトリ: コメントは ASCII、実在の IP・ホスト名・端末名を書かない
 - ランタイムは別の名前のコンテナで、終わったら down。共有の fmrb-apps-runtime は触らない
 - engine の 1 以外の直しは、美しい形になるなら許可がある (E2 の指示書の冒頭)。ゲームの遊び・見た目・焼いた結果は

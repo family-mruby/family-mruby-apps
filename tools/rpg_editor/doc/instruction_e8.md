@@ -52,7 +52,7 @@
 
 ## 決まりごと
 
-- `/home/kishima/fmrb/wt/rpg-editor` (dev/rpg-editor) だけ。ユーザの checkout は読むだけ
+- `~/fmrb/wt/rpg-editor` (dev/rpg-editor) だけ。ユーザの checkout は読むだけ
 - engine・scenario・tools の直しは美しい形になる場合だけ。**遊びの結果は変えない** (着く場所・向きが同じ)
 - 公開リポジトリ: コードのコメントは ASCII、実在の IP・ホスト名・端末名を書かない
 - ランタイムは別の名前のコンテナ、終わったら down。共有の fmrb-apps-runtime は使わない

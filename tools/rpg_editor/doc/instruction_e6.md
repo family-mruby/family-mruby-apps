@@ -87,7 +87,7 @@ E6 (読む) を終えて確認してから E7 (動詞) に進む。段ごとに�
 
 ## 決まりごと
 
-- `/home/kishima/fmrb/wt/rpg-editor` (dev/rpg-editor) だけ。ユーザの checkout (~/fmrb/family-mruby-apps) は読むだけ
+- `~/fmrb/wt/rpg-editor` (dev/rpg-editor) だけ。ユーザの checkout (~/fmrb/family-mruby-apps) は読むだけ
 - engine・scenario・tools の直しは美しい形になる場合だけ。**遊びの結果は変えない** (今のイベントは同じに動く)
 - 公開リポジトリ: コードのコメントは ASCII、実在の IP・ホスト名・端末名を書かない
 - ランタイムは別の名前のコンテナ (`FMRB_APPS_CONTAINER`・`FMRB_APPS_PORT` を自分のものに)、終わったら down。
