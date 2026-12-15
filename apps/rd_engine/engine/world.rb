@@ -51,6 +51,7 @@ class RdWorld
     @settle = false
     @to_title = false
     @arrive_after = false
+    @arrive_next = false
     title
   end
 
@@ -93,7 +94,7 @@ class RdWorld
         stepped = true            # the next step (a key still held) starts next frame: no idle wait
         arrived
       end
-      unless @walk.moving? || @runner.running?
+      unless @walk.moving? || @runner.running? || @arrive_next
         if @want_menu
           @want_menu = @want_ok = false
           @runner.start(proc { menu })
@@ -117,6 +118,7 @@ class RdWorld
       @dirty = false
       draw(now)
     end
+    start_arrive if @arrive_next   # the new map is on the screen now
     @walk.moving? || @runner.running? || stepped ? FRAME_MS : IDLE_MS
   end
 
@@ -256,8 +258,15 @@ class RdWorld
       title
     elsif @arrive_after
       @arrive_after = false
-      @runner.start(@arrive, arrive_owner) if @arrive
+      @arrive_next = true if @arrive
     end
+  end
+
+  # The map's arrive event, once the frame that shows the new map is drawn:
+  # its balloons, moves and waits are placed on that map's view and seen.
+  def start_arrive
+    @arrive_next = false
+    @runner.start(@arrive, arrive_owner) if @arrive && !@runner.running?
   end
 
   # The map pans to and fro under the title.
@@ -319,7 +328,7 @@ class RdWorld
     @settle = true
     @want_ok = false
     @want_menu = false
-    @runner.start(@arrive, arrive_owner) if @arrive && !@runner.running?
+    @arrive_next = true if @arrive && !@runner.running?   # started once the map is drawn
   end
 
   # The map's people (but not those who walk with the party now), chests,

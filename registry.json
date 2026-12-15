@@ -1297,7 +1297,7 @@
       "min_os": "3.5.2",
       "stage": "dev",
       "base": "apps/rd_engine/",
-      "sha256": "46a5f185e6d96b322dc690b3671fd5825feeceb349a42413c0531eef926ba0a5",
+      "sha256": "77d76f8e2f6ab5a07b57ad8df036774657b844125452eb5e8044a7ba45ebb55c",
       "images": [
         {
           "path": "rd_engine.png",
@@ -1411,7 +1411,7 @@
         },
         {
           "path": "engine/world.rb",
-          "size": 20170
+          "size": 20555
         }
       ]
     },
