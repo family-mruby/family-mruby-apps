@@ -17,7 +17,7 @@ const EV = {
 
 const KIND_JA = { person: "人", chest: "宝箱", search: "調べる", step: "踏む", arrive: "着いたとき", music: "音楽",
   outside: "外への道", encounter: "敵が出る", def: "メソッド", ruby: "Ruby のまま" };
-const CMD_JA = { say: "言う", talk: "会話 (台詞をまとめて)", if: "もし", choose: "選ぶ", set: "フラグを立てる", clear: "フラグを消す",
+const CMD_JA = { say: "言う", say_arg: "台詞 (引数)", talk: "会話 (台詞をまとめて)", if: "もし", choose: "選ぶ", set: "フラグを立てる", clear: "フラグを消す",
   var: "変数", flagset: "フラグに入れる", selfset: "この物の記録に入れる", give: "渡す",
   take: "取る", gold: "お金", join: "仲間に入れる", leave: "立ち去る", battle: "戦う", shop: "店", inn: "宿",
   church: "教会", recover: "回復", warp: "移る", ending: "おしまい", comment: "メモ (#)", blank: "空行", ruby: "Ruby のまま",
@@ -25,7 +25,7 @@ const CMD_JA = { say: "言う", talk: "会話 (台詞をまとめて)", if: "も
   fade_out: "暗くする", fade_in: "明るくする", shake: "揺らす", flash: "光らせる", se: "効果音", bgm: "曲を変える",
   heal: "HP を戻す", hurt: "ダメージ", exp: "経験値", level_up: "レベルを上げる", learn: "呪文を覚える", equip: "装備させる",
   number: "数を入れる", game_over: "ゲームオーバー", save_menu: "セーブの画面", call: "共通のメソッドを呼ぶ" };
-const ADD_ORDER = ["say", "talk", "ask", "choose", "if", "set", "clear", "var", "flagset", "selfset", "give", "take", "gold", "battle", "join", "leave",
+const ADD_ORDER = ["say", "say_arg", "talk", "ask", "choose", "if", "set", "clear", "var", "flagset", "selfset", "give", "take", "gold", "battle", "join", "leave",
   "shop", "inn", "church", "recover", "warp", "wait", "balloon", "move", "turn", "face_player", "fade_out", "fade_in",
   "shake", "flash", "se", "bgm", "heal", "hurt", "exp", "level_up", "learn", "equip", "number", "ending", "game_over",
   "save_menu", "call", "comment", "blank", "ruby"];
@@ -329,6 +329,7 @@ function freshBlock(t) {
   const n = EV.data.names;
   switch (t) {
     case "say": return { t: "say", text: "" };
+    case "say_arg": return { t, name: defParams()[0] || "" };
     case "ask": return { t: "if", unless: false, cond: [{ c: "ask", text: "" }], then: [], elifs: [], else: [] };
     case "if": return { t: "if", unless: false, cond: [{ c: "flag", name: n.flags[0] || "flag" }], then: [], elifs: [], else: null };
     case "choose": return { t: "choose", var: "i", text: "", labels: ["はい", "いいえ"], whens: [{ n: 0, body: [] }, { n: 1, body: [] }], else: null, inline: false };
@@ -377,6 +378,7 @@ function addMenu(list, at) {
   s.appendChild(el("option", { value: "" }, "+ 命令を足す"));
   ADD_ORDER.forEach((t) => {
     if (t === "call" && !(EV.data.names.methods || []).length) return; // common.rb has no method
+    if (t === "say_arg" && !defParams().length) return; // only in a def that takes something
     s.appendChild(el("option", { value: t }, t === "ask" ? "はい・いいえ" : CMD_JA[t]));
   });
   s.onchange = () => {
@@ -752,9 +754,24 @@ function branch(title, list, extra) {
   return d;
 }
 
+// The parameters' names of the def open (common.rb), or [].
+function defParams() {
+  const o = EV.sel !== null && EV.objs[EV.sel] ? EV.objs[EV.sel].model : null;
+  if (!o || o.kind !== "def" || !o.params) return [];
+  return o.params.split(",").map((p) => (p.trim().match(/^[a-z_][A-Za-z0-9_]*/) || [""])[0]).filter((p) => p);
+}
+
 function fields(b, head, body) {
   switch (b.t) {
     case "say": body.appendChild(windowText(b, "text")); break;
+    case "say_arg": {
+      const ps = defParams();
+      head.appendChild(evSelect(b.name, ps, (v) => { b.name = v || ""; }));
+      body.appendChild(el("div", { className: "hint" }, ps.includes(b.name)
+        ? "このメソッドを呼ぶときに渡した " + b.name + " を台詞にする"
+        : b.name + " はこのメソッドの引数にありません (引数の名前を変えたなら選び直す)"));
+      break;
+    }
     case "set": case "clear": head.appendChild(evText(b.name, (v) => { b.name = v; }, "ev-flags")); break;
     case "var":
       head.appendChild(evText(b.name, (v) => { b.name = v; }, "ev-vars"));

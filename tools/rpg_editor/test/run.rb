@@ -47,7 +47,7 @@
 # 18. E13: the guide's examples, a person's keywords in any order, a call of
 #    common.rb's methods, warp and outside with arrive: true (see the section).
 # 19. E14: see the section; 17 also checks only changed files sent and a save put in the page's /home.
-# 20. E15: regions (painted, baked, read by the engine), see the section.
+# 20. E15: regions (painted, baked, read by the engine), `say text` in a def, see the section.
 # 12. Tiles and pictures, settings: every .tiles reads and writes back the
 #    same (also saved over HTTP); a tile added and dropped gives the file
 #    back; a character on the maps is not dropped; the looks reordered and
@@ -1416,9 +1416,9 @@ if File.directory?(sw)
     es = RpgEditor::EventScript.new(t, methods: swp.events.methods_for(name, t))
     same &&= es.write(es.objects.map { |o| { "index" => o[:index], "model" => JSON.parse(JSON.generate(o[:model])) } }) == t
   end
-  check.call("star_well's events are all blocks but `say text` in common.rb (#{rubies.inspect} left as Ruby, " \
+  check.call("star_well's events are all blocks, `say text` in common.rb too since E15 (#{rubies.inspect} left as Ruby, " \
              "#{ncalls} calls of rest_here) and come back the same",
-             rubies == ["say text"] && ncalls >= 2 && same)
+             rubies.empty? && ncalls >= 2 && same)
 end
 Dir.mktmpdir("rpg_e13_test") do |tmp|
   ng = RpgEditor::NewGame.create("e13_trial", "試し", parent: tmp)
@@ -1762,6 +1762,42 @@ Dir.mktmpdir("rpg_e15_regions") do |tmp|
   check.call("encounter region: 1 to 9 is a block (#{kinds.join(', ')}), 0 and 10 stay Ruby, written back the same; " \
              "a region of 10 is refused when written",
              kinds == %w[encounter ruby ruby encounter] && es.objects[3][:model]["region"] == 4 && es.write([]) == ev && gen_bad)
+end
+
+# say NAME in a def of common.rb, NAME one of its parameters, is a
+# say_arg block (star_well's rest_here); a parameter the def writes to, a
+# name that is not a parameter, say(text) and an expression stay Ruby; a
+# say_arg naming what is not a parameter is not saved.
+begin
+  ct = "def a(text, n = 1)\n  say text\n  say n\nend\n\ndef b(text)\n  text = \"x\"\n  say text\nend\n\n" \
+       "def c(text)\n  say other\n  say(text)\n  say text + \"!\"\nend\n"
+  es = RpgEditor::EventScript.new(ct)
+  bodies = es.objects.map { |o| o[:model]["body"].map { |x| x["t"] == "say_arg" ? "arg:#{x['name']}" : x["t"] } }
+  Dir.mktmpdir("rpg_e15_say") do |tmp|
+    FileUtils.cp_r(File.join(project.root, "apps", "star_well"), tmp)
+    sp = RpgEditor::Project.new(File.join(tmp, "star_well"))
+    cm = sp.events.read("common")
+    o = cm[:objects].find { |x| x[:model]["name"] == "rest_here" }
+    shown = o[:model]["body"][0]
+    bad = JSON.parse(JSON.generate(o[:model]))
+    bad["body"][0]["name"] = "words"
+    refused = begin
+      sp.events.save("common", "version" => cm[:version], "changes" => [{ "index" => o[:index], "model" => bad }])
+      false
+    rescue RpgEditor::Project::Refused
+      true
+    end
+    renamed = JSON.parse(JSON.generate(o[:model]))
+    renamed["params"] = "words"
+    renamed["body"][0]["name"] = "words"
+    sv = sp.events.save("common", "version" => cm[:version], "changes" => [{ "index" => o[:index], "model" => renamed }])
+    after = File.read(sp.events_path("common"))
+    check.call("say of a def's parameter is a block (#{shown.inspect}; #{bodies.inspect}); one naming no parameter is " \
+               "not saved, the parameter and the say renamed together are (#{sv[:written].size} file)",
+               shown == { "t" => "say_arg", "name" => "text" } &&
+               bodies == [%w[arg:text arg:n], %w[ruby], %w[ruby]] && es.write([]) == ct && refused &&
+               after.include?("def rest_here(words)\n  say words\n"))
+  end
 end
 
 # The bake: the maps and the sheets made again are the same bytes.

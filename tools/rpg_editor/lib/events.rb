@@ -273,6 +273,16 @@ module RpgEditor
           raise Project::Refused, "nothing was written:\n#{bad.join("\n")}" unless bad.empty?
         end
       end
+      # say NAME (say_arg) says a parameter of the def it is in.
+      sent.each do |m|
+        own = m["kind"] == "def" ? EventScript.params_of(m["params"]) : []
+        each_block(m) do |b|
+          next unless b["t"] == "say_arg" && !own.include?(b["name"])
+
+          raise Project::Refused, "nothing was written: say #{b['name']} in #{m['kind']} #{m['name'] || m['id']}: " \
+                                  "#{m['kind'] == 'def' ? 'not one of its parameters' : 'only a method of common.rb says its parameter'}"
+        end
+      end
       lost = sent.reject { |m| back.include?(normal(m, meths)) }
       unless lost.empty?
         raise Project::Refused, "nothing was written: #{lost.size} object(s) would not read back as sent " \

@@ -32,6 +32,8 @@
 #
 # Blocks (t:):
 #   say      text                        ask/choose live in "if" and "choose"
+#   say_arg  name                        say NAME in a def of common.rb, NAME one of
+#                                        its parameters (not written to in it)
 #   if       unless, cond: [terms], or: true (joined by ||, else &&), then: [blocks],
 #            elifs: [{cond, or, body}], else: [blocks] or nil
 #            terms (what engine/event.rb reads; op: == != >= <= > <):
@@ -123,6 +125,16 @@ module RpgEditor
         least = pr.requireds.size + pr.posts.size
         h[n.name.to_s] = [least, pr.rest.is_a?(Prism::RestParameterNode) ? nil : least + pr.optionals.size]
       end
+    end
+
+    # The names a def's parameters text ("text, n = 1") gives, [] when none
+    # (or it does not read).
+    def self.params_of(params)
+      res = Prism.parse("def m(#{params})\nend\n")
+      pr = res.success? ? res.value.statements.body[0].parameters : nil
+      return [] unless pr
+
+      (pr.requireds + pr.optionals + pr.posts).filter_map { |x| x.respond_to?(:name) && x.name&.to_s }
     end
 
     attr_reader :text, :objects
@@ -263,6 +275,10 @@ module RpgEditor
         code = b["code"].to_s
         b["fixed"] ? code : code.split("\n", -1).map { |l| l.empty? ? l : ind + l }.join("\n")
       when "say" then "#{ind}say #{str(b['text'])}"
+      when "say_arg"
+        raise ArgumentError, "say: #{b['name'].inspect} is not a parameter's name" unless b["name"].to_s.match?(/\A[a-z_][A-Za-z0-9_]*\z/)
+
+        "#{ind}say #{b['name']}"
       when "set", "clear" then "#{ind}#{b['t']} #{sym(b['name'])}"
       when "give", "take" then "#{ind}#{b['t']} #{str(b['item'])}"
       when "gold" then "#{ind}gold #{int(b['n'])}"
@@ -683,7 +699,38 @@ module RpgEditor
       return nil unless node.body.nil? || node.body.is_a?(Prism::StatementsNode)
 
       params = node.lparen_loc ? @text.byteslice(node.lparen_loc.end_offset...node.rparen_loc.start_offset).force_encoding(Encoding::UTF_8) : nil
-      { "kind" => "def", "name" => node.name.to_s, "params" => params, "body" => stmts(node.body, col(node) + 2, node) }
+      @args = param_names(node)
+      body = stmts(node.body, col(node) + 2, node)
+      { "kind" => "def", "name" => node.name.to_s, "params" => params, "body" => body }
+    ensure
+      @args = nil
+    end
+
+    # The names of a def's parameters (plain and optional) that its body
+    # never writes to: `say NAME` of one of them is a say_arg block.
+    def param_names(node)
+      pr = node.parameters
+      return [] unless pr
+
+      names = (pr.requireds + pr.optionals + pr.posts).filter_map { |x| x.respond_to?(:name) && x.name&.to_s }
+      written = []
+      stack = [node.body].compact
+      while (x = stack.pop)
+        written << x.name.to_s if x.class.name.match?(/LocalVariable\w*(Write|Target)Node\z/)
+        stack.concat(x.compact_child_nodes)
+      end
+      names - written
+    end
+
+    # say NAME, NAME a parameter of the def being read (param_names).
+    def say_arg_model(n)
+      return nil unless @args && n.name == :say && n.opening_loc.nil? && kwargs(n).empty?
+
+      a = args(n)
+      v = a[0]
+      return nil unless a.size == 1 && v.is_a?(Prism::LocalVariableReadNode) && v.depth.zero? && @args.include?(v.name.to_s)
+
+      { "t" => "say_arg", "name" => v.name.to_s }
     end
 
     # A body's statements (and the comments and blank lines between them)
@@ -786,7 +833,7 @@ module RpgEditor
       when Prism::CallNode
         if n.block
           nil
-        elsif n.receiver.nil? then simple_model(n) || call_model(n)
+        elsif n.receiver.nil? then say_arg_model(n) || simple_model(n) || call_model(n)
         else index_write_model(n)
         end
       when Prism::IndexOperatorWriteNode then var_op_model(n)

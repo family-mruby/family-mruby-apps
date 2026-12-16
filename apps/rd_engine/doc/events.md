@@ -2,7 +2,8 @@
 
 - 2026-12-16: 書いた (rd_engine 1.2.0、RPG エディタ E13)
 - 2026-12-16: 続けて書いた `say` をエディタで 1 つの欄にまとめる形を 3 章に足した (RPG エディタ E14)
-- 2026-12-16: リージョン (`encounter ..., region:`・`player.region`) を足した (rd_engine 1.3.0、RPG エディタ E15)
+- 2026-12-16: リージョン (`encounter ..., region:`・`player.region`) と、メソッドの引数をそのまま言う `say text` を足した
+  (rd_engine 1.3.0、RPG エディタ E15)
 
 ゲームを書く人のための、イベント (`scenario/events/<地図>.rb` と `scenario/events/common.rb`) の書き方の一覧。
 言葉の正は rd_engine の `engine/event.rb` の頭、エンジンとゲームの約束は [contract.md](contract.md)。
@@ -55,6 +56,19 @@
 |---|---|---|
 | メソッド | `def rest_here(text) ... end` | 引数は括弧の中に書く (括弧が無い・1 行の def は箱) |
 | 引数なし | `def cheer ... end` | 呼ぶときは `cheer` |
+
+メソッドの中で、その引数をそのまま台詞にする `say 引数` は「台詞 (引数)」のブロックになる。引数の名前を変えたら、
+この台詞の欄でも選び直す。メソッドの中でその引数に入れ直している (`text = ...`) ときと、引数でない変数・式
+(`say text + "！"`) は箱のまま。
+
+<!-- check: top -->
+```ruby
+def rest_here(text)
+  say text
+  recover
+  se :heal
+end
+```
 
 呼ぶ側は 3 章の「メソッドを呼ぶ」。エディタの「名前を一括で変える」で「メソッド」を選ぶと、def と呼ぶ所を
 一緒に変える。
@@ -202,7 +216,8 @@ end
 
 次のものは、ブロックの形が無いので箱のままでよい。
 
-- 繰り返し (`3.times { ... }`、`while`)、変数を使う所 (`say text`、`give item`)、式で組み立てた名前 (`flags[x]`)
+- 繰り返し (`3.times { ... }`、`while`)、変数を使う所 (`give item`、メソッドの引数をそのまま言う `say text` のほか)、
+  式で組み立てた名前 (`flags[x]`)
 - 後ろに置く `if` (`say "..." if flags[:a]`)、行の後ろのコメント
 - `&&` と `||` の混ざった条件、`else` のある `unless` (`if !...` に書き換える)、`case` (`choose` の後の形のほかは)
 - 自分で書いた Ruby のメソッドを、common.rb の外に置いたもの・値でない引数で呼ぶもの
