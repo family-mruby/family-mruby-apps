@@ -1,14 +1,17 @@
 # frozen_string_literal: true
 
-# The browser version reads each picture once. The baking tools
+# The browser version decodes a picture fast and once. The baking tools
 # (make_maps.rb, bake_gfx.rb), the editor's tiles and the pre-store check
-# decode the same art sheets again and again; in the VM most of a bake is
-# chunky_png decoding them (about 1.2 s of a 1.7 s bake on the host mruby).
-# A decoded picture is kept here by its bytes (the file's whole content,
-# compared in full on a hit, so a changed file is decoded again) and each
+# decode the same art sheets again and again; in the VM most of a bake was
+# chunky_png decoding them (about 1.2 s of a 1.7 s bake on the host mruby),
+# nearly all of it undoing the scanlines' filters in Ruby loops.
+# fmruby-web's fmrb_web/chunky_png does that in C (the same bytes), and a
+# decoded picture is kept here by its bytes (the file's whole content,
+# compared in full on a hit, so a changed file is decoded again); each
 # caller gets a copy of it, so what they draw on it is theirs. On CRuby the
 # tools run in processes of their own and nothing is kept.
 require "chunky_png"
+require "fmrb_web/chunky_png"
 
 module RpgEditor
   module PngCache
