@@ -720,7 +720,7 @@ async function webTry(fromHere) {
   if (unsaved.length) log("保存していない変更は入りません: " + unsaved.join("・"));
   if (S.dirty && !(await save())) return;
   if (!(await bake())) return;
-  status(reload ? "開いているブラウザ版を起動し直して書き込んでいます..." : "ブラウザ版の起動を待って書き込んでいます...");
+  status(reload ? "開いているブラウザ版に書き込んでいます..." : "ブラウザ版の起動を待って書き込んでいます...");
   const r = await api("POST", "/api/web/run", Object.assign({ token, reload }, at ? { at } : {}));
   log("ブラウザで試す: " + r.apps.join(" + ") + " のファイル " + r.files + " 個を送った (" + Math.round(r.bytes / 1024) + " KB)" +
       (r.same ? "、変わっていない " + r.same + " 個は送らない" : r.store !== "persistent" ? " (ブラウザ版の保存先が " + r.store + " なので全部送った)" : "") +
@@ -729,6 +729,7 @@ async function webTry(fromHere) {
               (r.previous_save ? " (前のセーブは " + r.previous_save + " に残した)" : "") +
               (r.level_asked ? "\nレベル " + r.level_asked + " はレベルの表の上限を超えるので、上限の " + r.at.level + " で作りました" : "") : "") +
       "、" + r.launched + " を起動 (pid " + r.pid + ", " + r.seconds + " 秒)" +
+      (r.killed ? "\n開いていたブラウザ版のゲームを止めて開き直しました" : "") +
       (r.reloaded ? "\n開いていたブラウザ版のタブを起動し直しました" : "") +
       "\n音はそのタブでキーを押すかクリックすると出ます");
   status("ブラウザ版で動いています (" + st.bundle + ")");

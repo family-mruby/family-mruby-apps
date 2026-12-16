@@ -8,7 +8,7 @@
 # and asks this server for commands (drive/cmd, beside the page) and posts
 # the answers (drive/res): the relay `rake wasm:serve` keeps for
 # tools/fmrb_web.rb, here with this server as the tool's end too. The
-# commands are the page's own: status, fs put/ls/rm, launch, reload.
+# commands are the page's own: status, fs put/ls/rm, launch, kill, reload.
 #
 # Each page opened gets a token in its path (/web/TOKEN/index.html), and with
 # it a queue of its own, so a second tab never takes another's commands.
@@ -21,8 +21,9 @@
 # (its SHA-256 then, and the size the page lists now): the page keeps
 # /app/usr in IndexedDB across reloads. That is trusted only while the
 # page says its store is "persistent"; otherwise (a second tab's copy, no
-# storage) everything is sent. A page still running the game is booted
-# again all the same: the page has no command to stop an app.
+# storage) everything is sent. A page still running the game has the game
+# stopped by the pid its launch answered (kill) and opened again; a bundle
+# older than the kill command, or a pid not known, boots the page again.
 #
 # With a save (run's save:, mksave.rb's text), it is put at
 # /flash/home/ID.save.json first and the game continues from it; the save
@@ -51,7 +52,7 @@ module RpgEditor
     FORGET_S = 600   # a page that has not asked for this long is gone
     BOOT_S = 90      # how long the machine may take to come up
 
-    Session = Struct.new(:token, :m, :cv, :seq, :pending, :results, :polled_at, :run_lock)
+    Session = Struct.new(:token, :m, :cv, :seq, :pending, :results, :polled_at, :run_lock, :pid)
 
     attr_reader :bundle
 
@@ -96,7 +97,7 @@ module RpgEditor
       @m.synchronize do
         now = Time.now
         @sessions.delete_if { |_k, s| s.polled_at && now - s.polled_at > FORGET_S }
-        @sessions[tok] = Session.new(tok, Mutex.new, ConditionVariable.new, 0, [], {}, nil, Mutex.new)
+        @sessions[tok] = Session.new(tok, Mutex.new, ConditionVariable.new, 0, [], {}, nil, Mutex.new, nil)
       end
       { token: tok, url: "/web/#{tok}/index.html?drive=1&autostart=1" }
     end
@@ -162,11 +163,17 @@ module RpgEditor
       apps = plan(app)
       s.run_lock.synchronize do
         t0 = Time.now
+        killed = nil
         if reload
           raise Refused, "the browser page is closed" unless alive?(s)
 
-          request(s, { "op" => "reload" }, 10)
-          sleep 1 # the old page is still asking until it goes
+          killed = stop_game(s)
+          if killed
+            reload = false
+          else
+            request(s, { "op" => "reload" }, 10)
+            sleep 1 # the old page is still asking until it goes
+          end
         end
         wait_running(s)
         store = request(s, { "op" => "status" }, 5)["home"]
@@ -204,7 +211,8 @@ module RpgEditor
         kept = save && put_save(s, id, save, keep)
         path = "/app/usr/#{id}/#{id}.app.rb"
         pid = request(s, { "op" => "launch", "path" => path }, 60)["pid"]
-        { apps: apps.map(&:first), files: sent, same: same, store: store, bytes: bytes, removed: removed, launched: path,
+        s.pid = pid
+        { killed: killed, apps: apps.map(&:first), files: sent, same: same, store: store, bytes: bytes, removed: removed, launched: path,
           pid: pid, reloaded: reload, save: save ? "/home/#{id}.save.json" : nil, previous_save: kept,
           seconds: (Time.now - t0).round(1) }
       end
@@ -213,6 +221,19 @@ module RpgEditor
     private
 
     def session(token) = @m.synchronize { @sessions[token.to_s] }
+
+    # The game this page last opened, stopped by its pid. Its pid when the
+    # page has no such app any more (closed by hand) is as good: the way is
+    # clear. nil when there is no pid to ask about or the bundle has no kill
+    # command (the caller boots the page again instead).
+    def stop_game(s)
+      pid = s.pid or return nil
+      s.pid = nil
+      request(s, { "op" => "kill", "pid" => pid }, 30)
+      pid
+    rescue Refused => e
+      e.message.include?("no such app") ? pid : nil
+    end
     def alive?(s) = s.polled_at && Time.now - s.polled_at < ALIVE_S
 
     def short(path)

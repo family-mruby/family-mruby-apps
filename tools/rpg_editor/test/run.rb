@@ -1187,6 +1187,9 @@ Dir.mktmpdir("rpg_e12_test") do |tmp|
     files["/flash/app/usr/#{File.basename(app)}/old_file.rb"] = "stale"
     launched = []
     nohdr = []
+    killed = []
+    reloads = []
+    nokill = false
     page = Thread.new do
       loop do
         pc, cmd = go.call(srv.port, Net::HTTP::Get, "/web/#{tok}/drive/cmd")
@@ -1195,6 +1198,11 @@ Dir.mktmpdir("rpg_e12_test") do |tmp|
         ans = case cmd["op"]
               when "status" then { "result" => { "running" => true, "frame" => 5, "home" => "persistent" } }
               when "launch" then launched << cmd["path"]; { "result" => { "pid" => 7 } }
+              when "kill"
+                if nokill then { "error" => "unknown op: kill" }
+                else killed << cmd["pid"]; { "result" => { "killed" => cmd["pid"] } }
+                end
+              when "reload" then reloads << 1; { "result" => { "reloading" => true } }
               when "fs"
                 pth = cmd["path"]
                 case cmd["action"]
@@ -1243,6 +1251,15 @@ Dir.mktmpdir("rpg_e12_test") do |tmp|
                files.slice(*want.keys) == want && !sv.empty? && sv.to_s.include?(start["map"]) && r3["at"]["level"] == 2 && r3["save"] == "/home/#{hid}.save.json" &&
                keptf && File.read(keptf) == "{\"old\":1}")
     File.delete(keptf) if keptf && File.exist?(keptf)
+    # The page open: the game it opened is stopped by its pid and opened
+    # again, the page not booted again; a bundle without kill is booted again.
+    code6, r6 = go.call(srv.port, Net::HTTP::Post, "/api/web/run", { token: tok, reload: true })
+    nokill = true
+    code7, r7 = go.call(srv.port, Net::HTTP::Post, "/api/web/run", { token: tok, reload: true })
+    check.call("with the page open, the game is stopped by its pid (#{killed.join(',')}) and opened again without booting the page " \
+               "(#{code6}, reloaded #{r6 && r6['reloaded']}); a page without kill is booted again (#{code7}, reloads #{reloads.size})",
+               code6 == 200 && killed == [7] && r6["killed"] == 7 && r6["reloaded"] == false &&
+               code7 == 200 && r7["reloaded"] == true && r7["killed"].nil? && reloads.size == 1)
     _, st2 = go.call(srv.port, Net::HTTP::Get, "/api/web?token=#{tok}")
     c5, = go.call(srv.port, Net::HTTP::Post, "/api/web/session", {}, {})
     check.call("the page counts as open while it asks (#{st2['open']}); its answers need no editor header (#{nohdr.uniq.join(',')}), " \
