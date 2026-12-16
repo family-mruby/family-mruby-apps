@@ -1728,6 +1728,44 @@ Dir.mktmpdir("rpg_e15_regions") do |tmp|
   check.call("the engine reads the regions (#{out.strip}): region 3 meets the bees, region 2 inside the area the bats, " \
              "region 2 outside the area and no region the jellies",
              out.strip == '[2, 3, 0, 0, 0, "bee", "bat", "jelly", "jelly"]')
+  # Walking from squares where nothing turns up into a region: the step in
+  # is never a battle (a fresh count), however the dice fall; the steps
+  # after it count down as before.
+  script2 = <<~RUBY
+    class TileMap; def self.from_bytes(_) = new; def width = 0; def height = 0; end
+    %w[bin map walk world].each { |f| load File.join(ARGV[0], f + ".rb") }
+    map = RdMap.new(0, ARGV[1])
+    game = Object.new
+    def game.count_up(_) = nil
+    def game.party = []
+    runner = Object.new
+    def runner.start(*) = (@n = (@n || 0) + 1)
+    def runner.n = @n || 0
+    walk = Struct.new(:xs, :ys).new([0], [0])
+    w = RdWorld.allocate
+    { :@map => map, :@game => game, :@runner => runner, :@walk => walk, :@steps => [],
+      :@encounters => [[2, ["bat"], 1, nil, 2]] }.each { |k, v| w.instance_variable_set(k, v) }
+    put = ->(x, y) { walk.xs[0] = x + map.pad_x; walk.ys[0] = y + map.pad_y; w.send(:arrived) }
+    first = 0
+    later = 0
+    200.times do
+      w.instance_variable_set(:@encounter, nil)
+      w.instance_variable_set(:@countdown, 0)
+      put.(0, 0)
+      n0 = runner.n
+      put.(3, 4)
+      first += runner.n - n0
+      n1 = runner.n
+      put.(3, 4)
+      put.(3, 4)
+      put.(3, 4)
+      later += runner.n - n1
+    end
+    p [first, later.positive?]
+  RUBY
+  out2, = Open3.capture2(RbConfig.ruby, "-e", script2, pj.engine_dir, File.join(rp, "scenario", "maps", "field.rdb"))
+  check.call("walking into a region is never a battle on the step in (#{out2.strip}: battles on that step, later ones still come)",
+             out2.strip == "[0, true]")
   ops = pj.map_ops
   rw = RdMapText.new(painted).width
   rh = RdMapText.new(painted).height

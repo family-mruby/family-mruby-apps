@@ -419,7 +419,18 @@ class RdWorld
     e = find(@steps, x, y)
     if e
       @runner.start(e[2], spot_owner("step", e))
-    elsif (@encounter = zone(x - @map.pad_x, y - @map.pad_y))
+    else
+      was = @encounter
+      @encounter = zone(x - @map.pad_x, y - @map.pad_y)
+      return unless @encounter
+
+      # Walking in from squares where nothing turns up: a fresh count, and
+      # this step is not counted, so the first step into an area or a
+      # region is never a battle.
+      unless was
+        @countdown = calm
+        return
+      end
       @countdown -= 1
       if @countdown <= 0
         ids = foes
