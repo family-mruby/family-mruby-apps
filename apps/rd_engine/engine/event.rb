@@ -29,8 +29,12 @@
 #                                      # (src/maps/<map>.txt: place NAME X Y
 #                                      # [DIR]), facing its way unless a
 #                                      # direction is written
+#   outside :field, :lair_gate, arrive: true
+#                                      # ... and that map's arrive runs there
+#                                      # (1.2.0)
 #   arrive do ... end                  # runs on entering the map on foot (not
-#                                      # when an event or a spell moved the party)
+#                                      # when an event or a spell moved the party,
+#                                      # unless its warp or outside says arrive: true)
 #   music :field                       # the map's tune (scenario/sounds/field.fmsq)
 #
 # Places are the map's own coordinates, or (warp, outside) a named place of
@@ -50,8 +54,8 @@ class RdMapDsl
     @searches = []               # [x, y, block]
     @steps = []                  # [x, y, block]
     @foes = nil                  # what `encounter` said: [[every, [monster id, ...], most, area], ...]
-    @way_out = nil               # what `outside` said: [map, x, y, dir] or
-                                 # [map, place (a Symbol), nil, dir or nil]
+    @way_out = nil               # what `outside` said: [map, x, y, dir, arrive] or
+                                 # [map, place (a Symbol), nil, dir or nil, arrive]
     @on_arrive = nil
     @tune = nil                  # what `music` said: a scenario/sounds name
   end
@@ -64,11 +68,11 @@ class RdMapDsl
     @on_arrive = block
   end
 
-  def outside(map, x, y = nil, dir = nil)
+  def outside(map, x, y = nil, dir = nil, arrive: false)
     @way_out = if x.is_a?(Symbol)
-                 [map.to_s, x, nil, y && y.to_s]
+                 [map.to_s, x, nil, y && y.to_s, arrive]
                else
-                 [map.to_s, x, y, (dir || :down).to_s]
+                 [map.to_s, x, y, (dir || :down).to_s, arrive]
                end
   end
 
@@ -133,6 +137,9 @@ end
 #   warp :map, x, y, :dir  go to another map (the event goes on there)
 #   warp :map, :place      ... to a named place of it, facing its way (a
 #                          direction after the name wins)
+#   warp :map, :place, arrive: true
+#                          ... and that map's arrive runs once this event is
+#                          over (either form; 1.2.0)
 #   join :id               a member (members.json) joins the party, as strong
 #                          as its weakest; the person of that id on the map goes
 #                          with it (a person whose id walks in the party is
@@ -229,11 +236,11 @@ class RdScript
     say "#{m.name}が仲間に加わった！"
   end
 
-  def warp(map, x, y = nil, dir = :keep)
+  def warp(map, x, y = nil, dir = :keep, arrive: false)
     if x.is_a?(Symbol)           # a named place; y is the direction, if any
-      @world.warp(map.to_s, x, nil, y.nil? ? nil : RdWalk::DIR_NAMES[y.to_s])
+      @world.warp(map.to_s, x, nil, y.nil? ? nil : RdWalk::DIR_NAMES[y.to_s], arrive)
     else
-      @world.warp(map.to_s, x, y, dir == :keep ? RdWalk::KEEP : RdWalk::DIR_NAMES[dir.to_s])
+      @world.warp(map.to_s, x, y, dir == :keep ? RdWalk::KEEP : RdWalk::DIR_NAMES[dir.to_s], arrive)
     end
   end
 

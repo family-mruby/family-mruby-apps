@@ -3,6 +3,7 @@
 - 2026-12-16: rpg_demo の engine/ を 1 つのアプリ (rd_engine) に切り出したときに書いた (版 1.0.0)
 - 2026-12-16: 台詞の音 (game.json の `voice`、`person ... voice:`) を足した (版 1.1.0)
 - 2026-12-16: 戦闘の選ぶ箱を画面の左に置いた (版 1.1.1。約束は変わらない)
+- 2026-12-16: `warp`・`outside` に `arrive: true` を足した (版 1.2.0)
 
 rd_engine は見下ろし型の RPG のエンジン。ゲームは別のアプリ (`apps/<id>`) で、物語 (`scenario/`) だけを持ち、
 `app_requires = ["rd_engine"]` で端末の `/app/usr/rd_engine/` にあるこのエンジンを読む。
@@ -85,6 +86,13 @@ shop・inn・church ほか) 。イベントが読むもの (`party` `bag` `money
 - フキダシ: `RdEffects::BALLOONS` の名前 (`engine/effects.rb`)
 
 RPG エディタはこの 3 つのファイルからイベントの言葉と名前の一覧を読む。
+
+着いたときのイベント (`arrive`) は、歩いて地図に入ったときとタイトルの後に動く。イベントの `warp` と呪文
+(ヌケミチの `outside`) で移ったときは動かない。ただし `warp :map, :place, arrive: true` (座標の形
+`warp :map, x, y, arrive: true` でも) と書いたときは、着いた地図の arrive を、その warp をしたイベントが終わった後、
+その地図を描いた更新の終わりに動かす。1 つのイベントで warp を何度かしたときは、最後の warp が決める。
+`outside :map, :place, arrive: true` は、ヌケミチで出た先の arrive を、呪文の後に動かす。1.2.0 から
+(使うゲームは `app_requires_min` を 1.2.0 にする)。
 
 台詞の音は、文字が出るたびに SUB APU の矩形波で短く鳴る (空白・句読点・中黒・三点リーダでは鳴らない)。
 続けて鳴るのは BLIP_GAP (60 ms) に 1 回までなので、速い文字 (戦闘) では数文字に 1 回になる。ほかの効果音が

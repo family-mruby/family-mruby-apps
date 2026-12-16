@@ -123,9 +123,11 @@ class RdWorld
   end
 
   # Go to the map named, at its own (x, y) or its place x (a Symbol), facing
-  # dir (for RdScript#warp).
-  def warp(name, x, y, dir)
+  # dir (for RdScript#warp). arrive: that map's arrive runs once the event
+  # is over (the last warp of an event decides).
+  def warp(name, x, y, dir, arrive = false)
     go_to(@sc.map_index(name), x, y, dir)
+    @arrive_after = arrive ? true : false
   end
 
   # The party's place, in the map's own coordinates (for the save and the inn).
@@ -191,6 +193,7 @@ class RdWorld
   def leave_dungeon
     o = @outside
     go_to(@sc.map_index(o[0]), o[1], o[2], o[3] && RdWalk::DIR_NAMES[o[3]])
+    @arrive_after = true if o[4]  # outside ..., arrive: true: once the spell is over
   end
 
   # Back where the party last stayed (the spell カエリミチ, and a wipe-out).
