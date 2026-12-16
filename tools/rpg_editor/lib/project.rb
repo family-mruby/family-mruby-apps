@@ -366,7 +366,7 @@ module RpgEditor
         out = +""
         ok = %w[make_maps.rb bake_gfx.rb].all? do |tool|
           o, st = Open3.capture2e(ruby, engine_tool(tool), @app, chdir: @root)
-          out << o
+          out << o.gsub("#{@app}/", "")   # paths from the game's directory, not the disk's root
           st.success?
         end
         { ok: ok, output: out }

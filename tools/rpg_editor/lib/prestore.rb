@@ -117,6 +117,13 @@ module RpgEditor
           add(:texts, label, "ok", v)
         end
       end
+      n = m["app_screen_name"].to_s.strip
+      if NewGame.ascii_name?(n)
+        add(:texts, "名前 (en)", "ok", n)
+      else
+        add(:texts, "名前 (en)", "note", n.empty? ? "無い" : "英字でない (#{n}): 英語で使う端末とストアの一覧にこのまま出る",
+            "ゲームの設定のタブの「名前 (en)」に英字で書く")
+      end
       a = m["app_author"].to_s.strip
       if a.empty? || a == NewGame::PLACEHOLDER_AUTHOR
         add(:texts, "作者 (app_author)", "ng", a.empty? ? "無い" : "雛形のまま (#{a})",

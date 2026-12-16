@@ -41,12 +41,17 @@ module RpgEditor
 
     # Makes parent/<id> and returns its path. parent defaults to apps/ of
     # this checkout; the engine is looked for beside it, then under apps/.
-    def create(id, title, parent: File.join(ROOT, "apps"), source: File.join(ROOT, "apps", "rpg_demo"))
+    # name: the English name (app_screen_name); nil or empty: one made from
+    # the id (my_game -> My Game), to be put right in the settings.
+    def create(id, title, name: nil, parent: File.join(ROOT, "apps"), source: File.join(ROOT, "apps", "rpg_demo"))
       id = id.to_s
       title = title.to_s.strip
+      name = name.to_s.strip
+      name = english_name(id) if name.empty?
       raise Refused, "the id is a-z, 0-9 and _, 1 to 31 characters (it is the app's directory and app_id)" unless id.match?(ID)
       raise Refused, "#{id} is the engine's own id" if id == ENGINE_ID
       raise Refused, "a title is needed (one line)" if title.empty? || title.match?(/[\t\r\n]/)
+      raise Refused, "the English name is letters, digits, spaces and ASCII marks (one line)" unless ascii_name?(name)
 
       parent = File.expand_path(parent)
       dir = File.join(parent, id)
@@ -59,7 +64,7 @@ module RpgEditor
       raise Refused, "the template copies these from #{source}, which are not there: #{missing.join(', ')}" unless missing.empty?
 
       eng = manifest_values(File.join(engine, "#{ENGINE_ID}.app.toml"))
-      vars = { "ID" => id, "TITLE_JSON" => JSON.generate(title), "CLASS" => class_name(id),
+      vars = { "ID" => id, "TITLE_JSON" => JSON.generate(title), "NAME_JSON" => JSON.generate(name), "CLASS" => class_name(id),
                "ENGINE_VERSION" => eng["app_version"], "MIN_OS" => eng["app_min_os"] }
       begin
         FileUtils.mkdir_p(dir)
@@ -89,6 +94,14 @@ module RpgEditor
 
     def fill(text, vars) = text.gsub(/\{\{(\w+)\}\}/) { vars.fetch(Regexp.last_match(1)) }
 
+    # my_game -> My Game: a stand-in English name.
+    def english_name(id)
+      id.split("_").reject(&:empty?).map { |w| w[0].upcase + w[1..] }.join(" ")
+    end
+
+    # Printable ASCII, one line, not empty: what the store's English list shows.
+    def ascii_name?(name) = name.match?(/\A[\x20-\x7e]+\z/) && !name.strip.empty?
+
     # my_game -> MyGameApp (a leading digit gets Game in front).
     def class_name(id)
       base = id.split("_").reject(&:empty?).map { |w| w[0].upcase + w[1..] }.join
@@ -106,7 +119,7 @@ module RpgEditor
     def toml(v)
       <<~TOML
         app_handle_name = "#{v['ID']}"
-        app_screen_name = #{v['TITLE_JSON']}
+        app_screen_name = #{v['NAME_JSON']}
         app_screen_name_ja = #{v['TITLE_JSON']}
         default_window_mode = "fullscreen"
         large_memory = 1

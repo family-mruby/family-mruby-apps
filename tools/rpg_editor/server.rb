@@ -56,7 +56,7 @@
 #   PUT  /api/settings/toml               {version, toml} -> written
 #   GET  /api/appfile/NAME.png            a picture of the app's directory
 #   GET  /api/prestore                    before the store: what the game still lacks (Prestore)
-#   POST /api/new_game                    {id, title} -> a new game beside this one (NewGame)
+#   POST /api/new_game                    {id, title, name} -> a new game beside this one (NewGame)
 #   POST /api/open                        {id} -> the editor opens that game (beside this one or in apps/)
 #   GET  /api/web?token=T                 the browser build: where it is, how to make it, that page open?
 #   POST /api/web/session                 -> a new browser page {token, url} (WebTry)
@@ -171,7 +171,7 @@ module RpgEditor
       in ["GET", "/api/prestore"] then json(Prestore.new(p).run)
       in ["POST", "/api/new_game"]
         d = body(req)
-        dir = NewGame.create(d["id"].to_s, d["title"].to_s, parent: File.dirname(p.app))
+        dir = NewGame.create(d["id"].to_s, d["title"].to_s, name: d["name"], parent: File.dirname(p.app))
         json({ id: File.basename(dir), app: p.rel(dir) })
       in ["POST", "/api/open"] then json(open_game(body(req)["id"].to_s))
       in ["GET", "/api/web"] then json(web.state(req.query["token"]))

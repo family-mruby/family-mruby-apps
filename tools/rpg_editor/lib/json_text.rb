@@ -5,7 +5,8 @@
 # was read keeps its bytes, so the file's own layout (one entry a line,
 # empty lines between kinds, an entry over several lines) stays. A changed
 # entry keeps the line breaks it had between its keys; what is new is
-# written as one line: {"name": "x", "price": 8}.
+# written as one line: {"name": "x", "price": 8}. A key new to an object
+# written one key a line goes on a line of its own.
 #
 #   t = JsonText.new(File.read(path))
 #   data = t.data                          # plain Ruby values, as JSON.parse
@@ -115,9 +116,20 @@ module RpgEditor
       join(node, parts) do |a, b|
         if b&.positive? then node.seps[b - 1]
         elsif a && a < node.seps.size then node.seps[a]
-        else ", ".b
+        else new_key_sep(node)
         end
       end
+    end
+
+    # Before a key that is new at the end: in an object written one key a
+    # line, a line break as its own (the last one without an empty line);
+    # else ", ".
+    def new_key_sep(node)
+      sep = node.seps.reverse.find { |x| x.include?("\n") && !blank?(x) }
+      return sep if sep
+
+      ind = node.open[/\n([ \t]*)\z/, 1]
+      ind ? ",\n#{ind}".b : ", ".b
     end
 
     def emit_array(node, v, path, ids)

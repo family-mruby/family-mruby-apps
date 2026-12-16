@@ -955,7 +955,8 @@ Dir.mktmpdir("rpg_new_game_test") do |tmp|
     code, = rq.call(Net::HTTP::Put, "/api/maps/field", { "rows" => mp["rows"], "version" => mp["version"], "force" => true })
     check.call("its map saved unchanged (#{code}) is the same text", code == 200 && File.read(File.join(ng, "scenario", "src", "maps", "field.txt")) == before)
     code, bk = rq.call(Net::HTTP::Post, "/api/bake", {})
-    check.call("it bakes (#{code})", code == 200 && bk["ok"])
+    check.call("it bakes (#{code}), the record naming files from the game's directory (#{bk["output"].lines.first.to_s.strip})",
+               code == 200 && bk["ok"] && bk["output"].include?("wrote scenario/maps/field.rdb") && !bk["output"].include?(ng))
     code, pre = rq.call(Net::HTTP::Get, "/api/prestore")
     ng_keys = pre["items"].select { |i| i["state"] == "ng" }.map { |i| i["label"] }
     check.call("before the store: validate passes and what is left is the template's texts (#{ng_keys.join(', ')})",
@@ -1456,6 +1457,67 @@ begin
   lv14 = st14&.success? ? JSON.parse(out14)["members"].map { |m| m["level"] }.uniq : nil
   check.call("a save asked at Lv #{top14 + 10} is made at the table's top (#{lv14.inspect}, top #{top14}) and says so (#{err14.to_s.strip})",
              st14&.success? && lv14 == [top14] && err14.to_s.include?("top #{top14}"))
+end
+
+# A new game's English name: made from the id when not given, the one
+# given otherwise, refused when it is not ASCII; the check before the store
+# tells (does not stop on) an English name that is not English letters.
+Dir.mktmpdir("rpg_e14_test") do |tmp|
+  a = RpgEditor::NewGame.create("e14_trial", "試し", parent: tmp)
+  b = RpgEditor::NewGame.create("e14_named", "試し", name: "Lamp Quest", parent: tmp)
+  nonascii = begin
+    RpgEditor::NewGame.create("e14_bad", "試し", name: "試し", parent: tmp)
+    false
+  rescue RpgEditor::NewGame::Refused
+    true
+  end
+  na = File.read(File.join(a, "e14_trial.app.toml"))[/^app_screen_name = (.*)$/, 1]
+  nb = File.read(File.join(b, "e14_named.app.toml"))[/^app_screen_name = (.*)$/, 1]
+  pa = RpgEditor::Prestore.new(RpgEditor::Project.new(a)).run[:items].find { |i| i[:label] == "名前 (en)" }
+  tp = File.join(b, "e14_named.app.toml")
+  File.write(tp, File.read(tp).sub(/^app_screen_name = .*$/, 'app_screen_name = "試し"'))
+  pb = RpgEditor::Prestore.new(RpgEditor::Project.new(b)).run
+  nb2 = pb[:items].find { |i| i[:label] == "名前 (en)" }
+  check.call("a new game's English name is made from the id (#{na}) or given (#{nb}), a Japanese one refused; " \
+             "the check before the store tells a Japanese English name (#{nb2 && nb2[:state]}) without stopping",
+             na == '"E14 Trial"' && nb == '"Lamp Quest"' && nonascii && pa && pa[:state] == "ok" &&
+             nb2 && nb2[:state] == "note" && !File.exist?(File.join(tmp, "e14_bad")))
+end
+
+# A key new to game.json goes on a line of its own; one new to an entry
+# written on one line stays on that line.
+begin
+  gtext = File.read(File.join(project.root, "apps", "star_well", "scenario", "game.json"))
+  jt = RpgEditor::JsonText.new(gtext)
+  gd = jt.data
+  gd["e14_new"] = "x"
+  gd["start"]["e14"] = 1
+  out14 = jt.write(gd)
+  check.call("a key new to game.json is written on a line of its own, one new to a one-line entry on that line",
+             out14.include?(",\n  \"e14_new\": \"x\"\n}") && out14[/^.*"start".*$/].include?(%("e14": 1})) &&
+             JSON.parse(out14) == gd)
+end
+
+# Things put on an exit that is a (locked) door, and a way that lands
+# there, are meant: not told. A step on an exit is told (the exit goes
+# first, the step never runs).
+begin
+  swp = RpgEditor::Project.new(File.join(project.root, "apps", "star_well"))
+  mt14 = RdMapText.new(File.read(swp.map_path("well1")), swp.map_path("well1"))
+  e14 = mt14.exits.last
+  mt14.rows[e14.y] = mt14.rows[e14.y].dup
+  mt14.rows[e14.y][e14.x] = "L"
+  at14 = "[#{e14.x}, #{e14.y}]"
+  ev14 = File.read(swp.events_path("well1")) + "\nsearch at: #{at14} do\n  say \"x\"\nend\n"
+  evs14 = ev14 + "\nstep at: #{at14} do\n  say \"x\"\nend\n"
+  ev2_14 = File.read(swp.events_path("well2")) + "\nsearch at: [3, 11] do\n  warp :well1, #{e14.x}, #{e14.y}\nend\n"
+  w1 = RpgEditor::Places.new(swp, maps: { "well1" => mt14.to_s }, events: { "well1" => ev14, "well2" => ev2_14 })
+  w2 = RpgEditor::Places.new(swp, maps: { "well1" => mt14.to_s }, events: { "well1" => evs14 })
+  told = w2.check("well1")[:warnings]
+  check.call("on a locked door that is an exit, a search and a warp that lands there are not told " \
+             "(#{(w1.check('well1')[:warnings] + w1.check('well2')[:warnings]).inspect}); a step there is (#{told.inspect})",
+             w1.check("well1")[:warnings].empty? && w1.check("well2")[:warnings].empty? &&
+             told.size == 1 && told[0].include?("the step never runs"))
 end
 
 # The bake: the maps and the sheets made again are the same bytes.

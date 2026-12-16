@@ -21,7 +21,10 @@
 #             cannot stand, a person or a search no one can reach (from a
 #             square beside it, or across a shop counter), a step where one
 #             cannot step, two people of one id on a map (they share the
-#             event's records: me.self, me.first_time?)
+#             event's records: me.self, me.first_time?), a step on an exit
+#             (the exit goes first). A door or locked door that is an exit
+#             counts as a square one stands on: what is put there, or a
+#             way that lands there, is meant.
 require "json"
 require_relative "event_script"
 
@@ -152,13 +155,25 @@ module RpgEditor
       x.between?(0, t.width - 1) && y.between?(0, t.height - 1)
     end
 
-    def standable?(name, x, y) = walk_of(name, x, y) == "walk"
+    def standable?(name, x, y) = walk_here(name, x, y) == "walk"
+
+    # The square's walk as the checks see it: a door or a locked door that
+    # is an exit of the map counts as walk (the party goes in through it;
+    # one put there, or a way that lands there, is meant).
+    def walk_here(name, x, y)
+      w = walk_of(name, x, y)
+      return "walk" if %w[door lock].include?(w) && exit_at?(name, x, y)
+
+      w
+    end
+
+    def exit_at?(name, x, y) = map(name).exits.any? { |e| e.x == x && e.y == y }
 
     # Faced from a square beside it, or across a counter beside it.
     def reachable?(name, x, y)
       [[0, 1], [0, -1], [1, 0], [-1, 0]].any? do |dx, dy|
-        w = walk_of(name, x + dx, y + dy)
-        w == "walk" || (w == "counter" && walk_of(name, x + dx * 2, y + dy * 2) == "walk")
+        w = walk_here(name, x + dx, y + dy)
+        w == "walk" || (w == "counter" && walk_here(name, x + dx * 2, y + dy * 2) == "walk")
       end
     end
 
@@ -171,7 +186,7 @@ module RpgEditor
         x = o[:x]
         y = o[:y]
         where = "#{name}: #{o[:kind]} #{o[:label]} (#{x}, #{y})"
-        w = walk_of(name, x, y)
+        w = walk_here(name, x, y)
         case o[:kind]
         when "chest"
           chests << [x, y]
@@ -183,7 +198,9 @@ module RpgEditor
         when "search"
           out << "#{where}: no one can come beside it to search" unless w == "walk" || reachable?(name, x, y)
         when "step"
-          out << "#{where}: on a square one cannot step on" unless w == "walk"
+          if w != "walk" then out << "#{where}: on a square one cannot step on"
+          elsif exit_at?(name, x, y) then out << "#{where}: on an exit, which is taken first: the step never runs"
+          end
         end
       end
       ids = objects(name).select { |o| o[:kind] == "person" }.map { |o| o[:label] }
