@@ -21,7 +21,7 @@ step at: [10, 8] do
       say "トキは星のかけらを\n手に入れた！"
       say "さあ、村へ帰ろう。"
       fade_out
-      warp :village, :plaza
+      warp :village, :plaza, arrive: true
       fade_in
     end
   end

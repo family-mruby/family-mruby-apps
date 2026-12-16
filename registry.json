@@ -2010,12 +2010,12 @@
         "rd_engine"
       ],
       "requires_min": {
-        "rd_engine": "1.1.1"
+        "rd_engine": "1.2.0"
       },
       "min_os": "3.5.2",
       "stage": "dev",
       "base": "apps/star_well/",
-      "sha256": "0cf178f274632892870bf84caf7b2f131065c46d3f60ca6e9371a573a92c3b1a",
+      "sha256": "c09d5924b46f7d216e9abee4bcb7702e7daa373ad32a2dec33ca3f1f1b349449",
       "images": [
         {
           "path": "star_well.png",
@@ -2093,7 +2093,7 @@
         },
         {
           "path": "scenario/events/village.rb",
-          "size": 3979
+          "size": 4130
         },
         {
           "path": "scenario/events/well1.rb",
@@ -2101,7 +2101,7 @@
         },
         {
           "path": "scenario/events/well2.rb",
-          "size": 1045
+          "size": 1059
         },
         {
           "path": "scenario/sounds/battle.fmsq",

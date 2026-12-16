@@ -18,7 +18,7 @@ app_env = ["modern"]
 app_min_width = 426
 app_min_height = 240
 app_requires = ["rd_engine"]
-app_requires_min = { rd_engine = "1.1.1" }
+app_requires_min = { rd_engine = "1.2.0" }
 app_min_os = "3.5.2"
 app_license = "MIT"
 # Being made: a store lists it only with Show apps in development on. To offer

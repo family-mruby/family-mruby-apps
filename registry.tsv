@@ -338,7 +338,7 @@ F	13_thanks.png	278
 F	14_good_night.png	282
 F	15_thumbs_up.png	239
 I	stamps_basic.png	1230
-A	star_well	0.1.0	Star Well	星灯りの井戸	A small RPG made with the RPG editor: bring the star light back to the village	RPG エディタで作った小さな RPG。村の星灯りを取り戻す	game	Family mruby	modern	426	240			0cf178f274632892870bf84caf7b2f131065c46d3f60ca6e9371a573a92c3b1a	apps/star_well/			rd_engine	3.5.2	dev
+A	star_well	0.1.0	Star Well	星灯りの井戸	A small RPG made with the RPG editor: bring the star light back to the village	RPG エディタで作った小さな RPG。村の星灯りを取り戻す	game	Family mruby	modern	426	240			c09d5924b46f7d216e9abee4bcb7702e7daa373ad32a2dec33ca3f1f1b349449	apps/star_well/			rd_engine	3.5.2	dev
 F	star_well.app.toml	1243
 F	star_well.app.rb	349
 F	scenario/game.json	1138
@@ -356,9 +356,9 @@ F	scenario/gfx/monsters.png	2531
 F	scenario/gfx/tiles_world.png	3819
 F	scenario/events/common.rb	175
 F	scenario/events/field.rb	269
-F	scenario/events/village.rb	3979
+F	scenario/events/village.rb	4130
 F	scenario/events/well1.rb	632
-F	scenario/events/well2.rb	1045
+F	scenario/events/well2.rb	1059
 F	scenario/sounds/battle.fmsq	1437
 F	scenario/sounds/boss.fmsq	1445
 F	scenario/sounds/dungeon.fmsq	540
@@ -370,7 +370,7 @@ F	scenario/sounds/title.fmsq	948
 F	scenario/sounds/town.fmsq	822
 F	scenario/sounds/win.fmsq	235
 I	star_well.png	6431
-Q	rd_engine	1.1.1
+Q	rd_engine	1.2.0
 A	talk_board	1.0.1	Talk Board	伝言板	A message board other machines post to over Asterism. Needs a second board running Talk	ほかの端末から Asterism で書き込める伝言板。伝言を動かすもう 1 台の端末が要る	tool	Family mruby	retro,modern					637e68b4beedc729f0f0d1b6e7cbc5f68e0dacdbf9e662956b57cfcbf653c1f5	apps/talk_board/				3.5.2
 F	talk_board.app.toml	646
 F	talk_board.app.rb	1858

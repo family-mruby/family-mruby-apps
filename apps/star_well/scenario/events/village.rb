@@ -8,6 +8,9 @@ arrive do
     balloon :player, :surprise
     say "トキ「……祠の灯りが、\n消えてる！」"
     say "トキ「長老さまに\n聞いてみよう。」"
+  elsif bag.has?("星のかけら")
+    balloon :player, :music
+    say "トキ「村に帰ってきた！\n星のかけらを\n祠に戻そう。」"
   end
 end
 
