@@ -439,19 +439,26 @@ class RdWorld
     end
   end
 
-  # The monsters met at the map's (x, y): the first encounter whose area holds
-  # it (one without an area holds every square), or nil.
+  # The monsters met at the map's (x, y): the first encounter whose area and
+  # region hold it (one without an area holds every square, one without a
+  # region every region), or nil.
   def zone(x, y)
     list = @encounters
     return nil unless list
     i = 0
     while i < list.size
       a = list[i][3]
-      return list[i] if a.nil? || (x >= a[0] && y >= a[1] && x <= a[2] && y <= a[3])
+      r = list[i][4]
+      if (a.nil? || (x >= a[0] && y >= a[1] && x <= a[2] && y <= a[3])) && (r.nil? || @map.region(x, y) == r)
+        return list[i]
+      end
       i += 1
     end
     nil
   end
+
+  # The region of the square the leader stands on (player.region).
+  def region_here = @map.region(@walk.xs[0] - @map.pad_x, @walk.ys[0] - @map.pad_y)
 
   # Steps until the next monsters: about @encounter's every, on average.
   def calm = @encounter ? 1 + rand(@encounter[0] * 2 - 1) : 0

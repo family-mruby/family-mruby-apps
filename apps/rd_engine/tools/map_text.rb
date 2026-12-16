@@ -10,6 +10,13 @@
 #   ---
 #   commands: exit X Y MAP X Y [DIR], edge MAP X Y [DIR],
 #             place NAME X Y [DIR], comments
+#   --- regions                  (only on a map with regions painted)
+#   comments, then the regions: one character a square, as the rows
+#   are laid out: . none, 1 to 9 the square's region
+#
+# A region is a number painted on squares: `encounter ..., region: N` in
+# the events meets its monsters only there, and player.region reads it
+# (rd_engine 1.3.0). A map with none painted has no regions part.
 #
 # A place is a named square of this map. An exit or the edge may lead to
 # one by its name instead of the numbers: exit X Y MAP NAME [DIR],
@@ -21,6 +28,9 @@ class RdMapText
   class Invalid < StandardError; end
 
   SEP = /\A---\s*\z/
+  REGION_SEP = /\A--- regions\s*\z/
+  REGION_ROW = /\A[.1-9]+\z/
+  REGION_HEAD = "# a square's region: . none, 1 to 9 (encounter region:, player.region)"
   NAME = /\A[a-z_][a-z0-9_]*\z/
   NUMBER = /\A-?\d+\z/
   DIRS = %w[down up left right].freeze
@@ -53,7 +63,36 @@ class RdMapText
     @rows = first <= last ? body[first..last] : []
     raise Invalid, "#{path}: an empty line among the rows" if @rows.any?(&:empty?)
 
-    @cmds = lines[(seps[1] + 1)..]
+    rest = lines[(seps[1] + 1)..]
+    at = rest.index { |l| l.match?(REGION_SEP) }
+    @cmds = at ? rest[0...at] : rest
+    read_regions(rest[at..]) if at
+  end
+
+  # The regions, a String a row (as the rows), or nil when none is painted.
+  def regions = @regions&.dup
+
+  # The region of square (x, y), 0 when none.
+  def region_at(x, y)
+    c = @regions&.[](y)&.[](x)
+    c.nil? || c == "." ? 0 : c.to_i
+  end
+
+  # The regions replaced: rows of . and 1 to 9 the size of the map, or
+  # nil (or every square .) to have none.
+  def regions=(rows)
+    rows = rows && Array(rows).map(&:to_s)
+    if rows.nil? || rows.all? { |r| r.delete(".").empty? }
+      @regions = nil
+      return
+    end
+    unless rows.size == height && rows.all? { |r| r.size == width && r.match?(REGION_ROW) }
+      raise Invalid, "#{@path}: the regions are #{width}x#{height} squares of . and 1 to 9"
+    end
+
+    @region_sep ||= "--- regions"
+    @region_head ||= [REGION_HEAD]
+    @regions = rows
   end
 
   def header(key)
@@ -112,10 +151,12 @@ class RdMapText
 
   def to_h
     { name: File.basename(@path, ".txt"), tiles: tiles, border: border, width: width, height: height,
-      rows: @rows, exits: exits.map(&:to_h), edge: edge&.to_h, places: places.map(&:to_h) }
+      rows: @rows, exits: exits.map(&:to_h), edge: edge&.to_h, places: places.map(&:to_h), regions: regions }
   end
 
-  # The rows replaced (each the same length, as make_maps wants).
+  # The rows replaced (each the same length, as make_maps wants). The
+  # regions, when there are any, are cut or grown (with .) to the new size
+  # at the right and the bottom.
   def rows=(rows)
     rows = Array(rows).map(&:to_s)
     raise Invalid, "#{@path}: no rows" if rows.empty?
@@ -123,6 +164,11 @@ class RdMapText
     raise Invalid, "#{@path}: a row holds a space or a control character" if rows.any? { |r| r.match?(/[\s[:cntrl:]]/) }
 
     @rows = rows
+    return unless @regions && (@regions.size != height || @regions[0].size != width)
+
+    w = width
+    cut = @regions.first(height).map { |r| r.size >= w ? r[0, w] : r + "." * (w - r.size) }
+    self.regions = cut + ["." * w] * (height - cut.size)
   end
 
   # exits: [{line:, x:, y:, map:, tx:, ty:, place:, dir:}] (place, or tx
@@ -170,11 +216,28 @@ class RdMapText
 
   def to_s
     body = [""] * @rows_before + @rows + [""] * @rows_after
-    text = (@head + [@sep[0]] + body + [@sep[1]] + @cmds).join("\n")
+    lines = @head + [@sep[0]] + body + [@sep[1]] + @cmds
+    lines += [@region_sep] + @region_head + @regions if @regions
+    text = lines.join("\n")
     @final_newline ? "#{text}\n" : text
   end
 
   private
+
+  # The lines from "--- regions" on: comments (and empty lines) first, then
+  # one row a row of the map.
+  def read_regions(lines)
+    @region_sep = lines[0]
+    body = lines[1..]
+    first = body.index { |l| !(l.strip.empty? || l.start_with?("#")) } || body.size
+    @region_head = body[0...first]
+    rows = body[first..]
+    unless rows.size == height && rows.all? { |r| r.size == width && r.match?(REGION_ROW) }
+      raise Invalid, "#{@path}: after --- regions, #{height} rows of #{width} squares, each . or 1 to 9"
+    end
+
+    @regions = rows
+  end
 
   def norm_exit(e)
     e = e.transform_keys(&:to_s)

@@ -39,6 +39,9 @@ class RdMap
     @open = @bin.offset("OPEN")
     @places = @bin.has?("PLAC") ? @bin.offset("PLAC") : 0
     @places_end = @bin.has?("PLAC") ? @places + @bin.length("PLAC") : 0
+    @own_w = @bin.u16(at + 4)
+    @own_h = @bin.u16(at + 6)
+    @regions = @bin.has?("REGN") ? @bin.offset("REGN") : nil
   end
 
   def to_square(x, y) = [x + @pad_x, y + @pad_y]
@@ -105,6 +108,13 @@ class RdMap
       at += 1 + n + 5
     end
     nil
+  end
+
+  # The region painted on the map's own (x, y): 1 to 9, or 0 when none
+  # (or the map has no regions). Read from the file's String. 1.3.0.
+  def region(x, y)
+    return 0 if @regions.nil? || x < 0 || y < 0 || x >= @own_w || y >= @own_h
+    @bin.u8(@regions + y * @own_w + x)
   end
 
   private

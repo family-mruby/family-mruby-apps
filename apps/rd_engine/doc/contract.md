@@ -4,6 +4,7 @@
 - 2026-12-16: 台詞の音 (game.json の `voice`、`person ... voice:`) を足した (版 1.1.0)
 - 2026-12-16: 戦闘の選ぶ箱を画面の左に置いた (版 1.1.1。約束は変わらない)
 - 2026-12-16: `warp`・`outside` に `arrive: true` を足した (版 1.2.0)
+- 2026-12-16: リージョン (地図に塗る番号の層、`encounter ..., region:`、`player.region`) を足した (版 1.3.0)
 
 イベントの書き方 (エディタでブロックになる形の一覧と、同じ意味の書き換え) は [events.md](events.md)。
 
@@ -59,7 +60,7 @@ end
 `scenario/src/` と `art/` (PC だけ。エンジンの道具が読む):
 
 - `src/<set>.tiles` (タイルの意味。形は rpg_demo の `world.tiles` の頭)、`src/maps/<map>.txt` (地図の文字の絵と
-  `exit` `edge` `place` の行。形は `tools/map_text.rb` の頭)、`src/music/*.mml`、`src/balance.json`
+  `exit` `edge` `place` の行、塗った地図だけ最後に `--- regions` の後のリージョンの層。形は `tools/map_text.rb` の頭)、`src/music/*.mml`、`src/balance.json`
   (RPG エディタの戦闘バランスの見込み)
 - `art/`: 素材の PNG と `CREDITS.md` (CC0 だけ)
 
@@ -95,6 +96,13 @@ RPG エディタはこの 3 つのファイルからイベントの言葉と名�
 その地図を描いた更新の終わりに動かす。1 つのイベントで warp を何度かしたときは、最後の warp が決める。
 `outside :map, :place, arrive: true` は、ヌケミチで出た先の arrive を、呪文の後に動かす。1.2.0 から
 (使うゲームは `app_requires_min` を 1.2.0 にする)。
+
+リージョンは地図のマスに塗る番号 (1〜9、0 は塗っていない)。地図のテキストの最後の `--- regions` の後に、地図の行と
+同じ並びで 1 マス 1 文字 (`.` が 0) に書き、焼くと地図の `REGN` の区画に入る (塗っていない地図は区画を持たない)。
+`encounter every: 20, foes: [...], region: 2` はその番号のマスだけで出る。`area:` と両方を書いたら両方を満たすマス
+で、今までどおり最初に当てはまった行が使われる。イベントの中では `player.region` で隊の先頭のいるマスの番号を読める
+(塗っていなければ 0)。1.3.0 から (使うゲームは `app_requires_min` を 1.3.0 にする)。`REGN` を持たない地図は
+1.2.0 以前のエンジンでも今までどおり読める。
 
 台詞の音は、文字が出るたびに SUB APU の矩形波で短く鳴る (空白・句読点・中黒・三点リーダでは鳴らない)。
 続けて鳴るのは BLIP_GAP (60 ms) に 1 回までなので、速い文字 (戦闘) では数文字に 1 回になる。ほかの効果音が

@@ -23,6 +23,10 @@
 #   encounter every: 18, foes: [:bee], area: [0, 0, 20, 10]
 #                                      # ... in the rectangle (x0, y0)-(x1, y1);
 #                                      # the first one the party stands in counts
+#   encounter every: 18, foes: [:bee], region: 2
+#                                      # ... on the squares painted region 2
+#                                      # (src/maps/<map>.txt, --- regions);
+#                                      # with area: too, both must hold (1.3.0)
 #   outside :field, 8, 22, :down       # a dungeon: where ヌケミチ leads (and
 #                                      # カエリミチ cannot be cast in it)
 #   outside :field, :lair_gate         # ... to a named place of the map
@@ -53,7 +57,7 @@ class RdMapDsl
     @chests = []                 # [x, y, item or nil, gold]
     @searches = []               # [x, y, block]
     @steps = []                  # [x, y, block]
-    @foes = nil                  # what `encounter` said: [[every, [monster id, ...], most, area], ...]
+    @foes = nil                  # what `encounter` said: [[every, [monster id, ...], most, area, region], ...]
     @way_out = nil               # what `outside` said: [map, x, y, dir, arrive] or
                                  # [map, place (a Symbol), nil, dir or nil, arrive]
     @on_arrive = nil
@@ -76,8 +80,8 @@ class RdMapDsl
                end
   end
 
-  def encounter(every:, foes:, most: 3, area: nil)
-    (@foes ||= []) << [every, foes.map { |f| f.to_s }, most, area]
+  def encounter(every:, foes:, most: 3, area: nil, region: nil)
+    (@foes ||= []) << [every, foes.map { |f| f.to_s }, most, area, region]
   end
 
   def person(id, look:, at:, dir: :down, walk: 0, gone: nil, appear: nil, voice: nil, &block)
@@ -113,7 +117,8 @@ end
 #   bag                    bag["薬草"] (how many, 0 when none),
 #                          bag.has?("薬草"), bag.items, bag.size
 #   money                  the gold the party has
-#   player                 map (a Symbol), x, y, facing (:up ..), in?(:map)
+#   player                 map (a Symbol), x, y, facing (:up ..), in?(:map),
+#                          region (the square's painted region, 0: none; 1.3.0)
 #   stats                  steps battles wins escapes play_time (seconds) saves
 #   me                     the event running: id, x, y, first_time?, self[:a]
 #   rand(n)                Ruby's own: 0 to n - 1

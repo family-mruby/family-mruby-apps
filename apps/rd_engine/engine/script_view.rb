@@ -229,7 +229,8 @@ class RdMeView
 end
 
 # The party on the map: player.map (the map's name, a Symbol), x, y,
-# facing (:down, :up, :left or :right), in?(:map).
+# facing (:down, :up, :left or :right), in?(:map), region (the region
+# painted on the leader's square, 0 when none; 1.3.0).
 class RdPlayerView
   def initialize(world)
     @world = world
@@ -240,6 +241,7 @@ class RdPlayerView
   def y = @world.where["y"]
   def facing = @world.where["dir"].to_sym
   def in?(name) = @world.where["map"] == name.to_s
+  def region = @world.region_here
 end
 
 # The journey's numbers: steps, battles, wins, escapes, play_time

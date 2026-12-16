@@ -21,6 +21,9 @@
 #           in the events name them; exits and edges are baked as numbers)
 #     OPEN  256 bytes: for each over tile id, the over tile once opened
 #           (a door: 0xFF, nothing; a chest: the open chest)
+#     REGN  (when any square has one) one byte a square of the map as written
+#           (no border), row by row: its region, 0 none or 1 to 9 (the
+#           source's "--- regions" part; rd_engine 1.3.0 reads it)
 #
 # The map is surrounded by PAD_X / PAD_Y squares of its border so the camera
 # can always keep the leader in the middle. Coordinates in the sources, the
@@ -273,7 +276,8 @@ def read_map(name)
   rows = text.rows
   width = rows.map(&:size).max
   abort "#{path}: rows differ in length" unless rows.all? { |r| r.size == width }
-  { name: name, path: path, tiles: text.tiles, border: text.border, rows: rows, cmds: text.commands }
+  { name: name, path: path, tiles: text.tiles, border: text.border, rows: rows, cmds: text.commands,
+    regions: text.regions }
 end
 
 # Each map's named places: { map => { name => [x, y, direction] } }. A name
@@ -513,6 +517,7 @@ def make_maps(argv)
     plac = places[m[:name]].map { |n, (x, y, d)| [n.bytesize].pack("C") + n.b + [x, y, d].pack("vvC") }.join.b
     chunks = { "INFO" => info, "FMAP" => fmap, "CELL" => cell, "EXIT" => exits, "OPEN" => opens[m[:tiles]] }
     chunks["PLAC"] = plac unless plac.empty?
+    chunks["REGN"] = m[:regions].join.tr(".", "0").bytes.map { |b| b - 48 }.pack("C*") if m[:regions]&.any? { |r| r.match?(/[1-9]/) }
     RdBinWriter.write(path, chunks)
     puts "wrote #{path} (#{w}x#{h}, bordered #{bw}x#{bh}, #{exits.bytesize / 10} exits, #{File.size(path)} bytes)"
   end
