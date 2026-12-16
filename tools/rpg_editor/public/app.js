@@ -678,13 +678,21 @@ async function tryRun() {
 //
 // The browser build of Family mruby, served by this server (lib/web_try.rb),
 // in a tab of its own: the saved files baked, then the game and rd_engine
-// written into it and the game started from its title. A tab still open is
+// written into it (only the files changed since) and the game started from
+// its title, or from the square chosen (a save put in its /home). A tab still open is
 // booted again and filled again (the game cannot be stopped from outside);
 // otherwise a new one is opened.
 
 const WEB_TOKEN_KEY = "rpg-editor-web-token";
 
-async function webTry() {
+// fromHere: start from the square chosen on the map (a save put in the
+// page's /home, as tryRun makes it), not from the title.
+async function webTry(fromHere) {
+  if (fromHere && !S.cursor) { status("始める場所のマスを選んでください", true); return; }
+  const at = fromHere ? {
+    map: S.map.name, x: S.cursor.x, y: S.cursor.y, dir: $("try-dir").value,
+    level: parseInt($("try-level").value, 10) || 1, flags: $("try-flags").value, items: $("try-items").value,
+  } : null;
   let token = sessionStorage.getItem(WEB_TOKEN_KEY) || "";
   const st = await api("GET", "/api/web?token=" + encodeURIComponent(token));
   if (!st.bundle) {
@@ -713,9 +721,13 @@ async function webTry() {
   if (S.dirty && !(await save())) return;
   if (!(await bake())) return;
   status(reload ? "開いているブラウザ版を起動し直して書き込んでいます..." : "ブラウザ版の起動を待って書き込んでいます...");
-  const r = await api("POST", "/api/web/run", { token, reload });
-  log("ブラウザで試す: " + r.apps.join(" + ") + " のファイル " + r.files + " 個 (" + Math.round(r.bytes / 1024) + " KB)" +
+  const r = await api("POST", "/api/web/run", Object.assign({ token, reload }, at ? { at } : {}));
+  log("ブラウザで試す: " + r.apps.join(" + ") + " のファイル " + r.files + " 個を送った (" + Math.round(r.bytes / 1024) + " KB)" +
+      (r.same ? "、変わっていない " + r.same + " 個は送らない" : r.store !== "persistent" ? " (ブラウザ版の保存先が " + r.store + " なので全部送った)" : "") +
       (r.removed.length ? "、古いファイル " + r.removed.length + " 個を消した" : "") +
+      (r.at ? "\n" + r.at.map + " (" + r.at.x + ", " + r.at.y + ") Lv " + r.at.level + " から始めるセーブを " + r.save + " に置いた" +
+              (r.previous_save ? " (前のセーブは " + r.previous_save + " に残した)" : "") +
+              (r.level_asked ? "\nレベル " + r.level_asked + " はレベルの表の上限を超えるので、上限の " + r.at.level + " で作りました" : "") : "") +
       "、" + r.launched + " を起動 (pid " + r.pid + ", " + r.seconds + " 秒)" +
       (r.reloaded ? "\n開いていたブラウザ版のタブを起動し直しました" : "") +
       "\n音はそのタブでキーを押すかクリックすると出ます");
@@ -982,6 +994,7 @@ $("map-delete").onclick = async () => {
 };
 
 $("m-try").onclick = () => (activeTab === "events" ? evTry() : tryRun());
+$("try-web-here").onclick = () => webTry(true).catch((e) => { log("ブラウザで試せませんでした: " + e.message, true); status("ブラウザで試せませんでした", true); });
 $("m-web").onclick = () => webTry().catch((e) => { log("ブラウザで試せませんでした: " + e.message, true); status("ブラウザで試せませんでした", true); });
 $("log-clear").onclick = () => { $("log").innerHTML = ""; };
 const cv = $("map");

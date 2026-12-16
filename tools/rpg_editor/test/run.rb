@@ -46,7 +46,7 @@
 # 17. Try in the browser (E12): see the section.
 # 18. E13: the guide's examples, a person's keywords in any order, a call of
 #    common.rb's methods, warp and outside with arrive: true (see the section).
-# 19. E14: see the section.
+# 19. E14: see the section; 17 also checks only changed files sent and a save put in the page's /home.
 # 12. Tiles and pictures, settings: every .tiles reads and writes back the
 #    same (also saved over HTTP); a tile added and dropped gives the file
 #    back; a character on the maps is not dropped; the looks reordered and
@@ -1193,7 +1193,7 @@ Dir.mktmpdir("rpg_e12_test") do |tmp|
         next unless pc == 200
 
         ans = case cmd["op"]
-              when "status" then { "result" => { "running" => true, "frame" => 5 } }
+              when "status" then { "result" => { "running" => true, "frame" => 5, "home" => "persistent" } }
               when "launch" then launched << cmd["path"]; { "result" => { "pid" => 7 } }
               when "fs"
                 pth = cmd["path"]
@@ -1203,8 +1203,13 @@ Dir.mktmpdir("rpg_e12_test") do |tmp|
                 when "ls"
                   kids = files.keys.select { |f| f.start_with?("#{pth}/") }.map { |f| f.delete_prefix("#{pth}/").split("/") }
                   if kids.empty? then { "error" => "No such file or directory" }
-                  else { "result" => { "entries" => kids.map { |k| { "name" => k[0], "dir" => k.size > 1, "size" => 1 } }.uniq } }
+                  else
+                    { "result" => { "entries" => kids.map do |k|
+                      { "name" => k[0], "dir" => k.size > 1, "size" => k.size > 1 ? 0 : files["#{pth}/#{k[0]}"].bytesize }
+                    end.uniq } }
                   end
+                when "cat"
+                  files[pth] ? { "result" => { "base64" => Base64.strict_encode64(files[pth]) } } : { "error" => "No such file" }
                 end
               else { "error" => "unknown op" }
               end
@@ -1217,6 +1222,27 @@ Dir.mktmpdir("rpg_e12_test") do |tmp|
                "one (#{Array(r['removed']).join(', ')}) and launches the game by its path (#{launched.join(', ')})",
                code == 200 && files == want && r["files"] == want.size && launched == ["/app/usr/#{File.basename(app)}/#{File.basename(app)}.app.rb"] &&
                r["removed"] == ["#{File.basename(app)}/old_file.rb"])
+    # E14: again with nothing changed sends nothing; a file the page lost
+    # (or holds at another size) is sent again; a run from a square puts a
+    # save in the page's /home and keeps the one there before.
+    code, r2 = go.call(srv.port, Net::HTTP::Post, "/api/web/run", { token: tok })
+    lost = want.keys.last
+    files.delete(lost)
+    files[want.keys.first] = "x"
+    hid = File.basename(app)
+    files["/flash/home/#{hid}.save.json"] = "{\"old\":1}"
+    start = JSON.parse(File.read(File.join(app, "scenario", "game.json")))["start"]
+    code3, r3 = go.call(srv.port, Net::HTTP::Post, "/api/web/run",
+                        { token: tok, at: { map: start["map"], x: start["x"], y: start["y"], dir: "up", level: 2 } })
+    sv = (JSON.parse(files["/flash/home/#{hid}.save.json"].to_s) rescue {})
+    keptf = r3 && r3["previous_save"] && File.join(project.root, r3["previous_save"])
+    check.call("again with nothing changed: #{r2['files']} sent, #{r2['same']} not (#{code}); a lost file and one of another size " \
+               "sent again (#{r3['files']}); a save for #{start['map']} (#{start['x']}, #{start['y']}) put in /home (#{code3}), " \
+               "the one before kept (#{r3['previous_save']})",
+               code == 200 && r2["files"].zero? && r2["same"] == want.size && code3 == 200 && r3["files"] == 2 &&
+               files.slice(*want.keys) == want && !sv.empty? && sv.to_s.include?(start["map"]) && r3["at"]["level"] == 2 && r3["save"] == "/home/#{hid}.save.json" &&
+               keptf && File.read(keptf) == "{\"old\":1}")
+    File.delete(keptf) if keptf && File.exist?(keptf)
     _, st2 = go.call(srv.port, Net::HTTP::Get, "/api/web?token=#{tok}")
     c5, = go.call(srv.port, Net::HTTP::Post, "/api/web/session", {}, {})
     check.call("the page counts as open while it asks (#{st2['open']}); its answers need no editor header (#{nohdr.uniq.join(',')}), " \

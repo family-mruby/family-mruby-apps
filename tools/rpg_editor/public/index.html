@@ -74,12 +74,14 @@
     <div id="places-panel"></div>
     <div class="wtitle">敵が出る (範囲)</div>
     <div id="enc-panel"></div>
-    <div class="wtitle">ランタイムで試す</div>
+    <div class="wtitle">選んだマスから試す</div>
     <div id="try-panel">
       <label>レベル <input id="try-level" type="number" min="1" max="99" value="1"></label>
       <label>向き <select id="try-dir"><option>down</option><option>up</option><option>left</option><option>right</option></select></label>
       <label>フラグ <input id="try-flags" placeholder="quest,..."></label>
       <label>持ち物 <input id="try-items" placeholder="上薬草,..."></label>
+      <div><button id="try-web-here" title="選んだマスから始めるセーブをブラウザ版の /home に置き、続きから起動 (ブラウザ版にあったセーブは .work/rpg_editor/saves/ に残す)">ブラウザ版でここから</button>
+      <span class="hint">ランタイムは上の「ランタイムで試す」</span></div>
     </div>
   </div>
 </div>

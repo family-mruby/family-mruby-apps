@@ -69,7 +69,9 @@
 #   POST /api/open                        {id} -> the editor opens that game (beside this one or in apps/)
 #   GET  /api/web?token=T                 the browser build: where it is, how to make it, that page open?
 #   POST /api/web/session                 -> a new browser page {token, url} (WebTry)
-#   POST /api/web/run                     {token, reload} -> the game and what it requires written there, started
+#   POST /api/web/run                     {token, reload, at} -> the game and what it requires written there (only
+#                                         the files changed since), started; at {map, x, y, dir, level, flags,
+#                                         items}: from a save made there (as /api/try), put in the page's /home
 #   GET  /web/T/NAME                      the browser build's files (index.html?drive=1, core_web.*)
 #   GET  /web/T/drive/cmd, POST .../res   that page's commands and answers (the ?drive=1 relay)
 Encoding.default_external = Encoding::UTF_8
@@ -205,7 +207,10 @@ module RpgEditor
       in ["POST", "/api/web/session"] then json(web.new_session)
       in ["POST", "/api/web/run"]
         d = body(req)
-        json(web.run(d["token"].to_s, p.app, reload: d["reload"] == true))
+        at = d["at"].is_a?(Hash) ? p.web_save(d["at"]) : nil
+        r = web.run(d["token"].to_s, p.app, reload: d["reload"] == true, save: at && at[:text], keep: at && at[:keep])
+        r[:previous_save] = r[:previous_save] ? p.rel(at[:keep]) : nil
+        json(at ? r.merge(at: at[:save], level_asked: at[:level_asked]) : r)
       in ["GET", %r{\A/web/(\h+)/drive/cmd\z}]
         cmd = web.poll(Regexp.last_match(1))
         cmd ? json(cmd) : [204, {}, ""]

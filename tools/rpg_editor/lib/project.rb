@@ -415,6 +415,21 @@ module RpgEditor
       raise Refused, e.message
     end
 
+    # A save for the browser build (WebTry#run's save:), from the same
+    # params as try: {text, keep (where the page's old save goes), save
+    # (what it is), level_asked}.
+    def web_save(params)
+      map = params["map"].to_s
+      check_map_name(map)
+      x = Integer(params["x"])
+      y = Integer(params["y"])
+      dir = DIRS.include?(params["dir"]) ? params["dir"] : "down"
+      level = Integer(params["level"] || 1).clamp(1, 99)
+      text, top = make_save(map, x, y, dir, level, params["flags"].to_s, params["items"].to_s)
+      { text: text, keep: File.join(work, "saves", "#{stamp}-web-#{@id}.save.json"),
+        save: { map: map, x: x, y: y, dir: dir, level: top || level }, level_asked: top && level }
+    end
+
     # The save's text, and the level it was made at when the one asked for is
     # above the top of the levels table (nil otherwise).
     def make_save(map, x, y, dir, level, flags, items)

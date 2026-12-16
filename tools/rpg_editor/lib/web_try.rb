@@ -16,8 +16,21 @@
 # /flash/app/usr/ID/): what Manifest.install_files lists for the game and for
 # each app it requires (FmrbDev::Runtime#requires_of), the same rule
 # device_push follows.
+#
+# A file is sent only when it changed since this server last put it there
+# (its SHA-256 then, and the size the page lists now): the page keeps
+# /app/usr in IndexedDB across reloads. That is trusted only while the
+# page says its store is "persistent"; otherwise (a second tab's copy, no
+# storage) everything is sent. A page still running the game is booted
+# again all the same: the page has no command to stop an app.
+#
+# With a save (run's save:, mksave.rb's text), it is put at
+# /flash/home/ID.save.json first and the game continues from it; the save
+# the page had there is kept in .work/rpg_editor/saves/ (keep:).
 require "base64"
+require "digest"
 require "json"
+require "fileutils"
 require "securerandom"
 require_relative "../../manifest"
 
@@ -49,6 +62,7 @@ module RpgEditor
       @set = set && !set.to_s.empty? ? File.expand_path(set) : nil
       @sessions = {}
       @m = Mutex.new
+      @sent = {}       # page path -> SHA-256 of what this server put there
     end
 
     # The bundle's directory, or nil; looked for again each time (it may be
@@ -141,7 +155,9 @@ module RpgEditor
 
     # POST /api/web/run: the page (booted again first when reload), then
     # every file of the game and what it requires, then the game started.
-    def run(token, app, reload: false, log: nil)
+    # save: a save's text to start from, put at /flash/home/ID.save.json;
+    # keep: a path where the page's save there before is written.
+    def run(token, app, reload: false, save: nil, keep: nil)
       s = session(token) or raise Refused, "that browser page is not known (press the button again)"
       apps = plan(app)
       s.run_lock.synchronize do
@@ -153,28 +169,44 @@ module RpgEditor
           sleep 1 # the old page is still asking until it goes
         end
         wait_running(s)
+        store = request(s, { "op" => "status" }, 5)["home"]
+        trust = store == "persistent"
+        @sent.clear unless trust
         sent = 0
+        same = 0
         bytes = 0
         removed = []
         apps.each do |id, dir, names|
           base = "/flash/app/usr/#{id}"
-          (tree(s, base) - names).each do |n|
+          there = tree(s, base)
+          (there.keys - names).each do |n|
             request(s, { "op" => "fs", "action" => "rm", "path" => "#{base}/#{n}" }, 10)
+            @sent.delete("#{base}/#{n}")
             removed << "#{id}/#{n}"
           end
           names.each do |n|
             data = File.binread(File.join(dir, n))
-            request(s, { "op" => "fs", "action" => "put", "path" => "#{base}/#{n}",
+            path = "#{base}/#{n}"
+            sha = Digest::SHA256.hexdigest(data)
+            if trust && @sent[path] == sha && there[n] == data.bytesize
+              same += 1
+              next
+            end
+            @sent.delete(path)
+            request(s, { "op" => "fs", "action" => "put", "path" => path,
                          "base64" => Base64.strict_encode64(data) }, 20)
+            @sent[path] = sha if trust
             sent += 1
             bytes += data.bytesize
           end
         end
         id = File.basename(app)
+        kept = save && put_save(s, id, save, keep)
         path = "/app/usr/#{id}/#{id}.app.rb"
         pid = request(s, { "op" => "launch", "path" => path }, 60)["pid"]
-        { apps: apps.map(&:first), files: sent, bytes: bytes, removed: removed, launched: path, pid: pid,
-          reloaded: reload, seconds: (Time.now - t0).round(1) }
+        { apps: apps.map(&:first), files: sent, same: same, store: store, bytes: bytes, removed: removed, launched: path,
+          pid: pid, reloaded: reload, save: save ? "/home/#{id}.save.json" : nil, previous_save: kept,
+          seconds: (Time.now - t0).round(1) }
       end
     end
 
@@ -227,16 +259,38 @@ module RpgEditor
       end
     end
 
-    # The files under dir on the page, relative to it ([] when it is not there).
+    # The files under dir on the page, relative to it, with their sizes
+    # ({} when it is not there).
     def tree(s, dir, rel = "")
       entries = begin
         request(s, { "op" => "fs", "action" => "ls", "path" => dir }, 10)["entries"]
       rescue Refused
-        return []
+        return {}
       end
-      Array(entries).flat_map do |e|
-        e["dir"] ? tree(s, "#{dir}/#{e['name']}", "#{rel}#{e['name']}/") : ["#{rel}#{e['name']}"]
+      Array(entries).each_with_object({}) do |e, h|
+        if e["dir"]
+          h.merge!(tree(s, "#{dir}/#{e['name']}", "#{rel}#{e['name']}/"))
+        else
+          h["#{rel}#{e['name']}"] = e["size"]
+        end
       end
+    end
+
+    # The save put where the game reads it (/home is the page's /flash/home);
+    # the one there before written to keep first (true when there was one).
+    def put_save(s, id, text, keep)
+      path = "/flash/home/#{id}.save.json"
+      old = begin
+        request(s, { "op" => "fs", "action" => "cat", "path" => path }, 10)
+      rescue Refused
+        nil
+      end
+      if old && keep
+        FileUtils.mkdir_p(File.dirname(keep))
+        File.binwrite(keep, Base64.decode64(old["base64"].to_s))
+      end
+      request(s, { "op" => "fs", "action" => "put", "path" => path, "base64" => Base64.strict_encode64(text) }, 10)
+      !old.nil?
     end
   end
 end
