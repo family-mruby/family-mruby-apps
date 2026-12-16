@@ -319,7 +319,7 @@ begin
   code, = req.call(Net::HTTP::Put, "/api/maps/#{m}", { rows: rows, version: d["version"] })
   check.call("a control character in a row is refused (#{code})", code == 422)
   ex = d["exits"].first || { "x" => 0, "y" => 0 }
-  wall = d["rows"].each_with_index.lazy.flat_map { |row, y| row.size.times.map { |x| [x, y] } }
+  wall = d["rows"].each_with_index.flat_map { |row, y| row.size.times.map { |x| [x, y] } }
                   .find { |x, y| RpgEditor::Places.new(project).walk_of(m, x, y) == "block" }
   code, r = req.call(Net::HTTP::Put, "/api/maps/#{m}",
                      { rows: d["rows"], exits: d["exits"] + [{ x: ex["x"], y: ex["y"], map: m, tx: wall[0], ty: wall[1] }],

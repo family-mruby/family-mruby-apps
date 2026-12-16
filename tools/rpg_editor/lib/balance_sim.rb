@@ -275,6 +275,9 @@ module BalanceSim
 
   # The stage draws and sounds; here nothing is shown.
   class FakeStage
+    # Kernel#open is private: CRuby sends a call of it with a receiver to
+    # method_missing, mruby raises NoMethodError, so it is named here
+    def open(*) = nil
     def method_missing(*) = nil
     def respond_to_missing?(*) = true
   end
