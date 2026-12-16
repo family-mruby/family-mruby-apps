@@ -727,7 +727,13 @@ function fields(b, head, body) {
       body.appendChild(windowText(b, "text"));
       break;
     case "comment": head.appendChild(evText(b.text, (v) => { b.text = v.startsWith("#") ? v : "# " + v; })); break;
-    case "ruby": body.appendChild(rubyArea(b, "code")); break;
+    case "ruby": {
+      body.appendChild(rubyArea(b, "code"));
+      // a form one small change away from a block (lib/near_miss.rb): told, not rewritten
+      const h = EV.data.hints && EV.data.hints[b.code];
+      if (h) body.appendChild(el("div", { className: "hint ev-nearmiss", title: h.to }, "こう書けばブロックになります: " + h.lines.join(" / ")));
+      break;
+    }
     case "if": {
       const isAsk = b.cond.length === 1 && b.cond[0].c === "ask";
       if (!isAsk) {
@@ -988,6 +994,7 @@ async function evRenameNames() {
     status("名前を変えられませんでした", true);
   }
 }
+$("ev-guide").onclick = () => window.open("/guide", "rpg_editor_guide");
 $("ev-rename").onclick = () => evRenameNames().catch((e) => log(e.message, true));
 $("ev-common").onclick = () => {
   if (EV.dirty && !confirm("保存していない変更を捨てて開きますか")) return;

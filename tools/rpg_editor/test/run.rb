@@ -57,6 +57,7 @@ Encoding.default_external = Encoding::UTF_8
 require "json"
 require "net/http"
 require_relative "../server"
+require_relative "../lib/near_miss"
 
 app = File.expand_path(ARGV[0] || File.join(__dir__, "..", "..", "..", "apps", "rpg_demo"))
 project = RpgEditor::Project.new(app)
@@ -1250,7 +1251,7 @@ if File.exist?(guide)
       codes = cells.map { |c| c[/`([^`]+)`/, 1]&.gsub("\\|", "|") }
       next if cells[0] == "語" || cells[0] == "箱になる"
 
-      ex[mark] << (mark == "rewrite" ? codes[0, 2] : codes[1])
+      ex[mark] << (mark == "rewrite" ? codes[0, 2] + [cells[2].gsub("\\|", "|")] : codes[1])
     end
   end
   top = ->(c) { c.sub(/ do \.\.\. end\z/, " do\nend").sub(/ \.\.\. end\z/, "\nend") + "\n" }
@@ -1280,11 +1281,14 @@ if File.exist?(guide)
     b, = stmt.call("if #{c}")
     bad << c unless b && b["t"] == "if"
   end
-  ex["rewrite"].each do |box, blk|
+  ex["rewrite"].each do |box, blk, _|
     l, = stmt.call(box)
     r, = stmt.call(blk)
     bad << "#{box} -> #{blk}" unless l["t"] == "ruby" && r["t"] != "ruby"
   end
+  # The rewrites are the editor's hints (lib/near_miss.rb), row for row.
+  nm = RpgEditor::NearMiss.rules.map { |r| [r[:example], r[:block], r[:why]] }
+  check.call("the guide's rewrites are the editor's hints, row for row (#{nm.size})", ex["rewrite"] == nm)
   n = ex.values.sum(&:size)
   check.call("the guide's examples (#{ex.map { |k, v| "#{k} #{v.size}" }.join(', ')}) read as blocks, the rewrites' left as Ruby" \
              "#{bad.empty? ? '' : ': ' + bad.first(3).join(' / ')}",
@@ -1317,6 +1321,16 @@ check.call("a call of a method of common.rb is a block (#{calls.size}) and comes
            boxes2.all? { |c| read1.call(c)["t"] == "ruby" } &&
            RpgEditor::EventScript.new("arrive do\n  greet \"x\"\nend\n").objects[0][:model]["body"][0]["t"] == "ruby" &&
            RpgEditor::EventScript.methods_of("def a(x, y = 1, *r)\nend\ndef b(k:)\nend\ndef c\nend\n") == { "a" => [1, nil], "c" => [0, 0] })
+hinted = RpgEditor::NearMiss.rules.map do |r|
+  code = r[:example].start_with?("if ") ? "#{r[:example]}\n  say \"x\"\nend" : r[:example]
+  h = RpgEditor::NearMiss.hint(code)
+  h && h[:lines] == [r[:block]] && RpgEditor::NearMiss.blocks?(h[:to]) && read1.call(r[:example].start_with?("if ") ? "#{r[:block]}\n  end" : r[:block])["t"] != "ruby"
+end
+check.call("each near miss (#{hinted.size}) gets its hint, the form it tells is a block; a box with no near miss, " \
+           "or one whose rewrite would still be Ruby, gets none",
+           hinted.all? && RpgEditor::NearMiss.hint("3.times { say \"x\" }").nil? &&
+           RpgEditor::NearMiss.hint("if party[:seri].alive?\nend").nil? &&
+           RpgEditor::NearMiss.hint("if party[:seri]\n  3.times { say \"x\" }\nend").nil?)
 wa = ["warp :town, :gate, arrive: true", "warp :town, 3, 4, :up, arrive: true", "warp :town, 3, 4, arrive: true"]
 wb = ["warp :town, :gate, arrive: false", "warp :town, :gate, at: true"]
 check.call("warp with arrive: true is a block in both forms and comes back the same, outside too; arrive: false stays Ruby",
@@ -1395,6 +1409,16 @@ Dir.mktmpdir("rpg_e13_test") do |tmp|
     c4, = rq.call(Net::HTTP::Post, "/api/names/rename/plan", { kind: "method", from: "nothing", to: "x" })
     _, plan = rq.call(Net::HTTP::Post, "/api/names/rename/plan", { kind: "method", from: "take_rest", to: "rest_here" })
     rq.call(Net::HTTP::Post, "/api/names/rename", { kind: "method", from: "take_rest", to: "rest_here", version: plan["version"] })
+    File.write(fpath, File.read(fpath) + "\nsearch at: [7, 7] do\n  if party[:hero]\n    say \"x\"\n  end\nend\n")
+    _, ev = rq.call(Net::HTTP::Get, "/api/events/field")
+    hh = ev["hints"].values.first
+    code, page = rq.call(Net::HTTP::Get, "/guide")
+    page = page.to_s.dup.force_encoding(Encoding::UTF_8)
+    check.call("the event screen is told the near miss (#{hh && hh['lines'].inspect}); the guide opens from the editor (#{code}, " \
+               "#{page.to_s.scan('<table>').size} tables)",
+               ev["hints"].size == 1 && hh["lines"] == ["if party.include?(:hero)"] && code == 200 &&
+               page.include?("<h1>イベントの書き方</h1>") && page.scan("<table>").size >= 5 && page.include?("<pre>"))
+    File.write(fpath, f1)
     check.call("a method renamed to a word of the events (#{c3}) or from no method (#{c4}) is refused; renamed back, the files are as they were",
                c3 == 422 && c4 == 404 && File.read(fpath) == f1 && File.read(cpath) == c1)
   ensure

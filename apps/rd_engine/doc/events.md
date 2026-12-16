@@ -160,7 +160,9 @@ end
 
 ## 5. 同じ意味でも Ruby の箱になる書き方
 
-左の形は箱になる (遊ぶ結果は右と同じ)。画面で直したいなら右の形に書き換える。
+左の形は箱になる (遊ぶ結果は右と同じ)。画面で直したいなら右の形に書き換える。エディタは、箱がこの形のどれかに
+当たるとき、箱の下に「こう書けばブロックになります: ...」と出す (知らせるだけで、書き換えはしない)。この表と
+エディタの知らせは同じ一覧 (tools/rpg_editor/lib/near_miss.rb) から来ていて、`rake rpg_editor` が食い違いを止める。
 
 <!-- check: rewrite -->
 | 箱になる | ブロックになる | 違い |
@@ -168,7 +170,7 @@ end
 | `if party[:seri]` | `if party.include?(:seri)` | 値の真偽 (`party[:id]` は、いなければ nil) |
 | `if flags[:asked] == true` | `if flags[:asked]` | `== true` を付けない |
 | `if !(money > 3)` | `if money <= 3` | 比べる形に `!` を付けず、比べ方を変える |
-| `vars[:coins] = vars[:coins] + 1` | `vars[:coins] += 1` | |
+| `vars[:coins] = vars[:coins] + 1` | `vars[:coins] += 1` | 足す・引くは `+=` `-=` で |
 | `gold(50)` | `gold 50` | 命令は括弧なし (メソッドを呼ぶときは括弧があってもよい) |
 | `say 'やあ'` | `say "やあ"` | 文字列は `"` で |
 | `warp :village, :plaza, arrive: false` | `warp :village, :plaza` | `arrive:` は `true` のときだけ書く |

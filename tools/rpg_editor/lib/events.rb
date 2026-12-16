@@ -29,6 +29,7 @@ require "tmpdir"
 require_relative "event_script"
 require_relative "refs"
 require_relative "places"
+require_relative "near_miss"
 
 module RpgEditor
   class Events
@@ -51,7 +52,22 @@ module RpgEditor
       t = text(map)
       es = script(t, map)
       { map: map, version: version(t), objects: es.objects.map { |o| o.except(:from, :to, :at) },
-        names: names(map), window: window, unwritten: unwritten }
+        names: names(map), window: window, unwritten: unwritten, hints: hints(es, methods_for(map, t)) }
+    end
+
+    # The Ruby boxes one small change away from blocks (NearMiss): {code =>
+    # {to, lines, rules}}. Told on the screen beside the box, never written.
+    def hints(es, meths)
+      out = {}
+      es.objects.each do |o|
+        each_block(o[:model]) do |b|
+          next unless b["t"] == "ruby" && !out.key?(b["code"])
+
+          h = NearMiss.hint(b["code"], methods: meths)
+          out[b["code"]] = h if h
+        end
+      end
+      out
     end
 
     # body: { version, changes: [{index (nil: new), model (nil: drop)}] }

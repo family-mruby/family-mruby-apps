@@ -36,6 +36,7 @@
 #   GET  /api/art/monsters/NAME.png       a monster's picture
 #   GET  /api/events/MAP                  the map's events as objects and blocks, names to pick, the window
 #   PUT  /api/events/MAP                  {version, changes: [{index, model}]} -> written
+#   GET  /guide                           the guide to writing events (the engine's doc/events.md) as a page
 #   GET  /api/balance                     the places monsters are met, the expectations, the tables
 #   PUT  /api/balance                     {version, seed, runs, policy, expect} -> written
 #   POST /api/balance/run                 {seed, runs, policy, expect, keys} -> a run started
@@ -71,6 +72,7 @@ require_relative "lib/project"
 require_relative "lib/new_game"
 require_relative "lib/prestore"
 require_relative "lib/web_try"
+require_relative "lib/guide_html"
 
 module RpgEditor
   PUBLIC = File.join(__dir__, "public")
@@ -145,6 +147,7 @@ module RpgEditor
         json(p.renamer.run(d["kind"].to_s, d["from"].to_s, d["to"].to_s, d["version"].to_s))
       in ["GET", %r{\A/api/art/monsters/(\w+)\.png\z}]
         [200, { "Content-Type" => "image/png" }, p.db.pic_png(Regexp.last_match(1))]
+      in ["GET", "/guide"] then [200, { "Content-Type" => TYPES[".html"] }, GuideHtml.page(p.app)]
       in ["GET", %r{\A/api/events/(\w+)\z}] then json(p.events.read(Regexp.last_match(1)))
       in ["PUT", %r{\A/api/events/(\w+)\z}] then json(p.events.save(Regexp.last_match(1), body(req)))
       in ["GET", "/api/balance"] then json(p.balance.read)
