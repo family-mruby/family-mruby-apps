@@ -17,7 +17,7 @@ const EV = {
 
 const KIND_JA = { person: "人", chest: "宝箱", search: "調べる", step: "踏む", arrive: "着いたとき", music: "音楽",
   outside: "外への道", encounter: "敵が出る", def: "メソッド", ruby: "Ruby のまま" };
-const CMD_JA = { say: "言う", if: "もし", choose: "選ぶ", set: "フラグを立てる", clear: "フラグを消す",
+const CMD_JA = { say: "言う", talk: "会話 (台詞をまとめて)", if: "もし", choose: "選ぶ", set: "フラグを立てる", clear: "フラグを消す",
   var: "変数", flagset: "フラグに入れる", selfset: "この物の記録に入れる", give: "渡す",
   take: "取る", gold: "お金", join: "仲間に入れる", leave: "立ち去る", battle: "戦う", shop: "店", inn: "宿",
   church: "教会", recover: "回復", warp: "移る", ending: "おしまい", comment: "メモ (#)", blank: "空行", ruby: "Ruby のまま",
@@ -25,7 +25,7 @@ const CMD_JA = { say: "言う", if: "もし", choose: "選ぶ", set: "フラグ�
   fade_out: "暗くする", fade_in: "明るくする", shake: "揺らす", flash: "光らせる", se: "効果音", bgm: "曲を変える",
   heal: "HP を戻す", hurt: "ダメージ", exp: "経験値", level_up: "レベルを上げる", learn: "呪文を覚える", equip: "装備させる",
   number: "数を入れる", game_over: "ゲームオーバー", save_menu: "セーブの画面", call: "共通のメソッドを呼ぶ" };
-const ADD_ORDER = ["say", "ask", "choose", "if", "set", "clear", "var", "flagset", "selfset", "give", "take", "gold", "battle", "join", "leave",
+const ADD_ORDER = ["say", "talk", "ask", "choose", "if", "set", "clear", "var", "flagset", "selfset", "give", "take", "gold", "battle", "join", "leave",
   "shop", "inn", "church", "recover", "warp", "wait", "balloon", "move", "turn", "face_player", "fade_out", "fade_in",
   "shake", "flash", "se", "bgm", "heal", "hurt", "exp", "level_up", "learn", "equip", "number", "ending", "game_over",
   "save_menu", "call", "comment", "blank", "ruby"];
@@ -377,7 +377,8 @@ function addMenu(list, at) {
   });
   s.onchange = () => {
     if (!s.value) return;
-    list.splice(at, 0, freshBlock(s.value));
+    if (s.value === "talk") list.splice(at, 0, { t: "say", text: "1 つ目の台詞" }, { t: "say", text: "2 つ目の台詞" });
+    else list.splice(at, 0, freshBlock(s.value));
     evChanged(); evRender();
   };
   return s;
@@ -385,9 +386,76 @@ function addMenu(list, at) {
 
 function blockList(list) {
   const box = el("div", { className: "ev-list" });
-  list.forEach((b, i) => box.appendChild(blockView(list, i)));
+  for (let i = 0; i < list.length; i++) {
+    let n = 0;
+    while (i + n < list.length && talkable(list[i + n])) n++;
+    if (n >= 2) { box.appendChild(talkView(list, i, n)); i += n - 1; } else box.appendChild(blockView(list, i));
+  }
   box.appendChild(addMenu(list, list.length));
   return box;
+}
+
+// ---- a talk: says one after another, written in one box --------------------
+//
+// Two or more say blocks in a row are shown as one box, a blank line
+// between one say and the next. The model stays the say blocks (the file
+// keeps one `say` a line, read back as the same box); a say that is empty
+// or holds a blank line itself stays a box of its own.
+const TALK_SPLIT = /\n(?:[ \t]*\n)+/;
+function talkable(b) {
+  return b.t === "say" && b.text !== "" && !TALK_SPLIT.test(b.text) && !/^\n|\n$/.test(b.text);
+}
+
+function talkView(list, start, count) {
+  let n = count;
+  const d = el("div", { className: "blk blk-say blk-talk" });
+  const head = el("div", { className: "bhead" });
+  const name = el("span", { className: "bname" }, CMD_JA.talk);
+  head.appendChild(name);
+  const tools = el("span", { className: "btools" });
+  const ins = el("button", { className: "mini", title: "この上に足す" }, "+");
+  ins.onclick = () => { const s = addMenu(list, start); head.appendChild(s); s.focus(); };
+  const del = el("button", { className: "mini", title: "この会話をまとめて消す" }, "×");
+  del.onclick = () => { list.splice(start, n); evChanged(); evRender(); };
+  tools.appendChild(ins);
+  tools.appendChild(del);
+  head.appendChild(tools);
+  const body = el("div", { className: "bbody wtext" });
+  const t = el("textarea", { value: list.slice(start, start + n).map((b) => b.text).join("\n\n") });
+  const meter = el("div", { className: "meter" });
+  const upd = () => {
+    const w = EV.data.window;
+    const parts = t.value.split(TALK_SPLIT).filter((x) => x !== "");
+    t.rows = Math.max(2, t.value.split("\n").length);
+    name.textContent = CMD_JA.talk + " " + parts.length + " 個の say";
+    meter.innerHTML = "";
+    meter.appendChild(el("div", { className: "hint" }, "空行で台詞 (say) が分かれます。1 つの台詞の中の改行は窓の改行"));
+    parts.forEach((p, k) => {
+      const lines = p.split("\n");
+      const wide = lines.map((l) => textWidth(l)).filter((px) => px > w.text_w);
+      if (wide.length || lines.length > w.lines) {
+        meter.appendChild(el("div", { className: "error" }, (k + 1) + " 個目: " +
+          (wide.length ? "はみ出す行 " + wide.length + " (" + Math.max(...wide) + "/" + w.text_w + " px) " : "") +
+          (lines.length > w.lines ? lines.length + " 行 > 窓の " + w.lines + " 行" : "")));
+      }
+    });
+  };
+  t.oninput = () => {
+    let parts = t.value.split(TALK_SPLIT).map((x) => x.replace(/\n+$/, "").replace(/^\n+/, "")).filter((x) => x !== "");
+    if (!parts.length) parts = [""];
+    const says = parts.map((x) => ({ t: "say", text: x }));
+    list.splice(start, n, ...says);
+    n = says.length;
+    upd();
+    evChanged();
+  };
+  t.onchange = () => evRender();   // the blocks after it moved: draw them again
+  upd();
+  body.appendChild(t);
+  body.appendChild(meter);
+  d.appendChild(head);
+  d.appendChild(body);
+  return d;
 }
 
 function blockView(list, i) {
