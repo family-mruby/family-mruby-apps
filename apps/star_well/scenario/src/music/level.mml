@@ -1,0 +1,13 @@
+# The Waking Dragon - a level gained. Our own tune (MIT). A bar and a half, once.
+bpm 160
+loop off
+
+o5c8 e8 g8 o6c8 o5g8 o6c8 e4 g2
+
+velocity 55
+
+o4e8 g8 o5c8 e8 c8 e8 g4 e2
+
+velocity 90
+
+o2c4 e4 g4 o3c4 o2c2

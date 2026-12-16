@@ -1,0 +1,26 @@
+# village: made in the RPG editor (26x18)
+tiles world
+border T
+---
+TTTTTTTTTTTTTTTTTTTTTTTTTT
+TTTTTTTTTTTTTTTTTTTTTTTTTT
+TT......................TT
+TT......................TT
+TT..H..h..::S::..n..H...TT
+TT........::.::.........TT
+TT..........,...........TT
+TT.......t..,..t........TT
+TT..qq......,.......qq..TT
+TT..........,...........TT
+TT..,,,,,,,,,,,,,,,,,,..TT
+TT..........,...........TT
+TT..........,...........TT
+TT..h..n....,....H..h...TT
+TT..........,...........TT
+TT.t........,t........t.TT
+TTTTTTTTTTTT,.TTTTTTTTTTTT
+TTTTTTTTTTTT,.TTTTTTTTTTTT
+---
+place plaza 12 7 down
+place gate 12 16 up
+edge field village_gate down

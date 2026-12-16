@@ -1,0 +1,14 @@
+# The Waking Dragon - the field. Our own tune (MIT). 16 bars of 4/4 in F major,
+# looping. Chords: F C Dm Bb-C F C Bb C | Dm Bb F C Dm Bb C F.
+bpm 138
+loop on
+
+o5f4 a4 o6c4. o5a8 g4 e4 c2 d4 f4 a4 f4 b-4 a4 g4 e4 f4 a4 o6c4 f4 e4. d8 c4 o5g4 b-4. a8 g4 f4 g2 r4 c4 d4 f8 a8 o6d4 c4 o5b-4 a8 g8 f4 d4 c4 f8 a8 o6c4 o5a4 g4. f8 e4 c4 d4 e8 f8 a4 f4 b-4 o6d4 c4 o5b-4 a4 g4 e4 g4 f2. r4
+
+velocity 50
+
+o4a2 o5c2 o4g2 e2 f2 a2 f2 e2 a2 o5c2 o4g2 e2 d2 f2 e2 g2 f2 a2 f2 d2 c2 f2 e2 g2 f2 d2 f2 d2 e2 g2 a2. r4
+
+velocity 90
+
+o2f4 o3c4 o2f4 o3c4 o2c4 g4 c4 g4 o2d4 a4 d4 a4 o1b-4 o2f4 c4 g4 o2f4 o3c4 o2f4 o3c4 o2c4 g4 c4 g4 o1b-4 o2f4 o1b-4 o2f4 o2c4 g4 c4 g4 o2d4 a4 d4 a4 o1b-4 o2f4 o1b-4 o2f4 o2f4 o3c4 o2f4 o3c4 o2c4 g4 c4 g4 o2d4 a4 d4 a4 o1b-4 o2f4 o1b-4 o2f4 o2c4 g4 c4 e4 o2f4 c4 f2

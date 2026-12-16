@@ -1,0 +1,16 @@
+# The Waking Dragon - caves and the lair. Our own tune (MIT). 8 bars of 4/4
+# in E minor, slow and sparse, looping. Chords: Em C Am B | Em C D-B Em.
+bpm 84
+loop on
+
+velocity 75
+
+o5e2 r4 g4 f+4. e8 r2 e2 c4 o4a4 b2. r4 o5e2 r4 b4 o6c4. o5b8 r2 a4 f+4 d+4 f+4 e1
+
+velocity 40
+
+o3e4 g4 b4 g4 o3c4 e4 g4 e4 o3a4 o4c4 e4 c4 o3b4 o4d+4 f+4 d+4 o3e4 g4 b4 g4 o3c4 e4 g4 e4 o3d4 f+4 b4 o4d+4 o3e4 g4 b4 r4
+
+velocity 90
+
+o2e1 c1 o1a1 b1 o2e1 c1 d2 o1b2 o2e1

@@ -1,0 +1,14 @@
+# The Waking Dragon - a battle. Our own tune (MIT). 8 bars of 4/4 in A minor,
+# fast, looping. Chords: Am F G E | Am F Dm-E Am.
+bpm 160
+loop on
+
+o5a8 a8 o6c8 o5a8 e4 a4 f8 f8 a8 f8 c4 f4 g8 g8 b8 g8 d4 g4 g+4 b4 e4 g+4 a8 o6c8 e8 c8 o5a4 e4 f8 a8 o6c8 o5a8 f4 c4 d4 f4 e4 g+4 a2 r4 e4
+
+velocity 45
+
+o4c8 e8 c8 e8 c8 e8 c8 e8 c8 f8 c8 f8 c8 f8 c8 f8 d8 g8 d8 g8 d8 g8 d8 g8 o3b8 o4e8 o3b8 o4e8 o3b8 o4g+8 o3b8 o4g+8 o4c8 e8 c8 e8 c8 e8 c8 e8 c8 f8 c8 f8 c8 f8 c8 f8 d8 f8 d8 f8 o3b8 o4e8 o3b8 o4g+8 o4c8 e8 c8 e8 c4 r4
+
+velocity 90
+
+o2a8 >a8 <a8 >a8 <a8 >a8 <a8 >a8 o2f8 >f8 <f8 >f8 <f8 >f8 <f8 >f8 o2g8 >g8 <g8 >g8 <g8 >g8 <g8 >g8 o2e8 >e8 <e8 >e8 <e8 >e8 <e8 >e8 o2a8 >a8 <a8 >a8 <a8 >a8 <a8 >a8 o2f8 >f8 <f8 >f8 <f8 >f8 <f8 >f8 o2d8 >d8 <d8 >d8 <e8 >e8 <e8 >e8 o2a8 >a8 <a8 >a8 <a4 r4

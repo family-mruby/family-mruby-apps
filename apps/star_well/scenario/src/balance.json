@@ -1,0 +1,12 @@
+{
+  "about": "The RPG editor's battle balance (tools/rpg_editor): how the party is expected to come to each place. The editor's own data; not installed on the device (not in app_files).",
+  "seed": 1,
+  "runs": 200,
+  "policy": "basic",
+  "expect": {
+    "field:0": {"note": "field", "level": 1, "party": ["hero"], "bag": {"薬草": 2}, "equip": {"hero": ["棍棒", "布の服", null, null]}},
+    "well1:0": {"note": "well1", "level": 1, "party": ["hero", "seri"], "bag": {"薬草": 3}, "equip": {"hero": ["銅の剣", "皮の鎧", null, null], "seri": ["木の杖", "布の服", null, null]}},
+    "well2:0": {"note": "well2", "level": 3, "party": ["hero", "seri"], "bag": {"薬草": 3, "上薬草": 1}, "equip": {"hero": ["銅の剣", "皮の鎧", null, null], "seri": ["木の杖", "旅人の服", null, null]}},
+    "well2:battle:akarikui": {"note": "boss", "level": 4, "party": ["hero", "seri"], "bag": {"薬草": 3, "上薬草": 2}, "equip": {"hero": ["銅の剣", "皮の鎧", null, null], "seri": ["木の杖", "旅人の服", null, null]}}
+  }
+}
