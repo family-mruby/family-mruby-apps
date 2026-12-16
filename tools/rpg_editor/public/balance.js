@@ -83,7 +83,9 @@ function blPlaces() {
   const t = $("bl-places");
   t.innerHTML = "";
   const head = el("tr");
-  ["地方", "種類", "Lv", "顔ぶれ", "組", "勝つ", "手数", "残HP", "残MP", "いちばん苦しい組", "見立て"].forEach((h) => head.appendChild(el("th", {}, h)));
+  const sn = BL.job && BL.job.streak >= 2 ? BL.job.streak : 0;
+  ["地方", "種類", "Lv", "顔ぶれ", "組", "勝つ", "手数", "残HP", "残MP", "いちばん苦しい組", "見立て"]
+    .concat(sn ? ["続けて " + sn + " 戦 (通し)"] : []).forEach((h) => head.appendChild(el("th", {}, h)));
   t.appendChild(head);
   BL.data.regions.forEach((r) => {
     const e = blResolve(r.key);
@@ -106,9 +108,25 @@ function blPlaces() {
       tr.appendChild(el("td", {}, s && s.worst && r.kind === "encounter" ? blIds(s.worst.ids) + " " + s.worst.win + "%" : ""));
     }
     tr.appendChild(el("td", {}, s ? JUDGE_NAMES[s.judge] || "" : ""));
+    if (sn) tr.appendChild(blStreakCell(r));
     tr.onclick = () => { BL.sel = r.key; blRender(); };
     t.appendChild(tr);
   });
+}
+
+// The run of n battles in a row at r (encounters only): how many got
+// through all of them, the battles won on average, the HP left at the end
+// and the tools used along the way.
+function blStreakCell(r) {
+  const x = ((BL.job && BL.job.streaks) || []).find((q) => q.key === r.key);
+  if (r.kind !== "encounter") return el("td", {}, "");
+  if (!x) return el("td", {}, BL.job.state === "running" ? "…" : "");
+  if (x.error) return el("td", { className: "error" }, x.error);
+  const used = Object.entries(x.used || {}).map(([n, c]) => n + " " + c).join("・");
+  const td = el("td", { className: "num" }, (100 * x.through / x.runs).toFixed(1) + "% 残HP " + (x.hp === null ? "-" : pct(100 * x.hp)));
+  td.title = x.runs + " 回のうち " + x.through + " 回が " + x.n + " 戦を勝ち抜いた (平均 " + x.wins + " 勝)。" +
+    "戦いの間に回復はなく、上がったレベルはそのまま。道具は袋の分だけ方針どおり使う" + (used ? "\n使った道具 (1 回あたり): " + used : "");
+  return td;
 }
 
 function blIds(ids) { return ids.map((id) => (blMonster(id) || { name: id }).name).join("・"); }
@@ -351,14 +369,16 @@ function blChart() {
 // ---- runs ------------------------------------------------------------------
 
 function blParams() {
-  return { policy: $("bl-policy").value, runs: parseInt($("bl-runs").value, 10) || 100, seed: parseInt($("bl-seed").value, 10) || 0 };
+  return { policy: $("bl-policy").value, runs: parseInt($("bl-runs").value, 10) || 100, seed: parseInt($("bl-seed").value, 10) || 0,
+           streak: parseInt($("bl-streak").value, 10) || 0 };
 }
 
 async function blRun(keys) {
   const s = await api("POST", "/api/balance/run", Object.assign(blParams(), { expect: BL.expect, keys: keys || [] }));
   BL.job = s;
   BL.rows = [];
-  log("戦闘バランス: 回し始めた (" + BL.data.policies[s.policy] + "、1 組 " + s.runs + " 回、種 " + s.seed + ")");
+  log("戦闘バランス: 回し始めた (" + BL.data.policies[s.policy] + "、1 組 " + s.runs + " 回、種 " + s.seed +
+      (s.streak >= 2 ? "、続けて " + s.streak + " 戦" : "") + ")");
   blProgress();
   blRender();
   blPoll();

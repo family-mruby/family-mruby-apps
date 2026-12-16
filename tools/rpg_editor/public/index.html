@@ -152,6 +152,7 @@
   <label>方針 <select id="bl-policy"></select></label>
   <label>1 組 <input id="bl-runs" type="number" min="1" max="5000"> 回</label>
   <label>種 <input id="bl-seed" type="number"></label>
+  <label title="出会う地方ごとに、回復なしで続けて戦う (道具は袋から使う)。0 で回さない">続けて <input id="bl-streak" type="number" min="0" max="50" value="0" style="width:4em"> 戦</label>
   <button id="bl-run" title="見込みのある地方を全部回す">全部回す</button>
   <button id="bl-stop" title="回しているのを止める" disabled>止める</button>
   <progress id="bl-progress" value="0" max="1"></progress>

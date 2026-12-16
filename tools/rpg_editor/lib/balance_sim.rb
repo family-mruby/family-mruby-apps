@@ -10,9 +10,12 @@
 #       engine reads them, RdMapDsl) and every battle an event starts
 #       (battle :a, :b[, boss: true]), as one JSON object
 #   ruby balance_sim.rb run APP_DIR < JOB.json
-#       JOB: {"seed", "runs", "policy", "regions": [{"key", "groups": [...],
+#       JOB: {"seed", "runs", "policy", "streak", "regions": [{"key", "groups": [...],
 #       "expect": {"level", "party", "equip", "bag"}}]}; prints one JSON line
-#       per group of monsters as it is done ({"row": ...}), then {"done": n}
+#       per group of monsters as it is done ({"row": ...}), then with
+#       streak n (2 or more) one line per place of encounters ({"streak": ...}:
+#       n battles in a row, no rest between, the groups met as often as they
+#       are; the bag's herbs used as the policy uses them), then {"done": n}
 #
 # The player is a fake one with a fixed way of playing (POLICIES): it
 # answers the engine's own questions (who acts how, at whom), so the battle
@@ -126,7 +129,9 @@ module BalanceSim
     policy = POLICIES.fetch(job["policy"] || "basic") { raise ArgumentError, "no policy #{job['policy']}" }
     runs = Integer(job["runs"] || 100)
     seed = Integer(job["seed"] || 1)
-    total = job["regions"].sum { |r| r["groups"].size }
+    streak = Integer(job["streak"] || 0)
+    chained = streak >= 2 ? job["regions"].select { |r| r["kind"] == "encounter" } : []
+    total = job["regions"].sum { |r| r["groups"].size } + chained.size
     out.puts JSON.generate({ total: total })
     n = 0
     job["regions"].each do |r|
@@ -140,7 +145,62 @@ module BalanceSim
         n += 1
       end
     end
+    chained.each do |r|
+      st = begin
+        play_streak(sc, r, policy, runs, seed, streak)
+      rescue StandardError => e
+        { error: e.message }
+      end
+      out.puts JSON.generate({ streak: st.merge(key: r["key"], n: streak) })
+      n += 1
+    end
     out.puts JSON.generate({ done: n })
+  end
+
+  # runs times: one party (made as the expectation says) fights n battles
+  # of the place in a row, each group drawn as often as it is met, with no
+  # rest between (the levels its winnings bring stay). How many get
+  # through all n, how many battles they win on average, the HP left
+  # after the last (of those through).
+  def play_streak(sc, region, policy, runs, seed, n)
+    srand(seed + Zlib.crc32("#{region['key']}|streak|#{n}"))
+    ex = region["expect"] || raise("no expectation for #{region['key']}")
+    groups = region["groups"]
+    total_p = groups.sum { |g| g["p"] }
+    kinds = groups.to_h { |g| [g["ids"], g["ids"].map { |id| sc.monster(id) }] }
+    through = 0
+    wins = 0
+    hp = 0.0
+    used = Hash.new(0)
+    runs.times do
+      game = make_party(sc, ex)
+      before = game.bag.to_h { |name, c| [name, c] }
+      won = 0
+      n.times do
+        x = rand * total_p
+        g = groups.find { |q| (x -= q["p"]) <= 0 } || groups.last
+        io = FakePlayer.new(game, sc, policy)
+        b = SimBattle.new(game, io, FakeStage.new, kinds[g["ids"]], false, sc.items, sc.spells)
+        io.battle = b
+        result = begin
+          b.run
+        rescue DrawnOut
+          :drawn
+        end
+        break unless result == RdBattle::WON
+
+        won += 1
+      end
+      wins += won
+      if won == n
+        through += 1
+        ms = game.party
+        hp += ms.sum(&:hp).to_f / ms.sum(&:max_hp)
+      end
+      before.each { |name, c| used[name] += c - game.count(name) }
+    end
+    { runs: runs, through: through, wins: (wins.to_f / runs).round(2), hp: through.zero? ? nil : (hp / through).round(3),
+      used: used.select { |_, v| v.positive? }.transform_values { |v| (v.to_f / runs).round(2) } }
   end
 
   def play_group(sc, region, group, policy, runs, seed)

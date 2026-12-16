@@ -562,6 +562,16 @@ begin
   s = call.call(Net::HTTP::Get, "/api/balance/job")[1] while s["state"] == "running" && Time.now - t0 < 60
   check.call("a run over HTTP (#{code}): #{s['state']}, #{s['done']}/#{s['total']} groups, a summary for field:3",
              code == 200 && s["state"] == "done" && s["done"] == first["groups"].size && s["summary"].first["key"] == "field:3")
+  # E14: n battles in a row, no rest between (field:3 only, 20 runs)
+  code, s = call.call(Net::HTTP::Post, "/api/balance/run", { "runs" => 20, "seed" => 1, "policy" => "basic", "keys" => ["field:3"], "streak" => 5 })
+  t0 = Time.now
+  s = call.call(Net::HTTP::Get, "/api/balance/job")[1] while s["state"] == "running" && Time.now - t0 < 60
+  st = s["streaks"]&.first || {}
+  code2, = call.call(Net::HTTP::Post, "/api/balance/run", { "runs" => 1, "keys" => ["field:3"], "streak" => 99 })
+  check.call("a run of 5 battles in a row over HTTP (#{code}): #{st['through']}/#{st['runs']} through, #{st['wins']} won on average; " \
+             "a streak over the most is refused (#{code2})",
+             code == 200 && s["state"] == "done" && s["done"] == s["total"] && st["key"] == "field:3" && st["n"] == 5 &&
+             st["runs"] == 20 && st["through"].between?(0, 20) && st["wins"].between?(0, 5) && code2 == 422)
   call.call(Net::HTTP::Post, "/api/balance/run", { "runs" => 2000 })
   code, s = call.call(Net::HTTP::Post, "/api/balance/stop")
   sleep 0.5

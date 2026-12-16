@@ -30,6 +30,7 @@ module RpgEditor
     SLOTS = %w[weapon armor shield helmet].freeze   # RdItems::SLOTS, a member's four places
     DEFAULTS = { "seed" => 1, "runs" => 200, "policy" => "basic" }.freeze
     MAX_RUNS = 5000
+    MAX_STREAK = 50                 # battles in a row (0: not run)
     # What the summary calls too hard or too easy (percent of battles won,
     # percent of HP left after a win). Met on the way: a party meets many
     # in a row, so one lost in ten is already hard. A boss is met once.
@@ -122,7 +123,9 @@ module RpgEditor
 
     # --- runs -----------------------------------------------------------------
 
-    # body: {seed, runs, policy, expect, keys (default: every place)}.
+    # body: {seed, runs, policy, expect, keys (default: every place),
+    # streak (2 or more: each place of encounters also fought that many
+    # times in a row, BalanceSim.play_streak)}.
     def start(body)
       @jlock.synchronize do
         raise Project::Refused.new("a run is going on; stop it first", 409) if @job && @job[:state] == "running"
@@ -140,8 +143,11 @@ module RpgEditor
         end
         raise Project::Refused, "no place to run has an expectation" if regions.empty?
 
+        streak = Integer(body["streak"] || 0)
+        raise ArgumentError, "streak must be 0..#{MAX_STREAK}" unless streak.between?(0, MAX_STREAK)
+
         job = { "seed" => Integer(body["seed"] || 1), "runs" => runs(body["runs"] || DEFAULTS["runs"]),
-                "policy" => policy(body["policy"] || DEFAULTS["policy"]), "regions" => regions }
+                "policy" => policy(body["policy"] || DEFAULTS["policy"]), "streak" => streak, "regions" => regions }
         @job = spawn(job)
         status
       end
@@ -155,9 +161,9 @@ module RpgEditor
       return { state: "none" } unless j
 
       j[:lock].synchronize do
-        { id: j[:id], state: j[:state], done: j[:rows].size, total: j[:total], error: j[:error],
-          seed: j[:seed], runs: j[:runs], policy: j[:policy], seconds: ((j[:ended] || now) - j[:started]).round(1),
-          rows: j[:rows][from..] || [], summary: summary(j[:rows], j[:regions]) }
+        { id: j[:id], state: j[:state], done: j[:rows].size + j[:streaks].size, total: j[:total], error: j[:error],
+          seed: j[:seed], runs: j[:runs], policy: j[:policy], streak: j[:streak], seconds: ((j[:ended] || now) - j[:started]).round(1),
+          rows: j[:rows][from..] || [], streaks: j[:streaks], summary: summary(j[:rows], j[:regions]) }
       end
     end
 
@@ -304,7 +310,7 @@ module RpgEditor
     def spawn(job)
       stdin, stdout, wait = Open3.popen2(RbConfig.ruby, SIM, "run", app, err: File::NULL)
       j = { id: Time.now.strftime("%H%M%S%L"), pid: wait.pid, state: "running", rows: [], total: nil, error: nil,
-            seed: job["seed"], runs: job["runs"], policy: job["policy"], regions: job["regions"],
+            seed: job["seed"], runs: job["runs"], policy: job["policy"], streak: job["streak"], streaks: [], regions: job["regions"],
             started: now, ended: nil, lock: Mutex.new }
       stdin.write(JSON.generate(job))
       stdin.close
@@ -313,6 +319,7 @@ module RpgEditor
           d = JSON.parse(line)
           j[:lock].synchronize do
             if d["row"] then j[:rows] << d["row"]
+            elsif d["streak"] then j[:streaks] << d["streak"]
             elsif d["total"] then j[:total] = d["total"]
             elsif d["error"] then j[:error] = d["error"]
             end
