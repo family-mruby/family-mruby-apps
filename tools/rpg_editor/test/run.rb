@@ -44,6 +44,8 @@
 #    things often made at once (door, chest, move, inn) write plain lines.
 # 14. The engine as its own app and a new game (see the section).
 # 17. Try in the browser (E12): see the section.
+# 18. E13: the guide's examples, a person's keywords in any order, a call of
+#    common.rb's methods, warp and outside with arrive: true (see the section).
 # 12. Tiles and pictures, settings: every .tiles reads and writes back the
 #    same (also saved over HTTP); a tile added and dropped gives the file
 #    back; a character on the maps is not dropped; the looks reordered and
@@ -1212,6 +1214,192 @@ Dir.mktmpdir("rpg_e12_test") do |tmp|
     sth.join(2)
     none.stop
     nth.join(2)
+  end
+end
+
+# 18. E13: the guide to writing events (apps/rd_engine/doc/events.md):
+# every example under a "check" mark reads as what it says (a thing, a
+# command, a condition: not Ruby) and comes back the same, and each row
+# of the rewrites is Ruby on the left and a block on the right. A person's
+# keywords in any order are a block and keep their order; a call of a
+# method of common.rb is a block (not with another count of values, a
+# value that is not plain, or a name common.rb does not have); warp and
+# outside with arrive: true are blocks the engine reads; star_well's
+# events are all blocks (rest_here a call). Over HTTP on a game made from
+# the template: a call and a warp with arrive: true saved and read back,
+# and a method renamed in its def and every call, and back.
+guide = File.join(project.root, "apps", "rd_engine", "doc", "events.md")
+if File.exist?(guide)
+  ex = Hash.new { |h, k| h[k] = [] }
+  mark = nil
+  fence = nil
+  File.read(guide).each_line do |l|
+    if (m = l.match(/<!-- check: (\w+) -->/)) then mark = m[1]
+    elsif l.start_with?("#") then mark = nil
+    elsif mark && l.start_with?("```")
+      if fence
+        ex["fence"] << fence
+        fence = nil
+        mark = nil
+      else
+        fence = +""
+      end
+    elsif fence then fence << l
+    elsif mark && l.start_with?("|") && !l.match?(/\A\|\s*-/)
+      cells = l.strip.delete_prefix("|").delete_suffix("|").split(/(?<!\\)\|/).map(&:strip)
+      codes = cells.map { |c| c[/`([^`]+)`/, 1]&.gsub("\\|", "|") }
+      next if cells[0] == "語" || cells[0] == "箱になる"
+
+      ex[mark] << (mark == "rewrite" ? codes[0, 2] : codes[1])
+    end
+  end
+  top = ->(c) { c.sub(/ do \.\.\. end\z/, " do\nend").sub(/ \.\.\. end\z/, "\nend") + "\n" }
+  meths = RpgEditor::EventScript.methods_of(ex["top"].grep(/\Adef /).map { |c| top.call(c) }.join("\n"))
+  stmt = lambda do |c|
+    body = c.match?(/\A(if|unless) /) ? "  #{c}\n  end" : "  #{c}"
+    es = RpgEditor::EventScript.new("arrive do\n#{body}\nend\n", methods: meths)
+    [es.objects[0][:model]["body"][0], es]
+  end
+  bad = []
+  ex["top"].each do |c|
+    es = RpgEditor::EventScript.new(top.call(c), methods: meths)
+    o = es.objects[0]
+    bad << c unless es.objects.size == 1 && o[:kind] != "ruby" && RpgEditor::EventScript.gen(o[:model]) + "\n" == top.call(c)
+  end
+  ex["fence"].each do |c|
+    es = RpgEditor::EventScript.new(c, methods: meths)
+    walk = ->(l) { Array(l).flat_map { |b| [b["t"]] + walk.call(b["then"]) + Array(b["whens"]).flat_map { |w| walk.call(w["body"]) } + walk.call(b["else"]) } }
+    ok = es.objects.all? { |o| o[:kind] != "ruby" && !walk.call(o[:model]["body"]).include?("ruby") }
+    bad << c.lines.first.strip unless ok && es.write(es.objects.map { |o| { "index" => o[:index], "model" => o[:model] } }) == c
+  end
+  ex["stmt"].each do |c|
+    b, es = stmt.call(c)
+    bad << c unless b && b["t"] != "ruby" && RpgEditor::EventScript.gen(es.objects[0][:model]) == "arrive do\n  #{c}\nend"
+  end
+  ex["cond"].each do |c|
+    b, = stmt.call("if #{c}")
+    bad << c unless b && b["t"] == "if"
+  end
+  ex["rewrite"].each do |box, blk|
+    l, = stmt.call(box)
+    r, = stmt.call(blk)
+    bad << "#{box} -> #{blk}" unless l["t"] == "ruby" && r["t"] != "ruby"
+  end
+  n = ex.values.sum(&:size)
+  check.call("the guide's examples (#{ex.map { |k, v| "#{k} #{v.size}" }.join(', ')}) read as blocks, the rewrites' left as Ruby" \
+             "#{bad.empty? ? '' : ': ' + bad.first(3).join(' / ')}",
+             bad.empty? && ex["top"].size >= 15 && ex["stmt"].size >= 40 && ex["cond"].size >= 20 && ex["rewrite"].size >= 5 && n > 80)
+else
+  check.call("the guide apps/rd_engine/doc/events.md is there", false)
+end
+
+order_text = "person :d, look: \"Mage-Red\", at: [14, 8], appear: :lamp_lit, walk: 1 do\n  say \"x\"\nend"
+om = RpgEditor::EventScript.new(order_text).objects[0][:model]
+om2 = JSON.parse(JSON.generate(om)).merge("walk" => 2, "dir" => "up")
+om3 = JSON.parse(JSON.generate(om)).tap { |h| h.delete("appear") }
+fresh = { "kind" => "person", "id" => "n", "look" => "A", "x" => 1, "y" => 2, "dir" => "up", "walk" => nil, "gone" => nil,
+          "appear" => "z", "body" => [] }
+check.call("a person's keywords in another order are a block, written back in their order (#{om['order']&.join(' ')}); " \
+           "a value changed keeps it, one added goes last, one dropped goes; a new person is in the editor's order",
+           om["kind"] == "person" && RpgEditor::EventScript.gen(om) == order_text &&
+           RpgEditor::EventScript.gen(om2).start_with?("person :d, look: \"Mage-Red\", at: [14, 8], appear: :lamp_lit, walk: 2, dir: :up do") &&
+           RpgEditor::EventScript.gen(om3).start_with?("person :d, look: \"Mage-Red\", at: [14, 8], walk: 1 do") &&
+           RpgEditor::EventScript.gen(fresh).start_with?("person :n, look: \"A\", at: [1, 2], dir: :up, appear: :z do") &&
+           RpgEditor::EventScript.new("person :q, at: [1, 2], look: \"A\" do\nend").objects[0][:model]["order"] == %w[at look] &&
+           RpgEditor::EventScript.new(File.read(project.events_path(maps.first))).objects.none? { |o| o[:model].key?("order") })
+cm = { "greet" => [1, 2], "cheer" => [0, 0] }
+calls = ["greet \"x\"", "greet(\"x\", 3)", "greet :a, true", "cheer", "cheer()"]
+boxes2 = ["greet", "greet 1, 2, 3", "greet x", "greet name: 1", "cheer 1", "other \"x\"", "greet(\"x\") { }"]
+read1 = ->(c) { RpgEditor::EventScript.new("arrive do\n  #{c}\nend\n", methods: cm).objects[0][:model]["body"][0] }
+check.call("a call of a method of common.rb is a block (#{calls.size}) and comes back the same; another count of values, " \
+           "a value that is not plain, a keyword, a name common.rb lacks and a block stay Ruby (#{boxes2.size})",
+           calls.all? { |c| (b = read1.call(c))["t"] == "call" && RpgEditor::EventScript.gen_stmt(b, "") == c } &&
+           boxes2.all? { |c| read1.call(c)["t"] == "ruby" } &&
+           RpgEditor::EventScript.new("arrive do\n  greet \"x\"\nend\n").objects[0][:model]["body"][0]["t"] == "ruby" &&
+           RpgEditor::EventScript.methods_of("def a(x, y = 1, *r)\nend\ndef b(k:)\nend\ndef c\nend\n") == { "a" => [1, nil], "c" => [0, 0] })
+wa = ["warp :town, :gate, arrive: true", "warp :town, 3, 4, :up, arrive: true", "warp :town, 3, 4, arrive: true"]
+wb = ["warp :town, :gate, arrive: false", "warp :town, :gate, at: true"]
+check.call("warp with arrive: true is a block in both forms and comes back the same, outside too; arrive: false stays Ruby",
+           wa.all? { |c| (b = read1.call(c))["t"] == "warp" && b["arrive"] == true && RpgEditor::EventScript.gen_stmt(b, "") == c } &&
+           wb.all? { |c| read1.call(c)["t"] == "ruby" } &&
+           (o = RpgEditor::EventScript.new("outside :field, :well, arrive: true\n").objects[0])[:kind] == "outside" &&
+           o[:model]["arrive"] == true && RpgEditor::EventScript.gen(o[:model]) == "outside :field, :well, arrive: true")
+sw = File.join(project.root, "apps", "star_well")
+if File.directory?(sw)
+  swp = RpgEditor::Project.new(sw)
+  rubies = []
+  ncalls = 0
+  same = true
+  swp.db.events_texts.each do |name, t|
+    r = swp.events.read(name)
+    count = lambda do |list|
+      Array(list).each do |b|
+        rubies << b["code"] if b["t"] == "ruby"
+        ncalls += 1 if b["t"] == "call"
+        count.call(b["then"])
+        count.call(b["else"])
+        Array(b["elifs"]).each { |e| count.call(e["body"]) }
+        Array(b["whens"]).each { |w| count.call(w["body"]) }
+      end
+    end
+    r[:objects].each { |o| rubies << o[:model]["code"] if o[:kind] == "ruby"; count.call(o[:model]["body"]) }
+    es = RpgEditor::EventScript.new(t, methods: swp.events.methods_for(name, t))
+    same &&= es.write(es.objects.map { |o| { "index" => o[:index], "model" => JSON.parse(JSON.generate(o[:model])) } }) == t
+  end
+  check.call("star_well's events are all blocks but `say text` in common.rb (#{rubies.inspect} left as Ruby, " \
+             "#{ncalls} calls of rest_here) and come back the same",
+             rubies == ["say text"] && ncalls >= 2 && same)
+end
+Dir.mktmpdir("rpg_e13_test") do |tmp|
+  ng = RpgEditor::NewGame.create("e13_trial", "試し", parent: tmp)
+  srv = RpgEditor.start(ng, port: 0, quiet: true)
+  sth = Thread.new { srv.run }
+  begin
+    h5 = Net::HTTP.new("127.0.0.1", srv.port)
+    h5.read_timeout = 120
+    rq = lambda do |klass, path, body = nil|
+      r = klass.new(path, { "Content-Type" => "application/json", "Host" => "localhost:#{srv.port}", "X-Rpg-Editor" => "1" })
+      r.body = JSON.generate(body) if body
+      res = h5.request(r)
+      [res.code.to_i, res["Content-Type"].to_s.include?("json") ? JSON.parse(res.body) : res.body]
+    end
+    cpath = File.join(ng, "scenario", "events", "common.rb")
+    File.write(cpath, "# common\n\ndef rest_here(text)\n  say text\n  recover\nend\n")
+    _, ev = rq.call(Net::HTTP::Get, "/api/events/field")
+    meths = ev["names"]["methods"]
+    step = { "kind" => "step", "x" => 5, "y" => 5,
+             "body" => [{ "t" => "call", "name" => "rest_here", "args" => [{ "k" => "str", "v" => "休む" }], "paren" => false },
+                        { "t" => "warp", "map" => "field", "x" => 3, "y" => 3, "dir" => nil, "arrive" => true }] }
+    code, r = rq.call(Net::HTTP::Put, "/api/events/field", { version: ev["version"], changes: [{ index: nil, model: step }] })
+    fpath = File.join(ng, "scenario", "events", "field.rb")
+    _, ev = rq.call(Net::HTTP::Get, "/api/events/field")
+    back = ev["objects"].map { |o| o["model"] }.find { |m| m["kind"] == "step" }
+    check.call("a call and a warp with arrive: true saved (#{code}#{code == 200 ? '' : ': ' + r['error'].to_s[0, 120]}) " \
+               "read back as sent; the screen is offered common.rb's methods (#{meths.map { |x| x['name'] }.join(', ')})",
+               code == 200 && back == step && File.read(fpath).include?("  rest_here \"休む\"\n  warp :field, 3, 3, arrive: true\n") &&
+               meths == [{ "name" => "rest_here", "least" => 1, "most" => 1, "params" => "text" }])
+    bad_call = { "kind" => "search", "x" => 6, "y" => 6,
+                 "body" => [{ "t" => "call", "name" => "rest_here", "args" => [], "paren" => false }] }
+    code, = rq.call(Net::HTTP::Put, "/api/events/field", { version: ev["version"], changes: [{ index: nil, model: bad_call }] })
+    check.call("a call with too few values is refused (#{code})", code == 422)
+    f1 = File.read(fpath)
+    c1 = File.read(cpath)
+    _, nm = rq.call(Net::HTTP::Get, "/api/names")
+    code, plan = rq.call(Net::HTTP::Post, "/api/names/rename/plan", { kind: "method", from: "rest_here", to: "take_rest" })
+    code2, = rq.call(Net::HTTP::Post, "/api/names/rename", { kind: "method", from: "rest_here", to: "take_rest", version: plan["version"] })
+    check.call("rename method rest_here -> take_rest (#{nm['method']&.map { |x| "#{x['name']} #{x['uses']}" }&.join(', ')}): " \
+               "#{plan.is_a?(Hash) ? plan['edits']&.size : plan} lines listed (#{code}), written (#{code2}), the def and the call",
+               code == 200 && code2 == 200 && plan["edits"].size == 2 && File.read(cpath).include?("def take_rest(text)") &&
+               File.read(fpath).include?("  take_rest \"休む\"\n") && nm["method"] == [{ "name" => "rest_here", "uses" => 1 }])
+    c3, = rq.call(Net::HTTP::Post, "/api/names/rename/plan", { kind: "method", from: "take_rest", to: "say" })
+    c4, = rq.call(Net::HTTP::Post, "/api/names/rename/plan", { kind: "method", from: "nothing", to: "x" })
+    _, plan = rq.call(Net::HTTP::Post, "/api/names/rename/plan", { kind: "method", from: "take_rest", to: "rest_here" })
+    rq.call(Net::HTTP::Post, "/api/names/rename", { kind: "method", from: "take_rest", to: "rest_here", version: plan["version"] })
+    check.call("a method renamed to a word of the events (#{c3}) or from no method (#{c4}) is refused; renamed back, the files are as they were",
+               c3 == 422 && c4 == 404 && File.read(fpath) == f1 && File.read(cpath) == c1)
+  ensure
+    srv.stop
+    sth.join(2)
   end
 end
 

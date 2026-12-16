@@ -16,6 +16,9 @@
 #   place  "<map>:<name>"           the place line of the map's text, every exit and
 #                                   edge to it (any map's text), every warp and
 #                                   outside to it (any events file)
+#   method a method's name          its def in common.rb and every call of it
+#                                   (name args, name(args), a bare name;
+#                                   any events file, common.rb too)
 # Only names written as plain symbols are found (a name made at run time,
 # flags[x], is not a use and is not changed). A save keeps the old names:
 # a flag, var or record of an old save under the old name reads as never
@@ -24,10 +27,11 @@
 require "digest"
 require "prism"
 require_relative "refs"
+require_relative "event_script"
 
 module RpgEditor
   class Rename
-    KINDS = %w[flag var self place].freeze
+    KINDS = %w[flag var self place method].freeze
     NAME = /\A[a-z_][a-z0-9_]*\z/
 
     def initialize(project)
@@ -77,7 +81,8 @@ module RpgEditor
 
     def make(kind, from, to)
       raise Project::Refused, "no kind #{kind} (one of #{KINDS.join(', ')})" unless KINDS.include?(kind)
-      raise Project::Refused, "#{to.inspect}: a name is a-z, 0-9 and _ (not a digit first)" unless to.match?(NAME)
+      ok = kind == "method" ? to.match?(EventScript::DEF_NAME) : to.match?(NAME)
+      raise Project::Refused, "#{to.inspect}: a name is a-z, 0-9 and _ (not a digit first)" unless ok
 
       ev = events_texts
       maps = map_texts
@@ -86,6 +91,7 @@ module RpgEditor
       case kind
       when "flag", "var", "self" then records(kind, from, to, ev, edits, notes)
       when "place" then place(from, to, ev, maps, edits, notes)
+      when "method" then rename_method(from, to, ev, edits, notes)
       end
       raise Project::Refused.new("#{kind} #{from} is used nowhere", 404) if edits.empty?
 
@@ -144,6 +150,34 @@ module RpgEditor
         end
       end
       notes << "old saves keep the old name: there #{to} starts unset (false / 0 / nil)"
+    end
+
+    # --- common.rb's methods --------------------------------------------------
+
+    def rename_method(from, to, ev, edits, notes)
+      defs = EventScript.methods_of(ev["common"].to_s)
+      raise Project::Refused.new("common.rb has no method #{from}", 404) unless defs.key?(from)
+      raise Project::Refused, "the new name is the same" if from == to
+      raise Project::Refused, "common.rb has a method #{to} already" if defs.key?(to)
+      raise Project::Refused, "#{to} is a word of the events (#{to} ...)" if EventScript::WORDS.include?(to)
+
+      ev.each do |m, text|
+        res = Prism.parse(text)
+        raise Project::Refused, "events/#{m}.rb does not read: #{res.errors.first.message}" unless res.success?
+
+        stack = [res.value]
+        while (n = stack.pop)
+          if m == "common" && n.is_a?(Prism::DefNode) && n.receiver.nil? && n.name.to_s == from
+            loc = n.name_loc
+            edits[@p.events_path(m)] << [loc.start_offset, loc.end_offset, "def (line #{loc.start_line})"]
+          elsif n.is_a?(Prism::CallNode) && n.receiver.nil? && n.name.to_s == from && n.message_loc
+            loc = n.message_loc
+            edits[@p.events_path(m)] << [loc.start_offset, loc.end_offset, "call (line #{loc.start_line})"]
+          end
+          stack.concat(n.compact_child_nodes)
+        end
+      end
+      notes << "a call written another way (send(:#{from}), a name made at run time) is not found"
     end
 
     # --- named places --------------------------------------------------------

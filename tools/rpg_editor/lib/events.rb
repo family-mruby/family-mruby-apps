@@ -12,7 +12,10 @@
 #
 # scenario/events/common.rb opens the same way under the name "common": its
 # methods (def, every event can call them) as things, and what else is at
-# its top as Ruby. It need not be there yet: a save makes it.
+# its top as Ruby. It need not be there yet: a save makes it. A call of one
+# of its methods (in any events file, common.rb too) with plain values is a
+# "call" block; which methods there are is read from common.rb as it is on
+# disk (for common.rb itself, from the text being read or saved).
 #
 # Lines of text are measured as the game's message window measures them
 # (engine/window.rb: its width, margins, lines and font, read from the
@@ -155,6 +158,11 @@ module RpgEditor
       []
     end
 
+    # The methods a "call" block may call while map's text t is read.
+    def methods_for(map, t)
+      EventScript.methods_of(map == COMMON ? t : text(COMMON))
+    end
+
     private
 
     # A map of the game, or common (common.rb).
@@ -163,7 +171,7 @@ module RpgEditor
     end
 
     def script(t, map)
-      EventScript.new(t)
+      EventScript.new(t, methods: methods_for(map, t))
     rescue EventScript::Invalid => e
       raise Project::Refused, "events/#{map}.rb: #{e.message}"
     end
@@ -203,7 +211,23 @@ module RpgEditor
         vars: vars.uniq.sort, selfs: selfs.uniq.sort, spells: refs.names("spell"),
         member_stats: EventScript::MEMBER_STATS, member_states: EventScript::MEMBER_STATES, stats: EventScript::STATS,
         sounds: engine_keys("sound.rb", "SE"), balloons: engine_keys("effects.rb", "BALLOONS"),
-        voices: engine_keys("sound.rb", "VOICES") }
+        voices: engine_keys("sound.rb", "VOICES"), methods: method_list(map) }
+    end
+
+    # common.rb's methods a "call" block offers: [{name, least, most, params}]
+    # (for common.rb itself, as the file is on disk).
+    def method_list(_map)
+      t = text(COMMON)
+      res = Prism.parse(t)
+      params = {}
+      if res.success?
+        (res.value.statements&.body || []).each do |n|
+          next unless n.is_a?(Prism::DefNode) && n.receiver.nil?
+
+          params[n.name.to_s] = n.parameters ? n.parameters.slice : ""
+        end
+      end
+      EventScript.methods_of(t).map { |name, (least, most)| { name: name, least: least, most: most, params: params[name].to_s } }
     end
 
     # The flags, vars and me.self names read somewhere but written nowhere
@@ -217,14 +241,23 @@ module RpgEditor
     def tunes = Dir[File.join(app, "scenario", "sounds", "*.fmsq")].map { |f| File.basename(f, ".fmsq") }.sort
 
     def check(map, new_text, changes)
+      meths = methods_for(map, new_text)
       es = begin
-        EventScript.new(new_text)
+        EventScript.new(new_text, methods: meths)
       rescue EventScript::Invalid => e
         raise Project::Refused, "nothing was written: the text would not read: #{e.message}"
       end
       sent = changes.filter_map { |c| c["model"] }
       back = es.objects.map { |o| o[:model] }
-      lost = sent.reject { |m| back.include?(normal(m)) }
+      sent.each do |m|
+        each_block(m) do |b|
+          next unless b["t"] == "call"
+
+          bad = call_problems("#{m['kind']} #{m['id'] || m['name']}".strip, b, meths)
+          raise Project::Refused, "nothing was written:\n#{bad.join("\n")}" unless bad.empty?
+        end
+      end
+      lost = sent.reject { |m| back.include?(normal(m, meths)) }
       unless lost.empty?
         raise Project::Refused, "nothing was written: #{lost.size} object(s) would not read back as sent " \
                                 "(#{lost.map { |m| m['kind'] }.join(', ')})"
@@ -255,6 +288,7 @@ module RpgEditor
           when "se" then problems << "#{where}: no sound effect #{b['name']}" unless sounds.include?(b["name"])
           when "bgm" then problems << "#{where}: no tune scenario/sounds/#{b['name']}.fmsq" if b["name"] && !tunes.include?(b["name"])
           when "balloon" then problems << "#{where}: no balloon #{b['kind']}" unless balloons.include?(b["kind"])
+          when "call" then problems.concat(call_problems(where, b, meths))
           when "move", "turn"
             (b["dirs"] || [b["dir"]]).each do |d|
               problems << "#{where}: #{b['t']}: no direction #{d}" unless EventScript::DIRS.include?(d)
@@ -274,10 +308,23 @@ module RpgEditor
       engine_check(map, new_text)
     end
 
+    # A call block's method must be one of common.rb's, given as many
+    # values as its def takes.
+    def call_problems(where, b, meths)
+      lim = meths[b["name"].to_s]
+      return ["#{where}: common.rb has no method #{b['name']}"] unless lim
+
+      n = Array(b["args"]).size
+      return [] if n >= lim[0] && (lim[1].nil? || n <= lim[1])
+
+      want = lim[1].nil? ? "#{lim[0]} or more" : lim[0] == lim[1] ? lim[0].to_s : "#{lim[0]} to #{lim[1]}"
+      ["#{where}: #{b['name']} takes #{want} value(s), not #{n}"]
+    end
+
     # The model as the reader gives it back (a "ruby" block that is a plain
     # command comes back as that command).
-    def normal(m)
-      JSON.parse(JSON.generate(EventScript.new(EventScript.gen(m)).objects.first[:model]))
+    def normal(m, meths = {})
+      JSON.parse(JSON.generate(EventScript.new(EventScript.gen(m), methods: meths).objects.first[:model]))
     rescue EventScript::Invalid, ArgumentError, NoMethodError
       m
     end

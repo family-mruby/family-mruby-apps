@@ -86,13 +86,26 @@ module RpgEditor
     def renamer = @renamer ||= Rename.new(self)
 
     # The events' own names a rename can take: the flags, vars and records
-    # (me.self, "<map>:<line>:<name>") written or read somewhere, and every
-    # named place ("<map>:<name>").
+    # (me.self, "<map>:<line>:<name>") written or read somewhere, every
+    # named place ("<map>:<name>") and common.rb's methods (uses: the calls).
     def names_read
-      recs = Refs.new(@app, data: {}, events: db.events_texts).records
+      evs = db.events_texts
+      recs = Refs.new(@app, data: {}, events: evs).records
       by = ->(k) { recs.select { |r| r.kind == k }.map { |r| { name: r.name, uses: r.writes.size + r.reads.size } } }
       pl = Places.new(self).places.flat_map { |m, list| list.map { |q| { name: "#{m}:#{q[:name]}" } } }
-      { flag: by.call("flag"), var: by.call("var"), self: by.call("self"), place: pl }
+      calls = Hash.new(0)
+      evs.each_value do |t|
+        res = Prism.parse(t)
+        next unless res.success?
+
+        stack = [res.value]
+        while (n = stack.pop)
+          calls[n.name.to_s] += 1 if n.is_a?(Prism::CallNode) && n.receiver.nil?
+          stack.concat(n.compact_child_nodes)
+        end
+      end
+      meths = EventScript.methods_of(evs["common"].to_s).keys.map { |n| { name: n, uses: calls[n] } }
+      { flag: by.call("flag"), var: by.call("var"), self: by.call("self"), place: pl, method: meths }
     end
 
     # --- tiles ----------------------------------------------------------------

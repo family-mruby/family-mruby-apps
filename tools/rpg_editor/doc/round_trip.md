@@ -99,11 +99,16 @@ end
 演出と数の動詞 (`wait` `balloon` `move` `turn` `face_player` `fade_out` `fade_in` `shake` `flash` `se` `bgm`
 `heal` `hurt` `exp` `level_up` `learn` `equip` `game_over` `save_menu`)、`vars[:v] = number "...", max: n`、
 条件の `pick_item("...") == "品"` / `i = choose ...` と `case i when ... then` /
-`set` `clear` `give` `take` `gold` `battle` `join` `leave` `shop` `inn` `church` `recover` `warp` `ending` /
-中身の中のコメント行と空行。
+`set` `clear` `give` `take` `gold` `battle` `join` `leave` `shop` `inn` `church` `recover` `warp` (`arrive: true` 付きも、
+E13) `ending` / common.rb のメソッドを呼ぶ文 (下) / 中身の中のコメント行と空行。
+
+人 (`person`) の鍵語 (`look:` `at:` `dir:` ほか) はどの順でもブロックになる (E13)。エディタの順と違うときだけ、モデルに
+書いた順 (`"order"`) を持ち、保存ではその順で書く。新しく足した鍵語は、エディタの順の後ろに付く。
 
 `scenario/events/common.rb` の一番上の `def 名前(引数) ... end` は「メソッド」の物になり、中身は同じようにブロックと箱になる
-(E10)。
+(E10)。その名前を `名前 値, 値` / `名前(値, 値)` / `名前` の形で呼ぶ文は「共通のメソッドを呼ぶ」ブロックになる (E13)。値は
+文字列・数・シンボル・`true`/`false` で、数が def に合うときだけ。どのメソッドがあるかは、読むときの common.rb
+(common.rb 自身は今読んでいる文) で決まる。メソッドが消えれば、呼ぶ文は箱に戻るだけで、バイトは変わらない。
 
 箱: それ以外の全部。例: 行末のコメント、`||` と `&&` の混ざった条件、繰り返し、ヒアドキュメント、変数や式を渡した命令、
 知らないメソッド、エディタの生成と字下げや括弧の違う書き方。箱の中身は画面でテキストとして直せる。
@@ -112,6 +117,9 @@ end
 読み直したときに文ごとの箱に分かれない。まとめるのは見せ方だけで、書き戻すバイトは変わらない。
 
 ゲームとして動く範囲は、端末の mruby で動く Ruby 全部 (正規表現のように mruby に無いものを除く)。
+
+ゲームを書く人向けの一覧 (語ごとの例と、同じ意味でブロックになる書き換え) は `apps/rd_engine/doc/events.md`。
+その例は `rake rpg_editor` が読ませて確かめる。
 
 今の rpg_demo は、8 ファイル・69 個の物が全部ブロックになり、何も変えずに保存すると差分はゼロ。
 `rake rpg_editor` がこれを毎回確かめる。

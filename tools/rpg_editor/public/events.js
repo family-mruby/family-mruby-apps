@@ -24,11 +24,11 @@ const CMD_JA = { say: "言う", if: "もし", choose: "選ぶ", set: "フラグ�
   wait: "待つ", balloon: "フキダシ", move: "人を動かす", turn: "向かせる", face_player: "こちらを向く",
   fade_out: "暗くする", fade_in: "明るくする", shake: "揺らす", flash: "光らせる", se: "効果音", bgm: "曲を変える",
   heal: "HP を戻す", hurt: "ダメージ", exp: "経験値", level_up: "レベルを上げる", learn: "呪文を覚える", equip: "装備させる",
-  number: "数を入れる", game_over: "ゲームオーバー", save_menu: "セーブの画面" };
+  number: "数を入れる", game_over: "ゲームオーバー", save_menu: "セーブの画面", call: "共通のメソッドを呼ぶ" };
 const ADD_ORDER = ["say", "ask", "choose", "if", "set", "clear", "var", "flagset", "selfset", "give", "take", "gold", "battle", "join", "leave",
   "shop", "inn", "church", "recover", "warp", "wait", "balloon", "move", "turn", "face_player", "fade_out", "fade_in",
   "shake", "flash", "se", "bgm", "heal", "hurt", "exp", "level_up", "learn", "equip", "number", "ending", "game_over",
-  "save_menu", "comment", "blank", "ruby"];
+  "save_menu", "call", "comment", "blank", "ruby"];
 // The condition terms, in the order the menu shows them (event_script.rb).
 const COND_JA = { flag: "フラグ", var: "変数", self: "この物の記録", first: "初めて動いた",
   party: "仲間にいる", size: "仲間の人数", member: "仲間の数値", state: "仲間の状態", equipped: "装備している",
@@ -252,6 +252,7 @@ function evForm() {
     case "outside":
       f.appendChild(frow("行き先", destButton(m, "外への道の行き先")));
       f.appendChild(frow("向き", dirSel(m.dir, (v) => { m.dir = v; }, m.place ? "(書かない: 名前の場所の向き)" : "(書かない: down)")));
+      f.appendChild(frow("", arriveCheck(m), el("span", { className: "hint" }, "ヌケミチで出た先の、着いたときのイベント")));
       break;
     case "encounter":
       f.appendChild(frow("およそ何歩に1回", evNum(m.every, (n) => { m.every = n; }, { min: 1 })));
@@ -274,13 +275,13 @@ function evForm() {
       }
       break;
     case "arrive":
-      f.appendChild(el("div", { className: "hint" }, "歩いてこの地図に入ったときに動く (イベントや呪文で移ったときは動かない)"));
+      f.appendChild(el("div", { className: "hint" }, "歩いてこの地図に入ったときに動く (イベントや呪文で移ったときは、その warp・outside に「着いたときのイベントを動かす」が付いているときだけ)"));
       break;
     case "def":
       f.appendChild(frow("名前", evText(m.name, (v) => { m.name = v; })));
       f.appendChild(frow("引数", evText(m.params === null || m.params === undefined ? "" : m.params, (v) => { m.params = v === "" ? null : v; }),
         el("span", { className: "hint" }, "例: who, n = 1 (空: 無し)")));
-      f.appendChild(el("div", { className: "hint" }, "どのイベントからも名前で呼べる (Ruby のままの箱に " + (m.name || "name") + " や " + (m.name || "name") + "(…) と書く)"));
+      f.appendChild(el("div", { className: "hint" }, "どのイベントからも名前で呼べる (命令の「共通のメソッドを呼ぶ」、保存の後に選べる)"));
       break;
     case "ruby":
       f.appendChild(el("div", { className: "hint" }, "エディタが形を読めない物です。書いたとおりに残ります。"));
@@ -359,6 +360,10 @@ function freshBlock(t) {
     case "number": return { t, name: n.vars[0] || "count", text: "", max: 99 };
     case "comment": return { t, text: "# " };
     case "ruby": return { t, code: "" };
+    case "call": {
+      const md = (n.methods || [])[0];
+      return { t, name: md ? md.name : "", args: md ? Array.from({ length: md.least }, () => ({ k: "str", v: "" })) : [], paren: false };
+    }
     default: return { t };
   }
 }
@@ -366,7 +371,10 @@ function freshBlock(t) {
 function addMenu(list, at) {
   const s = el("select", { className: "ev-add" });
   s.appendChild(el("option", { value: "" }, "+ 命令を足す"));
-  ADD_ORDER.forEach((t) => s.appendChild(el("option", { value: t }, t === "ask" ? "はい・いいえ" : CMD_JA[t])));
+  ADD_ORDER.forEach((t) => {
+    if (t === "call" && !(EV.data.names.methods || []).length) return; // common.rb has no method
+    s.appendChild(el("option", { value: t }, t === "ask" ? "はい・いいえ" : CMD_JA[t]));
+  });
   s.onchange = () => {
     if (!s.value) return;
     list.splice(at, 0, freshBlock(s.value));
@@ -595,6 +603,69 @@ function battleFields(b, into) {
   into.appendChild(l);
 }
 
+// arrive: true on a warp / outside: the map's arrive runs there (rd_engine 1.2.0).
+function arriveCheck(m) {
+  const l = el("label", { className: "chk", title: "arrive: true (rd_engine 1.2.0 から)" });
+  const c = el("input", { type: "checkbox", checked: !!m.arrive });
+  c.onchange = () => { if (c.checked) m.arrive = true; else delete m.arrive; evChanged(); };
+  l.appendChild(c);
+  l.appendChild(document.createTextNode("着いたときのイベントを動かす"));
+  return l;
+}
+
+// A call of a method of common.rb: the method, then one field per value
+// (as many as its def takes), each a text, a number, a symbol or true/false.
+const ARG_JA = { str: "文字列", int: "数", sym: "シンボル", bool: "true/false" };
+function callFields(b, head) {
+  const list = EV.data.names.methods || [];
+  const md = () => list.find((x) => x.name === b.name);
+  head.appendChild(evSelect(b.name, list.map((x) => [x.name, x.name + "(" + x.params + ")"]), (v) => {
+    b.name = v;
+    const d = md();
+    if (d) {
+      while (b.args.length < d.least) b.args.push({ k: "str", v: "" });
+      if (d.most !== null && b.args.length > d.most) b.args.length = d.most;
+    }
+    evRender();
+  }));
+  const pc = el("label", { className: "chk", title: "name(...) と括弧で書く" });
+  const c = el("input", { type: "checkbox", checked: !!b.paren });
+  c.onchange = () => { b.paren = c.checked; evChanged(); };
+  pc.appendChild(c);
+  pc.appendChild(document.createTextNode("( )"));
+  b.args.forEach((a, i) => {
+    const box = el("span", { className: "ev-arg" });
+    box.appendChild(evSelect(a.k, Object.keys(ARG_JA).map((k) => [k, ARG_JA[k]]), (k) => {
+      a.k = k;
+      a.v = k === "int" ? 0 : k === "bool" ? true : k === "sym" ? "name" : "";
+      evRender();
+    }));
+    if (a.k === "int") box.appendChild(evNum(a.v, (n) => { a.v = n; }));
+    else if (a.k === "bool") box.appendChild(boolSel(a.v, (v) => { a.v = v; }));
+    else if (a.k === "sym") box.appendChild(evText(a.v, (v) => { a.v = v; }));
+    else {
+      // a text may hold line breaks (say text): a textarea keeps them
+      const t = el("textarea", { value: a.v, className: "ev-argtext" });
+      t.rows = Math.max(1, String(a.v).split("\n").length);
+      t.oninput = () => { a.v = t.value; evChanged(); };
+      box.appendChild(t);
+    }
+    head.appendChild(box);
+  });
+  const d = md();
+  if (d && (d.most === null || b.args.length < d.most)) {
+    const add = el("button", { className: "mini", title: "値を足す" }, "+");
+    add.onclick = () => { b.args.push({ k: "str", v: "" }); evChanged(); evRender(); };
+    head.appendChild(add);
+  }
+  if (d && b.args.length > d.least) {
+    const drop = el("button", { className: "mini", title: "最後の値を外す" }, "−");
+    drop.onclick = () => { b.args.pop(); evChanged(); evRender(); };
+    head.appendChild(drop);
+  }
+  head.appendChild(pc);
+}
+
 function branch(title, list, extra) {
   const d = el("div", { className: "branch" });
   const h = el("div", { className: "brhead" }, title);
@@ -625,7 +696,9 @@ function fields(b, head, body) {
     case "warp":
       head.appendChild(destButton(b, "warp の行き先"));
       head.appendChild(dirSel(b.dir, (v) => { b.dir = v; }, b.place ? "(名前の場所の向き)" : "(書かない)"));
+      head.appendChild(arriveCheck(b));
       break;
+    case "call": callFields(b, head); break;
     case "wait": head.appendChild(evNum(b.ms, (n) => { b.ms = n; }, { min: 0 })); head.appendChild(el("span", { className: "hint" }, "ms")); break;
     case "shake": head.appendChild(evNum(b.ms, (n) => { b.ms = n; }, { min: 0 })); head.appendChild(el("span", { className: "hint" }, "ms (空: 書かない、400)")); break;
     case "se": head.appendChild(evSelect(b.name, EV.data.names.sounds, (v) => { b.name = v; })); break;
@@ -869,6 +942,7 @@ const NAMES_NOTE = {
   flag: "古いセーブには古い名前が残ります。古いセーブでは、新しい名前のフラグは立っていないところから始まります。",
   var: "古いセーブには古い名前が残ります。古いセーブでは、新しい名前の変数は 0 から始まります。",
   self: "古いセーブには古い名前が残ります。古いセーブでは、新しい名前の記録は空から始まります。",
+  method: "common.rb の def と、呼んでいる所を一緒に書き換えます。式で組み立てた呼び方 (send など) は書き換えません。",
   place: "書き換えた後に「焼く」を押してください (焼いた地図が名前の場所を持っています)。",
 };
 async function evRenameNames() {

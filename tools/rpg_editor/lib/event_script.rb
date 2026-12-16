@@ -5,7 +5,7 @@
 # map (person, chest, search, step), the map's own settings (music,
 # outside, encounter, arrive), and the block of each as a list of commands.
 #
-#   es = RpgEditor::EventScript.new(text)
+#   es = RpgEditor::EventScript.new(text, methods: EventScript.methods_of(common_rb))
 #   es.objects            # [{index:, kind:, line:, x:, y:, label:, model:}]
 #   es.write(changes)     # the text with some objects replaced, added, dropped
 #   EventScript.gen(model) / EventScript.gen_block(blocks, indent)
@@ -19,7 +19,13 @@
 #
 # A method defined at the top (`def name(params)` ... `end`, as
 # scenario/events/common.rb holds them) is a thing too: {kind: "def", name,
-# params (the text between the parentheses, or nil), body}.
+# params (the text between the parentheses, or nil), body}. A call of one
+# of them (methods:, what methods_of read from common.rb) with plain values
+# is a "call" block.
+#
+# A person's keywords are read in any order; "order" (only when they are
+# not in the editor's order) keeps the order written, so a save writes
+# them back as they were.
 #
 # What is not one of the things above (a top-level line the editor does not
 # know) stays where it is; only the objects the editor changed are written.
@@ -60,7 +66,10 @@
 #   heal/hurt/exp id, n   level_up id   (id "all": :all)   learn id, spell   equip id, item
 #   face_player / fade_out / fade_in / flash / game_over / save_menu
 #   condition term {c: pick, text, item}   pick_item("text") == "item"
-#   warp map, x, y, dir (or map, place, dir: a named place of the map)
+#   warp map, x, y, dir (or map, place, dir: a named place of the map),
+#            arrive: true when the map's arrive runs there (also outside's)
+#   call     name, args: [{k: str|int|sym|bool, v}], paren: true for name(...)
+#            (a method of common.rb, as many values as its def takes)
 #   battle foes, boss   shop items
 #   church / recover / ending
 #   comment  text (a whole line "# ...")   blank (an empty line)
@@ -86,11 +95,41 @@ module RpgEditor
     STATS = %w[steps battles wins escapes play_time saves].freeze
     VAR_OPS = %w[= += -=].freeze
     DEF_NAME = /\A[a-z_][A-Za-z0-9_]*[?!]?\z/
+    PERSON_KEYS = %w[look at dir walk gone appear voice].freeze
+    # Words the editor reads as other blocks: a method of one of these
+    # names is not called through a "call" block.
+    WORDS = (SIMPLE + %w[say ask choose number pick_item me party bag money player stats flags vars]).freeze
+    ARG_KINDS = %w[str int sym bool].freeze
+
+    # The methods defined at the top of a text (common.rb): {name =>
+    # [least, most]} (most nil: any number). A def with a keyword it must
+    # be given is left out (a call of it stays Ruby).
+    def self.methods_of(text)
+      res = Prism.parse(text.to_s)
+      return {} unless res.success?
+
+      (res.value.statements&.body || []).each_with_object({}) do |n, h|
+        next unless n.is_a?(Prism::DefNode) && n.receiver.nil?
+
+        pr = n.parameters
+        if pr.nil?
+          h[n.name.to_s] = [0, 0]
+          next
+        end
+        next if pr.keywords.any?(Prism::RequiredKeywordParameterNode)
+
+        least = pr.requireds.size + pr.posts.size
+        h[n.name.to_s] = [least, pr.rest.is_a?(Prism::RestParameterNode) ? nil : least + pr.optionals.size]
+      end
+    end
 
     attr_reader :text, :objects
 
-    def initialize(text)
+    # methods: {name => [least, most]}, the methods a "call" block may call
+    # (methods_of(common.rb)); without them a call stays Ruby.
+    def initialize(text, methods: {})
       @text = text
+      @methods = (methods || {}).reject { |k, _| WORDS.include?(k) }
       res = Prism.parse(text)
       unless res.success?
         e = res.errors.first
@@ -177,13 +216,18 @@ module RpgEditor
         a << "gold: #{int(m['gold'])}" unless m["gold"].nil?
         "chest #{a.join(', ')}"
       when "person"
-        a = [sym(m["id"]), "look: #{str(m['look'])}", "at: [#{int(m['x'])}, #{int(m['y'])}]"]
-        a << "dir: #{sym(m['dir'])}" unless m["dir"].nil?
-        a << "walk: #{int(m['walk'])}" unless m["walk"].nil?
-        a << "gone: #{sym(m['gone'])}" unless m["gone"].nil?
-        a << "appear: #{sym(m['appear'])}" unless m["appear"].nil?
-        a << "voice: #{sym(m['voice'])}" unless m["voice"].nil?
-        with_body("person #{a.join(', ')}", m["body"])
+        kw = {
+          "look" => "look: #{str(m['look'])}", "at" => "at: [#{int(m['x'])}, #{int(m['y'])}]",
+          "dir" => m["dir"].nil? ? nil : "dir: #{sym(m['dir'])}",
+          "walk" => m["walk"].nil? ? nil : "walk: #{int(m['walk'])}",
+          "gone" => m["gone"].nil? ? nil : "gone: #{sym(m['gone'])}",
+          "appear" => m["appear"].nil? ? nil : "appear: #{sym(m['appear'])}",
+          "voice" => m["voice"].nil? ? nil : "voice: #{sym(m['voice'])}"
+        }
+        # The order written (a key added since goes where the editor puts it).
+        order = Array(m["order"]).map(&:to_s) & PERSON_KEYS
+        order += PERSON_KEYS - order
+        with_body("person #{[sym(m['id']), *kw.values_at(*order).compact].join(', ')}", m["body"])
       when "search", "step"
         with_body("#{m['kind']} at: [#{int(m['x'])}, #{int(m['y'])}]", m["body"])
       when "arrive" then with_body("arrive", m["body"])
@@ -222,6 +266,7 @@ module RpgEditor
       when "inn" then "#{ind}inn #{int(b['price'])}"
       when "join", "leave" then "#{ind}#{b['t']} #{sym(b['id'])}"
       when "warp" then "#{ind}warp #{dest_args(b)}"
+      when "call" then "#{ind}#{call_text(b)}"
       when "battle" then "#{ind}battle #{battle_args(b)}"
       when "shop" then "#{ind}shop #{Array(b['items']).map { |s| str(s) }.join(', ')}"
       when *BARE then "#{ind}#{b['t']}"
@@ -408,10 +453,34 @@ module RpgEditor
       s.match?(/\A[a-z_][A-Za-z0-9_]*[?!]?\z/) ? ":#{s}" : ":#{str(s)}"
     end
 
-    # Where warp and outside lead: :map, x, y[, :dir] or :map, :place[, :dir].
+    # Where warp and outside lead: :map, x, y[, :dir] or :map, :place[, :dir],
+    # and ", arrive: true" when the map's arrive runs there.
     def self.dest_args(m)
       at = m["place"].nil? ? [int(m["x"]), int(m["y"])] : [sym(m["place"])]
-      [sym(m["map"]), *at, m["dir"] && sym(m["dir"])].compact.join(", ")
+      [sym(m["map"]), *at, m["dir"] && sym(m["dir"]), m["arrive"] ? "arrive: true" : nil].compact.join(", ")
+    end
+
+    # A call of a method of common.rb: name, name args or name(args).
+    def self.call_text(b)
+      name = b["name"].to_s
+      raise ArgumentError, "a method's name: a-z, 0-9 and _ (#{name.inspect})" unless name.match?(DEF_NAME)
+
+      args = Array(b["args"]).map { |a| arg(a) }.join(", ")
+      if b["paren"] then "#{name}(#{args})"
+      elsif args.empty? then name
+      else "#{name} #{args}"
+      end
+    end
+
+    # One value given to a method: {k: str|int|sym|bool, v}.
+    def self.arg(a)
+      case a["k"]
+      when "str" then str(a["v"])
+      when "int" then int(a["v"])
+      when "sym" then sym(a["v"])
+      when "bool" then bool(a["v"])
+      else raise ArgumentError, "no kind of value #{a['k'].inspect}"
+      end
     end
 
     def self.int(n)
@@ -506,8 +575,17 @@ module RpgEditor
     def v_int(n) = n.is_a?(Prism::IntegerNode) ? n.value : nil
     def v_true(n) = n.is_a?(Prism::TrueNode)
 
-    # warp's and outside's arguments: {map, x, y, dir} or {map, place, dir}.
-    def dest_model(a)
+    # warp's and outside's arguments: {map, x, y, dir} or {map, place, dir},
+    # and arrive: true when it is written so (k: the keywords).
+    def dest_model(a, k = {})
+      return nil unless k.empty? || (k.keys == ["arrive"] && v_true(k["arrive"]))
+
+      m = dest_at(a)
+      m["arrive"] = true if m && !k.empty?
+      m
+    end
+
+    def dest_at(a)
       if a[1].is_a?(Prism::SymbolNode)
         return nil unless (2..3).cover?(a.size)
 
@@ -537,9 +615,9 @@ module RpgEditor
         n = v_sym(a[0])
         n && a.size == 1 && k.empty? && node.block.nil? ? { "kind" => kind, "name" => n } : nil
       when "outside"
-        return nil unless k.empty? && node.block.nil?
+        return nil unless node.block.nil?
 
-        d = dest_model(a)
+        d = dest_model(a, k)
         d && { "kind" => kind }.merge(d)
       when "encounter"
         return nil unless a.empty? && node.block.nil? && (k.keys - %w[every foes most area]).empty?
@@ -558,7 +636,7 @@ module RpgEditor
               "item" => k["item"] && v_str(k["item"]), "gold" => k["gold"] && v_int(k["gold"]) }
         at && (k["item"].nil? || m["item"]) && (k["gold"].nil? || m["gold"]) ? m : nil
       when "person"
-        return nil unless a.size == 1 && (k.keys - %w[look at dir walk gone appear voice]).empty?
+        return nil unless a.size == 1 && (k.keys - PERSON_KEYS).empty?
 
         at = v_at(k["at"])
         body = body_of(node)
@@ -568,6 +646,8 @@ module RpgEditor
         m = m.merge("appear" => v_sym(k["appear"]), "body" => m.delete("body")) if k["appear"]
         m = m.merge("voice" => v_sym(k["voice"]), "body" => m.delete("body")) if k["voice"]
         ok = m["id"] && m["look"] && at && body && %w[dir walk gone appear voice].all? { |f| k[f].nil? || !m[f].nil? }
+        # Keywords in another order than the editor's: that order is kept.
+        m = m.merge("order" => k.keys, "body" => m.delete("body")) if ok && k.keys != PERSON_KEYS & k.keys
         ok ? m : nil
       when "search", "step"
         return nil unless a.empty? && k.keys == ["at"]
@@ -693,7 +773,7 @@ module RpgEditor
       when Prism::CallNode
         if n.block
           nil
-        elsif n.receiver.nil? then simple_model(n)
+        elsif n.receiver.nil? then simple_model(n) || call_model(n)
         else index_write_model(n)
         end
       when Prism::IndexOperatorWriteNode then var_op_model(n)
@@ -766,7 +846,7 @@ module RpgEditor
 
       a = args(n)
       k = kwargs(n)
-      return nil if k.key?(nil) || (!k.empty? && name != "battle")
+      return nil if k.key?(nil) || (!k.empty? && !%w[battle warp].include?(name))
 
       m = case name
           when "say" then a.size == 1 && (t = v_str(a[0])) ? { "text" => t } : nil
@@ -775,7 +855,7 @@ module RpgEditor
           when "gold" then a.size == 1 && (v = v_int(a[0])) ? { "n" => v } : nil
           when "inn" then a.size == 1 && (v = v_int(a[0])) ? { "price" => v } : nil
           when "join", "leave" then a.size == 1 && (s = v_sym(a[0])) ? { "id" => s } : nil
-          when "warp" then dest_model(a)
+          when "warp" then dest_model(a, k)
           when "battle" then battle_model(a, k)
           when "shop"
             items = a.map { |x| v_str(x) }
@@ -808,6 +888,27 @@ module RpgEditor
           when "equip" then a.size == 2 && (s = v_sym(a[0])) && (t = v_str(a[1])) ? { "id" => s, "item" => t } : nil
           end
       m && { "t" => name }.merge(m)
+    end
+
+    # name args / name(args): a method of common.rb (methods:) given as
+    # many plain values (text, number, symbol, true / false) as its def takes.
+    def call_model(n)
+      name = n.name.to_s
+      lim = @methods[name] or return nil
+      return nil if n.block || !name.match?(DEF_NAME)
+
+      list = n.arguments&.arguments || []
+      return nil unless list.size >= lim[0] && (lim[1].nil? || list.size <= lim[1])
+
+      args = list.map do |x|
+        if (s = v_str(x)) then { "k" => "str", "v" => s }
+        elsif (i = v_int(x)) then { "k" => "int", "v" => i }
+        elsif (s = v_sym(x)) then { "k" => "sym", "v" => s }
+        elsif !(b = v_bool(x)).nil? then { "k" => "bool", "v" => b }
+        else return nil
+        end
+      end
+      { "t" => "call", "name" => name, "args" => args, "paren" => !n.opening_loc.nil? }
     end
 
     def battle_model(a, k)
@@ -1022,7 +1123,7 @@ module RpgEditor
       return [] if list.empty?
       return [{ "t" => "ruby", "code" => "?" }] unless list.size == 1
 
-      simple = list[0].is_a?(Prism::CallNode) && list[0].receiver.nil? && list[0].block.nil? ? simple_model(list[0]) : nil
+      simple = list[0].is_a?(Prism::CallNode) && list[0].receiver.nil? && list[0].block.nil? ? simple_model(list[0]) || call_model(list[0]) : nil
       [simple || { "t" => "ruby", "code" => "?" }]
     end
 
