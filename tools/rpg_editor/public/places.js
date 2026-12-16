@@ -654,7 +654,7 @@ async function objectHere(q, kind) {
 // type: text (default), number, select, check, dest, textarea. A select's
 // options may be a function of the values so far (vals => options): it is
 // filled again when another select changes. okLabel: the button that
-// answers (default 作る). The values, or null.
+// answers (default: the word for "make"). The values, or null.
 function plForm(title, fields, okLabel) {
   return new Promise((done) => {
     const back = el("div", { className: "modal" });
