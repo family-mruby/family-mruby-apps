@@ -4,10 +4,13 @@
 # The RPG editor: a page in the browser over this small server, which reads
 # and writes the game's own source files.
 #
-#   ruby tools/rpg_editor/server.rb apps/<id> [--port N]
+#   ruby tools/rpg_editor/server.rb apps/<id> [--port N] [--web DIR]
 #
 # then open http://localhost:N/ (default 8750). Any game on rd_engine opens
 # (apps/rpg_demo, or one made with new_game.rb or the page's "new game"). It listens on 127.0.0.1 only.
+# --web DIR (or RPG_EDITOR_WEB): the browser build for "try in the browser",
+# a `rake wasm:dist` output or the fmruby-core checkout that made it (default:
+# ~/fmrb/family-mruby/fmruby-core, see lib/web_try.rb).
 # Needs Ruby 3.3 or later (Prism) and chunky_png, as the game's tools do.
 #
 # API (JSON; a request that changes something must carry X-Rpg-Editor: 1):
@@ -54,6 +57,11 @@
 #   GET  /api/prestore                    before the store: what the game still lacks (Prestore)
 #   POST /api/new_game                    {id, title} -> a new game beside this one (NewGame)
 #   POST /api/open                        {id} -> the editor opens that game (beside this one or in apps/)
+#   GET  /api/web?token=T                 the browser build: where it is, how to make it, that page open?
+#   POST /api/web/session                 -> a new browser page {token, url} (WebTry)
+#   POST /api/web/run                     {token, reload} -> the game and what it requires written there, started
+#   GET  /web/T/NAME                      the browser build's files (index.html?drive=1, core_web.*)
+#   GET  /web/T/drive/cmd, POST .../res   that page's commands and answers (the ?drive=1 relay)
 Encoding.default_external = Encoding::UTF_8
 $stdout.sync = true
 require "json"
@@ -62,6 +70,7 @@ require_relative "lib/http"
 require_relative "lib/project"
 require_relative "lib/new_game"
 require_relative "lib/prestore"
+require_relative "lib/web_try"
 
 module RpgEditor
   PUBLIC = File.join(__dir__, "public")
@@ -69,7 +78,12 @@ module RpgEditor
             ".css" => "text/css; charset=utf-8", ".png" => "image/png" }.freeze
 
   class App
-    # holder: {project:}, the game open now (POST /api/open changes it).
+    # A page's answer to the relay: the browser build does not send the
+    # editor's header (see WebTry).
+    DRIVE_RES = %r{\A/web/(\h+)/drive/res\z}
+
+    # holder: {project:}, the game open now (POST /api/open changes it);
+    # {web:}, the browser pages (WebTry).
     def initialize(holder, port)
       @holder = holder
       @project = holder[:project]
@@ -79,14 +93,14 @@ module RpgEditor
     def call(req)
       host = req.headers["host"].to_s.sub(/:\d+\z/, "")
       return text(403, "this server answers localhost only") unless %w[localhost 127.0.0.1 [::1]].include?(host)
-      if req.method != "GET" && req.headers["x-rpg-editor"] != "1"
+      if req.method != "GET" && req.headers["x-rpg-editor"] != "1" && !req.path.match?(DRIVE_RES)
         return text(403, "a change needs the X-Rpg-Editor: 1 header")
       end
 
       route(req)
     rescue Project::Refused => e
       json({ error: e.message }, e.status)
-    rescue NewGame::Refused => e
+    rescue NewGame::Refused, WebTry::Refused => e
       json({ error: e.message }, 422)
     rescue JSON::ParserError, ArgumentError, TypeError => e
       json({ error: e.message }, 400)
@@ -157,6 +171,18 @@ module RpgEditor
         dir = NewGame.create(d["id"].to_s, d["title"].to_s, parent: File.dirname(p.app))
         json({ id: File.basename(dir), app: p.rel(dir) })
       in ["POST", "/api/open"] then json(open_game(body(req)["id"].to_s))
+      in ["GET", "/api/web"] then json(web.state(req.query["token"]))
+      in ["POST", "/api/web/session"] then json(web.new_session)
+      in ["POST", "/api/web/run"]
+        d = body(req)
+        json(web.run(d["token"].to_s, p.app, reload: d["reload"] == true))
+      in ["GET", %r{\A/web/(\h+)/drive/cmd\z}]
+        cmd = web.poll(Regexp.last_match(1))
+        cmd ? json(cmd) : [204, {}, ""]
+      in ["POST", DRIVE_RES]
+        web.answer(Regexp.last_match(1), req.body) ? text(200, "ok") : text(404, "no such page")
+      in ["GET", %r{\A/web/(\h+)/([\w.-]+)\z}]
+        web.static(Regexp.last_match(1), Regexp.last_match(2)) || text(404, "not found")
       in [_, %r{\A/api/}] then json({ error: "no such API: #{req.method} #{req.path}" }, 404)
       else text(404, "not found")
       end
@@ -178,6 +204,8 @@ module RpgEditor
       { id: id, app: @project.rel(dir) }
     end
 
+    def web = @holder[:web]
+
     def body(req)
       d = req.body.empty? ? {} : JSON.parse(req.body)
       raise ArgumentError, "the body must be a JSON object" unless d.is_a?(Hash)
@@ -197,8 +225,8 @@ module RpgEditor
     def text(status, msg) = [status, { "Content-Type" => "text/plain; charset=utf-8" }, msg]
   end
 
-  def self.start(app_dir, port: 8750, quiet: false)
-    holder = { project: Project.new(app_dir) }
+  def self.start(app_dir, port: 8750, quiet: false, web: ENV["RPG_EDITOR_WEB"])
+    holder = { project: Project.new(app_dir), web: WebTry.new(File.expand_path("../..", __dir__), web) }
     server = Http.new("127.0.0.1", port) { |req| App.new(holder, port).call(req) }
     project = holder[:project]
     puts "rpg_editor: #{project.rel(project.app)} at http://localhost:#{server.port}/ (Ctrl-C to stop)" unless quiet
@@ -208,13 +236,15 @@ end
 
 if $PROGRAM_NAME == __FILE__
   port = 8750
+  web = ENV["RPG_EDITOR_WEB"]
   OptionParser.new do |o|
-    o.banner = "usage: ruby tools/rpg_editor/server.rb APP_DIR [--port N]"
+    o.banner = "usage: ruby tools/rpg_editor/server.rb APP_DIR [--port N] [--web DIR]"
     o.on("--port N", Integer) { |n| port = n }
+    o.on("--web DIR", "the browser build (rake wasm:dist output, or the fmruby-core checkout)") { |d| web = d }
   end.parse!
   app = ARGV.shift or abort "usage: ruby tools/rpg_editor/server.rb APP_DIR [--port N]"
   begin
-    server = RpgEditor.start(app, port: port)
+    server = RpgEditor.start(app, port: port, web: web)
   rescue RpgEditor::Project::Refused, Errno::EADDRINUSE => e
     abort "rpg_editor: #{e.message}"
   end

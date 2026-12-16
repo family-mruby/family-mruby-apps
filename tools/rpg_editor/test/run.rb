@@ -43,6 +43,7 @@
 #    chest tile without its chest and a person in a wall are told; the
 #    things often made at once (door, chest, move, inn) write plain lines.
 # 14. The engine as its own app and a new game (see the section).
+# 17. Try in the browser (E12): see the section.
 # 12. Tiles and pictures, settings: every .tiles reads and writes back the
 #    same (also saved over HTTP); a tile added and dropped gives the file
 #    back; a character on the maps is not dropped; the looks reordered and
@@ -1111,6 +1112,107 @@ if File.directory?(sw.app)
              "(#{sw.send(:walk_char, wset, 'chest', '_')} #{sw.send(:walk_char, wset, 'chest', '.')} #{sw.send(:walk_char, wset, 'chest', 'c')})",
              sw.send(:walk_char, wset, "chest", "_") == "c" && sw.send(:walk_char, wset, "chest", "c") == "c" &&
              sw.send(:walk_char, wset, "chest", ".") != "c")
+end
+
+# 17. Try in the browser (E12): with no browser build the editor says how to
+# make one and opens no page; with one (a stand-in bundle here) its files are
+# served cross-origin isolated under a page's token only; a stand-in page
+# answering the ?drive=1 relay gets the engine's then the game's files, the
+# ones the store installs (nothing of src/ or art/), stale ones removed, and
+# the game launched by its path; the page's answers need no editor header,
+# other changes still do.
+require "base64"
+require "fileutils"
+Dir.mktmpdir("rpg_e12_test") do |tmp|
+  none = RpgEditor.start(app, port: 0, quiet: true, web: File.join(tmp, "nothing"))
+  nth = Thread.new { none.run }
+  fake = File.join(tmp, "dist")
+  FileUtils.mkdir_p(fake)
+  %w[index.html core_web.js core_web.wasm core_web.data main.js].each { |f| File.write(File.join(fake, f), "x") }
+  srv = RpgEditor.start(app, port: 0, quiet: true, web: fake)
+  sth = Thread.new { srv.run }
+  page = nil
+  begin
+    # Block-local names: the stand-in page calls this from its own thread.
+    go = lambda do |port, klass, path, body = nil, hdr = { "X-Rpg-Editor" => "1" }; hp, rq, rs|
+      hp = Net::HTTP.new("127.0.0.1", port)
+      hp.read_timeout = 60
+      rq = klass.new(path, { "Content-Type" => "application/json", "Host" => "localhost:#{port}" }.merge(hdr))
+      rq.body = body.is_a?(String) ? body : JSON.generate(body) if body
+      rs = hp.request(rq)
+      [rs.code.to_i, rs["Content-Type"].to_s.include?("json") ? JSON.parse(rs.body) : rs.body, rs]
+    end
+    _, st = go.call(none.port, Net::HTTP::Get, "/api/web")
+    code, = go.call(none.port, Net::HTTP::Post, "/api/web/session", {})
+    check.call("no browser build: the editor says how to make one (#{st['how']}) and opens no page (#{code})",
+               st["bundle"].nil? && st["how"].include?("rake wasm:dist") && code == 422)
+
+    wt = RpgEditor::WebTry.new(project.root, fake)
+    plan = wt.plan(app)
+    eng = plan.first
+    check.call("the files to send: #{plan.map { |id, _, n| "#{id} #{n.size}" }.join(', ')}, the engine first, as the store installs " \
+               "them (nothing of src/ or art/)",
+               plan.map(&:first) == [File.basename(project.engine_app), File.basename(app)] &&
+               plan.last[2] == Manifest.install_files(Manifest.load(app)) && eng[2].include?("engine/world.rb") &&
+               plan.flat_map { |_, _, n| n }.none? { |n| n.start_with?("scenario/src/", "art/") })
+
+    _, ses = go.call(srv.port, Net::HTTP::Post, "/api/web/session", {})
+    tok = ses["token"]
+    c1, _, r1 = go.call(srv.port, Net::HTTP::Get, "/web/#{tok}/core_web.wasm")
+    c2, = go.call(srv.port, Net::HTTP::Get, "/web/#{tok}/../../server.rb")
+    c3, = go.call(srv.port, Net::HTTP::Get, "/web/#{tok}/secret.txt")
+    c4, = go.call(srv.port, Net::HTTP::Get, "/web/0123abcd/index.html")
+    check.call("the bundle is served under the page's token, cross-origin isolated (#{c1}); no other file (#{c2}, #{c3}), " \
+               "no other token (#{c4})",
+               c1 == 200 && r1["Cross-Origin-Embedder-Policy"] == "require-corp" && r1["Cross-Origin-Opener-Policy"] == "same-origin" &&
+               r1["Content-Type"] == "application/wasm" && ses["url"].include?("drive=1") && c2 == 404 && c3 == 404 && c4 == 404)
+
+    # The stand-in page: what main.js's driveLoop does, over the same paths.
+    files = {}
+    files["/flash/app/usr/#{File.basename(app)}/old_file.rb"] = "stale"
+    launched = []
+    nohdr = []
+    page = Thread.new do
+      loop do
+        pc, cmd = go.call(srv.port, Net::HTTP::Get, "/web/#{tok}/drive/cmd")
+        next unless pc == 200
+
+        ans = case cmd["op"]
+              when "status" then { "result" => { "running" => true, "frame" => 5 } }
+              when "launch" then launched << cmd["path"]; { "result" => { "pid" => 7 } }
+              when "fs"
+                pth = cmd["path"]
+                case cmd["action"]
+                when "put" then files[pth] = Base64.decode64(cmd["base64"]); { "result" => { "size" => files[pth].bytesize } }
+                when "rm" then files.delete(pth); { "result" => { "removed" => pth } }
+                when "ls"
+                  kids = files.keys.select { |f| f.start_with?("#{pth}/") }.map { |f| f.delete_prefix("#{pth}/").split("/") }
+                  if kids.empty? then { "error" => "No such file or directory" }
+                  else { "result" => { "entries" => kids.map { |k| { "name" => k[0], "dir" => k.size > 1, "size" => 1 } }.uniq } }
+                  end
+                end
+              else { "error" => "unknown op" }
+              end
+        nohdr << go.call(srv.port, Net::HTTP::Post, "/web/#{tok}/drive/res", JSON.generate(ans.merge("id" => cmd["id"])), {})[0]
+      end
+    end
+    code, r = go.call(srv.port, Net::HTTP::Post, "/api/web/run", { token: tok })
+    want = plan.flat_map { |id, dir, names| names.map { |n| ["/flash/app/usr/#{id}/#{n}", File.binread(File.join(dir, n))] } }.to_h
+    check.call("a run writes every file of the engine and the game as they are (#{code}: #{r['files']} files), removes the stale " \
+               "one (#{Array(r['removed']).join(', ')}) and launches the game by its path (#{launched.join(', ')})",
+               code == 200 && files == want && r["files"] == want.size && launched == ["/app/usr/#{File.basename(app)}/#{File.basename(app)}.app.rb"] &&
+               r["removed"] == ["#{File.basename(app)}/old_file.rb"])
+    _, st2 = go.call(srv.port, Net::HTTP::Get, "/api/web?token=#{tok}")
+    c5, = go.call(srv.port, Net::HTTP::Post, "/api/web/session", {}, {})
+    check.call("the page counts as open while it asks (#{st2['open']}); its answers need no editor header (#{nohdr.uniq.join(',')}), " \
+               "other changes do (#{c5})", st2["open"] == true && nohdr.uniq == [200] && c5 == 403)
+  ensure
+    page&.kill
+    srv.stop
+    sth.join(2)
+    none.stop
+    nth.join(2)
+  end
 end
 
 # The bake: the maps and the sheets made again are the same bytes.

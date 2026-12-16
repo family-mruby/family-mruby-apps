@@ -670,6 +670,54 @@ async function tryRun() {
   }
 }
 
+// ---- try in the browser ---------------------------------------------------
+//
+// The browser build of Family mruby, served by this server (lib/web_try.rb),
+// in a tab of its own: the saved files baked, then the game and rd_engine
+// written into it and the game started from its title. A tab still open is
+// booted again and filled again (the game cannot be stopped from outside);
+// otherwise a new one is opened.
+
+const WEB_TOKEN_KEY = "rpg-editor-web-token";
+
+async function webTry() {
+  let token = sessionStorage.getItem(WEB_TOKEN_KEY) || "";
+  const st = await api("GET", "/api/web?token=" + encodeURIComponent(token));
+  if (!st.bundle) {
+    log("ブラウザ版が見つかりません: " + st.missing + "\n作り方: " + st.how +
+        "\n(別の場所なら、エディタを --web DIR か RPG_EDITOR_WEB で起動)", true);
+    status("ブラウザ版が見つかりません (結果を見てください)", true);
+    return;
+  }
+  const reload = st.open;
+  if (!reload) {
+    // Opened now, while the click still counts (a popup blocker lets only
+    // that through); the machine boots while the files are baked.
+    const s = await api("POST", "/api/web/session");
+    token = s.token;
+    sessionStorage.setItem(WEB_TOKEN_KEY, token);
+    if (!window.open(s.url, "_blank")) {
+      log("タブを開けませんでした (ポップアップを許可してください): " + location.origin + s.url, true);
+      status("タブを開けませんでした", true);
+      return;
+    }
+  }
+  const unsaved = [["データベース", DB.dirty], ["イベント", EV.dirty], ["戦闘バランス", BL.dirty],
+    ["タイルと絵", TL.dirty || TL.looksDirty || TL.monDirty], ["ゲームの設定", GS.gameDirty || GS.tomlDirty]]
+    .filter((u) => u[1]).map((u) => u[0]);
+  if (unsaved.length) log("保存していない変更は入りません: " + unsaved.join("・"));
+  if (S.dirty && !(await save())) return;
+  if (!(await bake())) return;
+  status(reload ? "開いているブラウザ版を起動し直して書き込んでいます..." : "ブラウザ版の起動を待って書き込んでいます...");
+  const r = await api("POST", "/api/web/run", { token, reload });
+  log("ブラウザで試す: " + r.apps.join(" + ") + " のファイル " + r.files + " 個 (" + Math.round(r.bytes / 1024) + " KB)" +
+      (r.removed.length ? "、古いファイル " + r.removed.length + " 個を消した" : "") +
+      "、" + r.launched + " を起動 (pid " + r.pid + ", " + r.seconds + " 秒)" +
+      (r.reloaded ? "\n開いていたブラウザ版のタブを起動し直しました" : "") +
+      "\n音はそのタブでキーを押すかクリックすると出ます");
+  status("ブラウザ版で動いています (" + st.bundle + ")");
+}
+
 // ---- wiring --------------------------------------------------------------
 
 function setTool(t) {
@@ -807,6 +855,7 @@ $("map-new").onclick = async () => {
   } catch (e) { log(e.message, true); }
 };
 $("m-try").onclick = () => (activeTab === "events" ? evTry() : tryRun());
+$("m-web").onclick = () => webTry().catch((e) => { log("ブラウザで試せませんでした: " + e.message, true); status("ブラウザで試せませんでした", true); });
 $("log-clear").onclick = () => { $("log").innerHTML = ""; };
 const cv = $("map");
 cv.addEventListener("mousedown", onDown);
