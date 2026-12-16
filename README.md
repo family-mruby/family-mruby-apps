@@ -207,6 +207,12 @@ fork and opening it on GitHub).
   `ruby tools/rpg_editor/server.rb apps/<id> [--port 8750]`, then open
   `http://localhost:8750/`. It reads and writes the game's own source files;
   `rake rpg_editor` checks that saving every map unchanged leaves no diff.
+  The same editor also runs in the browser on PicoRuby (fmruby-web): on this
+  PC, `rake serve EDITOR_DIR=<this checkout>` in fmruby-web, then open
+  `http://localhost:8791/` in Chromium and pick the game's folder (the way
+  to use it now; server.rb stays as the reference the tests compare with).
+  `rake rpg_editor:web` runs the editor's checks there. See
+  `tools/rpg_editor/doc/browser.md`.
   `ruby tools/rpg_editor/new_game.rb <id> "Title"` (or the page's new-game
   button) makes `apps/<id>`, a small game on `rd_engine` to start from; what
   a game may count on from the engine is `apps/rd_engine/doc/contract.md`.

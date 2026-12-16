@@ -87,4 +87,30 @@ task :rpg_editor do
   ruby File.join(ROOT, "tools", "rpg_editor", "test", "run.rb")
 end
 
+namespace :rpg_editor do
+  # The editor's content runs on CRuby (rake rpg_editor) and, as the browser
+  # version, on PicoRuby's mruby VM: fmruby-web (its own checkout) runs the
+  # same checks on mruby and the editor in headless Chromium against this
+  # checkout's HEAD (commit first). FMRB_WEB_DIR names it; CHROME the
+  # browser (without it only the mruby checks run).
+  desc "The editor on the mruby VM and in the browser (fmruby-web's tests on this checkout; FMRB_WEB_DIR=, CHROME=)"
+  task :web do
+    # beside this checkout's directory, or one up (a worktree in a directory of its own)
+    cands = [ENV["FMRB_WEB_DIR"], File.expand_path("../family-mruby/fmruby-web", ROOT),
+             File.expand_path("../../family-mruby/fmruby-web", ROOT)].compact
+    web = cands.find { |d| File.file?(File.join(d, "web", "serve.rb")) }
+    unless web
+      puts "rpg_editor:web: skipped: no fmruby-web checkout (looked in #{cands.join(', ')}; FMRB_WEB_DIR= names one)"
+      next
+    end
+    tasks = %w[test:editor]
+    if ENV["CHROME"].to_s.empty?
+      puts "rpg_editor:web: no CHROME (a Chromium or headless shell binary): the browser checks are skipped"
+    else
+      tasks += %w[test:editor_web test:helper_web]
+    end
+    sh({ "EDITOR_DIR" => ROOT }, "rake", "-C", web, *tasks)
+  end
+end
+
 task default: %i[selftest runtime_test check_registry]
