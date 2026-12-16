@@ -52,6 +52,9 @@ module FromCore
   #   keep:   files only the store has, besides <id>.png
   # Apps that left the firmware's tree altogether (body_sound, stackchan,
   # stackchan_remote, walk_scroller) are not here: apps/<id>/ is the original.
+  # rpg_demo is not here either: apps/rpg_demo/ is the original now (its
+  # story only, on the rd_engine app), a game other than the firmware's own
+  # game/rpg_demo, and a copy from there would overwrite it.
   APPS = {
     "smf_player" => { script: "tool/smf_player.app.rb",
                       files: [["usr/share/sounds/midi/", "midi"]], keep: ["midi/CREDITS.md"],
@@ -81,8 +84,6 @@ module FromCore
                    files: [["usr/share/sprites/shooter/", "sprites"]],
                    subst: [["/usr/share/sprites/shooter", "/app/usr/shooter/sprites"]] },
     "raycaster" => { script: "game/raycaster.app.rb" },
-    # generate_*.rb are host tools that made the pictures and the map.
-    "rpg_demo" => { dir: "game/rpg_demo", skip: ["generate_*.rb"] },
     "robo_explorer" => { dir: "game/robo_explorer" },
     "othello" => { dir: "game/othello", icon: "test/othello" },
     "board" => { dir: "game/board", icon: "game/board/board" },
