@@ -51,7 +51,12 @@ const show = () => {
   $("frame").src = host.iframeUrl("editor/index.html");
 };
 const opened = async (fn) => {
-  try { await fn(); show(); } catch (e) { if (e.name !== "AbortError") state(String(e.message || e), true); }
+  try { await fn(); show(); } catch (e) {
+    if (e.name === "AbortError") return;
+    // the bar shows the message only; the class and the Ruby backtrace go to the console
+    console.warn(e);
+    state(String(e.message || e).split("\n")[0].replace(/^[A-Z][\w:]*(Refused|Error): /, ""), true);
+  }
 };
 window.fmrbWebReady = (async () => {
   const t0 = performance.now();

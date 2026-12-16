@@ -31,10 +31,14 @@ module RpgEditor
 
     module_function
 
+    NO_GAME = "選んだフォルダ「%s」の中にゲームが見つかりません。scenario/game.json のあるゲームのフォルダか、" \
+              "それを含むフォルダ (apps など、2 段下まで探します) を選んでください"
+
     # dir: the folder in the VM. The game is the folder itself when it has
-    # scenario/game.json, else the first folder in it that has one.
+    # scenario/game.json, else the first folder one or two levels down that
+    # has one (a game, apps/ with games, or a checkout with apps/ in it).
     def open(dir)
-      game = game_in(dir) or raise Project::Refused, "#{File.basename(dir)}: no scenario/game.json in it or in a folder in it"
+      game = game_in(dir) or raise Project::Refused, format(NO_GAME, File.basename(dir))
       project = Project.new(game)
       @folder = dir
       @holder = { project: project, web: StudioTry.new(project.root, FmrbWeb.config["studio"]) }
@@ -45,10 +49,14 @@ module RpgEditor
       game
     end
 
-    def game_in(dir)
+    def game_in(dir, depth = 2)
       return dir if File.file?(File.join(dir, "scenario", "game.json"))
+      return nil if depth.zero?
 
-      Dir.children(dir).sort.map { |d| File.join(dir, d) }.find { |d| File.file?(File.join(d, "scenario", "game.json")) }
+      subs = Dir.children(dir).sort.reject { |d| d.start_with?(".") }.map { |d| File.join(dir, d) }.select { |d| File.directory?(d) }
+      subs.each { |d| return d if File.file?(File.join(d, "scenario", "game.json")) }
+      subs.each { |d| g = game_in(d, depth - 1) and return g }
+      nil
     end
 
     def call(req)
