@@ -29,6 +29,9 @@
 <div id="toolbar">
   <label>地図 <select id="map-select"></select></label>
   <button id="map-new" title="新しい地図を作る (src/maps/NAME.txt と game.json の maps)">+ 地図</button>
+  <button id="map-rename" title="この地図の名前を変える (ファイル・game.json・この地図への出口や warp も)">名前</button>
+  <button id="map-resize" title="この地図の大きさを変える (右と下で足す・削る)">大きさ</button>
+  <button id="map-delete" title="この地図を消す (この地図へ来る道が無いときだけ)">消す</button>
   <span class="sep"></span>
   <button class="tool active" data-tool="pen" title="塗る (B)">塗る</button>
   <button class="tool" data-tool="rect" title="四角で塗る (R)">四角</button>
@@ -235,8 +238,8 @@
     </div>
     <div class="window" id="tl-af">
       <div class="wtitle">素材を足す / CREDITS に書く</div>
-      <div class="frow"><label>PNG</label><input type="file" id="tl-af-file" accept="image/png"></div>
-      <div class="frow"><label>置き場</label><input id="tl-af-path" list="tl-af-dirs" class="wide" placeholder="monsters/m57.png (DIR/NAME.png)"></div>
+      <div class="frow"><label>PNG</label><input type="file" id="tl-af-file" accept="image/png" multiple></div>
+      <div class="frow"><label>置き場</label><input id="tl-af-path" list="tl-af-dirs" class="wide" placeholder="monsters/m57.png (DIR/NAME.png)、何枚もなら monsters/ (DIR/)"></div>
       <datalist id="tl-af-dirs"></datalist>
       <div class="frow"><label>素材の名前</label><input id="tl-af-asset" class="wide" placeholder="16x16 Puny World Tileset"></div>
       <div class="frow"><label>作者</label><input id="tl-af-author" class="wide"></div>
@@ -260,6 +263,8 @@
   <div class="window" id="gs-side">
     <div class="wtitle" id="gs-toml-title">ストア</div>
     <div id="gs-toml" class="pad"></div>
+    <div class="wtitle">音楽 (scenario/sounds)</div>
+    <div id="gs-music" class="pad"></div>
     <div class="wtitle" id="gs-warn-title">はみ出し</div>
     <div id="gs-warn" class="pad"></div>
     <div class="wtitle">出す前の確認 <button id="gs-prestore" class="mini" title="validate・絵・版・説明・依存・素材・焼いたもの">確かめる</button></div>

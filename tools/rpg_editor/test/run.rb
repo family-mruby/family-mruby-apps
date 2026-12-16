@@ -1520,6 +1520,111 @@ begin
              told.size == 1 && told[0].include?("the step never runs"))
 end
 
+# A whole map renamed, resized and deleted (MapOps), on a copy of
+# star_well: renamed and renamed back, every file is as it was (the
+# exits, game.json, balance.json; the texts moved back); a map that is
+# named somewhere is not deleted, saying where; one named nowhere goes
+# with its files; a map grown and cut back is the same text; squares cut
+# off with things on them are refused, saying what.
+Dir.mktmpdir("rpg_e14_maps") do |tmp|
+  FileUtils.cp_r(File.join(project.root, "apps", "star_well"), tmp) # the engine is found under apps/
+  mapp = File.join(tmp, "star_well")
+  snap = -> { Dir.glob("scenario/**/*", base: mapp).select { |f| File.file?(File.join(mapp, f)) }.sort.to_h { |f| [f, File.binread(File.join(mapp, f))] } }
+  mp = RpgEditor::Project.new(mapp)
+  ops = mp.map_ops
+  before = snap.call
+  pl = ops.rename_plan("well1", "cave1")
+  r1 = ops.rename("well1", "cave1", pl[:version])
+  mid = snap.call
+  places_ok = RpgEditor::Places.new(mp).then { |q| mp.game["maps"].all? { |m| q.check(m)[:errors].empty? } }
+  pl2 = ops.rename_plan("cave1", "well1")
+  ops.rename("cave1", "well1", pl2[:version])
+  after = snap.call
+  check.call("a map renamed (#{pl[:edits].size} lines, #{pl[:moves].size} files moved, baked #{r1[:bake][:ok]}) leads where it did, " \
+             "and renamed back every file is as it was",
+             r1[:bake][:ok] && places_ok && mid.key?("scenario/src/maps/cave1.txt") && mid.key?("scenario/maps/cave1.rdb") &&
+             !mid.key?("scenario/maps/well1.rdb") && mid["scenario/src/maps/field.txt"].include?("exit 19 5 cave1 top") &&
+             before == after)
+  dp = ops.delete_plan("well2")
+  refused = begin
+    ops.delete("well2", dp[:version])
+    false
+  rescue RpgEditor::Project::Refused => e
+    e.message.include?("well1.txt")
+  end
+  nm = mp.new_map("name" => "spare", "tiles" => "world", "width" => 10, "height" => 8, "fill" => ".", "border" => "~")
+  mp.bake
+  sp = ops.delete_plan("spare")
+  rd = ops.delete("spare", sp[:version])
+  gone = snap.call
+  check.call("a map named by an exit is not deleted (#{dp[:refs].map { |x| x[:text] }.inspect}); one named nowhere is " \
+             "(#{rd[:removed].map { |f| File.basename(f) }.join(', ')}), leaving the game as before",
+             dp[:blocked] && refused && nm[:map] == "spare" && !sp[:blocked] && rd[:bake][:ok] && gone == before)
+  rp = ops.resize_plan("well1", 20, 18, nil)
+  gp = ops.resize_plan("well1", 30, 20, "_")
+  ops.resize("well1", 30, 20, "_", gp[:version])
+  grown = File.read(mp.map_path("well1"))
+  bp = ops.resize_plan("well1", 28, 18, nil)
+  ops.resize("well1", 28, 18, nil, bp[:version])
+  check.call("a map grown (to 30x20) and cut back is the same text; cutting off a chest, an exit and a place is refused (#{rp[:blocked].size})",
+             RdMapText.new(grown).width == 30 && RdMapText.new(grown).height == 20 && snap.call == before &&
+             rp[:blocked].size == 3 && rp[:blocked].any? { |b| b.start_with?("chest") })
+
+  # The tunes (Music): a map's tune changed and changed back gives the
+  # file again; one taken away writes no music line; a tune of another
+  # game comes in with its score; one put on a scene's name replaces it.
+  mu = mp.music
+  m0 = mu.read
+  mu.set_map("field", "town", m0[:version])
+  t1 = File.read(mp.events_path("field"))
+  mu.set_map("field", "field", mu.read[:version])
+  back = snap.call == before
+  mu.set_map("field", nil, mu.read[:version])
+  t2 = File.read(mp.events_path("field"))
+  bad = begin
+    mu.set_map("field", "nothing", mu.read[:version])
+    false
+  rescue RpgEditor::Project::Refused
+    true
+  end
+  stale = begin
+    mu.set_map("field", "town", m0[:version] + "x")
+    false
+  rescue RpgEditor::Project::Refused => e
+    e.status == 409
+  end
+  c1 = mu.copy("rpg_demo", "dungeon", "deep", mu.read[:version])
+  c2 = mu.copy("", "town", "battle", mu.read[:version])
+  same = File.binread(File.join(mapp, "scenario", "sounds", "battle.fmsq")) == File.binread(File.join(mapp, "scenario", "sounds", "town.fmsq"))
+  check.call("a map's tune changed (#{m0[:maps].find { |x| x[:map] == 'field' }[:music]} -> town) and back gives the file again, " \
+             "none writes no line; a tune of rpg_demo comes in with its score (#{c1[:written].size} files); one put on battle replaces it " \
+             "(#{c2[:replaced]}); a tune that is not there and an old version are refused; the other games are listed (#{m0[:games].map { |g| g[:id] }.join(', ')})",
+             t1.include?("music :town") && !t2.include?("music ") && back && bad && stale && c1[:written].size == 2 &&
+             File.exist?(File.join(mapp, "scenario", "src", "music", "deep.mml")) && c2[:replaced] && same &&
+             m0[:games].any? { |g| g[:id] == "rpg_demo" } && m0[:scenes].all? { |x| x[:present] })
+
+  # Pictures added several at once: the source asked once, one row of
+  # the credits for them; more of the same source later join that row.
+  pic = ->(n) { Base64.strict_encode64(File.binread(File.join(project.root, "apps", "rpg_demo", "art", "monsters", "m0#{n}.png"))) }
+  src = { "asset" => "Test Pack", "author" => "Someone", "source" => "https://example.org/pack", "license" => "CC0" }
+  crd = File.join(mapp, "art", "CREDITS.md")
+  rows0 = File.read(crd).lines.count { |l| l.start_with?("|") }
+  a1 = mp.art.art_add(src.merge("files" => [{ "path" => "extra/a1.png", "data" => pic.call(1) }, { "path" => "extra/a2.png", "data" => pic.call(2) }]))
+  a2 = mp.art.art_add(src.merge("path" => "extra/a3.png", "data" => pic.call(3)))
+  lines = File.read(crd).lines
+  row = lines.find { |l| l.include?("Test Pack") }
+  twice = begin
+    mp.art.art_add(src.merge("files" => [{ "path" => "extra/b.png", "data" => pic.call(4) }, { "path" => "extra/b.png", "data" => pic.call(4) }]))
+    false
+  rescue RpgEditor::Project::Refused
+    !File.exist?(File.join(mapp, "art", "extra", "b.png"))
+  end
+  check.call("pictures added two at once and one more of the same source are one row of the credits (#{row.to_s.strip}); " \
+             "one given twice is refused and nothing written",
+             a1[:written].size == 3 && a2[:written].size == 2 && lines.count { |l| l.start_with?("|") } == rows0 + 1 &&
+             row.to_s.strip == "| `extra/` | Test Pack (`a1.png`, `a2.png`, `a3.png`) | Someone | https://example.org/pack | CC0 |" && twice)
+end
+
 # The bake: the maps and the sheets made again are the same bytes.
 out, st = Open3.capture2e(RbConfig.ruby, project.engine_tool("make_maps.rb"), app)
 out2, st2 = Open3.capture2e(RbConfig.ruby, project.engine_tool("bake_gfx.rb"), app)

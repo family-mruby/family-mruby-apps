@@ -25,6 +25,66 @@ async function gsOpen() {
   GS.gameDirty = GS.tomlDirty = false;
   gsSetDirty();
   gsRender();
+  await gsMusic();
+}
+
+// ---- the tunes (lib/music.rb): written at once, not with the save ----------
+
+const SCENE_JA = { title: "タイトル", battle: "戦闘", boss: "ボス", win: "勝ったとき", level: "レベルが上がったとき", inn: "宿屋", ending: "エンディング" };
+
+async function gsMusic() {
+  const mu = await api("GET", "/api/music");
+  GS.music = mu;
+  const box = $("gs-music");
+  box.innerHTML = "";
+  const done = async (r, what) => {
+    log(what + ": " + (r.written || []).join(", ") + (r.removed && r.removed.length ? " (消した: " + r.removed.join(", ") + ")" : "") +
+        (r.backup ? " 前の版は " + r.backup : ""));
+    status(what);
+    await gsMusic();
+  };
+  const fail = (e) => { log("音楽: " + e.message, true); status("音楽を変えられませんでした", true); };
+  box.appendChild(el("div", { className: "hint" }, "ここでの変更はすぐ書きます (保存のボタンは要りません)。試し聞きはありません。"));
+  box.appendChild(el("div", { className: "uhead" }, "地図の曲 (イベントのファイルの music)"));
+  mu.maps.forEach((m) => {
+    const s = gsSelect([""].concat(mu.tunes), m.music || "", async (v) => {
+      if (typeof EV !== "undefined" && EV.dirty && EV.map === m.map) { status("イベントのタブに " + m.map + " の保存していない変更があります", true); s.value = m.music || ""; return; }
+      try { await done(await api("PUT", "/api/music/map", { map: m.map, name: v, version: mu.version }), m.map + " の曲を " + (v || "なし") + " に"); } catch (e) { fail(e); }
+    }, (x) => x || "(なし)");
+    gsRow(box, m.map, s);
+  });
+  box.appendChild(el("div", { className: "uhead" }, "場面の曲 (エンジンが名前で鳴らす。選ぶとその名前に写す)"));
+  mu.scenes.forEach((sc) => {
+    const s = gsSelect([""].concat(mu.tunes.filter((t) => t !== sc.name)), "", () => {}, (x) => x || "(写す曲を選ぶ)");
+    const b = el("button", { className: "mini" }, "写す");
+    b.onclick = async () => {
+      if (!s.value) return;
+      if (sc.present && !confirm(sc.name + ".fmsq を " + s.value + " で置き換えますか (前の曲は backup に残ります)")) return;
+      try { await done(await api("POST", "/api/music/copy", { game: "", tune: s.value, to: sc.name, version: mu.version }), (SCENE_JA[sc.name] || sc.name) + " の曲を " + s.value + " に"); } catch (e) { fail(e); }
+    };
+    gsRow(box, (SCENE_JA[sc.name] || sc.name) + " (" + sc.name + ")", el("span", { className: sc.present ? "" : "error" }, sc.present ? "あり" : "無い (鳴らない)"), s, b);
+  });
+  box.appendChild(el("div", { className: "uhead" }, "ほかのゲームの曲を写す"));
+  if (!mu.games.length) { box.appendChild(el("div", { className: "hint" }, "曲のあるゲームが隣にありません")); return; }
+  const g = gsSelect(mu.games.map((x) => x.id), mu.games[0].id, () => fillTunes());
+  const t = el("select");
+  const to = el("input", { className: "", size: 12 });
+  const fillTunes = () => {
+    t.innerHTML = "";
+    mu.games.find((x) => x.id === g.value).tunes.forEach((x) => t.appendChild(el("option", { value: x }, x)));
+    to.value = t.value;
+  };
+  t.onchange = () => { to.value = t.value; };
+  fillTunes();
+  const b = el("button", { className: "mini" }, "写す");
+  b.onclick = async () => {
+    const name = to.value.trim();
+    if (!name) return;
+    if (mu.tunes.includes(name) && !confirm(name + ".fmsq はもうあります。置き換えますか (前の曲は backup に残ります)")) return;
+    try { await done(await api("POST", "/api/music/copy", { game: g.value, tune: t.value, to: name, version: mu.version }), g.value + " の " + t.value + " を " + name + " として写しました"); } catch (e) { fail(e); }
+  };
+  gsRow(box, "ゲーム・曲", g, t);
+  gsRow(box, "ここでの名前", to, b, el("span", { className: "hint" }, "場面の名前 (battle など) にすると、その場面で鳴る"));
 }
 
 const gsG = () => { GS.gameDirty = true; gsSetDirty(); gsWarn(); };

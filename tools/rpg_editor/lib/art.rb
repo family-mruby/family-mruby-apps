@@ -248,14 +248,17 @@ module RpgEditor
     end
 
     # body: {path ("dir/name.png"), data (base64 PNG; left out for a file
-    # already there), asset, author, source, license}. Writes the file (if
-    # given) and a line in the credits' table.
+    # already there), asset, author, source, license}, or several pictures
+    # of one source at once: {files: [{path, data}], asset, author, ...}.
+    # Writes the files (if given) and the credits' table: the pictures of
+    # one directory from the same source are one row, `name.png` each in
+    # it; a row already there for that source (directory, asset, author,
+    # source and license the same) takes the new names.
     def art_add(body)
       @p.lock.synchronize do
-        rel = body["path"].to_s
-        unless rel.match?(%r{\A[a-z0-9_]+/[A-Za-z0-9_.-]+\.png\z}) && !rel.include?("..")
-          raise Project::Refused, "the path is DIR/NAME.png (DIR a-z, 0-9 and _)"
-        end
+        list = body["files"].is_a?(Array) ? body["files"] : [{ "path" => body["path"], "data" => body["data"] }]
+        raise Project::Refused, "no picture" if list.empty?
+
         lic = body["license"].to_s.strip
         unless lic.match?(CC0)
           raise Project::Refused, "only CC0 pictures are added here (this one says #{lic.empty? ? 'nothing' : lic}): " \
@@ -266,40 +269,64 @@ module RpgEditor
           raise Project::Refused, "#{k} is needed" if v.empty?
           raise Project::Refused, "#{k}: one line without |" if v.match?(/[|\n\r]/)
         end
-        dest = File.join(art_dir, rel)
-        data = body["data"] && Base64.decode64(body["data"].to_s)
-        if data
-          raise Project::Refused, "art/#{rel} is there already" if File.exist?(dest)
-          raise Project::Refused, "not a PNG" unless data.b.start_with?(PNG_MAGIC)
+        pics = list.map { |f| picture(f["path"].to_s, f["data"]) }
+        dup = pics.map { |q| q[:rel] }.tally.find { |_, n| n > 1 }
+        raise Project::Refused, "art/#{dup[0]} is given twice" if dup
 
-          begin
-            ChunkyPNG::Image.from_blob(data)
-          rescue ChunkyPNG::Exception => e
-            raise Project::Refused, "the PNG cannot be read: #{e.message}"
-          end
-        elsif !File.exist?(dest)
-          raise Project::Refused, "no art/#{rel}: send the picture"
-        end
         credits = File.read(credits_path, encoding: Encoding::UTF_8)
-        new_credits = add_credit(credits, rel, body["asset"].strip, body["author"].strip, body["source"].strip, lic)
-        files = { credits_path => new_credits }
-        backup = @p.write_files(files)
-        if data
-          FileUtils.mkdir_p(File.dirname(dest))
-          File.binwrite(dest, data)
+        pics.group_by { |q| q[:rel].split("/", 2)[0] }.each do |dir, qs|
+          credits = add_credit(credits, dir, qs.map { |q| q[:rel].split("/", 2)[1] }, body["asset"].strip,
+                               body["author"].strip, body["source"].strip, lic)
         end
-        { written: ([data ? "art/#{rel}" : nil] + files.keys.map { |f| @p.rel(f) }).compact,
+        files = { credits_path => credits }
+        backup = @p.write_files(files)
+        pics.each do |q|
+          next unless q[:data]
+
+          FileUtils.mkdir_p(File.dirname(q[:dest]))
+          File.binwrite(q[:dest], q[:data])
+        end
+        { written: pics.select { |q| q[:data] }.map { |q| "art/#{q[:rel]}" } + files.keys.map { |f| @p.rel(f) },
           backup: backup && @p.rel(backup) }
       end
     end
 
-    # The credits with a row for one file, after the table's last row.
-    def add_credit(text, rel, asset, author, source, lic)
-      dir, file = rel.split("/", 2)
-      row = "| `#{dir}/` | #{asset} (`#{file}`) | #{author} | #{source} | #{lic} |"
+    # One picture checked: {rel, dest, data (nil: the file is there)}.
+    def picture(rel, b64)
+      unless rel.match?(%r{\A[a-z0-9_]+/[A-Za-z0-9_.-]+\.png\z}) && !rel.include?("..")
+        raise Project::Refused, "#{rel}: the path is DIR/NAME.png (DIR a-z, 0-9 and _)"
+      end
+      dest = File.join(art_dir, rel)
+      data = b64 && Base64.decode64(b64.to_s)
+      if data
+        raise Project::Refused, "art/#{rel} is there already" if File.exist?(dest)
+        raise Project::Refused, "#{rel}: not a PNG" unless data.b.start_with?(PNG_MAGIC)
+
+        begin
+          ChunkyPNG::Image.from_blob(data)
+        rescue ChunkyPNG::Exception => e
+          raise Project::Refused, "#{rel}: the PNG cannot be read: #{e.message}"
+        end
+      elsif !File.exist?(dest)
+        raise Project::Refused, "no art/#{rel}: send the picture"
+      end
+      { rel: rel, dest: dest, data: data }
+    end
+
+    # The credits with the files (names in dir) in the table: in the row of
+    # the same source when there is one, else in a new row after the last.
+    def add_credit(text, dir, names, asset, author, source, lic)
       lines = text.split("\n", -1)
       last = lines.rindex { |l| l.start_with?("|") } or raise Project::Refused, "art/CREDITS.md has no table"
-      lines.insert(last + 1, row)
+      head = "| `#{dir}/` | #{asset} ("
+      tail = ") | #{author} | #{source} | #{lic} |"
+      i = lines.index { |l| l.start_with?(head) && l.end_with?(tail) && l[head.size...-tail.size].match?(/\A`[^`|]+`(, `[^`|]+`)*\z/) }
+      if i
+        have = lines[i][head.size...-tail.size].scan(/`([^`]+)`/).flatten
+        lines[i] = head + (have + (names - have)).map { |n| "`#{n}`" }.join(", ") + tail
+      else
+        lines.insert(last + 1, head + names.map { |n| "`#{n}`" }.join(", ") + tail)
+      end
       lines.join("\n")
     end
 

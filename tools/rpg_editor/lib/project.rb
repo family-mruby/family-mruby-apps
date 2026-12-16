@@ -26,6 +26,8 @@ require_relative "settings"
 require_relative "places"
 require_relative "rename"
 require_relative "engine_dir"
+require_relative "map_ops"
+require_relative "music"
 
 module RpgEditor
   class Project
@@ -84,6 +86,8 @@ module RpgEditor
     def art = @art ||= Art.new(self)
     def settings = @settings ||= Settings.new(self)
     def renamer = @renamer ||= Rename.new(self)
+    def map_ops = @map_ops ||= MapOps.new(self)
+    def music = @music ||= Music.new(self)
 
     # The events' own names a rename can take: the flags, vars and records
     # (me.self, "<map>:<line>:<name>") written or read somewhere, every
@@ -343,7 +347,13 @@ module RpgEditor
         FileUtils.cp_r(File.join(@app, "scenario"), copy)
         File.symlink(File.join(@app, "art"), File.join(copy, "art"))
         files.each do |path, text|
-          File.write(File.join(copy, path.delete_prefix("#{@app}/")), text)
+          dest = File.join(copy, path.delete_prefix("#{@app}/"))
+          if text.nil?
+            FileUtils.rm_f(dest)
+          else
+            FileUtils.mkdir_p(File.dirname(dest))
+            File.write(dest, text)
+          end
         end
         out, st = Open3.capture2e(ruby, engine_tool("make_maps.rb"), copy, chdir: tmp)
         { ok: st.success?, output: out.gsub(tmp, "(scratch)") }
@@ -456,6 +466,8 @@ module RpgEditor
       end
     end
 
+    # files: {path => text}; a nil text removes the file. What is replaced or
+    # removed is kept under .work/rpg_editor/backup/<stamp>/ first.
     def write_files(files)
       return nil if files.empty?
 
@@ -464,6 +476,12 @@ module RpgEditor
         keep = File.join(dir, path.delete_prefix("#{@app}/"))
         FileUtils.mkdir_p(File.dirname(keep))
         FileUtils.cp(path, keep) if File.exist?(path)
+        if text.nil? # removed (kept in the backup)
+          FileUtils.rm_f(path)
+          next
+        end
+
+        FileUtils.mkdir_p(File.dirname(path))
         tmp = "#{path}.rpg_editor.tmp"
         File.write(tmp, text)
         File.rename(tmp, path)

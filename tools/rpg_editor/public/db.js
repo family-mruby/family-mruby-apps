@@ -394,8 +394,10 @@ async function dbRename(e) {
   if (DB.dirty) { status("名前を変える前に、今の変更を保存してください", true); return; }
   const kind = dbTable().kind, key = keyOf();
   const from = e.row[key];
-  const to = prompt(from + " の新しい" + (key === "id" ? " id (a-z, 0-9, _)" : "名前"), from);
-  if (to === null || to.trim() === "" || to.trim() === from) return;
+  const v = await plForm(from + " の名前を変える", [
+    { key: "to", label: key === "id" ? "新しい id" : "新しい名前", value: from, hint: key === "id" ? "a-z, 0-9, _" : "" }], "次へ (書き換える所を見る)");
+  const to = v && v.to ? String(v.to) : "";
+  if (to.trim() === "" || to.trim() === from) return;
   let plan;
   try {
     plan = await api("POST", "/api/db/rename/plan", { kind, from, to: to.trim() });

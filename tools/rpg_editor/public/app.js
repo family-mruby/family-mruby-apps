@@ -93,6 +93,9 @@ async function start() {
   const want = location.hash.slice(1);
   const first = S.project.maps.find((m) => m.name === want) ? want : S.project.maps[0].name;
   sel.value = first;
+  // What a change that reloads the page left to say (mapAfter).
+  const said = sessionStorage.getItem("rpg_editor_log");
+  if (said) { sessionStorage.removeItem("rpg_editor_log"); const [e, t] = JSON.parse(said); log(t, e); }
   await openMap(first);
 }
 
@@ -812,49 +815,172 @@ async function openGame(id) {
   location.reload();
 }
 
-$("m-open").onclick = () => {
-  const id = prompt("開くゲームの id (このゲームの隣か apps/ のディレクトリの名前)");
-  if (id) openGame(id.trim()).catch((e) => log(e.message, true));
+$("m-open").onclick = async () => {
+  try {
+    const v = await plForm("ほかのゲームを開く", [
+      { key: "id", label: "ゲームの id", value: "", hint: "このゲームの隣か apps/ のディレクトリの名前" }], "開く");
+    if (v && v.id && v.id.trim()) await openGame(v.id.trim());
+  } catch (e) { log(e.message, true); }
 };
 
 $("m-new").onclick = async () => {
   try {
-    const id = prompt("新しいゲームの id (a-z・0-9・_ の 31 文字まで。apps/ID と app_id になる)");
-    if (!id) return;
-    const title = prompt("題名");
-    if (!title) return;
+    const v = await plForm("新しいゲーム (雛形から作る)", [
+      { key: "id", label: "id", value: "", hint: "a-z・0-9・_ の 31 文字まで。apps/ID と app_id になる" },
+      { key: "title", label: "題名", value: "" },
+      { key: "name", label: "英名", value: "", hint: "ストアの英語の一覧に出る名前。空なら id から作る (my_game → My Game)" }], "作る");
+    if (!v || !v.id || !v.title) { if (v) status("id と題名が要ります", true); return; }
     status("作っています (雛形を写して焼く)…");
-    const r = await api("POST", "/api/new_game", { id: id.trim(), title: title.trim() });
+    const r = await api("POST", "/api/new_game", { id: v.id.trim(), title: v.title.trim(), name: (v.name || "").trim() });
     log("作った: " + r.app + " (rd_engine で動く。地図 1 枚・仲間 1 人・話す人 1 人)");
     status("作りました: " + r.app);
     if (confirm(r.app + " を作りました。開きますか")) await openGame(r.id);
   } catch (e) { log(e.message, true); }
 };
-// A new map: its name, tile set, size and the ground it starts as, asked
-// one after another; the editor opens it.
+// A new map: its name, tile set, size, the ground it starts as and what
+// shows beyond its edge, in one form; the editor opens it.
 $("map-new").onclick = async () => {
   try {
     if (S.dirty && !confirm("保存していない変更を捨てて新しい地図を作りますか")) return;
-    const name = prompt("新しい地図の名前 (a-z・0-9・_。出口や warp でこの名前を使う)");
-    if (!name) return;
     const sets = S.project.tilesets;
-    const set = sets.length === 1 ? sets[0] : prompt("タイルセット (" + sets.join(", ") + ")", sets[0]);
-    if (!set) return;
-    const size = prompt("大きさ (幅x高さ、マスの数。画面は 26x15 マスほど)", "26x16");
-    if (!size) return;
-    const [w, h] = size.split(/[x×* ,]+/).map((v) => parseInt(v, 10));
-    const pal = (await tileset(set.trim())).palette.filter((p) => p.layer === "g");
-    const chars = pal.map((p) => p.char).join(" ");
-    const fill = prompt("全体を塗る地面の文字 (" + chars + ")", pal[0] ? pal[0].char : ".");
-    if (!fill) return;
-    const border = prompt("地図の外に見える文字 (" + chars + ")", fill);
-    if (!border) return;
-    const r = await api("POST", "/api/maps", { name: name.trim(), tiles: set.trim(), width: w, height: h, fill, border });
+    const pals = {};
+    for (const set of sets) pals[set] = (await tileset(set)).palette.filter((p) => p.layer === "g");
+    const chars = (vals) => (pals[vals.tiles] || []).map((p) => [p.char, p.char + "  (" + p.walk + ")"]);
+    const v = await plForm("新しい地図", [
+      { key: "name", label: "名前", value: "", hint: "a-z・0-9・_。出口や warp でこの名前を使う" },
+      { key: "tiles", label: "タイルセット", type: "select", options: sets, value: sets[0] },
+      { key: "width", label: "幅", type: "number", value: 26, hint: "マスの数。画面は 26x15 マスほど" },
+      { key: "height", label: "高さ", type: "number", value: 16 },
+      { key: "fill", label: "全体を塗る地面", type: "select", options: chars, value: null },
+      { key: "border", label: "地図の外に見える", type: "select", options: chars, value: null }], "作る");
+    if (!v || !v.name) return;
+    const r = await api("POST", "/api/maps", { name: v.name.trim(), tiles: v.tiles, width: v.width, height: v.height, fill: v.fill, border: v.border });
     log("作った: " + r.written.join(", "));
     location.hash = r.map;
     location.reload();
   } catch (e) { log(e.message, true); }
 };
+// ---- the map itself: rename, resize, delete (lib/map_ops.rb) -------------
+//
+// Each asks in a small form, shows what it would change (the server's
+// plan), and writes only when told to; the game is baked afterwards.
+
+// A list in the rename dialog: rows [{head, before, after}], a note;
+// true when the user says go (okLabel null: only a close button).
+function mapListDialog(title, rows, note, okLabel) {
+  const dlg = $("rename-dialog");
+  $("rename-title").textContent = title;
+  const list = $("rename-list");
+  list.innerHTML = "";
+  rows.forEach((x) => {
+    const d = el("div", { className: "edit" });
+    d.appendChild(el("div", { className: "where" }, x.head));
+    if (x.before !== undefined) d.appendChild(el("div", { className: x.after === undefined ? "use" : "before" }, (x.after === undefined ? "" : "- ") + x.before));
+    if (x.after !== undefined) d.appendChild(el("div", { className: "after" }, "+ " + x.after));
+    list.appendChild(d);
+  });
+  $("rename-notes").innerHTML = "";
+  (Array.isArray(note) ? note : [note]).filter((n) => n).forEach((n) => $("rename-notes").appendChild(el("div", { className: "error" }, n)));
+  const ok = $("rename-ok"), cancel = $("rename-cancel");
+  const okText = ok.textContent, cancelText = cancel.textContent;
+  ok.style.display = okLabel ? "" : "none";
+  if (okLabel) ok.textContent = okLabel;
+  cancel.textContent = okLabel ? "やめる" : "閉じる";
+  dlg.showModal();
+  return new Promise((done) => {
+    const end = (v) => { dlg.close(); ok.textContent = okText; cancel.textContent = cancelText; ok.style.display = ""; done(v); };
+    ok.onclick = () => end(true);
+    cancel.onclick = () => end(false);
+  });
+}
+
+const relScen = (f) => f.replace(/^.*?scenario\//, "scenario/");
+
+async function mapAfter(r, what, name) {
+  const ok = !!(r.bake && r.bake.ok);
+  const text = what + ": " + (r.written || []).join(", ") + (r.removed && r.removed.length ? "\n消したファイル: " + r.removed.join(", ") : "") +
+      (r.backup ? "\n前の版は " + r.backup : "") + "\n焼く: " + (ok ? "できました" : "失敗\n" + (r.bake ? r.bake.output : ""));
+  sessionStorage.setItem("rpg_editor_log", JSON.stringify([!ok, text]));
+  if (typeof plForget === "function") plForget();
+  location.hash = name;
+  location.reload();
+}
+
+function mapBusy() {
+  const dirty = S.dirty || (typeof EV !== "undefined" && EV.dirty) || (typeof GS !== "undefined" && (GS.gameDirty || GS.tomlDirty));
+  if (dirty) status("先に今の変更 (地図・イベント・設定) を保存してください", true);
+  return dirty;
+}
+
+$("map-rename").onclick = async () => {
+  if (!S.map || mapBusy()) return;
+  const from = S.map.name;
+  try {
+    const v = await plForm("地図 " + from + " の名前を変える", [
+      { key: "to", label: "新しい名前", value: from, hint: "a-z・0-9・_ (英字で始める)" }], "次へ (書き換える所を見る)");
+    if (!v || !v.to || v.to.trim() === from) return;
+    const plan = await api("POST", "/api/maps/" + from + "/rename/plan", { to: v.to.trim() });
+    const rows = plan.moves.map(([a, b]) => ({ head: "ファイルの名前", before: relScen(a), after: relScen(b) }))
+      .concat(plan.edits.map((e) => ({ head: relScen(e.file) + ":" + e.line, before: e.before, after: e.after })));
+    const notes = ["古いセーブは地図を名前で覚えています: " + from + " で作ったセーブは「続きから」で始まりません。",
+      "書いた後に焼きます (焼いた地図も新しい名前になります)。"];
+    if (!(await mapListDialog(from + " → " + v.to.trim() + "  (" + rows.length + " か所)", rows, notes, "この通りに書き換える"))) { status("名前は変えませんでした"); return; }
+    const r = await api("POST", "/api/maps/" + from + "/rename", { to: v.to.trim(), version: plan.version });
+    await mapAfter(r, "地図の名前を変えました " + from + " → " + r.map, r.map);
+  } catch (e) { log("地図の名前を変えられませんでした: " + e.message, true); status("地図の名前を変えられませんでした", true); }
+};
+
+$("map-resize").onclick = async () => {
+  if (!S.map || mapBusy()) return;
+  const name = S.map.name;
+  try {
+    const pal = (await tileset(S.map.tiles)).palette.filter((p) => p.layer === "g");
+    const counts = {};
+    S.map.rows.forEach((row) => [...row].forEach((c) => { counts[c] = (counts[c] || 0) + 1; }));
+    const ground = pal.map((p) => p.char).sort((a, b) => (counts[b] || 0) - (counts[a] || 0))[0];
+    const w0 = S.map.rows[0].length, h0 = S.map.rows.length;
+    const v = await plForm("地図 " + name + " の大きさ (今 " + w0 + "x" + h0 + ")", [
+      { key: "width", label: "幅", type: "number", value: w0, hint: "右で足す・削る" },
+      { key: "height", label: "高さ", type: "number", value: h0, hint: "下で足す・削る" },
+      { key: "fill", label: "足す所の地面", type: "select", options: pal.map((p) => [p.char, p.char + "  (" + p.walk + ")"]), value: ground }], "次へ (確かめる)");
+    if (!v) return;
+    const body = { width: v.width, height: v.height, fill: v.fill };
+    const plan = await api("POST", "/api/maps/" + name + "/resize/plan", body);
+    if (plan.blocked.length) {
+      await mapListDialog("削る所に物があるので変えられません (" + plan.blocked.length + ")", plan.blocked.map((b) => ({ head: b })),
+        "先に動かすか消してください。", null);
+      status("大きさは変えませんでした", true);
+      return;
+    }
+    const r = await api("POST", "/api/maps/" + name + "/resize", Object.assign(body, { version: plan.version }));
+    await mapAfter(r, "地図の大きさを " + r.width + "x" + r.height + " にしました", name);
+  } catch (e) { log("大きさを変えられませんでした: " + e.message, true); status("大きさを変えられませんでした", true); }
+};
+
+$("map-delete").onclick = async () => {
+  if (!S.map || mapBusy()) return;
+  const name = S.map.name;
+  try {
+    const plan = await api("POST", "/api/maps/" + name + "/delete/plan", {});
+    if (plan.blocked) {
+      const rows = plan.refs.map((r) => ({ head: relScen(r.file) + ":" + r.line + "  " + r.what, before: r.text }));
+      await mapListDialog(name + " を消せません: この地図へ来る道や指す所があります (" + rows.length + ")", rows,
+        rows.length ? "先にこれらを別の地図へ向けるか消してください。" : "ただ 1 枚の地図は消せません。", null);
+      status("地図は消しませんでした", true);
+      return;
+    }
+    const fields = [];
+    if (plan.events) fields.push({ key: "events", label: "イベントのファイルも消す", type: "check", value: true, hint: "scenario/events/" + name + ".rb" });
+    const v = await plForm("地図 " + name + " を消す", fields, "次へ (消すファイルを見る)");
+    if (!v) return;
+    const gone = plan.removes.filter((f) => v.events !== false || !f.endsWith("/events/" + name + ".rb"));
+    if (!(await mapListDialog(name + " を消します", gone.map((f) => ({ head: "消す", before: relScen(f) })),
+      ["消したファイルは .work/rpg_editor/backup/ に残ります。"].concat(plan.notes), "消す"))) { status("地図は消しませんでした"); return; }
+    const r = await api("POST", "/api/maps/" + name + "/delete", { version: plan.version, events: v.events !== false });
+    await mapAfter(r, "地図 " + name + " を消しました", S.project.maps.find((m) => m.name !== name).name);
+  } catch (e) { log("地図を消せませんでした: " + e.message, true); status("地図を消せませんでした", true); }
+};
+
 $("m-try").onclick = () => (activeTab === "events" ? evTry() : tryRun());
 $("m-web").onclick = () => webTry().catch((e) => { log("ブラウザで試せませんでした: " + e.message, true); status("ブラウザで試せませんでした", true); });
 $("log-clear").onclick = () => { $("log").innerHTML = ""; };

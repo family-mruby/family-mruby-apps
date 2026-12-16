@@ -22,6 +22,15 @@
 #   PUT  /api/maps/MAP                    {rows, exits, edge, places, moves, version} -> written
 #   POST /api/maps/MAP/quick              {kind: door|chest|move|inn, x, y, ..., version} -> written
 #   POST /api/maps                        {name, tiles, width, height, fill, border} -> a new map (game.json too)
+#   POST /api/maps/MAP/delete/plan        -> what names it (refused while anything does), the files to go (MapOps)
+#   POST /api/maps/MAP/delete             {version, events} -> removed, baked
+#   POST /api/maps/MAP/rename/plan        {to} -> the lines it would change, the files it would move
+#   POST /api/maps/MAP/rename             {to, version} -> written, baked
+#   POST /api/maps/MAP/resize/plan        {width, height, fill} -> what is on the squares cut off
+#   POST /api/maps/MAP/resize             {width, height, fill, version} -> written, baked
+#   GET  /api/music                       the tunes, each map's, the scenes', the other games' (Music)
+#   PUT  /api/music/map                   {map, name, version} -> the map's `music` line written
+#   POST /api/music/copy                  {game, tune, to, version} -> the tune (and its .mml) copied in
 #   GET  /api/places                      every map's size and named places, every way between maps
 #   POST /api/bake                        tools/make_maps.rb, then tools/bake_gfx.rb
 #   POST /api/try                         {map, x, y, dir, level} -> a save there, the app run
@@ -126,6 +135,24 @@ module RpgEditor
       in ["PUT", %r{\A/api/maps/(\w+)\z}] then json(p.save_map(Regexp.last_match(1), body(req)))
       in ["POST", %r{\A/api/maps/(\w+)/quick\z}] then json(p.quick(Regexp.last_match(1), body(req)))
       in ["POST", "/api/maps"] then json(p.new_map(body(req)))
+      in ["GET", "/api/music"] then json(p.music.read)
+      in ["PUT", "/api/music/map"]
+        d = body(req)
+        json(p.music.set_map(d["map"].to_s, d["name"], d["version"]))
+      in ["POST", "/api/music/copy"]
+        d = body(req)
+        json(p.music.copy(d["game"], d["tune"], d["to"], d["version"]))
+      in ["POST", %r{\A/api/maps/(\w+)/(delete|rename|resize)(/plan)?\z}]
+        name = Regexp.last_match(1)
+        op = Regexp.last_match(2)
+        plan = Regexp.last_match(3)
+        d = body(req)
+        ops = p.map_ops
+        json(case op
+             when "delete" then plan ? ops.delete_plan(name) : ops.delete(name, d["version"], events: d["events"] != false)
+             when "rename" then plan ? ops.rename_plan(name, d["to"].to_s) : ops.rename(name, d["to"].to_s, d["version"])
+             else plan ? ops.resize_plan(name, d["width"], d["height"], d["fill"]) : ops.resize(name, d["width"], d["height"], d["fill"], d["version"])
+             end)
       in ["GET", "/api/places"] then json(p.places_read)
       in ["POST", "/api/bake"] then json(p.bake)
       in ["POST", "/api/try"] then json(p.try(body(req)))

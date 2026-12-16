@@ -502,8 +502,9 @@ function placesPanel() {
   box.appendChild(add);
 }
 
-function plAddPlaceHere(q) {
-  const name = prompt("(" + q.x + ", " + q.y + ") の名前 (a-z 0-9 _)");
+async function plAddPlaceHere(q) {
+  const v = await plForm("名前の場所 (" + q.x + ", " + q.y + ")", [{ key: "name", label: "名前", value: "", hint: "a-z 0-9 _ (頭は数字でなく)" }], "付ける");
+  const name = v && v.name ? v.name.trim() : "";
   if (!name) return;
   if (!/^[a-z_][a-z0-9_]*$/.test(name)) { status("名前は a-z 0-9 _ で (頭は数字でなく)", true); return; }
   if (S.map.places.some((p) => p.name === name)) { status(name + " はもうあります", true); return; }
@@ -649,14 +650,19 @@ async function objectHere(q, kind) {
   evAdd(kind);
 }
 
-// A small form in the window style: fields [{key, label, type, options, value}].
-function plForm(title, fields) {
+// A small form in the window style: fields [{key, label, type, options, value, hint}];
+// type: text (default), number, select, check, dest, textarea. A select's
+// options may be a function of the values so far (vals => options): it is
+// filled again when another select changes. okLabel: the button that
+// answers (default 作る). The values, or null.
+function plForm(title, fields, okLabel) {
   return new Promise((done) => {
     const back = el("div", { className: "modal" });
     const win = el("div", { className: "window pl-form" });
     win.appendChild(el("div", { className: "wtitle" }, title));
     const body = el("div", { className: "pad" });
     const vals = {};
+    const refills = [];
     fields.forEach((f) => {
       vals[f.key] = f.value;
       const row = el("div", { className: "frow" });
@@ -664,9 +670,21 @@ function plForm(title, fields) {
       let inp;
       if (f.type === "select") {
         inp = el("select");
-        f.options.forEach((o) => { const [v, l] = Array.isArray(o) ? o : [o, o]; inp.appendChild(el("option", { value: v }, l)); });
-        inp.value = f.value === null || f.value === undefined ? "" : f.value;
-        inp.onchange = () => { vals[f.key] = inp.value; };
+        const fill = () => {
+          const opts = typeof f.options === "function" ? f.options(vals) : f.options;
+          inp.innerHTML = "";
+          opts.forEach((o) => { const [v, l] = Array.isArray(o) ? o : [o, o]; inp.appendChild(el("option", { value: v }, l)); });
+          const want = vals[f.key] === null || vals[f.key] === undefined ? "" : vals[f.key];
+          inp.value = want;
+          if (inp.selectedIndex < 0 && opts.length) { inp.selectedIndex = 0; vals[f.key] = inp.value; }
+        };
+        fill();
+        if (typeof f.options === "function") refills.push(fill);
+        inp.onchange = () => { vals[f.key] = inp.value; refills.forEach((r) => { if (r !== fill) r(); }); };
+      } else if (f.type === "textarea") {
+        inp = el("textarea", { rows: f.rows || 3, value: f.value || "" });
+        inp.className = "wide";
+        inp.oninput = () => { vals[f.key] = inp.value; };
       } else if (f.type === "check") {
         inp = el("input", { type: "checkbox", checked: !!f.value });
         inp.onchange = () => { vals[f.key] = inp.checked; };
@@ -678,13 +696,14 @@ function plForm(title, fields) {
         };
       } else {
         inp = el("input", { type: f.type || "text", value: f.value === null || f.value === undefined ? "" : f.value });
-        inp.onchange = () => { vals[f.key] = f.type === "number" ? parseInt(inp.value, 10) : inp.value; };
+        if (f.type !== "number") inp.className = "wide";
+        inp.oninput = inp.onchange = () => { vals[f.key] = f.type === "number" ? parseInt(inp.value, 10) : inp.value; };
       }
       row.appendChild(inp);
       if (f.hint) row.appendChild(el("span", { className: "hint" }, f.hint));
       body.appendChild(row);
     });
-    const ok = el("button", {}, "作る");
+    const ok = el("button", {}, okLabel || "作る");
     const no = el("button", {}, "やめる");
     const foot = el("div", { className: "pl-foot" });
     foot.appendChild(el("span", { className: "spacer" }));
@@ -696,6 +715,12 @@ function plForm(title, fields) {
     document.body.appendChild(back);
     ok.onclick = () => { back.remove(); done(vals); };
     no.onclick = () => { back.remove(); done(null); };
+    win.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && e.target.tagName === "INPUT" && e.target.type !== "checkbox") { e.preventDefault(); ok.click(); }
+      else if (e.key === "Escape") no.click();
+    });
+    const first = body.querySelector("input, select, textarea");
+    if (first) first.focus();
   });
 }
 

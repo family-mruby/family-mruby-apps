@@ -331,12 +331,14 @@ async function tlAddArt() {
   const files = (await api("GET", "/api/art")).files;
   const have = new Set(TL.arts.map((a) => a.url.replace("/api/artfile/", "")));
   const cand = files.filter((f) => !have.has(f.path));
-  const path = prompt("足す素材 (art/ の下):\n" + cand.map((f) => f.path + " " + f.w + "x" + f.h).slice(0, 40).join("\n"), cand[0] ? cand[0].path : "");
-  if (!path) return;
-  const name = prompt("この素材の呼び名 (英字。.tiles では 名前:X,Y と書く)", "a");
-  if (!name) return;
-  const pitch = parseInt(prompt("マスの間隔 (Kenney は 17、ほかは 16)", path.startsWith("kenney/") ? "17" : "16"), 10) || 16;
-  TL.artAdds.push({ name, path, pitch });
+  if (!cand.length) { status("art/ にまだ使っていない素材がありません (「素材を足す」で足す)", true); return; }
+  const v = await plForm("タイルセットに素材を足す", [
+    { key: "path", label: "素材 (art/)", type: "select", options: cand.map((f) => [f.path, f.path + "  " + f.w + "x" + f.h]), value: cand[0].path },
+    { key: "name", label: "呼び名", value: "a", hint: "英字。.tiles では 名前:X,Y と書く" },
+    { key: "pitch", label: "マスの間隔", type: "number", value: 16, hint: "Kenney は 17、ほかは 16" }], "足す");
+  if (!v || !v.path || !v.name) return;
+  const pitch = parseInt(v.pitch, 10) || 16;
+  TL.artAdds.push({ name: v.name.trim(), path: v.path, pitch });
   tlChanged();
 }
 
@@ -471,19 +473,32 @@ async function tlFilesOpen() {
   TL.files.dirs.forEach((d) => dl.appendChild(el("option", { value: d + "/" })));
 }
 
+// One picture or several of one source: the author and the source asked
+// once, one row of the credits for them (lib/art.rb art_add).
 async function tlAddFile() {
-  const file = $("tl-af-file").files[0];
+  const chosen = [...$("tl-af-file").files];
   let path = $("tl-af-path").value.trim();
-  if (file && (!path || path.endsWith("/"))) path = (path || "own/") + file.name;
-  const body = { path, asset: $("tl-af-asset").value, author: $("tl-af-author").value, source: $("tl-af-source").value, license: $("tl-af-license").value };
-  if (file) {
+  const body = { asset: $("tl-af-asset").value, author: $("tl-af-author").value, source: $("tl-af-source").value, license: $("tl-af-license").value };
+  const b64 = async (file) => {
     const buf = new Uint8Array(await file.arrayBuffer());
     let s = "";
     buf.forEach((b) => { s += String.fromCharCode(b); });
-    body.data = btoa(s);
+    return btoa(s);
+  };
+  if (chosen.length > 1) {
+    if (path && !path.endsWith("/")) { status("何枚も足すときの置き場は DIR/ (ファイルの名前はそのまま)", true); return; }
+    const dir = path || "own/";
+    body.files = [];
+    for (const f of chosen) body.files.push({ path: dir + f.name, data: await b64(f) });
+  } else {
+    const file = chosen[0];
+    if (file && (!path || path.endsWith("/"))) path = (path || "own/") + file.name;
+    body.path = path;
+    if (file) body.data = await b64(file);
   }
   const r = await api("POST", "/api/art", body);
   log("素材: " + r.written.join(", "));
+  $("tl-af-file").value = "";
   await tlFilesOpen();
 }
 
