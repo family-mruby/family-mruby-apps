@@ -26,7 +26,7 @@ require_relative "art"
 
 module RpgEditor
   class Settings
-    STORE_KEYS = %w[app_screen_name app_screen_name_ja app_description app_description_ja app_images app_version].freeze
+    STORE_KEYS = %w[app_screen_name app_screen_name_ja app_description app_description_ja app_author app_images app_version].freeze
     SHOWN_KEYS = %w[app_id app_min_os stage app_env app_category].freeze
     MAX_IMAGES = 4
     IMAGE_MAX_W = 640
@@ -299,7 +299,7 @@ module RpgEditor
     def check_toml(vals)
       out = []
       (vals.keys - STORE_KEYS).each { |k| out << "#{k} is not changed here" }
-      %w[app_screen_name app_screen_name_ja app_description app_description_ja].each do |k|
+      %w[app_screen_name app_screen_name_ja app_description app_description_ja app_author].each do |k|
         next unless vals.key?(k)
 
         v = vals[k]

@@ -1056,6 +1056,63 @@ Dir.mktmpdir("rpg_e10_test") do |tmp|
   end
 end
 
+# 16. E11, on a game made from the template: a new map is made (its file,
+# game.json's list; it opens, and the bake makes it); a name there already, a bad
+# size and a fill that is not ground are refused; the author is one of the
+# store's keys; a person with voice: does not stop the balance tab; a chest
+# made with the quick tool sits on the ground it is put on.
+Dir.mktmpdir("rpg_e11_test") do |tmp|
+  ng = RpgEditor::NewGame.create("e11_trial", "試し", parent: tmp)
+  srv = RpgEditor.start(ng, port: 0, quiet: true)
+  sth = Thread.new { srv.run }
+  begin
+    h4 = Net::HTTP.new("127.0.0.1", srv.port)
+    h4.read_timeout = 120
+    rq = lambda do |klass, path, body = nil|
+      r = klass.new(path, { "Content-Type" => "application/json", "Host" => "localhost:#{srv.port}", "X-Rpg-Editor" => "1" })
+      r.body = JSON.generate(body) if body
+      res = h4.request(r)
+      [res.code.to_i, res["Content-Type"].to_s.include?("json") ? JSON.parse(res.body) : res.body]
+    end
+    p4 = RpgEditor::Project.new(ng)
+    set = p4.tiles("world").set[:entries]
+    ground = set.values.find { |t| t.layer != "o" && t.walk == "walk" }.char
+    wall = set.values.find { |t| t.walk == "block" }.char
+    code, r = rq.call(Net::HTTP::Post, "/api/maps", { name: "cave", tiles: "world", width: 12, height: 9, fill: ground, border: wall })
+    mtext = File.exist?(p4.map_path("cave")) ? File.read(p4.map_path("cave")) : ""
+    code2, mp = rq.call(Net::HTTP::Get, "/api/maps/cave")
+    code3, bk = rq.call(Net::HTTP::Post, "/api/bake", {})
+    check.call("a new map is made (#{code}#{code == 200 ? '' : ': ' + r['error'].to_s[0, 80]}): its file, game.json's list, it opens (#{code2}) and bakes (#{code3})",
+               code == 200 && mtext.lines.count { |l| l.chomp == ground * 12 } == 9 &&
+               JSON.parse(File.read(p4.game_path))["maps"].last == "cave" && code2 == 200 && mp["rows"].size == 9 &&
+               code3 == 200 && bk["ok"] && File.file?(File.join(ng, "scenario", "maps", "cave.rdb")))
+    bad = [{ name: "cave", width: 12, height: 9 }, { name: "big", width: 200, height: 9 }, { name: "Bad", width: 12, height: 9 },
+           { name: "odd", width: 12, height: 9, fill: "?" }]
+    codes = bad.map { |b| rq.call(Net::HTTP::Post, "/api/maps", { tiles: "world", fill: ground, border: wall }.merge(b))[0] }
+    check.call("a name there already, a size too big, a bad name and a fill not in the set are refused (#{codes.join(', ')})",
+               codes.all?(422) && !File.exist?(p4.map_path("big")))
+    _, s = rq.call(Net::HTTP::Get, "/api/settings")
+    code, = rq.call(Net::HTTP::Put, "/api/settings/toml", { version: s["version"], toml: { "app_author" => "Someone" } })
+    _, s2 = rq.call(Net::HTTP::Get, "/api/settings")
+    check.call("the author is changed with the store's keys (#{code})", code == 200 && s2["toml"]["app_author"] == "Someone")
+    fpath = File.join(ng, "scenario", "events", "field.rb")
+    File.write(fpath, File.read(fpath) + "\nperson :talker, look: \"Soldier-Blue\", at: [10, 5], voice: :low do\n  say \"やあ\"\nend\n")
+    code, bl = rq.call(Net::HTTP::Get, "/api/balance")
+    check.call("a person with voice: does not stop the balance tab (#{code}#{code == 200 ? '' : ': ' + bl.to_s[0, 80]})", code == 200)
+  ensure
+    srv.stop
+    sth.join(2)
+  end
+end
+sw = RpgEditor::Project.new(File.join(project.root, "apps", "star_well"))
+if File.directory?(sw.app)
+  wset = sw.tiles("world").set[:entries]
+  check.call("the quick chest on a cave floor is the cave's chest, on grass the grass one, on a chest that chest " \
+             "(#{sw.send(:walk_char, wset, 'chest', '_')} #{sw.send(:walk_char, wset, 'chest', '.')} #{sw.send(:walk_char, wset, 'chest', 'c')})",
+             sw.send(:walk_char, wset, "chest", "_") == "c" && sw.send(:walk_char, wset, "chest", "c") == "c" &&
+             sw.send(:walk_char, wset, "chest", ".") != "c")
+end
+
 # The bake: the maps and the sheets made again are the same bytes.
 out, st = Open3.capture2e(RbConfig.ruby, project.engine_tool("make_maps.rb"), app)
 out2, st2 = Open3.capture2e(RbConfig.ruby, project.engine_tool("bake_gfx.rb"), app)

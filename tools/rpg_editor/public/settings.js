@@ -200,6 +200,8 @@ function gsToml() {
   const dj = el("textarea", { rows: 3, value: t.app_description_ja || "" });
   dj.oninput = () => { t.app_description_ja = dj.value.replace(/\n/g, " "); gsT(); };
   gsRow(box, "説明 (ja)", dj);
+  gsRow(box, "作者 (app_author)", gsInput(t.app_author, (v) => { t.app_author = v; gsT(); }),
+    el("span", { className: "hint" }, "ストアに出る名前"));
   const ver = gsInput(t.app_version, (v) => { t.app_version = v; gsT(); }, "num");
   const bumps = [["+0.0.1 直し", 2], ["+0.1.0 足した", 1], ["+1.0.0 大きく", 0]].map(([label, k]) => {
     const b = el("button", { className: "mini" }, label);

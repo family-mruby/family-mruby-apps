@@ -333,7 +333,12 @@ function freshBlock(t) {
     case "selfset": return { t, name: n.selfs[0] || "done", value: true };
     case "give": case "take": return { t, item: n.items[0] };
     case "gold": return { t, n: 0 };
-    case "join": return { t, id: n.members[0][0] };
+    case "join": {
+      // the person whose event this is, when it is a member (the one who joins), else the first member
+      const o = EV.sel !== null && EV.objs[EV.sel] ? EV.objs[EV.sel].model : null;
+      const self = o && o.kind === "person" && n.members.find((m) => m[0] === o.id);
+      return { t, id: (self || n.members[0])[0] };
+    }
     case "leave": return { t, id: n.people[0] || "" };
     case "battle": return { t, foes: [n.monsters[0][0]], boss: false };
     case "shop": return { t, items: [n.items[0]] };

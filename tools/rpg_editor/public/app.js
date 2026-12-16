@@ -781,6 +781,31 @@ $("m-new").onclick = async () => {
     if (confirm(r.app + " を作りました。開きますか")) await openGame(r.id);
   } catch (e) { log(e.message, true); }
 };
+// A new map: its name, tile set, size and the ground it starts as, asked
+// one after another; the editor opens it.
+$("map-new").onclick = async () => {
+  try {
+    if (S.dirty && !confirm("保存していない変更を捨てて新しい地図を作りますか")) return;
+    const name = prompt("新しい地図の名前 (a-z・0-9・_。出口や warp でこの名前を使う)");
+    if (!name) return;
+    const sets = S.project.tilesets;
+    const set = sets.length === 1 ? sets[0] : prompt("タイルセット (" + sets.join(", ") + ")", sets[0]);
+    if (!set) return;
+    const size = prompt("大きさ (幅x高さ、マスの数。画面は 26x15 マスほど)", "26x16");
+    if (!size) return;
+    const [w, h] = size.split(/[x×* ,]+/).map((v) => parseInt(v, 10));
+    const pal = (await tileset(set.trim())).palette.filter((p) => p.layer === "g");
+    const chars = pal.map((p) => p.char).join(" ");
+    const fill = prompt("全体を塗る地面の文字 (" + chars + ")", pal[0] ? pal[0].char : ".");
+    if (!fill) return;
+    const border = prompt("地図の外に見える文字 (" + chars + ")", fill);
+    if (!border) return;
+    const r = await api("POST", "/api/maps", { name: name.trim(), tiles: set.trim(), width: w, height: h, fill, border });
+    log("作った: " + r.written.join(", "));
+    location.hash = r.map;
+    location.reload();
+  } catch (e) { log(e.message, true); }
+};
 $("m-try").onclick = () => (activeTab === "events" ? evTry() : tryRun());
 $("log-clear").onclick = () => { $("log").innerHTML = ""; };
 const cv = $("map");

@@ -162,6 +162,9 @@ function dbForm() {
   const row = e.row;
   const change = (k, v, again) => {
     if (v === undefined) delete row[k]; else row[k] = v;
+    // A new kind (or a spell becoming a monster's skill): the fields only the
+    // old one reads go (a key keeps no price or heal, a skill no level or MP).
+    if (k === "kind" || k === "who") dbTable().fields.forEach((f) => { if (f.opt && !applies(f, row)) delete row[f.key]; });
     dbSetDirty(true);
     if (again) dbRender(); else dbRenderRowOnly();
   };

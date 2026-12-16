@@ -153,6 +153,47 @@ module RpgEditor
       raise Refused, e.message
     end
 
+    MAP_NAME = /\A[a-z][a-z0-9_]{0,23}\z/
+    MAP_SIZE = (8..96)
+
+    # A new map: data {name, tiles, width, height, fill, border}. Its text
+    # (src/maps/<name>.txt: every square the fill, nothing beyond the edge
+    # but the border) and game.json's "maps" with it at the end; the events
+    # file is made by the events tab when something is put on it. Both are
+    # baked on a scratch copy before anything is written.
+    def new_map(data)
+      name = data["name"].to_s
+      set = data["tiles"].to_s
+      w = Integer(data["width"])
+      h = Integer(data["height"])
+      fill = data["fill"].to_s
+      border = data["border"].to_s
+      raise Refused, "a map's name is a-z, 0-9 and _, starting with a letter (24 at most)" unless name.match?(MAP_NAME)
+      raise Refused, "the map #{name} is there already" if game["maps"].include?(name) || File.exist?(map_path(name))
+      raise Refused, "the size is #{MAP_SIZE.min} to #{MAP_SIZE.max} squares each way" unless MAP_SIZE.cover?(w) && MAP_SIZE.cover?(h)
+
+      entries = tiles(set).set[:entries]
+      [["fill", fill], ["border", border]].each do |what, c|
+        raise Refused, "#{what}: one character of the tile set #{set}" unless c.size == 1 && entries[c]
+      end
+      raise Refused, "fill: #{fill} is drawn over another tile; pick a ground tile" if entries[fill].layer == "o"
+
+      @lock.synchronize do
+        g_text = File.read(game_path, encoding: Encoding::UTF_8)
+        g = JSON.parse(g_text)
+        text = "# #{name}: made in the RPG editor (#{w}x#{h})\ntiles #{set}\nborder #{border}\n---\n" +
+               "#{fill * w}\n" * h + "---\n"
+        files = { map_path(name) => text, game_path => JsonText.new(g_text).write(g.merge("maps" => g["maps"] + [name])) }
+        check = scratch_bake(files)
+        raise Refused, "make_maps.rb refused it, nothing was written:\n#{check[:output]}" unless check[:ok]
+
+        backup = write_files(files)
+        { written: files.keys.map { |f| rel(f) }, backup: backup && rel(backup), map: name }
+      end
+    rescue ArgumentError, TypeError
+      raise Refused, "width and height are whole numbers"
+    end
+
     # data: {rows:, exits:, edge:, places:, moves: [{line, x, y, to_x, to_y}], version:}
     # Returns what was written. Nothing is written if the checks fail.
     def save_map(name, data)
@@ -235,9 +276,9 @@ module RpgEditor
           d = dest.call
           m.set_commands(m.exits.map(&:to_h) + [{ x: x, y: y, map: d["map"], place: d["place"],
                                                   tx: d["x"], ty: d["y"], dir: d["dir"] }], m.edge&.to_h)
-          put_char(m, x, y, walk_char(set, "door")) if data["door"]
+          put_char(m, x, y, walk_char(set, "door", m.rows[y][x])) if data["door"]
         when "chest"
-          put_char(m, x, y, walk_char(set, "chest"))
+          put_char(m, x, y, walk_char(set, "chest", m.rows[y][x]))
           item = blank(data["item"])
           models << { "kind" => "chest", "x" => x, "y" => y, "item" => item,
                       "gold" => item ? nil : Integer(data["gold"] || 0) }
@@ -367,11 +408,18 @@ module RpgEditor
     def blank(v) = v.nil? || v.to_s.empty? ? nil : v.to_s
 
     # The tile set's single over tile of that walk (door, chest).
-    def walk_char(set, walk)
-      e = set.values.find { |t| t.walk == walk && t.layer == "o" && t.how == "tile" }
-      raise Refused, "the tile set has no #{walk} tile" unless e
+    # The tile of that kind for square char cur: cur itself when it is one
+    # already, else the one drawn on cur's ground (a cave's chest in a cave),
+    # else the first.
+    def walk_char(set, walk, cur = nil)
+      all = set.values.select { |t| t.walk == walk && t.layer == "o" && t.how == "tile" }
+      raise Refused, "the tile set has no #{walk} tile" if all.empty?
 
-      e.char
+      here = set[cur]
+      return cur if here && all.include?(here)
+
+      ground = here && here.layer == "o" ? here.on : cur
+      (all.find { |t| t.on == ground } || all.first).char
     end
 
     def put_char(map, x, y, ch)

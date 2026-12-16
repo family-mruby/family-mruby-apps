@@ -120,7 +120,7 @@ module RpgEditor
       a = m["app_author"].to_s.strip
       if a.empty? || a == NewGame::PLACEHOLDER_AUTHOR
         add(:texts, "作者 (app_author)", "ng", a.empty? ? "無い" : "雛形のまま (#{a})",
-            "#{@p.rel(File.join(@p.app, "#{@p.id}.app.toml"))} の app_author に書く (公開される名前)")
+            "ゲームの設定のタブの「作者」か #{@p.rel(File.join(@p.app, "#{@p.id}.app.toml"))} の app_author に書く (公開される名前)")
       else
         add(:texts, "作者 (app_author)", "ok", a)
       end
