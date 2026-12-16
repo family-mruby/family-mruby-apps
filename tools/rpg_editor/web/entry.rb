@@ -37,15 +37,22 @@ module RpgEditor
     # dir: the folder in the VM. The game is the folder itself when it has
     # scenario/game.json, else the first folder one or two levels down that
     # has one (a game, apps/ with games, or a checkout with apps/ in it).
+    #
+    # A folder with no game opens too, with no project: the page asks
+    # GET /api/here, and POST /api/new_here makes a game in the folder.
     def open(dir)
-      game = game_in(dir) or raise Project::Refused, format(NO_GAME, File.basename(dir))
-      project = Project.new(game)
       @folder = dir
+      FmrbWeb.app = self
+      game = game_in(dir)
+      unless game
+        @holder = nil
+        return nil
+      end
+      project = Project.new(game)
       @holder = { project: project, web: StudioTry.new(project.root, FmrbWeb.config["studio"]) }
       # the copies kept before a file is overwritten go to the PC's
       # .work/rpg_editor/ (server.rb keeps them there)
       FmrbWeb.outbox(project.work, "keep") if FmrbWeb.helper?
-      FmrbWeb.app = self
       game
     end
 
@@ -59,7 +66,34 @@ module RpgEditor
       nil
     end
 
+    # What the page asks before the editor is shown, and the game it makes
+    # in an empty folder (the same NewGame as the editor's "new game").
+    def here(req)
+      case [req.method, req.path]
+      in ["GET", "/api/here"]
+        json(200, { folder: File.basename(@folder), game: @holder && File.basename(@holder[:project].app),
+                    empty: Dir.children(@folder).reject { |f| f.start_with?(".") }.empty? })
+      in ["POST", "/api/new_here"]
+        return json(409, { error: "このフォルダにはもうゲームがあります" }) if @holder
+
+        d = JSON.parse(req.body.to_s)
+        dir = NewGame.create(d["id"].to_s, d["title"].to_s, name: d["name"], parent: @folder, source: DEMO)
+        open(@folder)
+        json(200, { game: File.basename(dir) })
+      else
+        json(405, { error: "#{req.method} #{req.path}" })
+      end
+    rescue NewGame::Refused, Project::Refused, JSON::ParserError => e
+      json(422, { error: e.message })
+    end
+
+    DEMO = File.expand_path("../../../apps/rpg_demo", __dir__)
+
+    def json(status, h) = [status, { "Content-Type" => "application/json; charset=utf-8" }, JSON.generate(h)]
+
     def call(req)
+      return here(req) if req.path == "/api/here" || req.path == "/api/new_here"
+      return json(409, { error: format(NO_GAME, File.basename(@folder)) }) unless @holder
       return refuse(MSG) if req.path.match?(FmrbWeb.helper? ? NOT_HERE_WITH_HELPER : NOT_HERE)
       # a new game goes beside the open one: outside the folder when the
       # folder is the game, where nothing is written back
