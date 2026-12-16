@@ -13,6 +13,8 @@
   作業は dev/games から分けた dev/rpg-editor（ユーザの checkout と別の作業木）で、区切りごとに dev/games へ。
   エンジンの切り出し（作る順番の 0）は、rpg_demo の作業が一段落してから
 
+- 2026-12-16: イベントの書き方の説明書を `apps/rd_engine/doc/events.md` に置いた（エディタでブロックになる形の一覧、E13）
+
 作るセッションは、まずこのファイルを読み、下の「作り始めに聞くこと」をユーザに選択肢で聞いてから始める。
 
 ## 何のためか
@@ -35,7 +37,7 @@ App Store に出せる形になる。
 | 地図の焼き上げ | → `scenario/maps/*.rdb`、`scenario/gfx/tiles_*.png` | `tools/make_maps.rb` |
 | 地図の絵の確かめ | → PNG | `tools/preview_map.rb MAP OUT.png` |
 | 人・モンスターの絵 | → `scenario/gfx/chars.png` `monsters.png` `big.png` | `tools/bake_gfx.rb`（CC0 素材 `art/` から） |
-| イベント | `scenario/events/<map>.rb`（RdScript。命令の一覧は `engine/event.rb` の頭） | 手で書く |
+| イベント | `scenario/events/<map>.rb`（RdScript。命令の一覧は `engine/event.rb` の頭、書き方は `apps/rd_engine/doc/events.md`） | 手で書く |
 | 道具・装備 | `scenario/items.json` | 手で書く |
 | 敵 | `scenario/monsters.json` | 手で書く |
 | 呪文・特技 | `scenario/spells.json` | 手で書く |

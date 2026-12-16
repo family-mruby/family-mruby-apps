@@ -5,6 +5,8 @@
 - 2026-12-16: 戦闘の選ぶ箱を画面の左に置いた (版 1.1.1。約束は変わらない)
 - 2026-12-16: `warp`・`outside` に `arrive: true` を足した (版 1.2.0)
 
+イベントの書き方 (エディタでブロックになる形の一覧と、同じ意味の書き換え) は [events.md](events.md)。
+
 rd_engine は見下ろし型の RPG のエンジン。ゲームは別のアプリ (`apps/<id>`) で、物語 (`scenario/`) だけを持ち、
 `app_requires = ["rd_engine"]` で端末の `/app/usr/rd_engine/` にあるこのエンジンを読む。
 ここに書いたことが、ゲームが頼ってよい所 (約束) のすべて。エンジンの版が上がっても、この範囲で書いたゲームは
@@ -85,7 +87,7 @@ shop・inn・church ほか) 。イベントが読むもの (`party` `bag` `money
   (`:none` で鳴らない)。書かなければ game.json の `voice`。1.1.0 から
 - フキダシ: `RdEffects::BALLOONS` の名前 (`engine/effects.rb`)
 
-RPG エディタはこの 3 つのファイルからイベントの言葉と名前の一覧を読む。
+RPG エディタはこの 3 つのファイルからイベントの言葉と名前の一覧を読む。書き方の例は [events.md](events.md)。
 
 着いたときのイベント (`arrive`) は、歩いて地図に入ったときとタイトルの後に動く。イベントの `warp` と呪文
 (ヌケミチの `outside`) で移ったときは動かない。ただし `warp :map, :place, arrive: true` (座標の形
