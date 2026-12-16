@@ -23,22 +23,32 @@
 <iframe id="frame" hidden></iframe>
 <script type="module">
 // The editor's page (public/, unchanged) runs in the iframe; this page holds
-// the VM (fmruby-web's host.js) and the folder.
-import { FmrbWebHost } from "/fmrb-web/host.js";
+// the VM (fmruby-web's host.js) and the folder. Every URL is relative: the
+// site may be served under any path.
+import { FmrbWebHost } from "./fmrb-web/host.js";
 const $ = (id) => document.getElementById(id);
 const state = (t, err) => { $("state").textContent = t; $("state").className = err ? "error" : ""; };
-const site = await (await fetch("/fmrb-site.json")).json();
+const site = await (await fetch("fmrb-site.json")).json();
+// What the editor's Ruby is told (FmrbWeb.config): the browser build of
+// Family mruby beside this site (studio) as an absolute URL, and the store's
+// list (registry). ?registry= names another list (tests).
+const config = Object.assign({}, site.config);
+if (config.studio) config.studio = new URL(config.studio, location.href).href;
+const q = new URLSearchParams(location.search);
+if (q.get("registry")) config.registry = new URL(q.get("registry"), location.href).href;
 const host = new FmrbWebHost({
-  prefixes: site.prefixes, bundles: site.bundles, boot: site.boot, key: site.name,
+  prefixes: site.prefixes, bundles: site.bundles, key: site.name,
+  boot: "FmrbWeb.config = JSON.parse(" + JSON.stringify(JSON.stringify(config).replace(/#/g, "\\u0023")) + ")\n" + site.boot,
   open: (root) => site.open.replace("%s", JSON.stringify(root)),
   onLog: (t, e) => (e ? console.warn : console.log)("vm: " + t),
   onState: (t) => state(t),
 });
 window.fmrbWebHost = host;
+host.watchFrame($("frame"));
 const show = () => {
   $("intro").hidden = true;
   $("frame").hidden = false;
-  $("frame").src = host.iframeUrl("/editor/index.html");
+  $("frame").src = host.iframeUrl("editor/index.html");
 };
 const opened = async (fn) => {
   try { await fn(); show(); } catch (e) { if (e.name !== "AbortError") state(String(e.message || e), true); }

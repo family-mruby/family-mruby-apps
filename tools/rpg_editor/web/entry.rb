@@ -6,16 +6,20 @@
 # RpgEditor::Web.open with where it is; site.json says which files of this
 # checkout go into the VM (this directory's root is /rpg there).
 #
-# What needs a process of its own or the PC (the runtime in docker, the
-# browser build of Family mruby, the balance run beside the server) answers
-# that this version does not have it; the page shows that as it shows any
-# refusal.
+# What needs the PC (the runtime in docker) answers that this version does
+# not have it; the page shows that as it shows any refusal. The browser
+# build of Family mruby beside this site (studio_try.rb), the battle balance
+# (balance_web.rb) and the store's list (prestore_web.rb) have versions of
+# their own here.
 Encoding.default_external = Encoding::UTF_8
 require_relative "../lib/app"
+require_relative "studio_try"
+require_relative "balance_web"
+require_relative "prestore_web"
 
 module RpgEditor
   module Web
-    NOT_HERE = %r{\A/(api/(try|web|balance/(run|job|stop))(/|\z)|web/)}
+    NOT_HERE = %r{\A/(api/try(/|\z)|web/)}
     MSG = "ブラウザ版のエディタでは使えません (手元のサーバ server.rb で使えます)"
 
     module_function
@@ -24,7 +28,8 @@ module RpgEditor
     # scenario/game.json, else the first folder in it that has one.
     def open(dir)
       game = game_in(dir) or raise Project::Refused, "#{File.basename(dir)}: no scenario/game.json in it or in a folder in it"
-      @holder = { project: Project.new(game), web: nil }
+      project = Project.new(game)
+      @holder = { project: project, web: StudioTry.new(project.root, FmrbWeb.config["studio"]) }
       FmrbWeb.app = self
       game
     end

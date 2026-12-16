@@ -1,5 +1,5 @@
 {
-  "comment": "The editor in the browser, for fmruby-web's rake site: the page, the editor's JS as it is, and the Ruby files put into the VM (paths from this checkout's root, under ruby_root there).",
+  "comment": "The editor in the browser, for fmruby-web's rake site: the page, the editor's JS as it is, and the Ruby files put into the VM (paths from this checkout's root, under ruby_root there). config: what the page tells the editor's Ruby (FmrbWeb.config): studio, the browser build of Family mruby from this site's top (the page makes it absolute); registry, the store's list the pre-store check compares with.",
   "name": "rpg_editor",
   "page": "tools/rpg_editor/web/index.html",
   "static": {
@@ -23,5 +23,9 @@
   ],
   "gems": [
     "chunky_png"
-  ]
+  ],
+  "config": {
+    "studio": "../studio/",
+    "registry": "https://raw.githubusercontent.com/family-mruby/family-mruby-apps/main/registry.json"
+  }
 }

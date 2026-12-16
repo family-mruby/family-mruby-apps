@@ -81,10 +81,17 @@ module RpgEditor
       end
     end
 
+    # The store's list as committed (registry.json at HEAD), or nil. The
+    # browser version (web/prestore_web.rb) fetches the published one.
+    def registry
+      out, st = Open3.capture2("git", "-C", @p.root, "show", "HEAD:registry.json", err: File::NULL)
+      st.success? ? JSON.parse(out) : nil
+    end
+
     def version(m)
       v = m["app_version"].to_s
-      out, st = Open3.capture2("git", "-C", @p.root, "show", "HEAD:registry.json", err: File::NULL)
-      listed = st.success? ? JSON.parse(out)["apps"].find { |a| a["id"] == m["app_id"] } : nil
+      reg = registry
+      listed = reg && reg["apps"].find { |a| a["id"] == m["app_id"] }
       unless listed
         add(:version, "版 #{v}", "note", "まだストアの一覧 (registry.json) に無い: 初めて出す")
         return

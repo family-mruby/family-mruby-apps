@@ -34,6 +34,7 @@ require "json"
 require "fileutils"
 require "securerandom"
 require_relative "../../manifest"
+require_relative "../../validate"
 
 module RpgEditor
   class WebTry
@@ -53,6 +54,13 @@ module RpgEditor
     BOOT_S = 90      # how long the machine may take to come up
 
     Session = Struct.new(:token, :m, :cv, :seq, :pending, :results, :polled_at, :run_lock, :pid)
+
+    # What the browser build must be to run a game sent from here: the OS
+    # version (the game's and its engine's app_min_os, when higher, win) and
+    # the version of the page's mouth that takes it (?receive=, hello). The
+    # one place this editor says it; the browser version of this class
+    # (web/studio_try.rb) asks the page and checks with #studio_problem.
+    STUDIO_MIN = { os: "3.5.3", receive: 1 }.freeze
 
     attr_reader :bundle
 
@@ -138,11 +146,26 @@ module RpgEditor
       true
     end
 
+    # What is wrong with a browser build that said hello (its os_version and
+    # receive) for these apps (plan's), or nil. hello nil: it did not answer.
+    def studio_problem(hello, apps)
+      need = ([STUDIO_MIN[:os]] + apps.map { |_id, dir, _n| Manifest.load(dir)["app_min_os"].to_s }.reject(&:empty?))
+             .max { |a, b| Validate.version_cmp(a, b) }
+      want = "Family mruby #{need} 以上で、ゲームを受け取る口 (版 #{STUDIO_MIN[:receive]} 以上) のあるもの"
+      return "このブラウザ版はゲームを受け取る口が無いので試せません (古いブラウザ版です。要るのは #{want})" unless hello
+
+      os = hello["os_version"].to_s
+      rv = hello["receive"].to_i
+      if os.empty? || Validate.version_cmp(os, need).negative? || rv < STUDIO_MIN[:receive]
+        return "このブラウザ版は古いので試せません (このブラウザ版: Family mruby #{os.empty? ? '版が分からない' : os}、" \
+               "受け取る口の版 #{rv}。要るのは #{want})"
+      end
+      nil
+    end
+
     # The files to send, the apps the game requires first: [[id, dir, [names]]].
     def plan(app)
-      require File.join(@root, "tools", "fmrb_dev", "runtime")
-      deps = FmrbDev::Runtime.new(FmrbDev::Config.new(@root)).requires_of(app)
-      (deps + [app]).map do |dir|
+      (requires_of(app) + [app]).map do |dir|
         id = File.basename(dir)
         names = Manifest.install_files(Manifest.load(dir))
         missing = names.reject { |n| File.file?(File.join(dir, n)) }
@@ -150,7 +173,15 @@ module RpgEditor
 
         [id, dir, names]
       end
-    rescue FmrbDev::Error, Manifest::Error => e
+    rescue Manifest::Error => e
+      raise Refused, e.message.sub("#{@root}/", "")
+    end
+
+    # The apps the game requires (app_requires), the deepest first.
+    def requires_of(app)
+      require File.join(@root, "tools", "fmrb_dev", "runtime")
+      FmrbDev::Runtime.new(FmrbDev::Config.new(@root)).requires_of(app)
+    rescue FmrbDev::Error => e
       raise Refused, e.message.sub("#{@root}/", "")
     end
 
@@ -175,7 +206,7 @@ module RpgEditor
             sleep 1 # the old page is still asking until it goes
           end
         end
-        wait_running(s)
+        ready(s, apps)
         store = request(s, { "op" => "status" }, 5)["home"]
         trust = store == "persistent"
         @sent.clear unless trust
@@ -266,6 +297,9 @@ module RpgEditor
 
       got["result"] || {}
     end
+
+    # The page can take the files (the browser version also checks what it is).
+    def ready(s, _apps) = wait_running(s)
 
     # Until the machine runs and has drawn (a page just opened is still
     # loading the bundle; one reloaded comes back).

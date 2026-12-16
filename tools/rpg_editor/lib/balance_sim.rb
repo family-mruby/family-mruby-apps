@@ -125,36 +125,48 @@ module BalanceSim
   # --- running ------------------------------------------------------------
 
   def run(app, job, out)
+    total, work = steps(app, job)
+    out.puts JSON.generate({ total: total })
+    work.each { |w| out.puts JSON.generate(w.call) }
+    out.puts JSON.generate({ done: work.size })
+  end
+
+  # The run cut in pieces: [total, [a lambda per group (and per place of a
+  # streak) returning its line ({row:} or {streak:})]]. Each piece seeds the
+  # random numbers itself, so the pieces give the same lines in any order
+  # and with anything else run between them (the browser version runs a few
+  # at a time, between the page's requests).
+  def steps(app, job)
     sc = RdScenario.new(File.join(app, "scenario", ""))
     policy = POLICIES.fetch(job["policy"] || "basic") { raise ArgumentError, "no policy #{job['policy']}" }
     runs = Integer(job["runs"] || 100)
     seed = Integer(job["seed"] || 1)
     streak = Integer(job["streak"] || 0)
     chained = streak >= 2 ? job["regions"].select { |r| r["kind"] == "encounter" } : []
-    total = job["regions"].sum { |r| r["groups"].size } + chained.size
-    out.puts JSON.generate({ total: total })
-    n = 0
+    work = []
     job["regions"].each do |r|
       r["groups"].each do |g|
-        row = begin
-          play_group(sc, r, g, policy, runs, seed)
-        rescue StandardError => e
-          { error: e.message }
+        work << lambda do
+          row = begin
+            play_group(sc, r, g, policy, runs, seed)
+          rescue StandardError => e
+            { error: e.message }
+          end
+          { row: row.merge(key: r["key"], ids: g["ids"], p: g["p"]) }
         end
-        out.puts JSON.generate({ row: row.merge(key: r["key"], ids: g["ids"], p: g["p"]) })
-        n += 1
       end
     end
     chained.each do |r|
-      st = begin
-        play_streak(sc, r, policy, runs, seed, streak)
-      rescue StandardError => e
-        { error: e.message }
+      work << lambda do
+        st = begin
+          play_streak(sc, r, policy, runs, seed, streak)
+        rescue StandardError => e
+          { error: e.message }
+        end
+        { streak: st.merge(key: r["key"], n: streak) }
       end
-      out.puts JSON.generate({ streak: st.merge(key: r["key"], n: streak) })
-      n += 1
     end
-    out.puts JSON.generate({ done: n })
+    [work.size, work]
   end
 
   # runs times: one party (made as the expectation says) fights n battles
