@@ -46,6 +46,7 @@
 # 17. Try in the browser (E12): see the section.
 # 18. E13: the guide's examples, a person's keywords in any order, a call of
 #    common.rb's methods, warp and outside with arrive: true (see the section).
+# 19. E14: see the section.
 # 12. Tiles and pictures, settings: every .tiles reads and writes back the
 #    same (also saved over HTTP); a tile added and dropped gives the file
 #    back; a character on the maps is not dropped; the looks reordered and
@@ -1425,6 +1426,36 @@ Dir.mktmpdir("rpg_e13_test") do |tmp|
     srv.stop
     sth.join(2)
   end
+end
+
+# 19. E14
+#
+# The save made for "try at this square" asked for a level above the
+# levels table is made at the table's top, and says so (it never ended).
+begin
+  sw14 = File.join(project.root, "apps", "star_well")
+  top14 = JSON.parse(File.read(File.join(sw14, "scenario", "members.json")))["levels"].size
+  args14 = [RbConfig.ruby, File.join(project.root, "tools", "rpg_editor", "lib", "mksave.rb"), sw14,
+            "village", "5", "5", "down", (top14 + 10).to_s, "", ""]
+  out14 = err14 = nil
+  st14 = nil
+  pid14 = nil
+  Open3.popen3(*args14) do |i, o, e, w|
+    i.close
+    pid14 = w.pid
+    ot = Thread.new { o.read }
+    et = Thread.new { e.read }
+    if w.join(20)
+      out14 = ot.value
+      err14 = et.value
+      st14 = w.value
+    else
+      Process.kill("KILL", pid14)
+    end
+  end
+  lv14 = st14&.success? ? JSON.parse(out14)["members"].map { |m| m["level"] }.uniq : nil
+  check.call("a save asked at Lv #{top14 + 10} is made at the table's top (#{lv14.inspect}, top #{top14}) and says so (#{err14.to_s.strip})",
+             st14&.success? && lv14 == [top14] && err14.to_s.include?("top #{top14}"))
 end
 
 # The bake: the maps and the sheets made again are the same bytes.

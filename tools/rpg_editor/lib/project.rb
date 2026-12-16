@@ -386,7 +386,7 @@ module RpgEditor
       rt = FmrbDev::Runtime.new(FmrbDev::Config.new(@root))
       @lock.synchronize do
         rt.require_up
-        save = make_save(map, x, y, dir, level, params["flags"].to_s, params["items"].to_s)
+        save, top = make_save(map, x, y, dir, level, params["flags"].to_s, params["items"].to_s)
         home = File.join(rt.user_dir, "home")
         FileUtils.mkdir_p(home)
         dest = File.join(home, "#{@id}.save.json")
@@ -398,18 +398,22 @@ module RpgEditor
         end
         File.write(dest, save)
         r = rt.run_app(@app)
-        r.merge(save: { map: map, x: x, y: y, dir: dir, level: level }, previous_save: kept && rel(kept))
+        r.merge(save: { map: map, x: x, y: y, dir: dir, level: top || level }, previous_save: kept && rel(kept),
+                level_asked: top && level)
       end
     rescue FmrbDev::Error => e
       raise Refused, e.message
     end
 
+    # The save's text, and the level it was made at when the one asked for is
+    # above the top of the levels table (nil otherwise).
     def make_save(map, x, y, dir, level, flags, items)
       args = [ruby, File.join(__dir__, "mksave.rb"), @app, map, x, y, dir, level, flags, items].map(&:to_s)
       out, err, st = Open3.capture3(*args)
       raise Refused, "making the save failed:\n#{err}" unless st.success?
 
-      out
+      top = err[/^top (\d+)$/, 1]
+      [out, top && Integer(top)]
     end
 
     def rel(path)

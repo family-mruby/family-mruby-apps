@@ -662,6 +662,7 @@ async function tryRun() {
     });
     log("試す: " + S.map.name + " (" + S.cursor.x + ", " + S.cursor.y + ") pid " + r.pid + (r.running ? " 動いています" : " 止まりました") +
         (r.previous_save ? "\n前のセーブは " + r.previous_save + " に残しました" : "") +
+        (r.level_asked ? "\nレベル " + r.level_asked + " はレベルの表の上限を超えるので、上限の " + r.save.level + " で作りました" : "") +
         (r.errors && r.errors.length ? "\n" + r.errors.join("\n") : ""), !r.running);
     status(r.running ? "ランタイムで動いています" : "起動しましたが止まりました", !r.running);
   } catch (e) {
