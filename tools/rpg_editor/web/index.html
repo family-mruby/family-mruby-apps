@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<title>RPG エディタ (ブラウザ版)</title>
+<style>
+  html, body { margin: 0; height: 100%; font-family: sans-serif; }
+  body { display: flex; flex-direction: column; }
+  #bar { display: flex; gap: 8px; align-items: center; padding: 4px 8px; background: #234; color: #fff; font-size: 13px; }
+  #bar button { font-size: 13px; }
+  #state { flex: 1; }
+  #state.error { color: #f99; }
+  #frame { flex: 1; border: 0; width: 100%; }
+  #intro { padding: 24px; line-height: 1.7; }
+</style></head>
+<body>
+<div id="bar">
+  <b>RPG エディタ (ブラウザ版)</b>
+  <button id="pick" disabled>フォルダを選ぶ</button>
+  <button id="reconnect" hidden></button>
+  <span id="state">準備中</span>
+</div>
+<div id="intro">ゲームのフォルダ (scenario/game.json のあるフォルダか、それを含むフォルダ) を選んでください。
+  ファイルはそのフォルダに置いたまま読み書きします。Chromium のデスクトップ版だけで動きます。</div>
+<iframe id="frame" hidden></iframe>
+<script type="module">
+// The editor's page (public/, unchanged) runs in the iframe; this page holds
+// the VM (fmruby-web's host.js) and the folder.
+import { FmrbWebHost } from "/fmrb-web/host.js";
+const $ = (id) => document.getElementById(id);
+const state = (t, err) => { $("state").textContent = t; $("state").className = err ? "error" : ""; };
+const site = await (await fetch("/fmrb-site.json")).json();
+const host = new FmrbWebHost({
+  prefixes: site.prefixes, bundles: site.bundles, boot: site.boot, key: site.name,
+  open: (root) => site.open.replace("%s", JSON.stringify(root)),
+  onLog: (t, e) => (e ? console.warn : console.log)("vm: " + t),
+  onState: (t) => state(t),
+});
+window.fmrbWebHost = host;
+const show = () => {
+  $("intro").hidden = true;
+  $("frame").hidden = false;
+  $("frame").src = host.iframeUrl("/editor/index.html");
+};
+const opened = async (fn) => {
+  try { await fn(); show(); } catch (e) { if (e.name !== "AbortError") state(String(e.message || e), true); }
+};
+window.fmrbWebReady = (async () => {
+  const t0 = performance.now();
+  try { await host.start(); } catch (e) { state("VM を起こせませんでした: " + e.message, true); throw e; }
+  window.fmrbWebBootMs = performance.now() - t0;
+  window.fmrbWebReadyAt = performance.now(); // from the page's navigation
+  state("準備ができました (" + Math.round(window.fmrbWebBootMs) + " ms)");
+  if (typeof window.showDirectoryPicker !== "function") {
+    state("このブラウザではフォルダを選べません (Chromium のデスクトップ版で開いてください)", true);
+    return host;
+  }
+  $("pick").disabled = false;
+  $("pick").onclick = () => opened(() => host.pickFolder());
+  const r = await host.remembered().catch(() => null);
+  if (r === "granted") show();
+  else if (r === "prompt") {
+    $("reconnect").hidden = false;
+    $("reconnect").textContent = host.rememberedName() + " を開き直す";
+    $("reconnect").onclick = () => opened(async () => {
+      if (!(await host.reconnect())) throw new Error("フォルダの許可がありません");
+      $("reconnect").hidden = true;
+    });
+  }
+  return host;
+})();
+// For tests: a folder's files given instead of the picker.
+window.fmrbWebMount = async (name, files) => { await window.fmrbWebReady; await host.mountFiles(name, files); show(); };
+</script>
+</body></html>

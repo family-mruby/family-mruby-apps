@@ -1,0 +1,27 @@
+{
+  "comment": "The editor in the browser, for fmruby-web's rake site: the page, the editor's JS as it is, and the Ruby files put into the VM (paths from this checkout's root, under ruby_root there).",
+  "name": "rpg_editor",
+  "page": "tools/rpg_editor/web/index.html",
+  "static": {
+    "editor": "tools/rpg_editor/public"
+  },
+  "prefixes": [
+    "/api/",
+    "/guide"
+  ],
+  "ruby_root": "/rpg",
+  "entry": "tools/rpg_editor/web/entry.rb",
+  "open": "RpgEditor::Web.open(%s)",
+  "ruby": [
+    "tools/manifest.rb",
+    "tools/validate.rb",
+    "tools/registry.rb",
+    "tools/rpg_editor/lib/**/*",
+    "tools/rpg_editor/web/*.rb",
+    "tools/rpg_editor/template/**/*",
+    "apps/rd_engine/**/*"
+  ],
+  "gems": [
+    "chunky_png"
+  ]
+}
