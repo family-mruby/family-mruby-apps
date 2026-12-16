@@ -28,11 +28,13 @@ module RpgEditor
         <!DOCTYPE html>
         <html lang="ja"><head><meta charset="utf-8"><title>イベントの書き方</title>
         <link rel="stylesheet" href="/style.css"><style>
-        body { overflow: auto; padding: 8px 16px; max-width: 1100px; }
-        table { border-collapse: collapse; margin: 6px 0; }
-        td, th { border: 1px solid #c33; padding: 2px 6px; vertical-align: top; }
-        code { background: #fde; padding: 0 2px; }
-        pre { background: #fde; padding: 6px; }
+        html, body { background: #fffaf8; color: #2a2a2a; }
+        body { overflow: auto; padding: 12px 24px; max-width: 1000px; line-height: 1.65; }
+        table { border-collapse: collapse; margin: 8px 0; }
+        td, th { border: 1px solid #e0a0b0; padding: 3px 8px; vertical-align: top; }
+        th { background: #fbe6ec; }
+        code { background: #f1ecee; color: #4a2030; padding: 0 3px; border-radius: 3px; }
+        pre { background: #f1ecee; padding: 8px; border-radius: 4px; }
         h1, h2 { color: #b02050; }
         </style></head><body>
         #{body}
