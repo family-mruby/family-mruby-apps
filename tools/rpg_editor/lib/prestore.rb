@@ -82,9 +82,12 @@ module RpgEditor
     end
 
     # The store's list as committed (registry.json at HEAD), or nil. The
-    # browser version (web/prestore_web.rb) fetches the published one.
-    def registry
-      out, st = Open3.capture2("git", "-C", @p.root, "show", "HEAD:registry.json", err: File::NULL)
+    # browser version (web/prestore_web.rb) asks the PC's helper for it, or
+    # without one fetches the published one.
+    def registry = self.class.committed_registry(@p.root)
+
+    def self.committed_registry(root)
+      out, st = Open3.capture2("git", "-C", root, "show", "HEAD:registry.json", err: File::NULL)
       st.success? ? JSON.parse(out) : nil
     end
 

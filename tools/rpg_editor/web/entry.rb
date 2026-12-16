@@ -6,21 +6,28 @@
 # RpgEditor::Web.open with where it is; site.json says which files of this
 # checkout go into the VM (this directory's root is /rpg there).
 #
-# What needs the PC (the runtime in docker) answers that this version does
-# not have it; the page shows that as it shows any refusal. The browser
-# build of Family mruby beside this site (studio_try.rb), the battle balance
-# (balance_web.rb) and the store's list (prestore_web.rb) have versions of
-# their own here.
+# What needs the PC (the runtime in docker, git, .work/ outside the folder)
+# is done by the PC's helper when the page has one (fmruby-web's rake serve
+# on this PC: helper_ops.rb, helper_try.rb); without one (the site on the
+# internet) "try in the runtime" answers that this version does not have it
+# and the rest has a version of its own here: the browser build of Family
+# mruby beside this site (studio_try.rb), the battle balance
+# (balance_web.rb), the store's list (prestore_web.rb).
 Encoding.default_external = Encoding::UTF_8
 require_relative "../lib/app"
 require_relative "studio_try"
 require_relative "balance_web"
 require_relative "prestore_web"
+require_relative "helper_try"
+require_relative "png_cache"
 
 module RpgEditor
   module Web
     NOT_HERE = %r{\A/(api/try(/|\z)|web/)}
+    NOT_HERE_WITH_HELPER = %r{\A/web/}
     MSG = "ブラウザ版のエディタでは使えません (手元のサーバ server.rb で使えます)"
+    NEW_GAME = "ゲームのフォルダを直に開いているので、隣に新しいゲームを作れません (作っても PC のフォルダに残らない)。" \
+               "ゲームを含むフォルダ (apps など) を選んで開き直すと、その中に作れます"
 
     module_function
 
@@ -29,7 +36,11 @@ module RpgEditor
     def open(dir)
       game = game_in(dir) or raise Project::Refused, "#{File.basename(dir)}: no scenario/game.json in it or in a folder in it"
       project = Project.new(game)
+      @folder = dir
       @holder = { project: project, web: StudioTry.new(project.root, FmrbWeb.config["studio"]) }
+      # the copies kept before a file is overwritten go to the PC's
+      # .work/rpg_editor/ (server.rb keeps them there)
+      FmrbWeb.outbox(project.work, "keep") if FmrbWeb.helper?
       FmrbWeb.app = self
       game
     end
@@ -41,12 +52,17 @@ module RpgEditor
     end
 
     def call(req)
-      return [422, { "Content-Type" => "application/json; charset=utf-8" }, JSON.generate({ error: MSG })] if req.path.match?(NOT_HERE)
+      return refuse(MSG) if req.path.match?(FmrbWeb.helper? ? NOT_HERE_WITH_HELPER : NOT_HERE)
+      # a new game goes beside the open one: outside the folder when the
+      # folder is the game, where nothing is written back
+      return refuse(NEW_GAME) if req.path == "/api/new_game" && @holder[:project].app == @folder
 
       # the VM answers this page only: the host check of the HTTP server
       # (other hosts refused) has nothing to guard here
       req.headers["host"] = "localhost"
       App.new(@holder, 0).call(req)
     end
+
+    def refuse(msg) = [422, { "Content-Type" => "application/json; charset=utf-8" }, JSON.generate({ error: msg })]
   end
 end

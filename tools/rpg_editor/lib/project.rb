@@ -28,6 +28,7 @@ require_relative "rename"
 require_relative "engine_dir"
 require_relative "map_ops"
 require_relative "music"
+require_relative "runtime_try"
 
 module RpgEditor
   class Project
@@ -386,50 +387,38 @@ module RpgEditor
     end
 
     # A save that starts the game at map (x, y), put where the runtime's
-    # /home is, then the app started there (tools/fmrb_dev.rb run).
-    def try(params)
-      map = params["map"].to_s
-      check_map_name(map)
-      x = Integer(params["x"])
-      y = Integer(params["y"])
-      dir = DIRS.include?(params["dir"]) ? params["dir"] : "down"
-      level = Integer(params["level"] || 1).clamp(1, 99)
-      require File.join(@root, "tools", "fmrb_dev", "runtime")
-      rt = FmrbDev::Runtime.new(FmrbDev::Config.new(@root))
+    # /home is, then the app started there (tools/fmrb_dev.rb run). runner:
+    # what puts it there and starts the game (RuntimeTry; the browser
+    # version's asks the PC's helper).
+    def try(params, runner = RuntimeTry.new(@root))
+      map, x, y, dir, level = try_params(params)
       @lock.synchronize do
-        rt.require_up
-        save, top = make_save(map, x, y, dir, level, params["flags"].to_s, params["items"].to_s)
-        home = File.join(rt.user_dir, "home")
-        FileUtils.mkdir_p(home)
-        dest = File.join(home, "#{@id}.save.json")
-        kept = nil
-        if File.exist?(dest)
-          kept = File.join(work, "saves", "#{stamp}-#{@id}.save.json")
-          FileUtils.mkdir_p(File.dirname(kept))
-          FileUtils.cp(dest, kept)
+        top = nil
+        r, kept = runner.run(@app) do
+          save, top = make_save(map, x, y, dir, level, params["flags"].to_s, params["items"].to_s)
+          save
         end
-        File.write(dest, save)
-        r = rt.run_app(@app)
-        r.merge(save: { map: map, x: x, y: y, dir: dir, level: top || level }, previous_save: kept && rel(kept),
+        r.merge(save: { map: map, x: x, y: y, dir: dir, level: top || level }, previous_save: kept,
                 level_asked: top && level)
       end
-    rescue FmrbDev::Error => e
-      raise Refused, e.message
     end
 
     # A save for the browser build (WebTry#run's save:), from the same
     # params as try: {text, keep (where the page's old save goes), save
     # (what it is), level_asked}.
     def web_save(params)
-      map = params["map"].to_s
-      check_map_name(map)
-      x = Integer(params["x"])
-      y = Integer(params["y"])
-      dir = DIRS.include?(params["dir"]) ? params["dir"] : "down"
-      level = Integer(params["level"] || 1).clamp(1, 99)
+      map, x, y, dir, level = try_params(params)
       text, top = make_save(map, x, y, dir, level, params["flags"].to_s, params["items"].to_s)
       { text: text, keep: File.join(work, "saves", "#{stamp}-web-#{@id}.save.json"),
         save: { map: map, x: x, y: y, dir: dir, level: top || level }, level_asked: top && level }
+    end
+
+    # try's and web_save's params checked: [map, x, y, dir, level].
+    def try_params(params)
+      map = params["map"].to_s
+      check_map_name(map)
+      dir = DIRS.include?(params["dir"]) ? params["dir"] : "down"
+      [map, Integer(params["x"]), Integer(params["y"]), dir, Integer(params["level"] || 1).clamp(1, 99)]
     end
 
     # The save's text, and the level it was made at when the one asked for is
