@@ -211,7 +211,8 @@ module RpgEditor
       raise Refused, "width and height are whole numbers"
     end
 
-    # data: {rows:, exits:, edge:, places:, moves: [{line, x, y, to_x, to_y}], version:}
+    # data: {rows:, regions:, exits:, edge:, places:, moves: [{line, x, y, to_x, to_y}], version:}
+    # (regions: a String a row of . and 1 to 9, or nil for none; left out: kept)
     # Returns what was written. Nothing is written if the checks fail.
     def save_map(name, data)
       check_map_name(name)
@@ -225,6 +226,7 @@ module RpgEditor
 
         m = RdMapText.new(text, map_path(name))
         m.rows = data["rows"] if data["rows"]
+        m.regions = data["regions"] if data.key?("regions")
         if data.key?("exits") || data.key?("edge") || data.key?("places")
           m.set_commands(data.key?("exits") ? data["exits"] : m.exits.map(&:to_h),
                          data.key?("edge") ? data["edge"] : m.edge&.to_h, data["places"])

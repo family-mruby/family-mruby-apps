@@ -47,6 +47,7 @@
 # 18. E13: the guide's examples, a person's keywords in any order, a call of
 #    common.rb's methods, warp and outside with arrive: true (see the section).
 # 19. E14: see the section; 17 also checks only changed files sent and a save put in the page's /home.
+# 20. E15: regions (painted, baked, read by the engine), see the section.
 # 12. Tiles and pictures, settings: every .tiles reads and writes back the
 #    same (also saved over HTTP); a tile added and dropped gives the file
 #    back; a character on the maps is not dropped; the looks reordered and
@@ -1676,6 +1677,91 @@ Dir.mktmpdir("rpg_e14_maps") do |tmp|
              "one given twice is refused and nothing written",
              a1[:written].size == 3 && a2[:written].size == 2 && lines.count { |l| l.start_with?("|") } == rows0 + 1 &&
              row.to_s.strip == "| `extra/` | Test Pack (`a1.png`, `a2.png`, `a3.png`) | Someone | https://example.org/pack | CC0 |" && twice)
+end
+
+# 20. E15
+#
+# Regions, on a copy of star_well: a map painted over the editor's save
+# keeps every other line and gains a "--- regions" part; it bakes to a
+# REGN chunk the engine reads (RdMap#region), the maps not painted bake
+# as before (no chunk); encounter region: picks the squares (RdWorld#zone);
+# a map resized grows and cuts the regions with it; every square cleared
+# gives the text as it was.
+Dir.mktmpdir("rpg_e15_regions") do |tmp|
+  FileUtils.cp_r(File.join(project.root, "apps", "star_well"), tmp)
+  rp = File.join(tmp, "star_well")
+  pj = RpgEditor::Project.new(rp)
+  fpath = pj.map_path("field")
+  orig = File.read(fpath)
+  m0 = pj.read_map("field")
+  paint = m0[:rows].map { |r| "." * r.size }
+  paint[4] = "..." + "2" * 5 + "." * (paint[4].size - 8)
+  paint[5] = "..." + "3" * 5 + "." * (paint[5].size - 8)
+  w1 = pj.save_map("field", "regions" => paint, "version" => m0[:version])
+  painted = File.read(fpath)
+  head_same = painted.start_with?(orig) && painted[orig.size..].start_with?("--- regions\n")
+  back = RdMapText.new(painted).then { |t| t.regions == paint && t.region_at(3, 4) == 2 && t.region_at(8, 4).zero? && t.to_s == painted }
+  others = (pj.game["maps"] - ["field"]).to_h { |mm| [mm, File.binread(File.join(rp, "scenario", "maps", "#{mm}.rdb"))] }
+  bk = pj.bake
+  chunks = RdBinReader.read(File.join(rp, "scenario", "maps", "field.rdb"))
+  regn = chunks["REGN"]&.bytes
+  none = (pj.game["maps"] - ["field"]).all? do |mm|
+    f = File.join(rp, "scenario", "maps", "#{mm}.rdb")
+    !RdBinReader.read(f).key?("REGN") && File.binread(f) == others[mm]
+  end
+  check.call("a map painted over the save keeps its text and gains a --- regions part (#{w1[:written].size} file), reads back the same; " \
+             "it bakes a REGN chunk (#{regn&.size} bytes), the maps not painted bake the same bytes without one",
+             head_same && back && bk[:ok] && regn && regn.size == paint.join.size && regn[4 * paint[0].size + 3] == 2 &&
+             regn[5 * paint[0].size + 7] == 3 && regn.count(&:positive?) == 10 && none)
+  script = <<~RUBY
+    class TileMap; def self.from_bytes(_) = new; def width = 0; def height = 0; end
+    %w[bin map walk world].each { |f| load File.join(ARGV[0], f + ".rb") }
+    map = RdMap.new(0, ARGV[1])
+    w = RdWorld.allocate
+    w.instance_variable_set(:@map, map)
+    w.instance_variable_set(:@encounters, [[9, ["bee"], 1, nil, 3], [9, ["bat"], 1, [0, 0, 5, 20], 2], [9, ["jelly"], 1, nil, nil]])
+    z = ->(x, y) { w.send(:zone, x, y)[1][0] }
+    p [map.region(3, 4), map.region(7, 5), map.region(8, 4), map.region(-1, 0), map.region(999, 0),
+       z.(3, 5), z.(3, 4), z.(6, 4), z.(1, 1)]
+  RUBY
+  out, = Open3.capture2(RbConfig.ruby, "-e", script, pj.engine_dir, File.join(rp, "scenario", "maps", "field.rdb"))
+  check.call("the engine reads the regions (#{out.strip}): region 3 meets the bees, region 2 inside the area the bats, " \
+             "region 2 outside the area and no region the jellies",
+             out.strip == '[2, 3, 0, 0, 0, "bee", "bat", "jelly", "jelly"]')
+  ops = pj.map_ops
+  rw = RdMapText.new(painted).width
+  rh = RdMapText.new(painted).height
+  gp = ops.resize_plan("field", rw + 2, rh + 1, ".")
+  ops.resize("field", rw + 2, rh + 1, ".", gp[:version])
+  grown = RdMapText.new(File.read(fpath))
+  cp = ops.resize_plan("field", rw, rh, nil)
+  ops.resize("field", rw, rh, nil, cp[:version])
+  check.call("a painted map grown (#{grown.regions[0].size}x#{grown.regions.size}) and cut back has its regions as they were",
+             grown.regions.size == rh + 1 && grown.regions.all? { |r| r.size == rw + 2 } && grown.region_at(3, 4) == 2 &&
+             File.read(fpath) == painted)
+  m1 = pj.read_map("field")
+  pj.save_map("field", "regions" => m1[:regions].map { |r| "." * r.size }, "version" => m1[:version])
+  cleared = File.read(fpath) == orig
+  bad = begin
+    pj.save_map("field", "regions" => ["12"], "version" => pj.read_map("field")[:version])
+    false
+  rescue RpgEditor::Project::Refused => e
+    e.message.include?("regions")
+  end
+  check.call("every square cleared gives the map's text as it was; regions of the wrong size are refused", cleared && bad && File.read(fpath) == orig)
+  ev = "encounter every: 9, foes: [:bee], region: 2\nencounter every: 9, foes: [:bee], region: 0\n" \
+       "encounter every: 9, foes: [:bee], region: 10\nencounter every: 9, foes: [:bee], area: [0, 0, 3, 3], region: 4\n"
+  es = RpgEditor::EventScript.new(ev)
+  kinds = es.objects.map { |o| o[:model]["kind"] }
+  gen_bad = begin
+    RpgEditor::EventScript.gen(es.objects[0][:model].merge("region" => 10))
+    false
+  rescue ArgumentError
+    true
+  end
+  check.call("encounter region: 1 to 9 is a block (#{kinds.join(', ')}), 0 and 10 stay Ruby, written back the same; " \
+             "a region of 10 is refused when written",
+             kinds == %w[encounter ruby ruby encounter] && es.objects[3][:model]["region"] == 4 && es.write([]) == ev && gen_bad)
 end
 
 # The bake: the maps and the sheets made again are the same bytes.

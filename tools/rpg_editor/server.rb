@@ -19,7 +19,7 @@
 #   GET  /api/tilesets/SET/art/NAME.png   one art sheet (a prefab drawn from the sheets)
 #   GET  /api/maps/MAP                    rows, exits, edge, the events' placed things
 #   POST /api/maps/MAP/render             {rows} -> each square's pictures and flags
-#   PUT  /api/maps/MAP                    {rows, exits, edge, places, moves, version} -> written
+#   PUT  /api/maps/MAP                    {rows, regions, exits, edge, places, moves, version} -> written
 #   POST /api/maps/MAP/quick              {kind: door|chest|move|inn, x, y, ..., version} -> written
 #   POST /api/maps                        {name, tiles, width, height, fill, border} -> a new map (game.json too)
 #   POST /api/maps/MAP/delete/plan        -> what names it (refused while anything does), the files to go (MapOps)

@@ -2,6 +2,7 @@
 
 - 2026-12-16: 書いた (rd_engine 1.2.0、RPG エディタ E13)
 - 2026-12-16: 続けて書いた `say` をエディタで 1 つの欄にまとめる形を 3 章に足した (RPG エディタ E14)
+- 2026-12-16: リージョン (`encounter ..., region:`・`player.region`) を足した (rd_engine 1.3.0、RPG エディタ E15)
 
 ゲームを書く人のための、イベント (`scenario/events/<地図>.rb` と `scenario/events/common.rb`) の書き方の一覧。
 言葉の正は rd_engine の `engine/event.rb` の頭、エンジンとゲームの約束は [contract.md](contract.md)。
@@ -34,10 +35,16 @@
 | 着いたとき | `arrive do ... end` | 歩いてこの地図に入ったときとタイトルの後。warp・ヌケミチで来たときは、`arrive: true` が付いているときだけ |
 | 敵が出る | `encounter every: 20, foes: [:jelly, :bat], most: 3` | およそ `every` 歩に 1 回、1〜`most` 体 (`most:` は書かなければ 3) |
 | 敵が出る所 | `encounter every: 18, foes: [:bee], area: [0, 0, 20, 10]` | 四角 (x0, y0)-(x1, y1) の中だけ。最初に当てはまった行が使われる |
+| 敵が出るリージョン | `encounter every: 18, foes: [:bee], region: 2` | 地図に塗ったリージョン 2 のマスだけ (下の「リージョン」。1.3.0 から) |
+| 所とリージョン | `encounter every: 18, foes: [:bee], area: [0, 0, 20, 10], region: 2` | 両方を満たすマスだけ |
 | 外への道 | `outside :field, 8, 22, :down` | ダンジョン: ヌケミチで出る先 (カエリミチは使えない) |
 | 外への道 (場所) | `outside :field, :well` | 出る先を、その地図の名前の場所で |
 | 外への道と着いたとき | `outside :field, :well, arrive: true` | 出た先の地図の arrive を、呪文の後に動かす (1.2.0 から) |
 | 曲 | `music :town` | 地図の曲 (scenario/sounds/town.fmsq) |
+
+リージョンは、地図のマスに塗る番号 (1〜9)。エディタの地図のタブの「リージョン」の道具 (番号を選んで塗る・四角・
+塗りつぶし・消す) で塗る。地図のテキスト (`scenario/src/maps/<地図>.txt`) では、最後の `--- regions` の後に、地図の
+行と同じ並びで 1 マス 1 文字 (`.` は塗っていない) に書かれる。塗っていない地図にはこの部分が無い。
 
 ## 2. 共通のメソッド (common.rb)
 
@@ -166,6 +173,7 @@ end
 | 向き | `player.facing == :up` | `==` か `!=` |
 | いる地図 | `player.in?(:village)` | |
 | 立っている所 | `player.x >= 3` | `player.y` も |
+| 今いるマスのリージョン | `player.region == 2` | 隊の先頭が立つマスに塗った番号 (塗っていなければ 0)。1.3.0 から |
 | 記録の数 | `stats.wins > 3` | `steps` `battles` `wins` `escapes` `play_time` (秒) `saves` |
 | 選んだ持ち物 | `pick_item("どれを渡す？") == "薬草"` | 袋から選ばせ、その名前と比べる |
 | 戦って勝つ | `battle(:akarikui, boss: true)` | 勝てば真。全滅するとイベントはそこで終わる |
@@ -204,5 +212,6 @@ end
 
 - `voice` (game.json・`person ... voice:`): rd_engine 1.1.0 から
 - `warp ..., arrive: true`・`outside ..., arrive: true`: rd_engine 1.2.0 から
+- `encounter ..., region:`・`player.region` (と地図のリージョン): rd_engine 1.3.0 から
 
 使うゲームは `.app.toml` の `app_requires_min` をその版にする ([contract.md](contract.md) の 5 章)。

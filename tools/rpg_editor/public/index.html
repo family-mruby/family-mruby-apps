@@ -41,6 +41,15 @@
   <button class="tool" data-tool="move" title="物を動かす (M)">動かす</button>
   <button class="tool" data-tool="area" title="「敵が出る」の範囲をドラッグで決める (A)">範囲</button>
   <span class="sep"></span>
+  <span class="hint">リージョン</span>
+  <select id="region-num" title="塗るリージョンの番号 (encounter region: と player.region が読む)">
+    <option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option>
+  </select>
+  <button class="tool" data-tool="rpen" title="リージョンを塗る (G)">塗る</button>
+  <button class="tool" data-tool="rrect" title="リージョンを四角で塗る">四角</button>
+  <button class="tool" data-tool="rfill" title="リージョンの塗りつぶし: 押したマスと同じタイルで同じリージョンのつながったマス">塗りつぶし</button>
+  <button class="tool" data-tool="rerase" title="リージョンを消す (なぞったマスを 0 に)">消す</button>
+  <span class="sep"></span>
   <button id="undo" title="元に戻す (Ctrl+Z)">戻す</button>
   <button id="redo" title="やり直す (Ctrl+Y)">やり直す</button>
   <span class="sep"></span>
@@ -49,6 +58,7 @@
   <label><input type="checkbox" id="show-block"> 通れない</label>
   <label><input type="checkbox" id="show-objects" checked> 物と名前の場所</label>
   <label><input type="checkbox" id="show-areas"> 敵の範囲</label>
+  <label><input type="checkbox" id="show-regions"> リージョン</label>
   <span class="hint">右クリック: ここに…</span>
 </div>
 <div id="main">
@@ -72,7 +82,7 @@
     <div id="way-panel"></div>
     <div class="wtitle">名前の場所</div>
     <div id="places-panel"></div>
-    <div class="wtitle">敵が出る (範囲)</div>
+    <div class="wtitle">敵が出る (範囲・リージョン)</div>
     <div id="enc-panel"></div>
     <div class="wtitle">選んだマスから試す</div>
     <div id="try-panel">

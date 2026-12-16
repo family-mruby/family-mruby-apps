@@ -57,9 +57,9 @@ module BalanceSim
     regions = []
     game["maps"].each_with_index do |map, idx|
       dsl = sc.events(idx)
-      Array(dsl&.foes).each_with_index do |(every, ids, most, area), i|
+      Array(dsl&.foes).each_with_index do |(every, ids, most, area, region), i|
         regions << { key: "#{map}:#{i}", map: map, kind: "encounter", every: every, foes: ids, most: most,
-                     area: area, line: encounter_lines(app, map)[i], groups: groups(ids, most) }
+                     area: area, region: region, line: encounter_lines(app, map)[i], groups: groups(ids, most) }
       end
       battles(app, map).each do |b|
         regions << { key: "#{map}:battle:#{b[:ids].join(',')}", map: map, kind: "battle", boss: b[:boss],

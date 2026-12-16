@@ -52,6 +52,7 @@
 #              {c: facing, op, dir}      player.facing == :dir (op == or !=)
 #              {c: in, map}              player.in?(:map)
 #              {c: pos, axis, op, n}     player.x op n / player.y op n
+#              {c: region, op, n}        player.region op n (the leader's square's region, 0: none)
 #              {c: stat, name, op, n}    stats.name op n
 #              {c: battle, foes, boss}   {c: ask, text} (alone)
 #            not: true for "!" (not on the comparisons: their op says it)
@@ -100,6 +101,7 @@ module RpgEditor
     # names is not called through a "call" block.
     WORDS = (SIMPLE + %w[say ask choose number pick_item me party bag money player stats flags vars]).freeze
     ARG_KINDS = %w[str int sym bool].freeze
+    REGIONS = (1..9).freeze   # the numbers a map's squares are painted with
 
     # The methods defined at the top of a text (common.rb): {name =>
     # [least, most]} (most nil: any number). A def with a keyword it must
@@ -209,6 +211,7 @@ module RpgEditor
         a = ["every: #{int(m['every'])}", "foes: [#{Array(m['foes']).map { |f| sym(f) }.join(', ')}]"]
         a << "most: #{int(m['most'])}" unless m["most"].nil?
         a << "area: [#{Array(m['area']).map { |n| int(n) }.join(', ')}]" unless m["area"].nil?
+        a << "region: #{region(m['region'])}" unless m["region"].nil?
         "encounter #{a.join(', ')}"
       when "chest"
         a = ["at: [#{int(m['x'])}, #{int(m['y'])}]"]
@@ -379,6 +382,7 @@ module RpgEditor
               raise ArgumentError, "player.x or player.y, not #{t['axis'].inspect}" unless %w[x y].include?(t["axis"])
 
               "player.#{t['axis']} #{cmp(t)}"
+            when "region" then "player.region #{cmp(t)}"
             when "stat"
               raise ArgumentError, "no stats.#{t['name']}" unless STATS.include?(t["name"])
 
@@ -401,7 +405,7 @@ module RpgEditor
       end.join(any ? " || " : " && ")
     end
 
-    COMPARED = %w[var size member count money facing stat pick pos].freeze
+    COMPARED = %w[var size member count money facing stat pick pos region].freeze
 
     def self.cmp(t)
       raise ArgumentError, "no comparison #{t['op'].inspect}" unless OPS.include?(t["op"])
@@ -481,6 +485,13 @@ module RpgEditor
       when "bool" then bool(a["v"])
       else raise ArgumentError, "no kind of value #{a['k'].inspect}"
       end
+    end
+
+    # A region's number for encounter region: (1 to 9).
+    def self.region(n)
+      raise ArgumentError, "a region is 1 to #{REGIONS.max}, not #{n.inspect}" unless n.is_a?(Integer) && REGIONS.cover?(n)
+
+      n.to_s
     end
 
     def self.int(n)
@@ -620,13 +631,15 @@ module RpgEditor
         d = dest_model(a, k)
         d && { "kind" => kind }.merge(d)
       when "encounter"
-        return nil unless a.empty? && node.block.nil? && (k.keys - %w[every foes most area]).empty?
+        return nil unless a.empty? && node.block.nil? && (k.keys - %w[every foes most area region]).empty?
 
         foes = k["foes"].is_a?(Prism::ArrayNode) ? k["foes"].elements.map { |f| v_sym(f) } : nil
         area = k["area"] && (k["area"].is_a?(Prism::ArrayNode) ? k["area"].elements.map { |e| v_int(e) } : [nil])
         m = { "kind" => kind, "every" => v_int(k["every"]), "foes" => foes,
               "most" => k["most"] && v_int(k["most"]), "area" => area }
-        ok = m["every"] && foes&.all? && (k["most"].nil? || m["most"]) && (area.nil? || (area.size == 4 && area.all?))
+        m["region"] = v_int(k["region"]) if k.key?("region")
+        ok = m["every"] && foes&.all? && (k["most"].nil? || m["most"]) && (area.nil? || (area.size == 4 && area.all?)) &&
+             (!k.key?("region") || REGIONS.cover?(m["region"]))
         ok ? m : nil
       when "chest"
         return nil unless a.empty? && node.block.nil? && (k.keys - %w[at item gold]).empty?
@@ -1068,6 +1081,7 @@ module RpgEditor
             { "c" => "stat", "name" => l.name.to_s }
           elsif l.arguments.nil? && %i[x y].include?(l.name) && plain?(l.receiver, :player)
             { "c" => "pos", "axis" => l.name.to_s }
+          elsif l.arguments.nil? && l.name == :region && plain?(l.receiver, :player) then { "c" => "region" }
           elsif l.arguments.nil? && EventScript::MEMBER_STATS.include?(l.name.to_s) && (w = who_of(l.receiver))
             { "c" => "member", "who" => w[0], "stat" => l.name.to_s }
           end

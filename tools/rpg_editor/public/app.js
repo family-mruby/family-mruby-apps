@@ -215,6 +215,7 @@ function draw() {
     ctx.fillStyle = "#ffff00";
     ctx.fillText(">" + e.map, e.x * sz + 2, e.y * sz + sz - 3);
   });
+  if ($("show-regions").checked && m.regions) drawRegions(ctx, sz, z);
   plDrawOver(ctx, sz, z);
   if ($("show-objects").checked) {
     const marks = { person: ["#00b6ff", "P"], chest: ["#ffb600", "$"], search: ["#24ff24", "?"], step: ["#ff4900", "!"] };
@@ -229,7 +230,7 @@ function draw() {
     });
   }
   if (S.drag && S.drag.kind === "area" && S.selEnc === null) S.drag = null;
-  if (S.drag && S.drag.kind === "rect" && S.hover) {
+  if (S.drag && (S.drag.kind === "rect" || S.drag.kind === "rrect") && S.hover) {
     const r = rectOf(S.drag.from, S.hover);
     ctx.strokeStyle = "#ff6daa";
     ctx.lineWidth = 2;
@@ -240,6 +241,64 @@ function draw() {
     ctx.lineWidth = 2;
     ctx.strokeRect(S.cursor.x * sz + 1, S.cursor.y * sz + 1, sz - 2, sz - 2);
   }
+}
+
+// The regions painted (map.regions: a String a row, "." none, "1".."9"):
+// each number its own see-through colour, and the number written.
+const REGION_COLORS = ["", "255,80,80", "80,160,255", "80,220,80", "255,200,40", "200,90,255", "40,220,220", "255,130,40", "255,110,200", "220,220,220"];
+function drawRegions(ctx, sz, z) {
+  ctx.font = "bold " + Math.max(9, 6 * z) + "px monospace";
+  S.map.regions.forEach((row, y) => {
+    for (let x = 0; x < row.length; x++) {
+      const c = row[x];
+      if (c === ".") continue;
+      ctx.fillStyle = "rgba(" + REGION_COLORS[+c] + ",0.42)";
+      ctx.fillRect(x * sz, y * sz, sz, sz);
+      ctx.fillStyle = "#fff";
+      ctx.fillText(c, x * sz + sz / 2 - 3 * z / 2, y * sz + sz / 2 + 3 * z / 2);
+    }
+  });
+}
+
+function regionAt(x, y) {
+  const r = S.map.regions;
+  return r && r[y][x] !== "." ? +r[y][x] : 0;
+}
+
+// Paint square (x, y) with region n (0: clear). The layer is made when
+// the first square is painted, and goes when the last is cleared.
+function setRegion(x, y, n) {
+  if (x < 0 || y < 0 || x >= S.map.width || y >= S.map.height) return false;
+  const ch = n ? String(n) : ".";
+  if (!S.map.regions) {
+    if (!n) return false;
+    S.map.regions = S.map.rows.map((r) => ".".repeat(r.length));
+  }
+  const r = S.map.regions[y];
+  if (r[x] === ch) return false;
+  S.map.regions[y] = r.slice(0, x) + ch + r.slice(x + 1);
+  if (S.map.regions.every((row) => /^\.*$/.test(row))) S.map.regions = null;
+  return true;
+}
+
+const regionNum = () => parseInt($("region-num").value, 10);
+
+// Flood: the squares joined to (x, y) with its tile and its region.
+function regionFill(x, y, n) {
+  const ch = charAt(x, y), from = regionAt(x, y);
+  if (from === n) return false;
+  const todo = [[x, y]], seen = {};
+  let any = false;
+  while (todo.length) {
+    const [cx, cy] = todo.pop();
+    const k = cx + "," + cy;
+    if (seen[k] || cx < 0 || cy < 0 || cx >= S.map.width || cy >= S.map.height) continue;
+    seen[k] = true;
+    if (charAt(cx, cy) !== ch || regionAt(cx, cy) !== from) continue;
+    any = setRegion(cx, cy, n) || any;
+    todo.push([cx + 1, cy], [cx - 1, cy], [cx, cy + 1], [cx, cy - 1]);
+  }
+  return any;
 }
 
 // The things of the events file, where they stand now (moved or not).
@@ -282,7 +341,7 @@ function paintQuick(x, y, ch) {
 // ---- editing -------------------------------------------------------------
 
 function snapshot() {
-  return JSON.stringify({ rows: S.map.rows, exits: S.map.exits, edge: S.map.edge, places: S.map.places, moves: S.moves });
+  return JSON.stringify({ rows: S.map.rows, regions: S.map.regions || null, exits: S.map.exits, edge: S.map.edge, places: S.map.places, moves: S.moves });
 }
 function pushUndo() {
   S.undo.push(snapshot());
@@ -292,6 +351,7 @@ function pushUndo() {
 function restore(snap) {
   const d = JSON.parse(snap);
   S.map.rows = d.rows;
+  S.map.regions = d.regions || null;
   S.map.exits = d.exits;
   S.map.edge = d.edge;
   S.map.places = d.places || [];
@@ -312,7 +372,7 @@ function keepUndo(snap) {
   S.redo = [];
 }
 function penAt(q) {
-  if (!paintAt(q.x, q.y)) return;
+  if (!(S.drag.region !== undefined ? setRegion(q.x, q.y, S.drag.region) : paintAt(q.x, q.y))) return;
   if (!S.drag.pushed) { keepUndo(S.drag.snap); S.drag.pushed = true; }
   changed();
 }
@@ -381,7 +441,7 @@ function onDown(ev) {
   const q = squareOf(ev);
   if (!q) return;
   S.cursor = q;
-  if (!["pen", "rect", "fill"].includes(S.tool)) {
+  if (!["pen", "rect", "fill", "rpen", "rrect", "rfill", "rerase"].includes(S.tool)) {
     // a square with a warp on it shows where it leads
     const w = PL.data && PL.data.links.find((l) => l.from === S.map.name && l.kind === "warp" && l.x === q.x && l.y === q.y);
     S.selWay = w ? { key: w.kind + w.line + w.label, kind: "warp", label: "warp (" + w.x + ", " + w.y + ")", src: { x: w.x, y: w.y },
@@ -405,6 +465,20 @@ function onDown(ev) {
     case "pick":
       selectChar(charAt(q.x, q.y));
       break;
+    case "rpen":
+    case "rerase":
+      S.drag = { kind: "pen", snap: snapshot(), pushed: false, region: S.tool === "rpen" ? regionNum() : 0 };
+      penAt(q);
+      break;
+    case "rrect":
+      S.drag = { kind: "rrect", from: q };
+      S.hover = q;
+      break;
+    case "rfill": {
+      const snap = snapshot();
+      if (regionFill(q.x, q.y, regionNum())) { keepUndo(snap); changed(); }
+      break;
+    }
     case "area":
       if (S.selEnc === null) { status("右の「敵が出る」で範囲を決めるものを選んでください", true); break; }
       S.drag = { kind: "area", from: q };
@@ -433,11 +507,11 @@ function onMove(ev) {
   if (!S.map) return;
   const q = squareOf(ev);
   S.hover = q;
-  $("pos").textContent = q ? "(" + q.x + ", " + q.y + ") " + charAt(q.x, q.y) : "";
+  $("pos").textContent = q ? "(" + q.x + ", " + q.y + ") " + charAt(q.x, q.y) + (regionAt(q.x, q.y) ? " R" + regionAt(q.x, q.y) : "") : "";
   if (!S.drag || !q) return;
   if (S.drag.kind === "pen") {
     penAt(q);
-  } else if (S.drag.kind === "rect") {
+  } else if (S.drag.kind === "rect" || S.drag.kind === "rrect") {
     draw();
   } else if (S.drag.kind === "area") {
     areaDrag(q, S.drag.from);
@@ -465,6 +539,12 @@ function onUp() {
     const r = rectOf(d.from, q);
     let any = false;
     for (let y = r.y0; y <= r.y1; y++) for (let x = r.x0; x <= r.x1; x++) any = setChar(x, y, S.char) || any;
+    if (any) { keepUndo(snap); changed(); }
+  } else if (d.kind === "rrect") {
+    const snap = snapshot();
+    const r = rectOf(d.from, q), n = regionNum();
+    let any = false;
+    for (let y = r.y0; y <= r.y1; y++) for (let x = r.x0; x <= r.x1; x++) any = setRegion(x, y, n) || any;
     if (any) { keepUndo(snap); changed(); }
   } else if (d.kind === "obj" && (q.x !== d.obj.x || q.y !== d.obj.y)) {
     keepUndo(d.snap);
@@ -496,7 +576,8 @@ function sideInfo() {
   if (!q || !S.map) { el.textContent = "マスを選んでください"; if (S.map) { wayPanel(); placesPanel(); } return; }
   const ch = charAt(q.x, q.y);
   const p = curSet().byChar[ch];
-  const lines = ["(" + q.x + ", " + q.y + ")  文字 " + ch + (p ? "  " + p.how + " / " + walkName(p.walk) : "")];
+  const lines = ["(" + q.x + ", " + q.y + ")  文字 " + ch + (p ? "  " + p.how + " / " + walkName(p.walk) : "") +
+    (regionAt(q.x, q.y) ? "  リージョン " + regionAt(q.x, q.y) : "")];
   S.map.exits.filter((e) => e.x === q.x && e.y === q.y).forEach((e) => lines.push("出口 → " + plDestText(e)));
   (S.map.places || []).filter((p) => p.x === q.x && p.y === q.y).forEach((p) => lines.push("名前の場所 ◆ " + p.name));
   el.textContent = lines.join("\n");
@@ -618,7 +699,7 @@ async function save() {
   status("保存の前に make_maps.rb で確かめています...");
   try {
     const r = await api("PUT", "/api/maps/" + S.map.name, {
-      rows: S.map.rows, exits: S.map.exits, edge: S.map.edge, places: S.map.places,
+      rows: S.map.rows, regions: S.map.regions || null, exits: S.map.exits, edge: S.map.edge, places: S.map.places,
       moves: Object.values(S.moves), version: S.map.version,
     });
     const name = S.map.name, cur = S.cursor;
@@ -742,13 +823,14 @@ function setTool(t) {
   document.querySelectorAll(".tool").forEach((b) => b.classList.toggle("active", b.dataset.tool === t));
   $("map").style.cursor = t === "move" ? "move" : "crosshair";
   if (t === "area") { $("show-areas").checked = true; draw(); }
+  if (["rpen", "rrect", "rfill", "rerase"].includes(t)) { $("show-regions").checked = true; draw(); }
 }
 
 document.querySelectorAll(".tool").forEach((b) => { b.onclick = () => setTool(b.dataset.tool); });
 $("undo").onclick = undo;
 $("redo").onclick = redo;
 $("zoom").onchange = () => { S.zoom = parseInt($("zoom").value, 10); draw(); };
-["show-grid", "show-block", "show-objects", "show-areas"].forEach((id) => { $(id).onchange = draw; });
+["show-grid", "show-block", "show-objects", "show-areas", "show-regions"].forEach((id) => { $(id).onchange = draw; });
 $("map-select").onchange = async () => {
   const name = $("map-select").value;
   if ((S.dirty || EV.dirty) && !confirm("保存していない変更 (地図・イベント) を捨てて " + name + " を開きますか")) { $("map-select").value = S.map.name; return; }
@@ -1021,7 +1103,7 @@ window.addEventListener("keydown", (ev) => {
     else if (k === "s") { saveActive(); ev.preventDefault(); }
     return;
   }
-  const tools = { b: "pen", r: "rect", f: "fill", i: "pick", e: "exit", m: "move", a: "area" };
+  const tools = { b: "pen", r: "rect", f: "fill", i: "pick", e: "exit", m: "move", a: "area", g: "rpen" };
   if (tools[k]) setTool(tools[k]);
 });
 window.addEventListener("beforeunload", (ev) => { if (S.dirty || DB.dirty || EV.dirty || BL.dirty || TL.dirty || TL.looksDirty || TL.monDirty || GS.gameDirty || GS.tomlDirty) { ev.preventDefault(); ev.returnValue = ""; } });

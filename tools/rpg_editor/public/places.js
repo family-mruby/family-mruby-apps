@@ -330,6 +330,15 @@ function arrow(ctx, x0, y0, x1, y1, col, w) {
 // Drawn over the map (app.js draw): the places, the encounters' areas, the
 // way selected (an arrow on this map, or a tag naming the other map).
 function plDrawOver(ctx, sz, z) {
+  // the selected encounter's region: its squares framed
+  const selm = S.enc && S.selEnc !== null && S.enc.list[S.selEnc] && S.enc.list[S.selEnc].model;
+  if (selm && selm.region && S.map.regions) {
+    ctx.strokeStyle = "#ff6daa";
+    ctx.lineWidth = 2;
+    S.map.regions.forEach((row, y) => {
+      for (let x = 0; x < row.length; x++) if (row[x] === String(selm.region)) ctx.strokeRect(x * sz + 2, y * sz + 2, sz - 4, sz - 4);
+    });
+  }
   if ($("show-areas") && $("show-areas").checked && S.enc) {
     S.enc.list.forEach((o, i) => {
       if (!o.model.area) return;
@@ -532,7 +541,8 @@ function encPanel() {
   S.enc.list.forEach((o, i) => {
     const m = o.model;
     const r = el("div", { className: "exit-row" + (i === S.selEnc ? " sel" : "") },
-      "敵" + (i + 1) + " " + (m.area ? "[" + m.area.join(", ") + "]" : "(全体)") + " " + m.foes.join(" "));
+      "敵" + (i + 1) + " " + (m.area ? "[" + m.area.join(", ") + "]" : (m.region ? "" : "(全体)")) +
+      (m.region ? " リージョン " + m.region : "") + " " + m.foes.join(" "));
     r.onclick = () => { S.selEnc = i === S.selEnc ? null : i; $("show-areas").checked = true; encPanel(); draw(); };
     box.appendChild(r);
   });
@@ -547,6 +557,15 @@ function encPanel() {
   sv.disabled = !changed;
   sv.onclick = () => encSave().catch((e) => log("保存できませんでした: " + e.message, true));
   box.appendChild(whole);
+  // The selected one's region (src/maps' regions part, painted with the region tools).
+  const cur = S.selEnc === null ? null : S.enc.list[S.selEnc].model;
+  const reg = el("select", { title: "この敵が出るリージョン (地図に塗った番号のマスだけで出る)" });
+  [["", "リージョン: 書かない"]].concat([1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [String(n), "リージョン " + n]))
+    .forEach(([v, l]) => reg.appendChild(el("option", { value: v }, l)));
+  reg.value = cur && cur.region ? String(cur.region) : "";
+  reg.disabled = !cur;
+  reg.onchange = () => { cur.region = reg.value ? parseInt(reg.value, 10) : null; $("show-regions").checked = true; encPanel(); draw(); };
+  box.appendChild(reg);
   box.appendChild(sv);
 }
 

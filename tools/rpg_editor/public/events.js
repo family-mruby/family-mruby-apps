@@ -33,8 +33,8 @@ const ADD_ORDER = ["say", "talk", "ask", "choose", "if", "set", "clear", "var", 
 const COND_JA = { flag: "フラグ", var: "変数", self: "この物の記録", first: "初めて動いた",
   party: "仲間にいる", size: "仲間の人数", member: "仲間の数値", state: "仲間の状態", equipped: "装備している",
   knows: "呪文を覚えている", has: "持ち物", count: "持ち物の数", money: "お金", facing: "向き", in: "いる地図",
-  pos: "立っている所 (x / y)", stat: "記録の数", pick: "選んだ持ち物", battle: "戦って勝つ", ask: "はい・いいえ" };
-const COMPARED = ["var", "size", "member", "count", "money", "facing", "stat", "pick", "pos"];
+  pos: "立っている所 (x / y)", region: "今いるマスのリージョン", stat: "記録の数", pick: "選んだ持ち物", battle: "戦って勝つ", ask: "はい・いいえ" };
+const COMPARED = ["var", "size", "member", "count", "money", "facing", "stat", "pick", "pos", "region"];
 const BALLOON_JA = { surprise: "！", question: "？", music: "♪", heart: "♥", anger: "怒", silence: "…", sweat: "汗" };
 const OPS = ["==", "!=", ">=", "<=", ">", "<"];
 const STAT_JA = { level: "レベル", hp: "HP", max_hp: "最大HP", mp: "MP", max_mp: "最大MP", exp: "経験値",
@@ -100,7 +100,7 @@ function objLabel(o) {
     case "chest": return "宝箱" + at + " " + (m.item || (m.gold !== null && m.gold !== undefined ? m.gold + " G" : ""));
     case "music": return "音楽 " + m.name;
     case "outside": return "外への道 → " + plDestText(m);
-    case "encounter": return "敵が出る " + (m.area ? "[" + m.area.join(",") + "]" : "(全体)") + " " + m.foes.join(" ");
+    case "encounter": return "敵が出る " + (m.area ? "[" + m.area.join(",") + "]" : (m.region ? "" : "(全体)")) + (m.region ? " リージョン" + m.region : "") + " " + m.foes.join(" ");
     case "ruby": return "Ruby のまま: " + (o.call || m.code.split("\n")[0]).slice(0, 30);
     default: return (KIND_JA[m.kind] || m.kind) + at;
   }
@@ -273,6 +273,10 @@ function evForm() {
         };
         f.appendChild(frow("範囲 x0 y0 x1 y1", ...[0, 1, 2, 3].map((i) => evNum(area[i], set(i), { min: 0 })), pick));
       }
+      f.appendChild(frow("リージョン", evSelect(m.region ? String(m.region) : "",
+        [["", "(書かない: どのマスでも)"]].concat([1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [String(n), String(n)])),
+        (v) => { m.region = v ? parseInt(v, 10) : null; }),
+        el("span", { className: "hint" }, "地図のタブで塗った番号のマスだけで出る (範囲と両方なら両方を満たすマス)")));
       break;
     case "arrive":
       f.appendChild(el("div", { className: "hint" }, "歩いてこの地図に入ったときに動く (イベントや呪文で移ったときは、その warp・outside に「着いたときのイベントを動かす」が付いているときだけ)"));
@@ -586,6 +590,10 @@ function condEditor(holder) {
           box.appendChild(dirSel(c.dir, (v) => { c.dir = v; }));
           break;
         case "in": box.appendChild(mapSel(c.map, (v) => { c.map = v; })); break;
+        case "region":
+          cmp();
+          box.appendChild(el("span", { className: "hint" }, "地図のタブで塗った番号 (0: 塗っていない)"));
+          break;
         case "pos": {
           box.appendChild(evSelect(c.axis, [["x", "player.x"], ["y", "player.y"]], (v) => { c.axis = v; }));
           cmp();
@@ -654,6 +662,7 @@ function condFresh(c) {
     case "facing": return { c, op: "==", dir: "up" };
     case "in": return { c, map: n.maps[0] };
     case "pos": return { c, axis: "x", op: ">=", n: 0 };
+    case "region": return { c, op: "==", n: 1 };
     case "stat": return { c, name: "steps", op: ">=", n: 0 };
     case "pick": return { c, text: "どれを？", item: n.items[0] };
     case "battle": return { c, foes: [n.monsters[0][0]], boss: false };
