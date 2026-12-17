@@ -200,7 +200,7 @@ A	raycaster	1.0.0	Raycaster	迷路	Walk a 3D maze (a raycaster, compiled with Sp
 F	raycaster.app.toml	564
 F	raycaster.app.rb	23589
 I	raycaster.png	1897
-A	rd_engine	1.3.2	RPG Engine	RPGエンジン	The engine the RPG games made with the RPG editor run on (RPG Demo and others). Installed with them; opened by itself it only says what it is	RPG エディタで作った RPG (RPGデモなど) が動くエンジン。ゲームと一緒に入る。これだけを開くと何かを言うだけ	other	Family mruby	modern					f18d3583ef726ccc652360fd31d5b91b3fbaaa077b45d78fbbfb9f53110fed2e	apps/rd_engine/				3.5.2	dev
+A	rd_engine	1.3.3	RPG Engine	RPGエンジン	The engine the RPG games made with the RPG editor run on (RPG Demo and others). Installed with them; opened by itself it only says what it is	RPG エディタで作った RPG (RPGデモなど) が動くエンジン。ゲームと一緒に入る。これだけを開くと何かを言うだけ	other	Family mruby	modern					3fc3ec789a4bb6730715576da10339b9dc3407c43ea7645c5046bb24561fef2e	apps/rd_engine/				3.5.2	dev
 F	rd_engine.app.toml	1202
 F	rd_engine.app.rb	1920
 F	rd_engine.rb	3548
@@ -224,7 +224,7 @@ F	engine/sound.rb	6326
 F	engine/spells.rb	2041
 F	engine/stage.rb	5052
 F	engine/title.rb	2605
-F	engine/view.rb	4082
+F	engine/view.rb	9405
 F	engine/walk.rb	4254
 F	engine/window.rb	7754
 F	engine/world.rb	21721
