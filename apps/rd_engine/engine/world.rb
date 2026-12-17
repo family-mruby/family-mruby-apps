@@ -113,7 +113,10 @@ class RdWorld
     end
     @dirty = true if @people.update(now, @walk, @runner.running?)
     anim = (now / ANIM_MS) % 2
-    if @walk.moving? || anim != @anim || @dirty
+    # stepped: the frame a step ends on shows the party on its new square. Left
+    # out, that frame presented nothing and the next one (the next step's
+    # first) moved 4 px after 68 ms: a hitch on every square of a held walk.
+    if @walk.moving? || stepped || anim != @anim || @dirty
       @anim = anim
       @dirty = false
       draw(now)

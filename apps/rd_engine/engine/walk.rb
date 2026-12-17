@@ -10,6 +10,7 @@
 # No drawing here: RdView draws what px / py / dirs say.
 class RdWalk
   STEP_MS = 272                  # 8 frames of RdWorld::FRAME_MS: 2 px each
+  CARRY_MS = 34                  # one frame of RdWorld::FRAME_MS (see step)
   TILE = 16
   DOWN = 0
   UP = 1
@@ -109,9 +110,11 @@ class RdWalk
       @dirs[i] = d if d
       i += 1
     end
-    # A step taken right as the last one ended carries on from its end time,
-    # so a held key walks without a hitch.
-    @t0 = @t_end && now - @t_end < STEP_MS ? @t_end : now
+    # A step taken the frame after the last one ended carries on from its end
+    # time, so a held key walks without a hitch. Any later (the party stood a
+    # frame or more, e.g. someone was in the way) it starts from now: carried
+    # over, it jumped the frames it stood (4-6 px at once).
+    @t0 = @t_end && now - @t_end <= CARRY_MS ? @t_end : now
     @moving = true
     :moved
   end

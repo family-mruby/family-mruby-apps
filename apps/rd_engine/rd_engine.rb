@@ -14,7 +14,7 @@
 #
 # What a game may count on (the files, the event words, the save) is
 # doc/contract.md; RD_ENGINE_VERSION is this app's app_version.
-RD_ENGINE_VERSION = "1.3.1"
+RD_ENGINE_VERSION = "1.3.2"
 RD_ENGINE_DIR = "/app/usr/rd_engine/"
 %w[json bin items spells scenario party game save map view window panes walk people script_view event effects battle stage menu shop sound title world].each do |name|
   require RD_ENGINE_DIR + "engine/" + name
