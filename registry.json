@@ -1287,7 +1287,7 @@
       "name_ja": "RPGエンジン",
       "description": "The engine the RPG games made with the RPG editor run on (RPG Demo and others). Installed with them; opened by itself it only says what it is",
       "description_ja": "RPG エディタで作った RPG (RPGデモなど) が動くエンジン。ゲームと一緒に入る。これだけを開くと何かを言うだけ",
-      "category": "other",
+      "category": "development",
       "author": "Family mruby",
       "license": "MIT",
       "source": "https://github.com/family-mruby/family-mruby-apps",
@@ -1297,7 +1297,7 @@
       "min_os": "3.5.2",
       "stage": "dev",
       "base": "apps/rd_engine/",
-      "sha256": "c4b8db7dab9e228f2973d8ba9b66c7b2fd970aa62297a8ecbff6d7786e9017f4",
+      "sha256": "2a33fcb133e13a2bc252f78a96afcccf75fec60cc0a711aa210d21fa2a153046",
       "images": [
         {
           "path": "rd_engine.png",
@@ -1307,7 +1307,7 @@
       "files": [
         {
           "path": "rd_engine.app.toml",
-          "size": 1202
+          "size": 1208
         },
         {
           "path": "rd_engine.app.rb",
@@ -1489,7 +1489,7 @@
       "name_ja": "RPGデモ",
       "description": "The Waking Dragon: a short original RPG. Travel the field, a town, a castle and two caves with up to four companions, and seal the dragon (30-60 min)",
       "description_ja": "竜の封印: フィールド・町・城・洞穴2つを4人までの仲間と旅して、竜を封じる短いRPG (30〜60分)",
-      "category": "game",
+      "category": "development",
       "author": "Family mruby",
       "license": "MIT",
       "source": "https://github.com/family-mruby/family-mruby-apps",
@@ -1507,7 +1507,7 @@
       "min_os": "3.5.2",
       "stage": "dev",
       "base": "apps/rpg_demo/",
-      "sha256": "8b80e8dc9b37f148f3ef063f323055597733672dfd94ab91fd7d3745b29479cc",
+      "sha256": "fadf9bd77065c5a99f2d5269724a3d8b158e89fd3a2afa069ad0739b3cb97dc6",
       "images": [
         {
           "path": "rpg_demo.png",
@@ -1517,7 +1517,7 @@
       "files": [
         {
           "path": "rpg_demo.app.toml",
-          "size": 1623
+          "size": 1630
         },
         {
           "path": "rpg_demo.app.rb",
@@ -1998,7 +1998,7 @@
       "name_ja": "星灯りの井戸",
       "description": "A small RPG made with the RPG editor: bring the star light back to the village",
       "description_ja": "RPG エディタで作った小さな RPG。村の星灯りを取り戻す",
-      "category": "game",
+      "category": "development",
       "author": "Family mruby",
       "license": "MIT",
       "env": [
@@ -2015,7 +2015,7 @@
       "min_os": "3.5.2",
       "stage": "dev",
       "base": "apps/star_well/",
-      "sha256": "c09d5924b46f7d216e9abee4bcb7702e7daa373ad32a2dec33ca3f1f1b349449",
+      "sha256": "f67bff7aebcd3c3683052f5ed1767abdaa30a36fc775b448012d2c8dfccf6889",
       "images": [
         {
           "path": "star_well.png",
@@ -2025,7 +2025,7 @@
       "files": [
         {
           "path": "star_well.app.toml",
-          "size": 1243
+          "size": 1250
         },
         {
           "path": "star_well.app.rb",

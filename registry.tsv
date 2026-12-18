@@ -200,8 +200,8 @@ A	raycaster	1.0.0	Raycaster	迷路	Walk a 3D maze (a raycaster, compiled with Sp
 F	raycaster.app.toml	564
 F	raycaster.app.rb	23589
 I	raycaster.png	1897
-A	rd_engine	1.3.4	RPG Engine	RPGエンジン	The engine the RPG games made with the RPG editor run on (RPG Demo and others). Installed with them; opened by itself it only says what it is	RPG エディタで作った RPG (RPGデモなど) が動くエンジン。ゲームと一緒に入る。これだけを開くと何かを言うだけ	other	Family mruby	modern					c4b8db7dab9e228f2973d8ba9b66c7b2fd970aa62297a8ecbff6d7786e9017f4	apps/rd_engine/				3.5.2	dev
-F	rd_engine.app.toml	1202
+A	rd_engine	1.3.4	RPG Engine	RPGエンジン	The engine the RPG games made with the RPG editor run on (RPG Demo and others). Installed with them; opened by itself it only says what it is	RPG エディタで作った RPG (RPGデモなど) が動くエンジン。ゲームと一緒に入る。これだけを開くと何かを言うだけ	development	Family mruby	modern					2a33fcb133e13a2bc252f78a96afcccf75fec60cc0a711aa210d21fa2a153046	apps/rd_engine/				3.5.2	dev
+F	rd_engine.app.toml	1208
 F	rd_engine.app.rb	1920
 F	rd_engine.rb	3548
 F	engine/battle.rb	16308
@@ -241,8 +241,8 @@ F	my_pilot.py	3224
 F	README.md	1114
 F	README.ja.md	2682
 I	robo_explorer.png	4431
-A	rpg_demo	2.0.0	RPG Demo	RPGデモ	The Waking Dragon: a short original RPG. Travel the field, a town, a castle and two caves with up to four companions, and seal the dragon (30-60 min)	竜の封印: フィールド・町・城・洞穴2つを4人までの仲間と旅して、竜を封じる短いRPG (30〜60分)	game	Family mruby	modern	426	240			8b80e8dc9b37f148f3ef063f323055597733672dfd94ab91fd7d3745b29479cc	apps/rpg_demo/			rd_engine	3.5.2	dev
-F	rpg_demo.app.toml	1623
+A	rpg_demo	2.0.0	RPG Demo	RPGデモ	The Waking Dragon: a short original RPG. Travel the field, a town, a castle and two caves with up to four companions, and seal the dragon (30-60 min)	竜の封印: フィールド・町・城・洞穴2つを4人までの仲間と旅して、竜を封じる短いRPG (30〜60分)	development	Family mruby	modern	426	240			fadf9bd77065c5a99f2d5269724a3d8b158e89fd3a2afa069ad0739b3cb97dc6	apps/rpg_demo/			rd_engine	3.5.2	dev
+F	rpg_demo.app.toml	1630
 F	rpg_demo.app.rb	376
 F	scenario/game.json	1330
 F	scenario/members.json	1216
@@ -338,8 +338,8 @@ F	13_thanks.png	278
 F	14_good_night.png	282
 F	15_thumbs_up.png	239
 I	stamps_basic.png	1230
-A	star_well	0.1.0	Star Well	星灯りの井戸	A small RPG made with the RPG editor: bring the star light back to the village	RPG エディタで作った小さな RPG。村の星灯りを取り戻す	game	Family mruby	modern	426	240			c09d5924b46f7d216e9abee4bcb7702e7daa373ad32a2dec33ca3f1f1b349449	apps/star_well/			rd_engine	3.5.2	dev
-F	star_well.app.toml	1243
+A	star_well	0.1.0	Star Well	星灯りの井戸	A small RPG made with the RPG editor: bring the star light back to the village	RPG エディタで作った小さな RPG。村の星灯りを取り戻す	development	Family mruby	modern	426	240			f67bff7aebcd3c3683052f5ed1767abdaa30a36fc775b448012d2c8dfccf6889	apps/star_well/			rd_engine	3.5.2	dev
+F	star_well.app.toml	1250
 F	star_well.app.rb	349
 F	scenario/game.json	1138
 F	scenario/members.json	657
