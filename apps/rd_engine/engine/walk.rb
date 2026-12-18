@@ -11,6 +11,7 @@
 class RdWalk
   STEP_MS = 272                  # 8 frames of RdWorld::FRAME_MS: 2 px each
   CARRY_MS = 34                  # one frame of RdWorld::FRAME_MS (see step)
+  START_MS = 34                  # a step from standing is a frame in on its first frame (see step)
   TILE = 16
   DOWN = 0
   UP = 1
@@ -112,9 +113,12 @@ class RdWalk
     end
     # A step taken the frame after the last one ended carries on from its end
     # time, so a held key walks without a hitch. Any later (the party stood a
-    # frame or more, e.g. someone was in the way) it starts from now: carried
-    # over, it jumped the frames it stood (4-6 px at once).
-    @t0 = @t_end && now - @t_end <= CARRY_MS ? @t_end : now
+    # frame or more, e.g. someone was in the way) it starts afresh: carried
+    # over, it jumped the frames it stood (4-6 px at once). Afresh, it counts
+    # as one frame in already: RdWorld advances the clock before it asks for
+    # the step and draws after, so starting at now showed the party where it
+    # stood (0 px) on the frame the key was pressed, and it moved a frame late.
+    @t0 = @t_end && now - @t_end <= CARRY_MS ? @t_end : now - START_MS
     @moving = true
     :moved
   end
