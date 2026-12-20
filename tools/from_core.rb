@@ -209,6 +209,8 @@ module FromCore
   end
 
   # The firmware's .app.toml, then the store's block from the one in apps/.
+  # A key the block sets (app_category, which the firmware's own files carry
+  # too) is left out of the firmware's part: TOML takes a key once.
   def self.with_store_keys(id, text, store_dir)
     old = File.join(store_dir, "#{id}.app.toml")
     block = File.file?(old) ? File.read(old)[/^#{Regexp.escape(STORE_MARK)}\n.*/m] : nil
@@ -216,6 +218,13 @@ module FromCore
       raise Error, "apps/#{id}/#{id}.app.toml has no \"#{STORE_MARK}\" block: write the " \
                    "store's keys (app_id, app_version, ...) under that line once by hand"
     end
+    keys = block.each_line.take_while { |l| !l.start_with?("[") }
+                .filter_map { |l| l[/\A([A-Za-z0-9_]+)\s*=/, 1] }
+    top = true
+    text = text.each_line.reject do |l|
+      top = false if l.start_with?("[")
+      top && (k = l[/\A([A-Za-z0-9_]+)\s*=/, 1]) && keys.include?(k)
+    end.join
     text = text.end_with?("\n") ? text : "#{text}\n"
     "#{text}\n#{block}"
   end
