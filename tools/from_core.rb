@@ -149,21 +149,8 @@ module FromCore
     "ai_helper" => { script: "modern/ai_helper.app.rb", files: [["app/modern/ai_helper/", ""]],
                      subst: [own_requires("ai_helper", "/app/modern/ai_helper", "AI_HELPER_DIR",
                                           %w[editor screen])] },
-    # The stamp packs are apps of the store: on this machine's storage, and on
-    # the SD card where the firmware can say where an app is.
     "chat" => { script: "modern/chat.app.rb", files: [["app/modern/chat/", ""]], icon: "modern/chat",
-                subst: [own_requires("chat", "/app/modern/chat", "CHAT_DIR", %w[talk screen stamps]),
-                        [%(  PACK_ROOT = "/app/usr"\n),
-                         "  # Where the store puts apps: this machine's storage, and the SD card when\n" \
-                         "  # the firmware can say where an app is (FmrbApp.app_dir_of)\n" +
-                         %(  PACK_ROOTS = FmrbApp.respond_to?(:app_dir_of) ? ["/app/usr", "/mnt/sd/app/usr"] : ["/app/usr"]\n)],
-                        ["    names = Dir.exist?(PACK_ROOT) ? (Dir.children(PACK_ROOT) rescue []) : []\n" \
-                         "    names = names.sort\n",
-                         "    names = []\n" \
-                         "    PACK_ROOTS.each { |r| names.concat(Dir.exist?(r) ? (Dir.children(r) rescue []) : []) }\n" \
-                         "    names = names.uniq.sort\n"],
-                        [%(      dir = "\#{PACK_ROOT}/\#{id}"\n),
-                         %(      dir = FmrbApp.respond_to?(:app_dir_of) ? FmrbApp.app_dir_of(id).to_s : "\#{PACK_ROOTS[0]}/\#{id}"\n)]] },
+                subst: [own_requires("chat", "/app/modern/chat", "CHAT_DIR", %w[talk screen stamps])] },
     "kamon" => { script: "demo/kamon.app.rb" },
     # The two talk samples keep their keys in a fence; it becomes the sidecar.
     "talk_board" => { script: "demo/talk_board.app.rb" },
