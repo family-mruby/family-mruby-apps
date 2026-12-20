@@ -2446,7 +2446,6 @@
         "Ruby",
         "BSD-2-Clause"
       ],
-      "needs": [],
       "base": "gems/erb-6.1.0/",
       "sha256": "23b3069b7da84f36519eb4a18f40bb8e79b98efa9afacdaaf19e39eff350037b",
       "mrb_root": "/mnt/sd/lib/ruby/gems",
@@ -2533,7 +2532,6 @@
         "Ruby",
         "BSD-2-Clause"
       ],
-      "needs": [],
       "base": "gems/logger-1.7.0/",
       "sha256": "196edec7cc44b66cfb40f9755ce11b392f21f7967696af15d274dde7edff0203",
       "mrb_root": "/mnt/sd/lib/ruby/gems",
@@ -2634,7 +2632,6 @@
       "licenses": [
         "MIT"
       ],
-      "needs": [],
       "base": "gems/mustermann-3.1.1/",
       "sha256": "4c6170c7234d5499c345562ba7c7dfe73e1754286dcc1abb053064d66a127198",
       "mrb_root": "/mnt/sd/lib/ruby/gems",
@@ -3876,7 +3873,6 @@
         "Ruby",
         "BSD-2-Clause"
       ],
-      "needs": [],
       "base": "gems/ruby-4.0.10/",
       "sha256": "b53eef3371fa5d3e3b74340edcd015f06d5d8853968d4e539a5264fce41ed9f1",
       "mrb_root": "/mnt/sd/lib/ruby/gems",
@@ -4082,7 +4078,6 @@
       "licenses": [
         "MIT"
       ],
-      "needs": [],
       "base": "gems/tilt-2.10.0/",
       "sha256": "b8c832e193e7e1c70a05d1c7154702499982d383c510c89d53127be468bba4f7",
       "mrb_root": "/mnt/sd/lib/ruby/gems",

@@ -43,16 +43,20 @@ module Registry
       j = JSON.parse(File.read(man))
       rels = Dir.glob("**/*", base: dir).select { |r| File.file?(File.join(dir, r)) }.sort
       rels = (rels - [GEM_MANIFEST]) + [GEM_MANIFEST]
-      {
-        "name" => j["name"], "version" => j["version"],
-        "licenses" => j["licenses"], "needs" => j["needs"],
-        "base" => "gems/#{full}/", "sha256" => j["sha256"],
-        "mrb_root" => j["mrb_root"], "mrb_rites" => gem_rites(dir),
-        "files" => rels.map do |r|
-          body = File.binread(File.join(dir, r))
-          { "path" => r, "size" => body.bytesize, "sha256" => Digest::SHA256.hexdigest(body) }
-        end
-      }
+      # Empty lists are left out: the json gems of different Rubies write
+      # an empty array in different shapes, and CI compares the bytes.
+      g = { "name" => j["name"], "version" => j["version"], "licenses" => j["licenses"] }
+      g["needs"] = j["needs"] unless Array(j["needs"]).empty?
+      g["base"] = "gems/#{full}/"
+      g["sha256"] = j["sha256"]
+      g["mrb_root"] = j["mrb_root"]
+      rites = gem_rites(dir)
+      g["mrb_rites"] = rites unless rites.empty?
+      g["files"] = rels.map do |r|
+        body = File.binread(File.join(dir, r))
+        { "path" => r, "size" => body.bytesize, "sha256" => Digest::SHA256.hexdigest(body) }
+      end
+      g
     end
   end
 
