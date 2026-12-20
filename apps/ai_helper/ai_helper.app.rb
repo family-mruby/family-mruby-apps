@@ -761,5 +761,7 @@ class AiHelperApp < FmrbApp
 end
 
 # the editor half and the screen (one class, three files)
-require "/app/usr/ai_helper/editor"
-require "/app/usr/ai_helper/screen"
+# (where this app is: FmrbApp.app_dir; firmware before it has none: /app/usr/ai_helper)
+AI_HELPER_DIR = FmrbApp.respond_to?(:app_dir) ? FmrbApp.app_dir : "/app/usr/ai_helper"
+require "#{AI_HELPER_DIR}/editor"
+require "#{AI_HELPER_DIR}/screen"

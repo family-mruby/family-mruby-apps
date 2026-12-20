@@ -27,7 +27,7 @@
 
 class ImuGraphApp < FmrbApp
   APP = "imugraph"
-  CONF_FILES = ["/home/body_sound.toml", "/app/usr/imu_graph/body_sound.toml"]
+  CONF_FILES = ["/home/body_sound.toml", (FmrbApp.respond_to?(:app_dir) ? FmrbApp.app_dir : "/app/usr/imu_graph") + "/body_sound.toml"]
   WINDOW_S = 6
   N = 120               # values in the window (20 Hz)
   GAP = 6               # pixels cleared ahead of the newest value

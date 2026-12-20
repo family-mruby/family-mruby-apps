@@ -95,7 +95,9 @@
 
 class WalkScrollerApp < FmrbApp
   APP = "walk"
-  SAMPLE_SCRIPT = "/app/usr/walk_scroller/sample.toml"
+  # Where this app is (FmrbApp.app_dir; firmware before it has none: /app/usr/walk_scroller)
+  APP_DIR = FmrbApp.respond_to?(:app_dir) ? FmrbApp.app_dir : "/app/usr/walk_scroller"
+  SAMPLE_SCRIPT = "#{APP_DIR}/sample.toml"
   HOME_SCRIPTS = ["/home/walk_scroller.toml", "/home/walk_scroller.json"]
   FRAME_MS = 33         # while something moves
   IDLE_MS = 20          # standing still: only the network is polled
@@ -107,7 +109,7 @@ class WalkScrollerApp < FmrbApp
   TKEY = 0x00
   INK = 0x24            # the darkest colour drawn in sprites
   SCENES = 5
-  SPRITE_DIR = "/app/usr/walk_scroller/sprites"
+  SPRITE_DIR = "#{APP_DIR}/sprites"
   CACHE = "/cache/app/walk_scroller"
   MAX_WALK = 8          # walking frames read from a folder (walker_0..7)
   MAX_ART = 160         # largest walker frame side accepted

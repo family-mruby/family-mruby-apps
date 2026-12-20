@@ -54,7 +54,7 @@
 
 class BodySoundApp < FmrbApp
   APP = "body"
-  CONF_FILES = ["/home/body_sound.toml", "/app/usr/body_sound/body_sound.toml"]
+  CONF_FILES = ["/home/body_sound.toml", (FmrbApp.respond_to?(:app_dir) ? FmrbApp.app_dir : "/app/usr/body_sound") + "/body_sound.toml"]
   FRAME_MS = 16
   REARM_MS = 300
   TAKEOVER_MS = 10000

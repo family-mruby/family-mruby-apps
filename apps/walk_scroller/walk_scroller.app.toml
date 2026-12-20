@@ -8,7 +8,7 @@ large_memory = 1
 
 # Keys the store reads.
 app_id = "walk_scroller"
-app_version = "1.0.0"
+app_version = "1.0.1"
 app_author = "Family mruby"
 app_description = "Scenery that scrolls with each step of a step sensor (Asterism)"
 app_description_ja = "歩数センサの一歩ごとに景色が進む (Asterism)"

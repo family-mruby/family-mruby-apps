@@ -67,7 +67,7 @@ class MahjongApp < FmrbApp
   # 2026-10-21).
   VOICE_NAMES = [:riichi, :pon, :chi, :kan, :tsumo, :ron].freeze
   VOICE_DIRS = [["/home/voice/mahjong", nil], ["/usr/share/sounds/voice/mahjong", nil],
-                ["/app/usr/mahjong/voice", "Open JTalk (Mei, CC BY 3.0)"]].freeze
+                ["#{APP_DIR}/voice", "Open JTalk (Mei, CC BY 3.0)"]].freeze
   VOICE_CREDIT = "VOICEVOX:ずんだもん"
   VOICE_PRI = { riichi: 1, kyuushu: 1, chi: 2, pon: 3, kan: 4, tsumo: 5, ron: 6, ryuukyoku: 6 }.freeze
   VOICE_HOLD_MS = 1000

@@ -19,10 +19,12 @@
 # (/home/associations.toml) unless that table already says something for
 # manifest.
 class Area512RunnerApp < FmrbApp
-  APPS_DIR = "/app/usr"
+  # Where the store puts apps: this machine's storage, and the SD card when
+  # the firmware can say where an app is (FmrbApp.app_dir)
+  APPS_DIRS = FmrbApp.respond_to?(:app_dir) ? ["/app/usr", "/mnt/sd/app/usr"] : ["/app/usr"]
   PLACES = ["/home/area512", "/sd/area512"]
   DEPTH = 3
-  HOST = "/app/usr/area512_runner/area512_host.app.rb"
+  HOST = (FmrbApp.respond_to?(:app_dir) ? FmrbApp.app_dir : "/app/usr/area512_runner") + "/area512_host.app.rb"
   ASSOC = "/home/associations.toml"
   TEXT_Y = 4
   LIST_Y = 34
@@ -42,7 +44,7 @@ class Area512RunnerApp < FmrbApp
 
   # What is directly in each place, to tell when to look again.
   def places_signature
-    s = list_dir(APPS_DIR).join(",")
+    s = APPS_DIRS.map { |d| list_dir(d).join(",") }.join("|")
     i = 0
     while i < PLACES.size
       s << "|" << list_dir(PLACES[i]).join(",")
@@ -75,13 +77,15 @@ class Area512RunnerApp < FmrbApp
   # [title, path to start, true when path is an .app.rb]
   def find_apps
     found = []
-    names = list_dir(APPS_DIR)
+    names = []
+    APPS_DIRS.each { |d| list_dir(d).each { |n| names << n unless names.include?(n) } }
+    names = names.sort
     i = 0
     while i < names.size
       n = names[i]
       i += 1
       next if n == "area512_runner"
-      dir = "#{APPS_DIR}/#{n}"
+      dir = FmrbApp.respond_to?(:app_dir_of) ? FmrbApp.app_dir_of(n).to_s : "#{APPS_DIRS[0]}/#{n}"
       next unless file?("#{dir}/main.manifest")
       path = "#{dir}/#{n}.app.rb"
       next unless file?(path)

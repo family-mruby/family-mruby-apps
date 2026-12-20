@@ -23,7 +23,7 @@ task_stack_kb = 24
 
 # Keys the store reads.
 app_id = "mahjong"
-app_version = "1.0.0"
+app_version = "1.0.1"
 app_author = "Family mruby"
 app_description = "Four-player mahjong at a table on a game host (Asterism)"
 app_description_ja = "ゲームホストの卓で 4 人で打つ麻雀 (Asterism)"

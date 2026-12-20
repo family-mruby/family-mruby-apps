@@ -59,7 +59,8 @@ module Area512
   SCREEN_W = 240
   SCREEN_H = 135
   SD_ROOT = "/home/area512"
-  LIB_DIR = "/app/usr/area512_runner"
+  # where area512_runner is (FmrbApp.app_dir_of; firmware before it has none: /app/usr)
+  LIB_DIR = (FmrbApp.respond_to?(:app_dir_of) && FmrbApp.app_dir_of("area512_runner")) || "/app/usr/area512_runner"
   FIRMWARE = "Family mruby 3.3.0"
 
   # The AREA512 names an app requires, and the file that answers each.
@@ -158,13 +159,14 @@ module Area512
   end
 
   # The FM path for an AREA512 path: an absolute path is on AREA512's card,
-  # so it goes under SD_ROOT. A path already there, one under /app/ or /sd/
-  # (AREA512 has neither) and a relative one stay as they are.
+  # so it goes under SD_ROOT. A path already there, one under /app/, /sd/ or
+  # /mnt/sd/ (AREA512 has none of them; a store app may be on the SD card,
+  # /mnt/sd/app/usr/<id>) and a relative one stay as they are.
   def self.path(p)
     s = p.to_s
     return s unless s.start_with?("/")
     r = SD_ROOT
-    return s if s == r || s.start_with?(r + "/") || s.start_with?("/app/") || s.start_with?("/sd/")
+    return s if s == r || s.start_with?(r + "/") || s.start_with?("/app/") || s.start_with?("/sd/") || s.start_with?("/mnt/sd/")
     s == "/" ? r : r + s
   end
 

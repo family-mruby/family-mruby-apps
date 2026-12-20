@@ -14,7 +14,7 @@ icon = "app/usr/chat/chat_icon.icon"
 
 # Keys the store reads.
 app_id = "chat"
-app_version = "1.0.0"
+app_version = "1.0.1"
 app_author = "Family mruby"
 app_description = "Talk in rooms with your family and friends (needs a chat host)"
 app_description_ja = "部屋で家族や仲間と話す (チャットホストが要る)"

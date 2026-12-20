@@ -9,7 +9,7 @@ default_window_pos_y = 12
 
 # Keys the store reads.
 app_id = "midi_apu"
-app_version = "1.0.0"
+app_version = "1.0.1"
 app_author = "Family mruby"
 app_description = "Scales, chords, drums and a song through the MIDI sound module, built-in or external"
 app_description_ja = "音階・和音・ドラム・曲を MIDI の音源 (内蔵か外部) で鳴らす"

@@ -8,7 +8,8 @@
 # Everything the pilot knows arrives over Pub/Sub. There is no other channel
 # to the world app.
 
-require "/app/usr/robo_explorer/my_pilot"
+# (where this app is: FmrbApp.app_dir; firmware before it has none: /app/usr/robo_explorer)
+require (FmrbApp.respond_to?(:app_dir) ? FmrbApp.app_dir : "/app/usr/robo_explorer") + "/my_pilot"
 
 class RoboPilotApp < FmrbApp
   TOPIC_CMD    = "robo/cmd"

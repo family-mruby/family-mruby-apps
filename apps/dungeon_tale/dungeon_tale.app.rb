@@ -3,7 +3,8 @@
 # This file is the app: the screen layout and the input. The engine is in
 # engine/, and the scenario (words, floors, events, monsters, pictures) in
 # scenario/.
-DT_ROOT = "/app/usr/dungeon_tale/"
+# (where this app is: FmrbApp.app_dir; firmware before it has none: /app/usr/dungeon_tale)
+DT_ROOT = (FmrbApp.respond_to?(:app_dir) ? FmrbApp.app_dir : "/app/usr/dungeon_tale") + "/"
 %w[json layout floor party battle camp town shop save dsl event game scenario view ui].each do |name|
   require DT_ROOT + "engine/" + name
 end

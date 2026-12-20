@@ -75,14 +75,16 @@
 # The 1280x720 table (mahjong_xl.rb) is read only when the screen is that
 # big (load_xl_sheets in mahjong_panels.rb).
 # The local rules, the result of a round (MJ3b), the 640x360 layout's parts.
-require "/app/usr/mahjong/mahjong_panels"
+# (where this app is: FmrbApp.app_dir; firmware before it has none: /app/usr/mahjong)
+require (FmrbApp.respond_to?(:app_dir) ? FmrbApp.app_dir : "/app/usr/mahjong") + "/mahjong_panels"
 # The 640x360 spectators' screen (MJ5, mahjong_watch.rb) is read when it is
 # first shown (watch_load): a seated player never needs it.
 
 class MahjongApp < FmrbApp
   PROBE_EVERY_MS = 15000
   MEM_EVERY_MS = 30000
-  APP_DIR = "/app/usr/mahjong"
+  # Where this app is (FmrbApp.app_dir; firmware before it has none: /app/usr/mahjong)
+  APP_DIR = FmrbApp.respond_to?(:app_dir) ? FmrbApp.app_dir : "/app/usr/mahjong"
   XL_DIR = "large/"       # the 1280x720 table's sheets (under APP_DIR)
   PERF_ON = "/home/mahjong_perf.on"     # present: the times go to PERF_OUT
   PERF_OUT = "/home/mahjong_perf.txt"

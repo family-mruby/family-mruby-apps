@@ -554,6 +554,8 @@ class ChatApp < FmrbApp
 end
 
 # the messages and the screen (one class, three files)
-require "/app/usr/chat/talk"
-require "/app/usr/chat/screen"
-require "/app/usr/chat/stamps"
+# (where this app is: FmrbApp.app_dir; firmware before it has none: /app/usr/chat)
+CHAT_DIR = FmrbApp.respond_to?(:app_dir) ? FmrbApp.app_dir : "/app/usr/chat"
+require "#{CHAT_DIR}/talk"
+require "#{CHAT_DIR}/screen"
+require "#{CHAT_DIR}/stamps"

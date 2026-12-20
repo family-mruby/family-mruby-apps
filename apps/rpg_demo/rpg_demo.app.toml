@@ -9,7 +9,7 @@ task_stack_kb = 32
 
 # Keys the store reads.
 app_id = "rpg_demo"
-app_version = "2.0.0"
+app_version = "2.0.1"
 app_author = "Family mruby"
 app_description = "The Waking Dragon: a short original RPG. Travel the field, a town, a castle and two caves with up to four companions, and seal the dragon (30-60 min)"
 app_description_ja = "竜の封印: フィールド・町・城・洞穴2つを4人までの仲間と旅して、竜を封じる短いRPG (30〜60分)"

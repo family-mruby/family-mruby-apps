@@ -3,7 +3,9 @@
 # engine/, which a game reads (doc/contract.md); this window loads none of
 # it.
 class RdEngineApp < FmrbApp
-  APPS_DIR = "/app/usr"
+  # Where the store puts apps: this machine's storage, and the SD card when
+  # the firmware can say where an app is (FmrbApp.app_dir_of)
+  APPS_DIRS = FmrbApp.respond_to?(:app_dir_of) ? ["/app/usr", "/mnt/sd/app/usr"] : ["/app/usr"]
   ROW_H = 14
 
   def on_create
@@ -23,11 +25,14 @@ class RdEngineApp < FmrbApp
   # The installed apps whose manifest names rd_engine (the games on it).
   def find_games
     found = []
-    names = ::Dir.exist?(APPS_DIR) ? ::Dir.children(APPS_DIR).sort : []
+    names = []
+    APPS_DIRS.each { |d| names.concat(::Dir.children(d)) if ::Dir.exist?(d) }
+    names = names.uniq.sort
     i = 0
     while i < names.size
       id = names[i]
-      toml = APPS_DIR + "/" + id + "/" + id + ".app.toml"
+      dir = FmrbApp.respond_to?(:app_dir_of) ? FmrbApp.app_dir_of(id).to_s : APPS_DIRS[0] + "/" + id
+      toml = dir + "/" + id + ".app.toml"
       if id != "rd_engine" && ::File.exist?(toml) && ::File.read(toml).include?("\"rd_engine\"")
         found << id
       end

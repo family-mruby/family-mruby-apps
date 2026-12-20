@@ -13,7 +13,7 @@ min_window_height = 222
 
 # Keys the store reads.
 app_id = "ai_helper"
-app_version = "1.0.0"
+app_version = "1.0.1"
 app_author = "Family mruby"
 app_description = "Ask an AI about your programs (needs an AI host your family set up)"
 app_description_ja = "プログラムのことを AI に聞く (家の人が用意した AI ホストが要る)"

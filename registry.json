@@ -3,7 +3,7 @@
   "apps": [
     {
       "id": "ai_helper",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "name": "AI Helper",
       "name_ja": "AI ヘルパー",
       "description": "Ask an AI about your programs (needs an AI host your family set up)",
@@ -17,7 +17,7 @@
       ],
       "min_os": "3.5.2",
       "base": "apps/ai_helper/",
-      "sha256": "ed069d7e2ade8c2dd927d102ba7864e9ed51f48635e81b5a935629ce08007cba",
+      "sha256": "a4497ad4415926674f5c9641775b3e691bb402cad02658c9edb236040d076410",
       "images": [
         {
           "path": "ai_helper.png",
@@ -31,7 +31,7 @@
         },
         {
           "path": "ai_helper.app.rb",
-          "size": 25147
+          "size": 25318
         },
         {
           "path": "editor.rb",
@@ -45,7 +45,7 @@
     },
     {
       "id": "area512_runner",
-      "version": "0.5.3",
+      "version": "0.5.4",
       "name": "AREA512 Launcher",
       "name_ja": "AREA512 ランチャー",
       "description": "Runs apps written for AREA512 (PicoRuby OS for the Cardputer) as they are",
@@ -60,7 +60,7 @@
       ],
       "min_os": "3.5.2",
       "base": "apps/area512_runner/",
-      "sha256": "3bc6dcfe1ce61b581de2487c29d86f2cffb0bc29225c624d3af6d289883aedae",
+      "sha256": "fc91a12e6529c325e88e9ff5e5f4a1d671f2d687fa2116851d4ca2b42a52ab63",
       "images": [
         {
           "path": "area512_runner.png",
@@ -74,7 +74,7 @@
         },
         {
           "path": "area512_runner.app.rb",
-          "size": 6799
+          "size": 7248
         },
         {
           "path": "LICENSE",
@@ -86,7 +86,7 @@
         },
         {
           "path": "area512.rb",
-          "size": 19274
+          "size": 19545
         },
         {
           "path": "a512_sprite.rb",
@@ -118,7 +118,7 @@
         },
         {
           "path": "area512_host.app.rb",
-          "size": 1135
+          "size": 1285
         },
         {
           "path": "area512_host.app.toml",
@@ -128,7 +128,7 @@
     },
     {
       "id": "area512_tour",
-      "version": "0.3.1",
+      "version": "0.3.2",
       "name": "AREA512 tour",
       "name_ja": "AREA512 tour",
       "description": "A walk through the AREA512 Ruby API, written with that API only. Needs area512_runner",
@@ -146,7 +146,7 @@
       ],
       "min_os": "3.3.0",
       "base": "apps/area512_tour/",
-      "sha256": "c58432d72948e72edcb5ed357cd08c96410eb391efb9e9a52ad9fb6683e2532c",
+      "sha256": "03045ccfbbb5cfdc072ed8bdc6a2a18bec33de992371f20279b5be99f441b75f",
       "images": [
         {
           "path": "area512_tour.png",
@@ -160,7 +160,7 @@
         },
         {
           "path": "area512_tour.app.rb",
-          "size": 457
+          "size": 630
         },
         {
           "path": "README.md",
@@ -311,7 +311,7 @@
     },
     {
       "id": "body_sound",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "name": "Body Sound",
       "name_ja": "からだで音",
       "description": "Sounds from two step sensors worn on the body (Asterism)",
@@ -325,7 +325,7 @@
       ],
       "min_os": "3.5.2",
       "base": "apps/body_sound/",
-      "sha256": "2f297be8b5c4713b3151e88adbb5b1520c1cafda536b067e9b468fce378a88ad",
+      "sha256": "26997f6a7502873154c8d0dd80eb87814a88ee5168f8c44fc5d5cf7549c42bc3",
       "images": [
         {
           "path": "body_sound.png",
@@ -339,7 +339,7 @@
         },
         {
           "path": "body_sound.app.rb",
-          "size": 35875
+          "size": 35932
         },
         {
           "path": "body_sound.toml",
@@ -349,7 +349,7 @@
     },
     {
       "id": "chat",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "name": "Chat",
       "name_ja": "チャット",
       "description": "Talk in rooms with your family and friends (needs a chat host)",
@@ -363,7 +363,7 @@
       ],
       "min_os": "3.5.2",
       "base": "apps/chat/",
-      "sha256": "dabc7604829f1c61c99a67b1cfce9deee2e81014a2094699608501099ce5dd22",
+      "sha256": "6d2b1f21a1566acf66c48ac5ccc2e0db494efde633db4cc327c2d07c2c789f8a",
       "images": [
         {
           "path": "chat.png",
@@ -377,7 +377,7 @@
         },
         {
           "path": "chat.app.rb",
-          "size": 17448
+          "size": 17602
         },
         {
           "path": "talk.rb",
@@ -389,7 +389,7 @@
         },
         {
           "path": "stamps.rb",
-          "size": 15894
+          "size": 16207
         },
         {
           "path": "chat_icon.icon",
@@ -403,7 +403,7 @@
     },
     {
       "id": "dungeon_tale",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "name": "Dungeon Tale",
       "name_ja": "Dungeon Tale",
       "description": "A first-person dungeon RPG: lead a party of four through a stone maze, fight monsters, and grow stronger in town",
@@ -419,7 +419,7 @@
       "min_os": "3.5.0",
       "stage": "dev",
       "base": "apps/dungeon_tale/",
-      "sha256": "5fa6abf9a8a394a0add9067f499a86b5a21594d2d904b1158dfdc1f26927f237",
+      "sha256": "93a8afcee86d46801173d768a0a43af2816086b7e73bd60acd36ddd3d7a2c503",
       "images": [
         {
           "path": "dungeon_tale.png",
@@ -433,7 +433,7 @@
         },
         {
           "path": "dungeon_tale.app.rb",
-          "size": 8729
+          "size": 8877
         },
         {
           "path": "engine/battle.rb",
@@ -638,7 +638,7 @@
     },
     {
       "id": "imu_graph",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "name": "IMU Graph",
       "name_ja": "加速度グラフ",
       "description": "Graphs the acceleration of two step sensors (Asterism)",
@@ -652,7 +652,7 @@
       ],
       "min_os": "3.5.2",
       "base": "apps/imu_graph/",
-      "sha256": "448e33d2a3b6e8041e141f543f5eb9b076a29b73942860de014803c9c38ef7e1",
+      "sha256": "ff2d3b2e81a7c0ef0838e0feb52eff9c265df616861f1a1541f61b0b7fb7c38d",
       "images": [
         {
           "path": "imu_graph.png",
@@ -666,7 +666,7 @@
         },
         {
           "path": "imu_graph.app.rb",
-          "size": 11685
+          "size": 11742
         },
         {
           "path": "body_sound.toml",
@@ -817,7 +817,7 @@
     },
     {
       "id": "mahjong",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "name": "Hide Jong",
       "name_ja": "ヒデ雀",
       "description": "Four-player mahjong at a table on a game host (Asterism)",
@@ -831,7 +831,7 @@
       ],
       "min_os": "3.5.2",
       "base": "apps/mahjong/",
-      "sha256": "d3df503a571d336e807d1c4dd13fb368c5dad95d9f00e2513458f20b1ba24fc3",
+      "sha256": "1adef3a48f6f1faafc4414aa9d43f7996208af85356ec62abec6ffbef6208317",
       "images": [
         {
           "path": "mahjong.png",
@@ -845,7 +845,7 @@
         },
         {
           "path": "mahjong.app.rb",
-          "size": 58910
+          "size": 59190
         },
         {
           "path": "mahjong_640.rb",
@@ -861,7 +861,7 @@
         },
         {
           "path": "mahjong_sound.rb",
-          "size": 22599
+          "size": 22593
         },
         {
           "path": "mahjong_stats.rb",
@@ -973,7 +973,7 @@
     },
     {
       "id": "midi_apu",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "name": "MIDI APU",
       "name_ja": "MIDI音源",
       "description": "Scales, chords, drums and a song through the MIDI sound module, built-in or external",
@@ -988,7 +988,7 @@
       ],
       "min_os": "3.5.2",
       "base": "apps/midi_apu/",
-      "sha256": "ebf2e396604af89c68a443ef070d03be291d7b7e187c34c92f1831875c0954c2",
+      "sha256": "c3b6075ba0712bc0614408c152b627b97109aade46efa1d174643f6ac13f219b",
       "images": [
         {
           "path": "midi_apu.png",
@@ -1002,7 +1002,7 @@
         },
         {
           "path": "midi_apu.app.rb",
-          "size": 12862
+          "size": 13004
         },
         {
           "path": "bgm.fmsq",
@@ -1024,7 +1024,7 @@
     },
     {
       "id": "nova_front",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "name": "Nova Front",
       "name_ja": "ノヴァ戦線",
       "description": "A turn-based tactics game of a future army: take bases, earn funds, build units and break the enemy's headquarters",
@@ -1040,7 +1040,7 @@
       "min_os": "3.5.0",
       "stage": "dev",
       "base": "apps/nova_front/",
-      "sha256": "8754151c1729522c9b925b8a9ee527994083c37b439adc879cd0e3eab79fc6fd",
+      "sha256": "58887783a2972d3a13613030dddfcd9c0a14f06d2d6ad77f6487c92bc3067cd8",
       "images": [
         {
           "path": "nova_front.png",
@@ -1054,7 +1054,7 @@
         },
         {
           "path": "nova_front.app.rb",
-          "size": 46575
+          "size": 46721
         },
         {
           "path": "engine/ai.rb",
@@ -1282,7 +1282,7 @@
     },
     {
       "id": "rd_engine",
-      "version": "1.3.4",
+      "version": "1.3.5",
       "name": "RPG Engine",
       "name_ja": "RPGエンジン",
       "description": "The engine the RPG games made with the RPG editor run on (RPG Demo and others). Installed with them; opened by itself it only says what it is",
@@ -1297,7 +1297,7 @@
       "min_os": "3.5.2",
       "stage": "dev",
       "base": "apps/rd_engine/",
-      "sha256": "2a33fcb133e13a2bc252f78a96afcccf75fec60cc0a711aa210d21fa2a153046",
+      "sha256": "6178e7ec28cd57a382fa1cbb04d31386dbd570f97b3566f7447bef4ca8517d2b",
       "images": [
         {
           "path": "rd_engine.png",
@@ -1311,11 +1311,11 @@
         },
         {
           "path": "rd_engine.app.rb",
-          "size": 1920
+          "size": 2264
         },
         {
           "path": "rd_engine.rb",
-          "size": 3548
+          "size": 3711
         },
         {
           "path": "engine/battle.rb",
@@ -1417,7 +1417,7 @@
     },
     {
       "id": "robo_explorer",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "name": "RoboExplorer",
       "name_ja": "ロボットエクスプローラー",
       "description": "A maze robot you drive from your own program (RoboPilot in Ruby, RoboPilot.py in Python)",
@@ -1432,7 +1432,7 @@
       ],
       "min_os": "3.5.2",
       "base": "apps/robo_explorer/",
-      "sha256": "7e803b25aa8585349edfd81ac9fc4739e4ddc3a8fb4548eacd373034e1dd88a9",
+      "sha256": "1c25405f80d753fb1456f4d977e8047db36fe3399f9bbe6914ea0f4c590b6116",
       "images": [
         {
           "path": "robo_explorer.png",
@@ -1450,7 +1450,7 @@
         },
         {
           "path": "robo_pilot.app.rb",
-          "size": 12604
+          "size": 12753
         },
         {
           "path": "robo_pilot.app.toml",
@@ -1484,7 +1484,7 @@
     },
     {
       "id": "rpg_demo",
-      "version": "2.0.0",
+      "version": "2.0.1",
       "name": "RPG Demo",
       "name_ja": "RPGデモ",
       "description": "The Waking Dragon: a short original RPG. Travel the field, a town, a castle and two caves with up to four companions, and seal the dragon (30-60 min)",
@@ -1507,7 +1507,7 @@
       "min_os": "3.5.2",
       "stage": "dev",
       "base": "apps/rpg_demo/",
-      "sha256": "fadf9bd77065c5a99f2d5269724a3d8b158e89fd3a2afa069ad0739b3cb97dc6",
+      "sha256": "9805417799872d6a903387aa54262aa46aef8e9cd718aace5d56ba3c204f9d6d",
       "images": [
         {
           "path": "rpg_demo.png",
@@ -1521,7 +1521,7 @@
         },
         {
           "path": "rpg_demo.app.rb",
-          "size": 376
+          "size": 539
         },
         {
           "path": "scenario/game.json",
@@ -1675,7 +1675,7 @@
     },
     {
       "id": "shooter",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "name": "Shooter",
       "name_ja": "シューター",
       "description": "A side-scrolling shooting game",
@@ -1690,7 +1690,7 @@
       ],
       "min_os": "3.5.2",
       "base": "apps/shooter/",
-      "sha256": "292a53e52b8262669d6f947c05c6bcb040189d919aca10c6f6990e901317cc75",
+      "sha256": "4faac54697450d53ba2d1efee72b5c007d88eb235854269cd176f17541d79497",
       "images": [
         {
           "path": "shooter.png",
@@ -1704,7 +1704,7 @@
         },
         {
           "path": "shooter.app.rb",
-          "size": 34003
+          "size": 34165
         },
         {
           "path": "sprites/boss_a.png",
@@ -1758,7 +1758,7 @@
     },
     {
       "id": "smf_player",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "name": "SMF Player",
       "name_ja": "SMFプレーヤ",
       "description": "Plays standard MIDI files (.mid) on the built-in sound or an external MIDI output",
@@ -1773,7 +1773,7 @@
       ],
       "min_os": "3.5.2",
       "base": "apps/smf_player/",
-      "sha256": "97ca8fb83e5605892bb9a086af69e58e9c76c4d8c01c757285efa4432a06d546",
+      "sha256": "c1a4e96bc9c5e05448e04b9bc586229e688f3232a2328200e4493fcb8337bae6",
       "images": [
         {
           "path": "smf_player.png",
@@ -1787,7 +1787,7 @@
         },
         {
           "path": "smf_player.app.rb",
-          "size": 15311
+          "size": 15476
         },
         {
           "path": "midi/CREDITS.md",
@@ -1993,7 +1993,7 @@
     },
     {
       "id": "star_well",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "name": "Star Well",
       "name_ja": "星灯りの井戸",
       "description": "A small RPG made with the RPG editor: bring the star light back to the village",
@@ -2015,7 +2015,7 @@
       "min_os": "3.5.2",
       "stage": "dev",
       "base": "apps/star_well/",
-      "sha256": "f67bff7aebcd3c3683052f5ed1767abdaa30a36fc775b448012d2c8dfccf6889",
+      "sha256": "30aacac827f450c8c0e4b9bfd58bed67cd59437ad439401efb25cb6949311d3f",
       "images": [
         {
           "path": "star_well.png",
@@ -2029,7 +2029,7 @@
         },
         {
           "path": "star_well.app.rb",
-          "size": 349
+          "size": 512
         },
         {
           "path": "scenario/game.json",
@@ -2251,7 +2251,7 @@
     },
     {
       "id": "walk_scroller",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "name": "Walk Scroller",
       "name_ja": "歩いて進む",
       "description": "Scenery that scrolls with each step of a step sensor (Asterism)",
@@ -2265,7 +2265,7 @@
       ],
       "min_os": "3.5.2",
       "base": "apps/walk_scroller/",
-      "sha256": "cf2fbd66e5a1fd90cd56d95b21f90eaa265b88246bb8df5355f18478b330ca01",
+      "sha256": "ad60754ee372ac58e2ed19e7911349a25eb541a120044adbd48ca2519331c015",
       "images": [
         {
           "path": "walk_scroller.png",
@@ -2279,7 +2279,7 @@
         },
         {
           "path": "walk_scroller.app.rb",
-          "size": 45142
+          "size": 45298
         },
         {
           "path": "sample.toml",

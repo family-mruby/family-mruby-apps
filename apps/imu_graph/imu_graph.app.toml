@@ -17,7 +17,7 @@ single_instance = true
 
 # Keys the store reads.
 app_id = "imu_graph"
-app_version = "1.0.0"
+app_version = "1.0.1"
 app_author = "Family mruby"
 app_description = "Graphs the acceleration of two step sensors (Asterism)"
 app_description_ja = "2 つの歩数センサの加速度をグラフにする (Asterism)"

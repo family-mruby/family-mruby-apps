@@ -19,7 +19,9 @@
 # then let refresh put the widgets back in step with the app's state.
 
 class MidiApuApp < FmrbApp
-  BGM_SRC   = "/app/usr/midi_apu/bgm.fmsq"
+  # Where this app is (FmrbApp.app_dir; firmware before it has none: /app/usr/midi_apu)
+  APP_DIR = FmrbApp.respond_to?(:app_dir) ? FmrbApp.app_dir : "/app/usr/midi_apu"
+  BGM_SRC   = "#{APP_DIR}/bgm.fmsq"
   CACHE_DIR = "/cache/app/midi_apu"
   BGM_SLOT  = 0
 
@@ -35,8 +37,8 @@ class MidiApuApp < FmrbApp
   # First existing file wins, so dropping a song in as song.mid takes over
   # without touching this list. The SMF player app (smf_player in the store) shows
   # everything in the directory instead.
-  SONGS = ["/app/usr/midi_apu/song.mid", "/app/usr/midi_apu/joplin_entertainer.mid",
-           "/app/usr/midi_apu/scale.mid"]
+  SONGS = ["#{APP_DIR}/song.mid", "#{APP_DIR}/joplin_entertainer.mid",
+           "#{APP_DIR}/scale.mid"]
 
   def initialize
     super()

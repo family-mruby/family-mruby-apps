@@ -14,8 +14,9 @@
 #
 # What a game may count on (the files, the event words, the save) is
 # doc/contract.md; RD_ENGINE_VERSION is this app's app_version.
-RD_ENGINE_VERSION = "1.3.4"
-RD_ENGINE_DIR = "/app/usr/rd_engine/"
+RD_ENGINE_VERSION = "1.3.5"
+# where this engine is (FmrbApp.app_dir_of; firmware before it has none: /app/usr)
+RD_ENGINE_DIR = ((FmrbApp.respond_to?(:app_dir_of) && FmrbApp.app_dir_of("rd_engine")) || "/app/usr/rd_engine") + "/"
 %w[json bin items spells scenario party game save map view window panes walk people script_view event effects battle stage menu shop sound title world].each do |name|
   require RD_ENGINE_DIR + "engine/" + name
 end

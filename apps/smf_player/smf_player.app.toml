@@ -13,7 +13,7 @@ default_window_pos_y = 15
 
 # Keys the store reads.
 app_id = "smf_player"
-app_version = "1.0.0"
+app_version = "1.0.1"
 app_author = "Family mruby"
 app_description = "Plays standard MIDI files (.mid) on the built-in sound or an external MIDI output"
 app_description_ja = "MIDI ファイル (.mid) を内蔵の音源か外部の MIDI 出力で鳴らす"

@@ -4,7 +4,8 @@
 # main.manifest. Not in the launcher: the AREA512 launcher (and the File
 # Manager, through the association) start it with the folder, which the
 # kernel hands over as a file_selected control message (spawn's open_path).
-require "/app/usr/area512_runner/area512"
+# (where this app is: FmrbApp.app_dir; firmware before it has none: /app/usr/area512_runner)
+require (FmrbApp.respond_to?(:app_dir) ? FmrbApp.app_dir : "/app/usr/area512_runner") + "/area512"
 
 class Area512Host < Area512App
   # How long to wait for the folder before saying how to start this.

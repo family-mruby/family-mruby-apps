@@ -9,7 +9,7 @@ task_stack_kb = 32
 
 # Keys the store reads.
 app_id = "star_well"
-app_version = "0.1.0"
+app_version = "0.1.1"
 app_author = "Family mruby"
 app_description = "A small RPG made with the RPG editor: bring the star light back to the village"
 app_description_ja = "RPG エディタで作った小さな RPG。村の星灯りを取り戻す"

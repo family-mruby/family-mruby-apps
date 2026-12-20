@@ -13,7 +13,8 @@
 # move at a time. The rules and the CPU live in engine/ and draw nothing;
 # ui/sound.rb plays the music and the effects; this file draws and takes
 # the keys.
-NF_ROOT = "/app/usr/nova_front/"
+# (where this app is: FmrbApp.app_dir; firmware before it has none: /app/usr/nova_front)
+NF_ROOT = (FmrbApp.respond_to?(:app_dir) ? FmrbApp.app_dir : "/app/usr/nova_front") + "/"
 %w[json board rules ai].each { |n| require NF_ROOT + "engine/" + n }
 require NF_ROOT + "ui/sound"
 require NF_ROOT + "ui/net"

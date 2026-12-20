@@ -10,7 +10,9 @@
 #       [ ] instrument, i file/own instrument (external output only).
 
 class SmfPlayerApp < FmrbApp
-  MUSIC_DIR = "/app/usr/smf_player/midi"
+  # Where this app is (FmrbApp.app_dir; firmware before it has none: /app/usr/smf_player)
+  APP_DIR = FmrbApp.respond_to?(:app_dir) ? FmrbApp.app_dir : "/app/usr/smf_player"
+  MUSIC_DIR = "#{APP_DIR}/midi"
   LIST_Y = 2
   LIST_ITEM_H = 10
   SB_W = 10          # scrollbar width
