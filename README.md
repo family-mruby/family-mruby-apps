@@ -268,6 +268,7 @@ app_min_height = 240
 app_license = "MIT"                  # optional, SPDX
 app_source = "https://..."           # optional
 app_requires = ["area512_runner"]    # optional, apps installed with this one
+app_gems = ["sinatra"]               # optional, Ruby gems installed with it (see "Ruby gems")
 app_min_os = "3.3.0"                 # optional, the oldest firmware it runs on
 app_files = ["data.txt", "assets/"] # optional, more files to install (see "More files")
 stage = "dev"                        # optional, still being made (see "Apps still being made")
@@ -616,6 +617,33 @@ rake registry      # here, then commit gems/ and the two lists
 A gem whose `.gem` is unchanged keeps its directory, and a new bytecode
 version adds its set beside the others. Remove a gem's directory first to
 make it from nothing.
+
+### Ruby gems an app uses
+
+An app that requires gems from `gems/` (a Web app on Sinatra) names them in
+its `.app.toml`:
+
+```toml
+app_gems = ["sinatra"]
+```
+
+Name only the gems the app itself requires: what they need comes from the
+gems' own `gem.json` (`sinatra` brings rack, mustermann and the rest). When
+someone installs or updates the app, the store first installs the gems that
+are missing, and what they need, to the SD card when one is in (else to the
+board's own storage when it has room). It asks before it does, naming the
+gems and their sizes, and a gem that is already there is not fetched again.
+When a gem cannot go in (no room, the network), the app is not installed
+either, and the store says why. Removing the app leaves the gems: other apps
+may use them (the store's Installed face and the shell's `gem remove` take
+them out). `rake validate` checks that each name is a gem in `gems/`.
+
+Gems load on Modern boards and the Linux build only, so such an app says
+`app_env = ["modern"]`; a store on another machine will not install it. A
+store older than `app_gems` installs the app alone: the Web app then says,
+when its require fails, which gem to install (`gem install NAME` in the
+shell). An app whose gems are on an SD card that is not in says so when it
+starts.
 
 ## Licence
 

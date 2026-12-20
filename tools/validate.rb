@@ -242,7 +242,42 @@ module Validate
     e.concat(check_script(m, rel))
     e.concat(check_stamp_pack(m, rel, envs))
     e.concat(check_install_paths(m, rel))
+    e.concat(check_app_gems(m, rel, root))
     e
+  end
+
+  # app_gems names the Ruby gems the app uses (README, "Ruby gems an app
+  # uses"): a store installs the missing ones, and what they need, before the
+  # app. Each has to be a gem in gems/ (what it needs follows from gems/, so
+  # only the gems the app itself requires are named).
+  def self.check_app_gems(m, rel, root)
+    list = m["app_gems"]
+    return [] if list.nil?
+    unless list.is_a?(Array) && !list.empty? && list.all? { |x| x.is_a?(String) }
+      return ["#{rel}: app_gems must be a non-empty array of gem names, as app_gems = [\"sinatra\"]"]
+    end
+    e = []
+    have = gem_names(root)
+    list.each do |name|
+      if !name.match?(GEM_PART) || name.include?(",")
+        e << "#{rel}: app_gems #{name.inspect} is not a gem name"
+      elsif !have.include?(name)
+        e << "#{rel}: app_gems #{name.inspect} is not a gem in gems/"
+      end
+    end
+    e << "#{rel}: app_gems lists a gem twice" if list.uniq.size != list.size
+    e
+  end
+
+  # The names of the gems in gems/ (gem.json's name of each NAME-VERSION)
+  def self.gem_names(root)
+    top = File.join(root, "gems")
+    return [] unless File.directory?(top)
+    Dir.children(top).filter_map do |full|
+      man = File.join(top, full, "gem.json")
+      next unless File.file?(man)
+      (JSON.parse(File.read(man))["name"] rescue nil)
+    end
   end
 
   # ---- dependencies --------------------------------------------------------

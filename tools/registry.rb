@@ -109,6 +109,11 @@ module Registry
     # only when set, so a finished app's entry reads as before.
     e["stage"] = m["stage"] if m["stage"]
 
+    # The Ruby gems the app uses (app_gems; what they need is in the gems'
+    # own records): a store installs the missing ones before the app. Said
+    # only when set, like the keys above.
+    e["gems"] = m["app_gems"] if m["app_gems"].is_a?(Array) && !m["app_gems"].empty?
+
     heap = {}
     heap["esp32"] = m["required_heap_kb_esp32"] if m["required_heap_kb_esp32"]
     heap["linux"] = m["required_heap_kb_linux"] if m["required_heap_kb_linux"]
@@ -175,7 +180,7 @@ module Registry
   # JSON stays for people and for tools.
   #
   #   1 <TAB> format version
-  #   A <TAB> id ... thumb_size      one per app, fields in a fixed order
+  #   A <TAB> id ... stage gems      one per app, fields in a fixed order
   #   F <TAB> path <TAB> size        the files of the app above it, in order
   #   I <TAB> path <TAB> size        the pictures of the app above it, in order
   #   Q <TAB> id <TAB> version       the oldest version of a dependency the
@@ -205,6 +210,10 @@ module Registry
   # them installs a missing dependency by its name alone and leaves an older
   # installed copy as it is (an app that needs the newer one says app_min_os
   # to keep such a store from installing it).
+  # gems (the names of the Ruby gems the app uses, app_gems, comma-separated)
+  # came after stage, last on the line, the same way: a store that predates
+  # it installs the app without them (the app then says which gem to
+  # install when its require fails).
   # The G and H lines (the gems a board's shell and store install, the same
   # records fmruby-core's tools/fmrb_sd_gems.rb catalog writes) come after
   # all the apps; a store that predates them skips both. licenses, needs and
@@ -214,7 +223,7 @@ module Registry
   APP_FIELDS = %w[
     id version name name_ja description description_ja category author
     env min_width min_height heap_esp32 heap_linux sha256 base
-    thumb_path thumb_size requires min_os stage
+    thumb_path thumb_size requires min_os stage gems
   ].freeze
 
   # How many fields the line had before requires, min_os and stage.
@@ -231,6 +240,7 @@ module Registry
         a["min_width"], a["min_height"], heap["esp32"], heap["linux"],
         a["sha256"], a["base"], nil, nil,
         (a["requires"] || []).join(","), a["min_os"], a["stage"],
+        (a["gems"] || []).join(","),
       ]
       row = row.map { |v| field(v) }
       # Empty fields after thumb_size are left off, so the line of an app

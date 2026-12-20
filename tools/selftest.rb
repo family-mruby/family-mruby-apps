@@ -338,6 +338,18 @@ module Selftest
     ["a gem's .mrb in the set of another version", ->(d) {
       FileUtils.mv("#{d}/gems/rack-3.2.9/mrb/0400", "#{d}/gems/rack-3.2.9/mrb/0300")
     }, "not RITE0300"],
+
+    ["app_gems naming a gem gems/ does not have", ->(d) {
+      add("#{d}/apps/paint_pad/paint_pad.app.toml", 'app_gems = ["sinatraa"]')
+    }, "app_gems \"sinatraa\" is not a gem in gems/"],
+
+    ["app_gems as a string", ->(d) {
+      add("#{d}/apps/paint_pad/paint_pad.app.toml", 'app_gems = "sinatra"')
+    }, "app_gems must be a non-empty array"],
+
+    ["app_gems naming a gem in gems/", ->(d) {
+      add("#{d}/apps/paint_pad/paint_pad.app.toml", 'app_gems = ["sinatra"]')
+    }, :no_error],
   ].freeze
 
   def self.sub(path, re, repl)
