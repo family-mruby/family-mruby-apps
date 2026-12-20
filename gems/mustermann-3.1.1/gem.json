@@ -1,0 +1,51 @@
+{
+  "name": "mustermann",
+  "version": "3.1.1",
+  "sha256": "4c6170c7234d5499c345562ba7c7dfe73e1754286dcc1abb053064d66a127198",
+  "licenses": [
+    "MIT"
+  ],
+  "license_files": [
+    "LICENSE"
+  ],
+  "needs": [],
+  "source": "https://rubygems.org/gems/mustermann",
+  "lib_files": [
+    "mustermann.rb",
+    "mustermann/ast/boundaries.rb",
+    "mustermann/ast/compiler.rb",
+    "mustermann/ast/expander.rb",
+    "mustermann/ast/node.rb",
+    "mustermann/ast/param_scanner.rb",
+    "mustermann/ast/parser.rb",
+    "mustermann/ast/pattern.rb",
+    "mustermann/ast/template_generator.rb",
+    "mustermann/ast/transformer.rb",
+    "mustermann/ast/translator.rb",
+    "mustermann/ast/validation.rb",
+    "mustermann/caster.rb",
+    "mustermann/composite.rb",
+    "mustermann/concat.rb",
+    "mustermann/equality_map.rb",
+    "mustermann/error.rb",
+    "mustermann/expander.rb",
+    "mustermann/extension.rb",
+    "mustermann/identity.rb",
+    "mustermann/mapper.rb",
+    "mustermann/pattern.rb",
+    "mustermann/pattern_cache.rb",
+    "mustermann/rails.rb",
+    "mustermann/regexp.rb",
+    "mustermann/regexp_based.rb",
+    "mustermann/regular.rb",
+    "mustermann/simple_match.rb",
+    "mustermann/sinatra.rb",
+    "mustermann/sinatra/parser.rb",
+    "mustermann/sinatra/safe_renderer.rb",
+    "mustermann/sinatra/try_convert.rb",
+    "mustermann/to_pattern.rb",
+    "mustermann/version.rb",
+    "mustermann/versions.rb"
+  ],
+  "mrb_root": "/mnt/sd/lib/ruby/gems"
+}

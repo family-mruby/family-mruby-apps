@@ -578,9 +578,50 @@ the firmware's tree, as this repository keeps its comments in English.
 When the firmware is released, run `rake from_core:check` against the
 release's tag, and copy and bump `app_version` for each app that changed.
 
+## Ruby gems
+
+`gems/` holds Ruby gems a Modern board (and the Linux build) installs from
+this list with the shell's `gem install NAME` or the store: the real rack,
+Sinatra and what they need, at the versions fmruby-web pins (its
+`web/gems.json`, each `.gem` checked by its sha256 and its licence read).
+One directory a gem, `gems/NAME-VERSION/`:
+
+- `gem.json`: name, version, the `.gem`'s sha256, licences and their files,
+  the gems it needs, the `.rb` files under `lib/` (`lib_files`), and
+  `mrb_root`, the directory on the board the `.mrb` were compiled for
+  (`/mnt/sd/lib/ruby/gems`, the SD card).
+- `lib/`: the gem's `lib/` as it is; the licence files beside it.
+- `mrb/RRRR/lib/`: the same files compiled to bytecode, one set for each
+  bytecode version (`RRRR`, the four digits after `RITE` at the head of a
+  `.mrb`, `0400` now). A board takes the set of its own version into `lib/`
+  (require loads it instead of compiling the `.rb`); a board with no set of
+  its version, or installing to its own storage, gets the `.rb` only.
+
+`rake registry` lists them in `registry.json` (`"gems"`) and as G and H
+lines after the apps in `registry.tsv` (every file with its sha256; a store
+from before gems skips those lines). `rake validate` checks their shape: a
+`gem.json` naming the directory, the licence files there, every `.rb` of
+`lib/` in `lib_files`, and each `.mrb` under the set of the version it says.
+
+To make them again (a new version pinned in fmruby-web, or a firmware with a
+new bytecode version), from an fmruby-core checkout with fmruby-web beside
+it and its simulation or firmware built (that makes the `mrbc`; docker
+compiles each file under the path the board sees):
+
+```
+ruby tools/fmrb_sd_gems.rb catalog /path/to/family-mruby-apps --mrb --no-tsv
+rake registry      # here, then commit gems/ and the two lists
+```
+
+A gem whose `.gem` is unchanged keeps its directory, and a new bytecode
+version adds its set beside the others. Remove a gem's directory first to
+make it from nothing.
+
 ## Licence
 
-MIT, for this repository and everything in `apps/`. **Opening a pull request
+MIT, for this repository and everything in `apps/`. The gems in `gems/` are
+other people's, each under its own licence: `gem.json` names it and its
+text is in the gem's directory. **Opening a pull request
 here means publishing your app under the MIT licence.** If you would rather
 use a different one, say so in the pull request -- put the SPDX identifier in
 `app_license` and the full text next to your app.

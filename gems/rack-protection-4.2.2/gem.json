@@ -1,0 +1,41 @@
+{
+  "name": "rack-protection",
+  "version": "4.2.2",
+  "sha256": "0e75764dae462c4041544452ce568bb1f1ced556b791cd32ac479d0781065a99",
+  "licenses": [
+    "MIT"
+  ],
+  "license_files": [
+    "License"
+  ],
+  "needs": [
+    "rack",
+    "logger"
+  ],
+  "source": "https://rubygems.org/gems/rack-protection",
+  "lib_files": [
+    "rack-protection.rb",
+    "rack/protection.rb",
+    "rack/protection/authenticity_token.rb",
+    "rack/protection/base.rb",
+    "rack/protection/content_security_policy.rb",
+    "rack/protection/cookie_tossing.rb",
+    "rack/protection/escaped_params.rb",
+    "rack/protection/form_token.rb",
+    "rack/protection/frame_options.rb",
+    "rack/protection/host_authorization.rb",
+    "rack/protection/http_origin.rb",
+    "rack/protection/ip_spoofing.rb",
+    "rack/protection/json_csrf.rb",
+    "rack/protection/path_traversal.rb",
+    "rack/protection/referrer_policy.rb",
+    "rack/protection/remote_referrer.rb",
+    "rack/protection/remote_token.rb",
+    "rack/protection/session_hijacking.rb",
+    "rack/protection/strict_transport.rb",
+    "rack/protection/version.rb",
+    "rack/protection/xss_header.rb",
+    "rack_protection.rb"
+  ],
+  "mrb_root": "/mnt/sd/lib/ruby/gems"
+}

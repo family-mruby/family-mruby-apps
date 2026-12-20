@@ -326,6 +326,18 @@ module Selftest
     ["a table in the manifest", ->(d) {
       add("#{d}/apps/paint_pad/paint_pad.app.toml", "[extra]\nkey = 1")
     }, "tables are not supported"],
+
+    ["a gem without its licence file", ->(d) {
+      FileUtils.rm("#{d}/gems/rack-3.2.9/MIT-LICENSE")
+    }, "the licence file MIT-LICENSE is not there"],
+
+    ["a gem's .mrb of no stated version", ->(d) {
+      FileUtils.cp("#{d}/gems/rack-3.2.9/mrb/0400/lib/rack.mrb", "#{d}/gems/rack-3.2.9/lib/rack.mrb")
+    }, "is a .mrb outside mrb/RRRR/"],
+
+    ["a gem's .mrb in the set of another version", ->(d) {
+      FileUtils.mv("#{d}/gems/rack-3.2.9/mrb/0400", "#{d}/gems/rack-3.2.9/mrb/0300")
+    }, "not RITE0300"],
   ].freeze
 
   def self.sub(path, re, repl)
@@ -345,6 +357,7 @@ module Selftest
     CASES.each do |name, damage, expected|
       Dir.mktmpdir("fmrb-selftest") do |dir|
         FileUtils.cp_r("#{root}/apps", dir)
+        FileUtils.cp_r("#{root}/gems", dir) if File.directory?("#{root}/gems")
         damage.call(dir)
         errors = Validate.run(dir)
         if expected == :no_error

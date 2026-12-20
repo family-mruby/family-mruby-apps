@@ -1,0 +1,25 @@
+{
+  "name": "logger",
+  "version": "1.7.0",
+  "sha256": "196edec7cc44b66cfb40f9755ce11b392f21f7967696af15d274dde7edff0203",
+  "licenses": [
+    "Ruby",
+    "BSD-2-Clause"
+  ],
+  "license_files": [
+    "BSDL",
+    "COPYING"
+  ],
+  "needs": [],
+  "source": "https://rubygems.org/gems/logger",
+  "lib_files": [
+    "logger.rb",
+    "logger/errors.rb",
+    "logger/formatter.rb",
+    "logger/log_device.rb",
+    "logger/period.rb",
+    "logger/severity.rb",
+    "logger/version.rb"
+  ],
+  "mrb_root": "/mnt/sd/lib/ruby/gems"
+}

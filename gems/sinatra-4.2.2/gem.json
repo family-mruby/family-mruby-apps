@@ -1,0 +1,32 @@
+{
+  "name": "sinatra",
+  "version": "4.2.2",
+  "sha256": "3a0e63c600eb65d7ad6fa0d597a9533f2870d1862cc63ab7b0f7f0ad449ad42f",
+  "licenses": [
+    "MIT"
+  ],
+  "license_files": [
+    "LICENSE"
+  ],
+  "needs": [
+    "rack",
+    "erb",
+    "mustermann",
+    "tilt",
+    "rack-protection",
+    "rack-session",
+    "logger",
+    "ruby"
+  ],
+  "source": "https://rubygems.org/gems/sinatra",
+  "lib_files": [
+    "sinatra.rb",
+    "sinatra/base.rb",
+    "sinatra/indifferent_hash.rb",
+    "sinatra/main.rb",
+    "sinatra/middleware/logger.rb",
+    "sinatra/show_exceptions.rb",
+    "sinatra/version.rb"
+  ],
+  "mrb_root": "/mnt/sd/lib/ruby/gems"
+}

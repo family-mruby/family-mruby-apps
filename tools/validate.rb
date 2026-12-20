@@ -11,6 +11,7 @@
 # check that will drift with the firmware is not worth maintaining here.
 
 require_relative "manifest"
+require "json"
 
 module Validate
   REQUIRED = %w[app_id app_version app_author app_description app_category app_env].freeze
@@ -53,6 +54,103 @@ module Validate
     end
 
     errors.concat(check_requires(manifests))
+    errors.concat(check_gems(root))
+    errors
+  end
+
+  # The Ruby gems in gems/ (README, "Ruby gems"), as fmruby-core's
+  # tools/fmrb_sd_gems.rb catalog writes them. Their sha256 in the list are
+  # made from the files by rake registry (and check_registry sees that the
+  # list is what the files give); this checks the shape a board relies on.
+  GEM_PART = /\A[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}\z/
+
+  def self.check_gems(root)
+    top = File.join(root, "gems")
+    return [] unless File.directory?(top)
+    errors = []
+    names = {}
+    dirs = Dir.children(top).sort.select { |d| File.directory?(File.join(top, d)) }
+    dirs.each do |full|
+      rel = "gems/#{full}"
+      dir = File.join(top, full)
+      man = File.join(dir, "gem.json")
+      unless File.file?(man)
+        errors << "#{rel}: no gem.json"
+        next
+      end
+      begin
+        j = JSON.parse(File.read(man))
+      rescue JSON::ParserError => e
+        errors << "#{rel}/gem.json: not JSON (#{e.message.lines.first.strip})"
+        next
+      end
+      unless j["name"].is_a?(String) && j["version"].is_a?(String) &&
+             j["name"].match?(GEM_PART) && j["version"].match?(GEM_PART) && full == "#{j['name']}-#{j['version']}"
+        errors << "#{rel}: the directory is not gem.json's name-version"
+        next
+      end
+      names[j["name"]] = rel
+      errors << "#{rel}/gem.json: sha256 is not 64 hex digits" unless j["sha256"].to_s.match?(/\A[0-9a-f]{64}\z/)
+      lic = j["licenses"]
+      errors << "#{rel}/gem.json: no licenses" unless lic.is_a?(Array) && !lic.empty?
+      lfs = j["license_files"]
+      if !lfs.is_a?(Array) || lfs.empty?
+        errors << "#{rel}/gem.json: no license_files (a gem goes out with its licence)"
+      else
+        lfs.each { |f| errors << "#{rel}: the licence file #{f} is not there" unless File.file?(File.join(dir, f.to_s)) }
+      end
+      libs = j["lib_files"]
+      if !libs.is_a?(Array) || libs.empty?
+        errors << "#{rel}/gem.json: no lib_files"
+        libs = []
+      end
+      libs.each { |f| errors << "#{rel}: lib/#{f} is in lib_files but not there" unless File.file?(File.join(dir, "lib", f.to_s)) }
+      Dir.glob("lib/**/*.rb", base: dir).each do |f|
+        errors << "#{rel}: #{f} is not in lib_files" unless libs.include?(f.delete_prefix("lib/"))
+      end
+      errors.concat(check_gem_mrb(rel, dir, j, libs))
+      Dir.glob("**/*", base: dir).each do |f|
+        errors << "#{rel}: #{f.inspect} has a tab or a line break in its name" if f.match?(/[\t\n]/)
+      end
+    end
+    # every need is a gem here (a board installs them from the same list)
+    dirs.each do |full|
+      man = File.join(top, full, "gem.json")
+      next unless File.file?(man)
+      j = (JSON.parse(File.read(man)) rescue next)
+      Array(j["needs"]).each { |n| errors << "gems/#{full}: needs #{n}, which gems/ does not have" unless names[n] }
+    end
+    errors
+  end
+
+  # The .mrb: only in a set for a bytecode version, mrb/RRRR/lib/X.mrb, one
+  # for a listed lib/X.rb, each beginning "RITE" RRRR, and only with the
+  # root they were compiled for (mrb_root)
+  def self.check_gem_mrb(rel, dir, j, libs)
+    errors = []
+    Dir.glob("**/*.mrb", base: dir).each do |f|
+      errors << "#{rel}: #{f} is a .mrb outside mrb/RRRR/ (a board would not know its version)" unless f.start_with?("mrb/")
+    end
+    mdir = File.join(dir, "mrb")
+    return errors unless File.directory?(mdir)
+    sets = Dir.children(mdir)
+    errors << "#{rel}: mrb/ but no mrb_root in gem.json" if !sets.empty? && !j["mrb_root"].is_a?(String)
+    sets.each do |v|
+      unless v.match?(/\A[0-9]{4}\z/) && File.directory?(File.join(mdir, v))
+        errors << "#{rel}: mrb/#{v} is not a bytecode version (4 digits)"
+        next
+      end
+      Dir.glob("**/*", base: File.join(mdir, v)).each do |f|
+        path = File.join(mdir, v, f)
+        next if File.directory?(path)
+        unless f.start_with?("lib/") && f.end_with?(".mrb") && libs.include?(f.delete_prefix("lib/").sub(/\.mrb\z/, ".rb"))
+          errors << "#{rel}: mrb/#{v}/#{f} is not the .mrb of a listed lib/ file"
+          next
+        end
+        head = File.binread(path, 8).to_s
+        errors << "#{rel}: mrb/#{v}/#{f} begins #{head.inspect}, not RITE#{v}" unless head == "RITE#{v}"
+      end
+    end
     errors
   end
 

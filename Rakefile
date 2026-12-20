@@ -8,14 +8,15 @@ task :validate do
   require_relative "tools/validate"
   errors = Validate.run(ROOT)
   if errors.empty?
-    puts "validate: #{Dir.children(File.join(ROOT, 'apps')).size} apps, no problems"
+    gems = File.directory?(File.join(ROOT, "gems")) ? Dir.children(File.join(ROOT, "gems")).size : 0
+    puts "validate: #{Dir.children(File.join(ROOT, 'apps')).size} apps, #{gems} gems, no problems"
   else
     errors.each { |e| warn "  #{e}" }
     abort "validate: #{errors.size} problem(s)"
   end
 end
 
-desc "Regenerate registry.json and registry.tsv from apps/"
+desc "Regenerate registry.json and registry.tsv from apps/ and gems/"
 task registry: :validate do
   require_relative "tools/registry"
   data = Registry.build(ROOT)
@@ -38,15 +39,15 @@ task :selftest do
   end
 end
 
-desc "Fail when registry.json in the tree is not what apps/ generates"
+desc "Fail when registry.json or registry.tsv in the tree is not what apps/ and gems/ generate"
 task check_registry: :registry do
   # Both directions matter: a tracked file that regeneration changed, and a
   # generated file that was never committed at all (git diff says nothing
   # about an untracked file, so ask status as well).
-  dirty = `git -C #{ROOT.inspect} status --porcelain -- registry.json apps`.split("\n")
+  dirty = `git -C #{ROOT.inspect} status --porcelain -- registry.json registry.tsv apps gems`.split("\n")
   next if dirty.empty?
   dirty.each { |line| warn "  #{line}" }
-  abort "registry.json or registry.tsv is not what apps/ generates -- " \
+  abort "registry.json or registry.tsv is not what apps/ and gems/ generate -- " \
         "run `rake registry` and commit the result"
 end
 

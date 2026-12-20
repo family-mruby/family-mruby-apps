@@ -1,0 +1,24 @@
+{
+  "name": "erb",
+  "version": "6.1.0",
+  "sha256": "23b3069b7da84f36519eb4a18f40bb8e79b98efa9afacdaaf19e39eff350037b",
+  "licenses": [
+    "Ruby",
+    "BSD-2-Clause"
+  ],
+  "license_files": [
+    "LICENSE.txt",
+    "COPYING",
+    "BSDL"
+  ],
+  "needs": [],
+  "source": "https://rubygems.org/gems/erb",
+  "lib_files": [
+    "erb.rb",
+    "erb/compiler.rb",
+    "erb/def_method.rb",
+    "erb/util.rb",
+    "erb/version.rb"
+  ],
+  "mrb_root": "/mnt/sd/lib/ruby/gems"
+}

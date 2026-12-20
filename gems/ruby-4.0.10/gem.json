@@ -1,0 +1,25 @@
+{
+  "name": "ruby",
+  "version": "4.0.10",
+  "sha256": "b53eef3371fa5d3e3b74340edcd015f06d5d8853968d4e539a5264fce41ed9f1",
+  "licenses": [
+    "Ruby",
+    "BSD-2-Clause"
+  ],
+  "license_files": [
+    "COPYING",
+    "BSDL"
+  ],
+  "needs": [],
+  "source": "https://cache.ruby-lang.org/pub/ruby/4.0/ruby-4.0.10.tar.gz",
+  "lib_files": [
+    "delegate.rb",
+    "forwardable.rb",
+    "ipaddr.rb",
+    "optparse.rb",
+    "optparse/version.rb",
+    "singleton.rb",
+    "un.rb"
+  ],
+  "mrb_root": "/mnt/sd/lib/ruby/gems"
+}

@@ -18,7 +18,49 @@ module Registry
       next unless File.directory?(dir)
       entry(Manifest.load(dir), root)
     end
-    { "format_version" => FORMAT_VERSION, "apps" => apps }
+    data = { "format_version" => FORMAT_VERSION, "apps" => apps }
+    gems = gems(root)
+    data["gems"] = gems unless gems.empty?
+    data
+  end
+
+  # The Ruby gems in gems/ (README, "Ruby gems"): one directory a gem,
+  # NAME-VERSION, as fmruby-core's tools/fmrb_sd_gems.rb catalog writes it:
+  # gem.json, lib/, the licence files, and with .mrb a set of them for each
+  # bytecode version under mrb/RRRR/. Every file is listed with its own
+  # sha256 (a board checks each as it arrives and puts the gem in place
+  # only when all are there), gem.json last: a directory with it is a whole
+  # gem.
+  GEM_MANIFEST = "gem.json"
+
+  def self.gems(root)
+    top = File.join(root, "gems")
+    return [] unless File.directory?(top)
+    Dir.children(top).sort.filter_map do |full|
+      dir = File.join(top, full)
+      man = File.join(dir, GEM_MANIFEST)
+      next unless File.directory?(dir) && File.file?(man)
+      j = JSON.parse(File.read(man))
+      rels = Dir.glob("**/*", base: dir).select { |r| File.file?(File.join(dir, r)) }.sort
+      rels = (rels - [GEM_MANIFEST]) + [GEM_MANIFEST]
+      {
+        "name" => j["name"], "version" => j["version"],
+        "licenses" => j["licenses"], "needs" => j["needs"],
+        "base" => "gems/#{full}/", "sha256" => j["sha256"],
+        "mrb_root" => j["mrb_root"], "mrb_rites" => gem_rites(dir),
+        "files" => rels.map do |r|
+          body = File.binread(File.join(dir, r))
+          { "path" => r, "size" => body.bytesize, "sha256" => Digest::SHA256.hexdigest(body) }
+        end
+      }
+    end
+  end
+
+  # The bytecode versions of a gem's .mrb sets (mrb/RRRR/)
+  def self.gem_rites(dir)
+    m = File.join(dir, "mrb")
+    return [] unless File.directory?(m)
+    Dir.children(m).select { |v| v.match?(/\A[0-9]{4}\z/) && File.directory?(File.join(m, v)) }.sort
   end
 
   def self.entry(m, root)
@@ -134,6 +176,10 @@ module Registry
   #   I <TAB> path <TAB> size        the pictures of the app above it, in order
   #   Q <TAB> id <TAB> version       the oldest version of a dependency the
   #                                  app above it works with (requires_min)
+  #   G <TAB> name version licenses needs base sha256 mrb_root mrb_rites
+  #                                  a Ruby gem (gems/), after every app
+  #   H <TAB> path <TAB> size <TAB> sha256
+  #                                  a file of the gem above it, gem.json last
   #
   # A reader skips a line whose first field it does not know, so a later
   # version can add line types without breaking an older store. Fields are
@@ -155,6 +201,10 @@ module Registry
   # them installs a missing dependency by its name alone and leaves an older
   # installed copy as it is (an app that needs the newer one says app_min_os
   # to keep such a store from installing it).
+  # The G and H lines (the gems a board's shell and store install, the same
+  # records fmruby-core's tools/fmrb_sd_gems.rb catalog writes) come after
+  # all the apps; a store that predates them skips both. licenses, needs and
+  # mrb_rites are comma-separated.
   TSV_VERSION = 1
 
   APP_FIELDS = %w[
@@ -191,6 +241,14 @@ module Registry
       end
       (a["requires_min"] || {}).each do |id, ver|
         out << "Q\t" << field(id) << "\t" << field(ver) << "\n"
+      end
+    end
+    (data["gems"] || []).each do |g|
+      row = [g["name"], g["version"], Array(g["licenses"]).join(","), Array(g["needs"]).join(","),
+             g["base"], g["sha256"], g["mrb_root"], Array(g["mrb_rites"]).join(",")]
+      out << "G\t" << row.map { |v| field(v) }.join("\t") << "\n"
+      g["files"].each do |f|
+        out << "H\t" << field(f["path"]) << "\t" << field(f["size"]) << "\t" << field(f["sha256"]) << "\n"
       end
     end
     out
