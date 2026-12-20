@@ -14,10 +14,17 @@
 # - The main script and its .app.toml are renamed to <id>.app.<ext>; the rest
 #   of the app's folder, and the shared files it takes along (MIDI songs,
 #   sprites, voices), go under apps/<id>/.
-# - Every path that names where an app lived on the firmware's tree
-#   (/app/game/rpg_demo, /app/demo/piano.app.rb, ...) becomes the place the
-#   store installs it, /app/usr/<id>/, in all text files; then the app's own
-#   replacements (`subst`) are applied first, for the shared files.
+# - Where an app finds its own files, the copy asks the firmware (README,
+#   "Where an app is installed"): the app's own replacements (`subst`) put
+#   FmrbApp.app_dir in, with /app/usr/<id> as the answer of a firmware
+#   without it, on the lines that name the app's place or its shared files.
+#   Then every path left that names where an app lived on the firmware's
+#   tree (/app/game/rpg_demo, /app/demo/piano.app.rb, ... in comments, and
+#   in those fallbacks) becomes /app/usr/<id>/, in all text files.
+# - The copy stops rather than write a script that names /app/usr outside a
+#   comment without asking the firmware first: the registry would take the
+#   app's sd_ok mark away (tools/validate.rb). It stops too when a
+#   replacement no longer finds its text in the firmware's files.
 # - A launcher icon is renamed to <id>_icon.icon/.png: the store uses <id>.png
 #   for the shop picture.
 # - The .app.toml keeps the store's keys: everything from the line
@@ -35,9 +42,42 @@
 require "fileutils"
 require "optparse"
 require "tmpdir"
+require_relative "validate"
 
 module FromCore
   STORE_MARK = "# Keys the store reads."
+
+  # The place API in the copies (README, "Where an app is installed"): ask
+  # the firmware where the app is; a firmware without the API has put it in
+  # /app/usr/<id>.
+  def self.asked(id)
+    %(FmrbApp.respond_to?(:app_dir) ? FmrbApp.app_dir : "/app/usr/#{id}")
+  end
+
+  # "# Where this app is ..." and APP_DIR, in a class body
+  def self.app_dir_const(id)
+    "  # Where this app is (FmrbApp.app_dir; firmware before it has none: /app/usr/#{id})\n" \
+      "  APP_DIR = #{asked(id)}\n"
+  end
+
+  # The comment over a top-level require of the app's own file
+  def self.where_note(id)
+    "# (where this app is: FmrbApp.app_dir; firmware before it has none: /app/usr/#{id})\n"
+  end
+
+  # One require of the app's own file at the top level
+  def self.own_require(id, from_dir, name)
+    [%(require "#{from_dir}/#{name}"\n), where_note(id) + %(require (#{asked(id)}) + "/#{name}"\n)]
+  end
+
+  # Several requires of the app's parts (a folder beside the script), through
+  # a constant holding the place
+  def self.own_requires(id, from_dir, const, names)
+    from = names.map { |n| %(require "#{from_dir}/#{n}"\n) }.join
+    to = where_note(id) + "#{const} = #{asked(id)}\n" +
+         names.map { |n| %(require "\#{#{const}}/#{n}"\n) }.join
+    [from, to]
+  end
 
   # id => where it lives under flash/app and what goes with it.
   #   script: the main script (an app of one file), relative to flash/app
@@ -58,13 +98,17 @@ module FromCore
   APPS = {
     "smf_player" => { script: "tool/smf_player.app.rb",
                       files: [["usr/share/sounds/midi/", "midi"]], keep: ["midi/CREDITS.md"],
-                      subst: [["/usr/share/sounds/midi", "/app/usr/smf_player/midi"]] },
+                      subst: [[%(  MUSIC_DIR = "/usr/share/sounds/midi"\n),
+                               app_dir_const("smf_player") + %(  MUSIC_DIR = "\#{APP_DIR}/midi"\n)],
+                              ["/usr/share/sounds/midi", "/app/usr/smf_player/midi"]] },
     "midi_apu" => { script: "demo/midi_apu.app.rb",
                     files: [["app/game/rpg_demo/bgm.fmsq", "bgm.fmsq"],
                             ["usr/share/sounds/midi/joplin_entertainer.mid", "joplin_entertainer.mid"],
                             ["usr/share/sounds/midi/scale.mid", "scale.mid"]],
                     keep: ["CREDITS.md"],
-                    subst: [["/app/game/rpg_demo/bgm.fmsq", "/app/usr/midi_apu/bgm.fmsq"],
+                    subst: [[%(  BGM_SRC   = "/app/game/rpg_demo/bgm.fmsq"\n),
+                             app_dir_const("midi_apu") + %(  BGM_SRC   = "\#{APP_DIR}/bgm.fmsq"\n)],
+                            [%("/usr/share/sounds/midi/), %("\#{APP_DIR}/)],
                             ["(/app/tool/smf_player)", "(smf_player in the store)"],
                             ["/usr/share/sounds/midi", "/app/usr/midi_apu"]] },
     "piano" => { script: "demo/piano.app.rb" },
@@ -79,12 +123,15 @@ module FromCore
                               "#   /home/body_sound.toml (else /app/usr/imu_graph/body_sound.toml, shared with Body\n" \
                               "#   Sound) names them"],
                              ['CONF_FILES = ["/home/body_sound.toml"]',
-                              'CONF_FILES = ["/home/body_sound.toml", "/app/usr/imu_graph/body_sound.toml"]']] },
+                              %(CONF_FILES = ["/home/body_sound.toml", (#{asked("imu_graph")}) + "/body_sound.toml"])]] },
     "shooter" => { script: "game/shooter.app.rb",
                    files: [["usr/share/sprites/shooter/", "sprites"]],
-                   subst: [["/usr/share/sprites/shooter", "/app/usr/shooter/sprites"]] },
+                   subst: [[%(  SPRITE_SRC = "/usr/share/sprites/shooter"\n),
+                            app_dir_const("shooter") + %(  SPRITE_SRC = "\#{APP_DIR}/sprites"\n)],
+                           ["/usr/share/sprites/shooter", "/app/usr/shooter/sprites"]] },
     "raycaster" => { script: "game/raycaster.app.rb" },
-    "robo_explorer" => { dir: "game/robo_explorer" },
+    "robo_explorer" => { dir: "game/robo_explorer",
+                         subst: [own_require("robo_explorer", "/app/game/robo_explorer", "my_pilot")] },
     "othello" => { dir: "game/othello", icon: "test/othello" },
     "board" => { dir: "game/board", icon: "game/board/board" },
     # The 1280x720 table's sheets are not read on a board; the 640x360
@@ -93,11 +140,30 @@ module FromCore
                    skip: ["large/README.md", "large/tiles_hand2_*", "large/tiles_river2_*",
                           "large/tiles_side.png"],
                    files: [["usr/share/sounds/voice/mahjong/default/", "voice"]],
-                   subst: [["/usr/share/sounds/voice/mahjong/default", "/app/usr/mahjong/voice"]] },
+                   subst: [own_require("mahjong", "/app/game/mahjong", "mahjong_panels"),
+                           [%(  APP_DIR = "/app/game/mahjong"\n), app_dir_const("mahjong")],
+                           [%("/usr/share/sounds/voice/mahjong/default"), %("\#{APP_DIR}/voice")],
+                           ["/usr/share/sounds/voice/mahjong/default", "/app/usr/mahjong/voice"]] },
     "basic_shoot" => { script: "basic/sample_11_shoot.app.bas" },
     "basic_music" => { script: "basic/sample_13_music.app.bas" },
-    "ai_helper" => { script: "modern/ai_helper.app.rb", files: [["app/modern/ai_helper/", ""]] },
-    "chat" => { script: "modern/chat.app.rb", files: [["app/modern/chat/", ""]], icon: "modern/chat" },
+    "ai_helper" => { script: "modern/ai_helper.app.rb", files: [["app/modern/ai_helper/", ""]],
+                     subst: [own_requires("ai_helper", "/app/modern/ai_helper", "AI_HELPER_DIR",
+                                          %w[editor screen])] },
+    # The stamp packs are apps of the store: on this machine's storage, and on
+    # the SD card where the firmware can say where an app is.
+    "chat" => { script: "modern/chat.app.rb", files: [["app/modern/chat/", ""]], icon: "modern/chat",
+                subst: [own_requires("chat", "/app/modern/chat", "CHAT_DIR", %w[talk screen stamps]),
+                        [%(  PACK_ROOT = "/app/usr"\n),
+                         "  # Where the store puts apps: this machine's storage, and the SD card when\n" \
+                         "  # the firmware can say where an app is (FmrbApp.app_dir_of)\n" +
+                         %(  PACK_ROOTS = FmrbApp.respond_to?(:app_dir_of) ? ["/app/usr", "/mnt/sd/app/usr"] : ["/app/usr"]\n)],
+                        ["    names = Dir.exist?(PACK_ROOT) ? (Dir.children(PACK_ROOT) rescue []) : []\n" \
+                         "    names = names.sort\n",
+                         "    names = []\n" \
+                         "    PACK_ROOTS.each { |r| names.concat(Dir.exist?(r) ? (Dir.children(r) rescue []) : []) }\n" \
+                         "    names = names.uniq.sort\n"],
+                        [%(      dir = "\#{PACK_ROOT}/\#{id}"\n),
+                         %(      dir = FmrbApp.respond_to?(:app_dir_of) ? FmrbApp.app_dir_of(id).to_s : "\#{PACK_ROOTS[0]}/\#{id}"\n)]] },
     "kamon" => { script: "demo/kamon.app.rb" },
     # The two talk samples keep their keys in a fence; it becomes the sidecar.
     "talk_board" => { script: "demo/talk_board.app.rb" },
@@ -229,6 +295,25 @@ module FromCore
     "#{text}\n#{block}"
   end
 
+  # The app's replacements whose text is in none of the firmware's files the
+  # copy reads: the firmware's file changed under the table.
+  def self.unmatched_subst(id, files)
+    texts = files.select { |dest, _| TEXT_EXTS.include?(File.extname(dest)) }
+                 .map { |_, src| File.read(src, encoding: "UTF-8") }
+    (APPS[id][:subst] || []).map(&:first).reject { |from| texts.any? { |t| t.include?(from) } }
+  end
+
+  # Lines of a script or .app.toml that name /app/usr outside a comment and
+  # do not ask the firmware first: the rule of tools/validate.rb (sd_ok?).
+  def self.unasked_places(dest, text)
+    return [] unless dest.end_with?(".rb") || dest.end_with?(".toml")
+    text.each_line.with_index(1).filter_map do |line, n|
+      next if line.strip.start_with?("#")
+      next unless line.match?(Validate::SD_OK_HARD) && !line.include?("respond_to?(:app_dir")
+      "#{dest}:#{n}: #{line.strip}"
+    end
+  end
+
   # Comment lines (and trailing comments) that are not ASCII.
   def self.non_ascii_comments(dest, text)
     return [] unless COMMENTED.include?(File.extname(dest))
@@ -281,6 +366,16 @@ module FromCore
       store_dir = File.join(root, "apps", id)
       files = plan(core, id)
       writes = files.to_h { |dest, src| [dest, convert(id, dest, src, store_dir)] }
+      unmatched_subst(id, files).each do |from|
+        raise Error, "#{id}: a replacement (subst) no longer finds its text in the firmware's files, " \
+                     "update tools/from_core.rb:\n  #{from.inspect}"
+      end
+      unasked = writes.flat_map { |dest, data| unasked_places(dest, data) }
+      unless unasked.empty?
+        raise Error, "#{id}: names /app/usr without asking the firmware first (README, \"Where an app " \
+                     "is installed\"; the registry would take sd_ok away). Put the place API in with a " \
+                     "subst in tools/from_core.rb:\n  " + unasked.join("\n  ")
+      end
       bad = writes.flat_map { |dest, data| non_ascii_comments(dest, data) }
       keep = ["#{id}.png"] + (APPS[id][:keep] || [])
       present = File.directory?(store_dir) ? Dir.glob("**/*", base: store_dir).select { |r| File.file?(File.join(store_dir, r)) } : []
