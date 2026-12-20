@@ -1,0 +1,25 @@
+{
+  "name": "mqtt",
+  "version": "0.7.0",
+  "sha256": "52c139253b738408133a68ab8d19144a17a5934ad8c0ba6d906f899a9737de3b",
+  "licenses": [
+    "MIT"
+  ],
+  "license_files": [
+    "LICENSE.md"
+  ],
+  "needs": [
+    "logger"
+  ],
+  "source": "https://rubygems.org/gems/mqtt",
+  "lib_files": [
+    "mqtt.rb",
+    "mqtt/client.rb",
+    "mqtt/openssl_fix.rb",
+    "mqtt/packet.rb",
+    "mqtt/proxy.rb",
+    "mqtt/sn/packet.rb",
+    "mqtt/version.rb"
+  ],
+  "mrb_root": "/mnt/sd/lib/ruby/gems"
+}

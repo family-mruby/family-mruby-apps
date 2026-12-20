@@ -2667,6 +2667,104 @@
       ]
     },
     {
+      "name": "mqtt",
+      "version": "0.7.0",
+      "licenses": [
+        "MIT"
+      ],
+      "needs": [
+        "logger"
+      ],
+      "base": "gems/mqtt-0.7.0/",
+      "sha256": "52c139253b738408133a68ab8d19144a17a5934ad8c0ba6d906f899a9737de3b",
+      "mrb_root": "/mnt/sd/lib/ruby/gems",
+      "mrb_rites": [
+        "0400"
+      ],
+      "files": [
+        {
+          "path": "LICENSE.md",
+          "size": 1090,
+          "sha256": "ce07457402979c253d9c755bf182698b618a417e71b07456250c6d34215e3af3"
+        },
+        {
+          "path": "lib/mqtt.rb",
+          "size": 1131,
+          "sha256": "3d8933b162695546fb98ea517cffcfbfe9bb78298222d1b0b5b76aaedec55cd0"
+        },
+        {
+          "path": "lib/mqtt/client.rb",
+          "size": 18556,
+          "sha256": "58c83b98a898fa672abaf0b27e6723a5bd52dd29d473cdfafcfa9f9e7711978e"
+        },
+        {
+          "path": "lib/mqtt/openssl_fix.rb",
+          "size": 788,
+          "sha256": "092128266890f22f364bef1e06820831f60c892d20e1d5a7f123409528f596d5"
+        },
+        {
+          "path": "lib/mqtt/packet.rb",
+          "size": 30388,
+          "sha256": "985eb1ab1f01c5faa52f2aeb407f42348beea71ee3d07f4936a547634ee0e49b"
+        },
+        {
+          "path": "lib/mqtt/proxy.rb",
+          "size": 3989,
+          "sha256": "ddc9dde5f54649be5d7b385ba811b92bad440ac66c04febc25ccc6dcde7e24b0"
+        },
+        {
+          "path": "lib/mqtt/sn/packet.rb",
+          "size": 17700,
+          "sha256": "596e0b4dcad554eab9cb6a947001d76eeb782568ba47657906498096d59bceaf"
+        },
+        {
+          "path": "lib/mqtt/version.rb",
+          "size": 75,
+          "sha256": "1f6bd130c3b8c980c3e9c2ded5b6d6979d8a92e1c27e5941a1cf4545ac339993"
+        },
+        {
+          "path": "mrb/0400/lib/mqtt.mrb",
+          "size": 762,
+          "sha256": "f1d377d9dae232f8c5c8285dbc64b62f0d78a1d5682f9a0ffff801679a259118"
+        },
+        {
+          "path": "mrb/0400/lib/mqtt/client.mrb",
+          "size": 13197,
+          "sha256": "672c59124ea084364a46f001db3d59fb67ff4f4283d020413a88133f27a367bc"
+        },
+        {
+          "path": "mrb/0400/lib/mqtt/openssl_fix.mrb",
+          "size": 672,
+          "sha256": "7a2ce6eeb63b8f731e699c22c610f280d670989e331796dd7d4f932e85f62d4c"
+        },
+        {
+          "path": "mrb/0400/lib/mqtt/packet.mrb",
+          "size": 22864,
+          "sha256": "4861e03e9bf1bb63c628bad2f4c034c46c585f0c8d0cebf0b2a6124386389801"
+        },
+        {
+          "path": "mrb/0400/lib/mqtt/proxy.mrb",
+          "size": 2632,
+          "sha256": "f0e92f5d4d2b5fa4a074a67a4ebe7ebcb265149e87a735a236c06524946589da"
+        },
+        {
+          "path": "mrb/0400/lib/mqtt/sn/packet.mrb",
+          "size": 16808,
+          "sha256": "1ea00f95d082906706280390c958cbf0fcaf19b2cfd814ee22c811e292e45948"
+        },
+        {
+          "path": "mrb/0400/lib/mqtt/version.mrb",
+          "size": 227,
+          "sha256": "f581551578f2bea70b51f77eb804e7c76a773add453eaeb7d80de2ca2c220083"
+        },
+        {
+          "path": "gem.json",
+          "size": 489,
+          "sha256": "b1a0766a968d3287abac9489f076b678ea7b12fe2dc862db738f56641ceef295"
+        }
+      ]
+    },
+    {
       "name": "mustermann",
       "version": "3.1.1",
       "licenses": [
