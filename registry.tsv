@@ -1,11 +1,11 @@
 1
-A	ai_helper	1.0.1	AI Helper	AI ヘルパー	Ask an AI about your programs (needs an AI host your family set up)	プログラムのことを AI に聞く (家の人が用意した AI ホストが要る)	development	Family mruby	modern					a4497ad4415926674f5c9641775b3e691bb402cad02658c9edb236040d076410	apps/ai_helper/				3.5.2
+A	ai_helper	1.0.1	AI Helper	AI ヘルパー	Ask an AI about your programs (needs an AI host your family set up)	プログラムのことを AI に聞く (家の人が用意した AI ホストが要る)	development	Family mruby	modern					a4497ad4415926674f5c9641775b3e691bb402cad02658c9edb236040d076410	apps/ai_helper/				3.5.2			1
 F	ai_helper.app.toml	814
 F	ai_helper.app.rb	25318
 F	editor.rb	22909
 F	screen.rb	15473
 I	ai_helper.png	5890
-A	area512_runner	0.5.4	AREA512 Launcher	AREA512 ランチャー	Runs apps written for AREA512 (PicoRuby OS for the Cardputer) as they are	AREA512 (Cardputer の PicoRuby の OS) 向けのアプリを元のまま動かす	tool	Family mruby	retro,modern					fc91a12e6529c325e88e9ff5e5f4a1d671f2d687fa2116851d4ca2b42a52ab63	apps/area512_runner/				3.5.2
+A	area512_runner	0.5.4	AREA512 Launcher	AREA512 ランチャー	Runs apps written for AREA512 (PicoRuby OS for the Cardputer) as they are	AREA512 (Cardputer の PicoRuby の OS) 向けのアプリを元のまま動かす	tool	Family mruby	retro,modern					fc91a12e6529c325e88e9ff5e5f4a1d671f2d687fa2116851d4ca2b42a52ab63	apps/area512_runner/				3.5.2			1
 F	area512_runner.app.toml	932
 F	area512_runner.app.rb	7248
 F	LICENSE	1535
@@ -21,7 +21,7 @@ F	a512_sandbox.rb	2119
 F	area512_host.app.rb	1285
 F	area512_host.app.toml	388
 I	area512_runner.png	2990
-A	area512_tour	0.3.2	AREA512 tour	AREA512 tour	A walk through the AREA512 Ruby API, written with that API only. Needs area512_runner	AREA512 の Ruby の API を場面ごとに見せる。AREA512 の API だけで書いてある。area512_runner が要る	demo	Family mruby	retro,modern					03045ccfbbb5cfdc072ed8bdc6a2a18bec33de992371f20279b5be99f441b75f	apps/area512_tour/			area512_runner	3.3.0
+A	area512_tour	0.3.2	AREA512 tour	AREA512 tour	A walk through the AREA512 Ruby API, written with that API only. Needs area512_runner	AREA512 の Ruby の API を場面ごとに見せる。AREA512 の API だけで書いてある。area512_runner が要る	demo	Family mruby	retro,modern					03045ccfbbb5cfdc072ed8bdc6a2a18bec33de992371f20279b5be99f441b75f	apps/area512_tour/			area512_runner	3.3.0			1
 F	area512_tour.app.toml	971
 F	area512_tour.app.rb	630
 F	README.md	1826
@@ -33,26 +33,26 @@ F	scenes_picture.rb	5605
 F	scenes_more.rb	5410
 F	main.rb	3778
 I	area512_tour.png	2302
-A	basic_music	1.0.0	Music	オンガク	Music with PLAY in Family BASIC	Family BASIC の PLAY で音楽	media	Family mruby	retro,modern					96f350914923b52cc26d5f3768f7baa58020309752932c43f970a9a1f1123ebe	apps/basic_music/				3.5.2
+A	basic_music	1.0.0	Music	オンガク	Music with PLAY in Family BASIC	Family BASIC の PLAY で音楽	media	Family mruby	retro,modern					96f350914923b52cc26d5f3768f7baa58020309752932c43f970a9a1f1123ebe	apps/basic_music/				3.5.2			1
 F	basic_music.app.toml	574
 F	basic_music.app.bas	1799
 I	basic_music.png	601
-A	basic_shoot	1.0.0	Shoot	シュート	A small shooting game in Family BASIC	Family BASIC で書いた小さなシューティング	game	Family mruby	retro,modern					3ff87dca634250a6e6a21d0bebb914c01c0c2dad1e25f7747e8b0cb650800050	apps/basic_shoot/				3.5.2
+A	basic_shoot	1.0.0	Shoot	シュート	A small shooting game in Family BASIC	Family BASIC で書いた小さなシューティング	game	Family mruby	retro,modern					3ff87dca634250a6e6a21d0bebb914c01c0c2dad1e25f7747e8b0cb650800050	apps/basic_shoot/				3.5.2			1
 F	basic_shoot.app.toml	603
 F	basic_shoot.app.bas	3077
 I	basic_shoot.png	502
-A	board	1.0.0	Board	お絵かき	Draw together on a shared board on a game host (Asterism)	ゲームホストの卓でいっしょに絵を描く (Asterism)	game	Family mruby	retro,modern					8694c9aca43fc88595f0c6ad9bf8c2fb1609962329d6434019fe7e78abaf0086	apps/board/				3.5.2
+A	board	1.0.0	Board	お絵かき	Draw together on a shared board on a game host (Asterism)	ゲームホストの卓でいっしょに絵を描く (Asterism)	game	Family mruby	retro,modern					8694c9aca43fc88595f0c6ad9bf8c2fb1609962329d6434019fe7e78abaf0086	apps/board/				3.5.2			1
 F	board.app.toml	763
 F	board.app.rb	32045
 F	board_icon.icon	183
 F	board_icon.png	127
 I	board.png	1909
-A	body_sound	1.0.1	Body Sound	からだで音	Sounds from two step sensors worn on the body (Asterism)	からだに付けた 2 つの歩数センサで音を鳴らす (Asterism)	iot	Family mruby	modern					26997f6a7502873154c8d0dd80eb87814a88ee5168f8c44fc5d5cf7549c42bc3	apps/body_sound/				3.5.2
+A	body_sound	1.0.1	Body Sound	からだで音	Sounds from two step sensors worn on the body (Asterism)	からだに付けた 2 つの歩数センサで音を鳴らす (Asterism)	iot	Family mruby	modern					26997f6a7502873154c8d0dd80eb87814a88ee5168f8c44fc5d5cf7549c42bc3	apps/body_sound/				3.5.2			1
 F	body_sound.app.toml	994
 F	body_sound.app.rb	35932
 F	body_sound.toml	815
 I	body_sound.png	5307
-A	chat	1.0.1	Chat	チャット	Talk in rooms with your family and friends (needs a chat host)	部屋で家族や仲間と話す (チャットホストが要る)	tool	Family mruby	modern					6d2b1f21a1566acf66c48ac5ccc2e0db494efde633db4cc327c2d07c2c789f8a	apps/chat/				3.5.2
+A	chat	1.0.1	Chat	チャット	Talk in rooms with your family and friends (needs a chat host)	部屋で家族や仲間と話す (チャットホストが要る)	tool	Family mruby	modern					6d2b1f21a1566acf66c48ac5ccc2e0db494efde633db4cc327c2d07c2c789f8a	apps/chat/				3.5.2			1
 F	chat.app.toml	843
 F	chat.app.rb	17602
 F	talk.rb	10073
@@ -61,7 +61,7 @@ F	stamps.rb	16207
 F	chat_icon.icon	182
 F	chat_icon.png	123
 I	chat.png	3901
-A	dungeon_tale	0.1.1	Dungeon Tale	Dungeon Tale	A first-person dungeon RPG: lead a party of four through a stone maze, fight monsters, and grow stronger in town	4人のパーティで石の迷宮を一人称で探索し、魔物と戦い、町で鍛えるダンジョン RPG	game	kishima	modern	426	240			93a8afcee86d46801173d768a0a43af2816086b7e73bd60acd36ddd3d7a2c503	apps/dungeon_tale/				3.5.0	dev
+A	dungeon_tale	0.1.1	Dungeon Tale	Dungeon Tale	A first-person dungeon RPG: lead a party of four through a stone maze, fight monsters, and grow stronger in town	4人のパーティで石の迷宮を一人称で探索し、魔物と戦い、町で鍛えるダンジョン RPG	game	kishima	modern	426	240			93a8afcee86d46801173d768a0a43af2816086b7e73bd60acd36ddd3d7a2c503	apps/dungeon_tale/				3.5.0	dev		1
 F	dungeon_tale.app.toml	1057
 F	dungeon_tale.app.rb	8877
 F	engine/battle.rb	10249
@@ -89,40 +89,40 @@ F	scenario/items.json	1616
 F	scenario/monsters.json	1716
 F	scenario/scenario.json	8609
 I	dungeon_tale.png	17640
-A	hello_store	1.1.1	Hello Store	こんにちは	The smallest app the store can carry	店が運べる一番小さなアプリ	demo	family-mruby	retro,modern,web					8c2293b0f30386e71cae9d97f610ef2153d32ada23859bd395db43418449252f	apps/hello_store/		
+A	hello_store	1.1.1	Hello Store	こんにちは	The smallest app the store can carry	店が運べる一番小さなアプリ	demo	family-mruby	retro,modern,web					8c2293b0f30386e71cae9d97f610ef2153d32ada23859bd395db43418449252f	apps/hello_store/							1
 F	hello_store.app.toml	620
 F	hello_store.app.rb	1341
 I	hello_store.png	801
-A	i2c_kbd	1.0.0	I2C Kbd	I2Cキー	Reads an I2C keyboard (CardKB and the like) wired to the board	端末につないだ I2C のキーボード (CardKB など) を読む	iot	Family mruby	retro,modern					53b3c97b3311426469f08ce031fab2befc8452170b65771aa2fa6c14ac0c72ca	apps/i2c_kbd/				3.5.2
+A	i2c_kbd	1.0.0	I2C Kbd	I2Cキー	Reads an I2C keyboard (CardKB and the like) wired to the board	端末につないだ I2C のキーボード (CardKB など) を読む	iot	Family mruby	retro,modern					53b3c97b3311426469f08ce031fab2befc8452170b65771aa2fa6c14ac0c72ca	apps/i2c_kbd/				3.5.2			1
 F	i2c_kbd.app.toml	655
 F	i2c_kbd.app.rb	3999
 I	i2c_kbd.png	903
-A	imu	1.0.0	IMU	6軸センサ	Shows the board's 6-axis sensor (boards that have one)	端末の 6 軸センサを見る (センサのある端末)	iot	Family mruby	modern					19d358420ee4e5f5e8236ec5786d7cb3b259b1759a0d896172a475b5f77df642	apps/imu/				3.5.2
+A	imu	1.0.0	IMU	6軸センサ	Shows the board's 6-axis sensor (boards that have one)	端末の 6 軸センサを見る (センサのある端末)	iot	Family mruby	modern					19d358420ee4e5f5e8236ec5786d7cb3b259b1759a0d896172a475b5f77df642	apps/imu/				3.5.2			1
 F	imu.app.toml	620
 F	imu.app.rb	5135
 I	imu.png	2232
-A	imu_graph	1.0.1	IMU Graph	加速度グラフ	Graphs the acceleration of two step sensors (Asterism)	2 つの歩数センサの加速度をグラフにする (Asterism)	iot	Family mruby	modern					ff2d3b2e81a7c0ef0838e0feb52eff9c265df616861f1a1541f61b0b7fb7c38d	apps/imu_graph/				3.5.2
+A	imu_graph	1.0.1	IMU Graph	加速度グラフ	Graphs the acceleration of two step sensors (Asterism)	2 つの歩数センサの加速度をグラフにする (Asterism)	iot	Family mruby	modern					ff2d3b2e81a7c0ef0838e0feb52eff9c265df616861f1a1541f61b0b7fb7c38d	apps/imu_graph/				3.5.2			1
 F	imu_graph.app.toml	987
 F	imu_graph.app.rb	11742
 F	body_sound.toml	815
 I	imu_graph.png	2221
-A	kamon	1.0.1	Kamon	家紋	Draws Japanese family crests (kamon): pick a motif, the count and the size	家紋を描く。模様・数・大きさを選ぶ	demo	Family mruby	retro,modern					ad98b6bc4ff5266b856457b173085a815fbd856c19c3211d522dd7976a243fcc	apps/kamon/				3.5.2
+A	kamon	1.0.1	Kamon	家紋	Draws Japanese family crests (kamon): pick a motif, the count and the size	家紋を描く。模様・数・大きさを選ぶ	demo	Family mruby	retro,modern					ad98b6bc4ff5266b856457b173085a815fbd856c19c3211d522dd7976a243fcc	apps/kamon/				3.5.2			1
 F	kamon.app.toml	640
 F	kamon.app.rb	8596
 I	kamon.png	3770
-A	last_words	0.1.0	Last Words	遺言の迷宮	Watch adventurers delve on their own; each one's last words become the next one's rule	自動で潜る冒険者を見守るローグライク。倒れた者の遺言が次の世代の家訓になる	game	kishima	modern					27f27133ef829cea403241f7297a5bc96182055a7d2ac44e65c4ffb0546e999d	apps/last_words/				3.5.0	dev
+A	last_words	0.1.0	Last Words	遺言の迷宮	Watch adventurers delve on their own; each one's last words become the next one's rule	自動で潜る冒険者を見守るローグライク。倒れた者の遺言が次の世代の家訓になる	game	kishima	modern					27f27133ef829cea403241f7297a5bc96182055a7d2ac44e65c4ffb0546e999d	apps/last_words/				3.5.0	dev		1
 F	last_words.app.toml	659
 F	last_words.app.rb	35976
 I	last_words.png	5494
-A	led_matrix	1.0.0	LED Matrix	LEDマトリクス	Draws on a WS2812B LED matrix wired to the board	端末につないだ WS2812B の LED マトリクスに描く	iot	Family mruby	retro,modern					3e36ac4d32ea884cdc5489c01bdaa61bc6545100532611dd7e52efd67e737777	apps/led_matrix/				3.5.2
+A	led_matrix	1.0.0	LED Matrix	LEDマトリクス	Draws on a WS2812B LED matrix wired to the board	端末につないだ WS2812B の LED マトリクスに描く	iot	Family mruby	retro,modern					3e36ac4d32ea884cdc5489c01bdaa61bc6545100532611dd7e52efd67e737777	apps/led_matrix/				3.5.2			1
 F	led_matrix.app.toml	620
 F	led_matrix.app.rb	15902
 I	led_matrix.png	885
-A	lottery	1.1.1	Lottery	ちゅうせん	Draw names from /home/lottery/names.txt with a roulette; winners are kept out of later draws	/home/lottery/names.txt の名前からルーレットで抽選。当たった人は次から外れる	tool	Family mruby	modern,web	400	240			3a8c098cdb56da8bc9eb28c0565a85a07a07c563826e6622bb60ab687a091e9d	apps/lottery/				3.5.2
+A	lottery	1.1.1	Lottery	ちゅうせん	Draw names from /home/lottery/names.txt with a roulette; winners are kept out of later draws	/home/lottery/names.txt の名前からルーレットで抽選。当たった人は次から外れる	tool	Family mruby	modern,web	400	240			3a8c098cdb56da8bc9eb28c0565a85a07a07c563826e6622bb60ab687a091e9d	apps/lottery/				3.5.2			1
 F	lottery.app.toml	828
 F	lottery.app.rb	33661
 I	lottery.png	11888
-A	mahjong	1.0.1	Hide Jong	ヒデ雀	Four-player mahjong at a table on a game host (Asterism)	ゲームホストの卓で 4 人で打つ麻雀 (Asterism)	game	Family mruby	modern					1adef3a48f6f1faafc4414aa9d43f7996208af85356ec62abec6ffbef6208317	apps/mahjong/				3.5.2
+A	mahjong	1.0.1	Hide Jong	ヒデ雀	Four-player mahjong at a table on a game host (Asterism)	ゲームホストの卓で 4 人で打つ麻雀 (Asterism)	game	Family mruby	modern					1adef3a48f6f1faafc4414aa9d43f7996208af85356ec62abec6ffbef6208317	apps/mahjong/				3.5.2			1
 F	mahjong.app.toml	1891
 F	mahjong.app.rb	59190
 F	mahjong_640.rb	5725
@@ -148,11 +148,11 @@ F	voice/tsumo.wav	7228
 F	mahjong_icon.icon	187
 F	mahjong_icon.png	116
 I	mahjong.png	1995
-A	mic_spectrum	1.0.0	Mic Spectrum	マイクの音を見る	Shows the microphone's sound as a spectrum	マイクの音をスペクトルで見る	media	Family mruby	modern					d55c509db22741bed8a0f4b2161413717699e938ca9b4e488e32c7bd62d2e609	apps/mic_spectrum/				3.5.2
+A	mic_spectrum	1.0.0	Mic Spectrum	マイクの音を見る	Shows the microphone's sound as a spectrum	マイクの音をスペクトルで見る	media	Family mruby	modern					d55c509db22741bed8a0f4b2161413717699e938ca9b4e488e32c7bd62d2e609	apps/mic_spectrum/				3.5.2			1
 F	mic_spectrum.app.toml	765
 F	mic_spectrum.app.rb	7649
 I	mic_spectrum.png	1105
-A	midi_apu	1.0.1	MIDI APU	MIDI音源	Scales, chords, drums and a song through the MIDI sound module, built-in or external	音階・和音・ドラム・曲を MIDI の音源 (内蔵か外部) で鳴らす	media	Family mruby	retro,modern					c3b6075ba0712bc0614408c152b627b97109aade46efa1d174643f6ac13f219b	apps/midi_apu/				3.5.2
+A	midi_apu	1.0.1	MIDI APU	MIDI音源	Scales, chords, drums and a song through the MIDI sound module, built-in or external	音階・和音・ドラム・曲を MIDI の音源 (内蔵か外部) で鳴らす	media	Family mruby	retro,modern					c3b6075ba0712bc0614408c152b627b97109aade46efa1d174643f6ac13f219b	apps/midi_apu/				3.5.2			1
 F	midi_apu.app.toml	773
 F	midi_apu.app.rb	13004
 F	bgm.fmsq	153
@@ -160,7 +160,7 @@ F	joplin_entertainer.mid	22084
 F	scale.mid	105
 F	CREDITS.md	406
 I	midi_apu.png	1515
-A	nova_front	0.1.1	Nova Front	ノヴァ戦線	A turn-based tactics game of a future army: take bases, earn funds, build units and break the enemy's headquarters	未来の軍隊のターン制戦術シミュレーション。拠点を取り、資金で部隊を生産し、敵の司令部を落とす	game	kishima	modern	426	240			58887783a2972d3a13613030dddfcd9c0a14f06d2d6ad77f6487c92bc3067cd8	apps/nova_front/				3.5.0	dev
+A	nova_front	0.1.1	Nova Front	ノヴァ戦線	A turn-based tactics game of a future army: take bases, earn funds, build units and break the enemy's headquarters	未来の軍隊のターン制戦術シミュレーション。拠点を取り、資金で部隊を生産し、敵の司令部を落とす	game	kishima	modern	426	240			58887783a2972d3a13613030dddfcd9c0a14f06d2d6ad77f6487c92bc3067cd8	apps/nova_front/				3.5.0	dev		1
 F	nova_front.app.toml	976
 F	nova_front.app.rb	46721
 F	engine/ai.rb	11689
@@ -182,25 +182,25 @@ F	sounds/red.fmsq	1033
 F	sounds/title.fmsq	873
 F	sounds/win.fmsq	235
 I	nova_front.png	10190
-A	othello	1.0.0	Othello (table)	オセロ (卓)	Othello at a table on a game host (Asterism)	ゲームホストの卓で遊ぶオセロ (Asterism)	game	Family mruby	retro,modern					3b5d50c9d5b23a129f8c285d13ee0a60b5c597b4775d5b1b42b618f2ddcada86	apps/othello/				3.5.2
+A	othello	1.0.0	Othello (table)	オセロ (卓)	Othello at a table on a game host (Asterism)	ゲームホストの卓で遊ぶオセロ (Asterism)	game	Family mruby	retro,modern					3b5d50c9d5b23a129f8c285d13ee0a60b5c597b4775d5b1b42b618f2ddcada86	apps/othello/				3.5.2			1
 F	othello.app.toml	761
 F	othello.app.rb	22002
 F	othello_icon.icon	185
 F	othello_icon.png	112
 I	othello.png	1944
-A	paint_pad	1.1.0	Paint Pad	おえかき	Draw with the mouse, clear with the right button	マウスで描いて、右ボタンで消す	tool	family-mruby	retro,modern,web	320	240			e342e4a7ee95989d45cb4dbec80ae101542d304153c159ef3bd66b8572baf2e5	apps/paint_pad/		
+A	paint_pad	1.1.0	Paint Pad	おえかき	Draw with the mouse, clear with the right button	マウスで描いて、右ボタンで消す	tool	family-mruby	retro,modern,web	320	240			e342e4a7ee95989d45cb4dbec80ae101542d304153c159ef3bd66b8572baf2e5	apps/paint_pad/							1
 F	paint_pad.app.toml	1079
 F	paint_pad.app.rb	2111
 I	paint_pad.png	2241
-A	piano	1.0.0	Piano	ピアノ	A small keyboard to play with the mouse or the keys	マウスかキーで弾く小さな鍵盤	media	Family mruby	retro,modern					7d55a0da7c260641780ef3f4243d8b9e90df3da54305bb85809cb681bb8204dc	apps/piano/				3.5.2
+A	piano	1.0.0	Piano	ピアノ	A small keyboard to play with the mouse or the keys	マウスかキーで弾く小さな鍵盤	media	Family mruby	retro,modern					7d55a0da7c260641780ef3f4243d8b9e90df3da54305bb85809cb681bb8204dc	apps/piano/				3.5.2			1
 F	piano.app.toml	612
 F	piano.app.rb	6650
 I	piano.png	1210
-A	raycaster	1.0.0	Raycaster	迷路	Walk a 3D maze (a raycaster, compiled with Spinel)	3D の迷路を歩く (レイキャスタ。Spinel で速くした見本)	game	Family mruby	retro,modern					e8e517515215aa171cbe2d78137b6bb84ebf9c5c390f8f1a1c700486ab569e55	apps/raycaster/				3.5.2
+A	raycaster	1.0.0	Raycaster	迷路	Walk a 3D maze (a raycaster, compiled with Spinel)	3D の迷路を歩く (レイキャスタ。Spinel で速くした見本)	game	Family mruby	retro,modern					e8e517515215aa171cbe2d78137b6bb84ebf9c5c390f8f1a1c700486ab569e55	apps/raycaster/				3.5.2			1
 F	raycaster.app.toml	564
 F	raycaster.app.rb	23589
 I	raycaster.png	1897
-A	rd_engine	1.3.5	RPG Engine	RPGエンジン	The engine the RPG games made with the RPG editor run on (RPG Demo and others). Installed with them; opened by itself it only says what it is	RPG エディタで作った RPG (RPGデモなど) が動くエンジン。ゲームと一緒に入る。これだけを開くと何かを言うだけ	development	Family mruby	modern					6178e7ec28cd57a382fa1cbb04d31386dbd570f97b3566f7447bef4ca8517d2b	apps/rd_engine/				3.5.2	dev
+A	rd_engine	1.3.5	RPG Engine	RPGエンジン	The engine the RPG games made with the RPG editor run on (RPG Demo and others). Installed with them; opened by itself it only says what it is	RPG エディタで作った RPG (RPGデモなど) が動くエンジン。ゲームと一緒に入る。これだけを開くと何かを言うだけ	development	Family mruby	modern					6178e7ec28cd57a382fa1cbb04d31386dbd570f97b3566f7447bef4ca8517d2b	apps/rd_engine/				3.5.2	dev		1
 F	rd_engine.app.toml	1208
 F	rd_engine.app.rb	2264
 F	rd_engine.rb	3711
@@ -229,7 +229,7 @@ F	engine/walk.rb	4615
 F	engine/window.rb	7754
 F	engine/world.rb	21721
 I	rd_engine.png	1928
-A	robo_explorer	1.0.2	RoboExplorer	ロボットエクスプローラー	A maze robot you drive from your own program (RoboPilot in Ruby, RoboPilot.py in Python)	自分のプログラムで動かす迷路のロボット (Ruby の RoboPilot、Python の RoboPilot.py)	demo	Family mruby	retro,modern					1c25405f80d753fb1456f4d977e8047db36fe3399f9bbe6914ea0f4c590b6116	apps/robo_explorer/				3.5.2
+A	robo_explorer	1.0.2	RoboExplorer	ロボットエクスプローラー	A maze robot you drive from your own program (RoboPilot in Ruby, RoboPilot.py in Python)	自分のプログラムで動かす迷路のロボット (Ruby の RoboPilot、Python の RoboPilot.py)	demo	Family mruby	retro,modern					1c25405f80d753fb1456f4d977e8047db36fe3399f9bbe6914ea0f4c590b6116	apps/robo_explorer/				3.5.2			1
 F	robo_explorer.app.toml	949
 F	robo_explorer.app.rb	12701
 F	robo_pilot.app.rb	12753
@@ -241,7 +241,7 @@ F	my_pilot.py	3224
 F	README.md	1114
 F	README.ja.md	2682
 I	robo_explorer.png	4431
-A	rpg_demo	2.0.1	RPG Demo	RPGデモ	The Waking Dragon: a short original RPG. Travel the field, a town, a castle and two caves with up to four companions, and seal the dragon (30-60 min)	竜の封印: フィールド・町・城・洞穴2つを4人までの仲間と旅して、竜を封じる短いRPG (30〜60分)	development	Family mruby	modern	426	240			9805417799872d6a903387aa54262aa46aef8e9cd718aace5d56ba3c204f9d6d	apps/rpg_demo/			rd_engine	3.5.2	dev
+A	rpg_demo	2.0.1	RPG Demo	RPGデモ	The Waking Dragon: a short original RPG. Travel the field, a town, a castle and two caves with up to four companions, and seal the dragon (30-60 min)	竜の封印: フィールド・町・城・洞穴2つを4人までの仲間と旅して、竜を封じる短いRPG (30〜60分)	development	Family mruby	modern	426	240			9805417799872d6a903387aa54262aa46aef8e9cd718aace5d56ba3c204f9d6d	apps/rpg_demo/			rd_engine	3.5.2	dev		1
 F	rpg_demo.app.toml	1630
 F	rpg_demo.app.rb	539
 F	scenario/game.json	1330
@@ -283,7 +283,7 @@ F	scenario/sounds/town.fmsq	822
 F	scenario/sounds/win.fmsq	235
 I	rpg_demo.png	9600
 Q	rd_engine	1.1.0
-A	shooter	1.0.1	Shooter	シューター	A side-scrolling shooting game	横スクロールのシューティング	game	Family mruby	retro,modern					4faac54697450d53ba2d1efee72b5c007d88eb235854269cd176f17541d79497	apps/shooter/				3.5.2
+A	shooter	1.0.1	Shooter	シューター	A side-scrolling shooting game	横スクロールのシューティング	game	Family mruby	retro,modern					4faac54697450d53ba2d1efee72b5c007d88eb235854269cd176f17541d79497	apps/shooter/				3.5.2			1
 F	shooter.app.toml	996
 F	shooter.app.rb	34165
 F	sprites/boss_a.png	183
@@ -299,7 +299,7 @@ F	sprites/enemy2_b.png	136
 F	sprites/player_a.png	161
 F	sprites/player_b.png	161
 I	shooter.png	1554
-A	smf_player	1.0.1	SMF Player	SMFプレーヤ	Plays standard MIDI files (.mid) on the built-in sound or an external MIDI output	MIDI ファイル (.mid) を内蔵の音源か外部の MIDI 出力で鳴らす	media	Family mruby	retro,modern					c1a4e96bc9c5e05448e04b9bc586229e688f3232a2328200e4493fcb8337bae6	apps/smf_player/				3.5.2
+A	smf_player	1.0.1	SMF Player	SMFプレーヤ	Plays standard MIDI files (.mid) on the built-in sound or an external MIDI output	MIDI ファイル (.mid) を内蔵の音源か外部の MIDI 出力で鳴らす	media	Family mruby	retro,modern					c1a4e96bc9c5e05448e04b9bc586229e688f3232a2328200e4493fcb8337bae6	apps/smf_player/				3.5.2			1
 F	smf_player.app.toml	940
 F	smf_player.app.rb	15476
 F	midi/CREDITS.md	918
@@ -311,16 +311,16 @@ F	midi/old_100th.mid	1229
 F	midi/scale.mid	105
 F	midi/tempo_change.mid	112
 I	smf_player.png	3020
-A	stackchan	0.1.0	StackChan	スタックチャン	A StackChan face that breathes, blinks and shows feelings	息をして瞬きし、表情の変わるスタックチャンの顔	demo	Family mruby	retro,modern					acad0fa050d5f053015ddf5bbdfcda95d14107acbb164602baa10a250dc998e9	apps/stackchan/				3.5.2	dev
+A	stackchan	0.1.0	StackChan	スタックチャン	A StackChan face that breathes, blinks and shows feelings	息をして瞬きし、表情の変わるスタックチャンの顔	demo	Family mruby	retro,modern					acad0fa050d5f053015ddf5bbdfcda95d14107acbb164602baa10a250dc998e9	apps/stackchan/				3.5.2	dev		1
 F	stackchan.app.toml	780
 F	stackchan.app.rb	17196
 F	LICENSE-StackChan.txt	1488
 I	stackchan.png	1337
-A	stackchan_remote	0.1.0	StackChan Remote	スタックチャン操作	Buttons that make StackChan talk and change its face	スタックチャンを話させたり表情を変えたりするボタン	demo	Family mruby	retro,modern					3230d95991494cdb9a8a05380676b06f9d957befdbf62e595aceb5d3a8d3cd49	apps/stackchan_remote/			stackchan	3.5.2	dev
+A	stackchan_remote	0.1.0	StackChan Remote	スタックチャン操作	Buttons that make StackChan talk and change its face	スタックチャンを話させたり表情を変えたりするボタン	demo	Family mruby	retro,modern					3230d95991494cdb9a8a05380676b06f9d957befdbf62e595aceb5d3a8d3cd49	apps/stackchan_remote/			stackchan	3.5.2	dev		1
 F	stackchan_remote.app.toml	800
 F	stackchan_remote.app.rb	3950
 I	stackchan_remote.png	2195
-A	stamps_basic	1.0.0	Basic	きほん	15 stamps for the chat: faces, heart, star, OK and more	チャットのスタンプ 15 枚: 顔・ハート・星・まる・ばつ など	stamp	family-mruby	modern,web					99282bc323e6ccc12e1df238e1efde76d8a88b2f99a248e2349103a9bbbf2ebe	apps/stamps_basic/		
+A	stamps_basic	1.0.0	Basic	きほん	15 stamps for the chat: faces, heart, star, OK and more	チャットのスタンプ 15 枚: 顔・ハート・星・まる・ばつ など	stamp	family-mruby	modern,web					99282bc323e6ccc12e1df238e1efde76d8a88b2f99a248e2349103a9bbbf2ebe	apps/stamps_basic/							1
 F	stamps_basic.app.toml	929
 F	01_smile.png	292
 F	02_laugh.png	315
@@ -338,7 +338,7 @@ F	13_thanks.png	278
 F	14_good_night.png	282
 F	15_thumbs_up.png	239
 I	stamps_basic.png	1230
-A	star_well	0.1.1	Star Well	星灯りの井戸	A small RPG made with the RPG editor: bring the star light back to the village	RPG エディタで作った小さな RPG。村の星灯りを取り戻す	development	Family mruby	modern	426	240			30aacac827f450c8c0e4b9bfd58bed67cd59437ad439401efb25cb6949311d3f	apps/star_well/			rd_engine	3.5.2	dev
+A	star_well	0.1.1	Star Well	星灯りの井戸	A small RPG made with the RPG editor: bring the star light back to the village	RPG エディタで作った小さな RPG。村の星灯りを取り戻す	development	Family mruby	modern	426	240			30aacac827f450c8c0e4b9bfd58bed67cd59437ad439401efb25cb6949311d3f	apps/star_well/			rd_engine	3.5.2	dev		1
 F	star_well.app.toml	1250
 F	star_well.app.rb	512
 F	scenario/game.json	1138
@@ -371,19 +371,19 @@ F	scenario/sounds/town.fmsq	822
 F	scenario/sounds/win.fmsq	235
 I	star_well.png	6431
 Q	rd_engine	1.2.0
-A	talk_board	1.0.1	Talk Board	伝言板	A message board other machines post to over Asterism. Needs a second board running Talk	ほかの端末から Asterism で書き込める伝言板。伝言を動かすもう 1 台の端末が要る	tool	Family mruby	retro,modern					637e68b4beedc729f0f0d1b6e7cbc5f68e0dacdbf9e662956b57cfcbf653c1f5	apps/talk_board/				3.5.2
+A	talk_board	1.0.1	Talk Board	伝言板	A message board other machines post to over Asterism. Needs a second board running Talk	ほかの端末から Asterism で書き込める伝言板。伝言を動かすもう 1 台の端末が要る	tool	Family mruby	retro,modern					637e68b4beedc729f0f0d1b6e7cbc5f68e0dacdbf9e662956b57cfcbf653c1f5	apps/talk_board/				3.5.2			1
 F	talk_board.app.toml	646
 F	talk_board.app.rb	1858
 I	talk_board.png	1016
-A	talk_client	1.0.1	Talk	伝言	Sends messages to a Talk Board on another machine over Asterism. Needs a second board running Talk Board	別の端末の伝言板へ Asterism で書き込む。伝言板を動かすもう 1 台の端末が要る	tool	Family mruby	retro,modern					27a45d2d42223642aad09dd054f557b02bba5cd42a7a70d2fb4a6d9657cf7fa2	apps/talk_client/				3.5.2
+A	talk_client	1.0.1	Talk	伝言	Sends messages to a Talk Board on another machine over Asterism. Needs a second board running Talk Board	別の端末の伝言板へ Asterism で書き込む。伝言板を動かすもう 1 台の端末が要る	tool	Family mruby	retro,modern					27a45d2d42223642aad09dd054f557b02bba5cd42a7a70d2fb4a6d9657cf7fa2	apps/talk_client/				3.5.2			1
 F	talk_client.app.toml	652
 F	talk_client.app.rb	2619
 I	talk_client.png	1282
-A	video_play	1.0.0	VideoPlay	動画再生	Plays a video file (bring your own)	動画のファイルを再生する (動画は自分で用意する)	media	Family mruby	modern					c161a781dbedb3e4635c533ab33a061324ad51de5c18601750a590b2f42a9030	apps/video_play/				3.5.2
+A	video_play	1.0.0	VideoPlay	動画再生	Plays a video file (bring your own)	動画のファイルを再生する (動画は自分で用意する)	media	Family mruby	modern					c161a781dbedb3e4635c533ab33a061324ad51de5c18601750a590b2f42a9030	apps/video_play/				3.5.2			1
 F	video_play.app.toml	655
 F	video_play.app.rb	6221
 I	video_play.png	1579
-A	walk_scroller	1.0.1	Walk Scroller	歩いて進む	Scenery that scrolls with each step of a step sensor (Asterism)	歩数センサの一歩ごとに景色が進む (Asterism)	iot	Family mruby	modern					ad60754ee372ac58e2ed19e7911349a25eb541a120044adbd48ca2519331c015	apps/walk_scroller/				3.5.2
+A	walk_scroller	1.0.1	Walk Scroller	歩いて進む	Scenery that scrolls with each step of a step sensor (Asterism)	歩数センサの一歩ごとに景色が進む (Asterism)	iot	Family mruby	modern					ad60754ee372ac58e2ed19e7911349a25eb541a120044adbd48ca2519331c015	apps/walk_scroller/				3.5.2			1
 F	walk_scroller.app.toml	732
 F	walk_scroller.app.rb	45298
 F	sample.toml	4185
@@ -408,11 +408,11 @@ F	sprites/walker_2.png	270
 F	sprites/walker_3.png	252
 F	sprites/walker_stand.png	232
 I	walk_scroller.png	4267
-A	weather	1.0.1	Weather	天気	Today's weather from the Internet (needs WiFi)	インターネットから今日の天気 (WiFi が要る)	tool	Family mruby	retro,modern					fa4c5540305677abc5de9a200607fead38b6fe704723f67e3de92bba26d5760c	apps/weather/				3.5.2
+A	weather	1.0.1	Weather	天気	Today's weather from the Internet (needs WiFi)	インターネットから今日の天気 (WiFi が要る)	tool	Family mruby	retro,modern					fa4c5540305677abc5de9a200607fead38b6fe704723f67e3de92bba26d5760c	apps/weather/				3.5.2			1
 F	weather.app.toml	626
 F	weather.app.rb	19753
 I	weather.png	1307
-A	wide_only	1.1.0	Wide Only	よこながだけ	Needs a screen wider than Retro has	Retro より広い画面が要る	demo	family-mruby	modern,web	400	200			63117368b0b3f943f4e2ddbda2ab9f55939dc4ea6319c23d8d38d91ddf5aaeee	apps/wide_only/		
+A	wide_only	1.1.0	Wide Only	よこながだけ	Needs a screen wider than Retro has	Retro より広い画面が要る	demo	family-mruby	modern,web	400	200			63117368b0b3f943f4e2ddbda2ab9f55939dc4ea6319c23d8d38d91ddf5aaeee	apps/wide_only/							1
 F	wide_only.app.toml	603
 F	wide_only.app.rb	1137
 I	wide_only.png	935

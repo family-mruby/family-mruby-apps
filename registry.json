@@ -16,6 +16,7 @@
         "modern"
       ],
       "min_os": "3.5.2",
+      "sd_ok": true,
       "base": "apps/ai_helper/",
       "sha256": "a4497ad4415926674f5c9641775b3e691bb402cad02658c9edb236040d076410",
       "images": [
@@ -59,6 +60,7 @@
         "modern"
       ],
       "min_os": "3.5.2",
+      "sd_ok": true,
       "base": "apps/area512_runner/",
       "sha256": "fc91a12e6529c325e88e9ff5e5f4a1d671f2d687fa2116851d4ca2b42a52ab63",
       "images": [
@@ -145,6 +147,7 @@
         "area512_runner"
       ],
       "min_os": "3.3.0",
+      "sd_ok": true,
       "base": "apps/area512_tour/",
       "sha256": "03045ccfbbb5cfdc072ed8bdc6a2a18bec33de992371f20279b5be99f441b75f",
       "images": [
@@ -212,6 +215,7 @@
         "modern"
       ],
       "min_os": "3.5.2",
+      "sd_ok": true,
       "base": "apps/basic_music/",
       "sha256": "96f350914923b52cc26d5f3768f7baa58020309752932c43f970a9a1f1123ebe",
       "images": [
@@ -247,6 +251,7 @@
         "modern"
       ],
       "min_os": "3.5.2",
+      "sd_ok": true,
       "base": "apps/basic_shoot/",
       "sha256": "3ff87dca634250a6e6a21d0bebb914c01c0c2dad1e25f7747e8b0cb650800050",
       "images": [
@@ -282,6 +287,7 @@
         "modern"
       ],
       "min_os": "3.5.2",
+      "sd_ok": true,
       "base": "apps/board/",
       "sha256": "8694c9aca43fc88595f0c6ad9bf8c2fb1609962329d6434019fe7e78abaf0086",
       "images": [
@@ -324,6 +330,7 @@
         "modern"
       ],
       "min_os": "3.5.2",
+      "sd_ok": true,
       "base": "apps/body_sound/",
       "sha256": "26997f6a7502873154c8d0dd80eb87814a88ee5168f8c44fc5d5cf7549c42bc3",
       "images": [
@@ -362,6 +369,7 @@
         "modern"
       ],
       "min_os": "3.5.2",
+      "sd_ok": true,
       "base": "apps/chat/",
       "sha256": "6d2b1f21a1566acf66c48ac5ccc2e0db494efde633db4cc327c2d07c2c789f8a",
       "images": [
@@ -418,6 +426,7 @@
       "min_height": 240,
       "min_os": "3.5.0",
       "stage": "dev",
+      "sd_ok": true,
       "base": "apps/dungeon_tale/",
       "sha256": "93a8afcee86d46801173d768a0a43af2816086b7e73bd60acd36ddd3d7a2c503",
       "images": [
@@ -548,6 +557,7 @@
         "modern",
         "web"
       ],
+      "sd_ok": true,
       "base": "apps/hello_store/",
       "sha256": "8c2293b0f30386e71cae9d97f610ef2153d32ada23859bd395db43418449252f",
       "images": [
@@ -583,6 +593,7 @@
         "modern"
       ],
       "min_os": "3.5.2",
+      "sd_ok": true,
       "base": "apps/i2c_kbd/",
       "sha256": "53b3c97b3311426469f08ce031fab2befc8452170b65771aa2fa6c14ac0c72ca",
       "images": [
@@ -617,6 +628,7 @@
         "modern"
       ],
       "min_os": "3.5.2",
+      "sd_ok": true,
       "base": "apps/imu/",
       "sha256": "19d358420ee4e5f5e8236ec5786d7cb3b259b1759a0d896172a475b5f77df642",
       "images": [
@@ -651,6 +663,7 @@
         "modern"
       ],
       "min_os": "3.5.2",
+      "sd_ok": true,
       "base": "apps/imu_graph/",
       "sha256": "ff2d3b2e81a7c0ef0838e0feb52eff9c265df616861f1a1541f61b0b7fb7c38d",
       "images": [
@@ -690,6 +703,7 @@
         "modern"
       ],
       "min_os": "3.5.2",
+      "sd_ok": true,
       "base": "apps/kamon/",
       "sha256": "ad98b6bc4ff5266b856457b173085a815fbd856c19c3211d522dd7976a243fcc",
       "images": [
@@ -724,6 +738,7 @@
       ],
       "min_os": "3.5.0",
       "stage": "dev",
+      "sd_ok": true,
       "base": "apps/last_words/",
       "sha256": "27f27133ef829cea403241f7297a5bc96182055a7d2ac44e65c4ffb0546e999d",
       "images": [
@@ -759,6 +774,7 @@
         "modern"
       ],
       "min_os": "3.5.2",
+      "sd_ok": true,
       "base": "apps/led_matrix/",
       "sha256": "3e36ac4d32ea884cdc5489c01bdaa61bc6545100532611dd7e52efd67e737777",
       "images": [
@@ -796,6 +812,7 @@
       "min_width": 400,
       "min_height": 240,
       "min_os": "3.5.2",
+      "sd_ok": true,
       "base": "apps/lottery/",
       "sha256": "3a8c098cdb56da8bc9eb28c0565a85a07a07c563826e6622bb60ab687a091e9d",
       "images": [
@@ -830,6 +847,7 @@
         "modern"
       ],
       "min_os": "3.5.2",
+      "sd_ok": true,
       "base": "apps/mahjong/",
       "sha256": "1adef3a48f6f1faafc4414aa9d43f7996208af85356ec62abec6ffbef6208317",
       "images": [
@@ -952,6 +970,7 @@
         "modern"
       ],
       "min_os": "3.5.2",
+      "sd_ok": true,
       "base": "apps/mic_spectrum/",
       "sha256": "d55c509db22741bed8a0f4b2161413717699e938ca9b4e488e32c7bd62d2e609",
       "images": [
@@ -987,6 +1006,7 @@
         "modern"
       ],
       "min_os": "3.5.2",
+      "sd_ok": true,
       "base": "apps/midi_apu/",
       "sha256": "c3b6075ba0712bc0614408c152b627b97109aade46efa1d174643f6ac13f219b",
       "images": [
@@ -1039,6 +1059,7 @@
       "min_height": 240,
       "min_os": "3.5.0",
       "stage": "dev",
+      "sd_ok": true,
       "base": "apps/nova_front/",
       "sha256": "58887783a2972d3a13613030dddfcd9c0a14f06d2d6ad77f6487c92bc3067cd8",
       "images": [
@@ -1146,6 +1167,7 @@
         "modern"
       ],
       "min_os": "3.5.2",
+      "sd_ok": true,
       "base": "apps/othello/",
       "sha256": "3b5d50c9d5b23a129f8c285d13ee0a60b5c597b4775d5b1b42b618f2ddcada86",
       "images": [
@@ -1191,6 +1213,7 @@
       ],
       "min_width": 320,
       "min_height": 240,
+      "sd_ok": true,
       "base": "apps/paint_pad/",
       "sha256": "e342e4a7ee95989d45cb4dbec80ae101542d304153c159ef3bd66b8572baf2e5",
       "images": [
@@ -1226,6 +1249,7 @@
         "modern"
       ],
       "min_os": "3.5.2",
+      "sd_ok": true,
       "base": "apps/piano/",
       "sha256": "7d55a0da7c260641780ef3f4243d8b9e90df3da54305bb85809cb681bb8204dc",
       "images": [
@@ -1261,6 +1285,7 @@
         "modern"
       ],
       "min_os": "3.5.2",
+      "sd_ok": true,
       "base": "apps/raycaster/",
       "sha256": "e8e517515215aa171cbe2d78137b6bb84ebf9c5c390f8f1a1c700486ab569e55",
       "images": [
@@ -1296,6 +1321,7 @@
       ],
       "min_os": "3.5.2",
       "stage": "dev",
+      "sd_ok": true,
       "base": "apps/rd_engine/",
       "sha256": "6178e7ec28cd57a382fa1cbb04d31386dbd570f97b3566f7447bef4ca8517d2b",
       "images": [
@@ -1431,6 +1457,7 @@
         "modern"
       ],
       "min_os": "3.5.2",
+      "sd_ok": true,
       "base": "apps/robo_explorer/",
       "sha256": "1c25405f80d753fb1456f4d977e8047db36fe3399f9bbe6914ea0f4c590b6116",
       "images": [
@@ -1506,6 +1533,7 @@
       },
       "min_os": "3.5.2",
       "stage": "dev",
+      "sd_ok": true,
       "base": "apps/rpg_demo/",
       "sha256": "9805417799872d6a903387aa54262aa46aef8e9cd718aace5d56ba3c204f9d6d",
       "images": [
@@ -1689,6 +1717,7 @@
         "modern"
       ],
       "min_os": "3.5.2",
+      "sd_ok": true,
       "base": "apps/shooter/",
       "sha256": "4faac54697450d53ba2d1efee72b5c007d88eb235854269cd176f17541d79497",
       "images": [
@@ -1772,6 +1801,7 @@
         "modern"
       ],
       "min_os": "3.5.2",
+      "sd_ok": true,
       "base": "apps/smf_player/",
       "sha256": "c1a4e96bc9c5e05448e04b9bc586229e688f3232a2328200e4493fcb8337bae6",
       "images": [
@@ -1840,6 +1870,7 @@
       ],
       "min_os": "3.5.2",
       "stage": "dev",
+      "sd_ok": true,
       "base": "apps/stackchan/",
       "sha256": "acad0fa050d5f053015ddf5bbdfcda95d14107acbb164602baa10a250dc998e9",
       "images": [
@@ -1883,6 +1914,7 @@
       ],
       "min_os": "3.5.2",
       "stage": "dev",
+      "sd_ok": true,
       "base": "apps/stackchan_remote/",
       "sha256": "3230d95991494cdb9a8a05380676b06f9d957befdbf62e595aceb5d3a8d3cd49",
       "images": [
@@ -1916,6 +1948,7 @@
         "modern",
         "web"
       ],
+      "sd_ok": true,
       "base": "apps/stamps_basic/",
       "sha256": "99282bc323e6ccc12e1df238e1efde76d8a88b2f99a248e2349103a9bbbf2ebe",
       "images": [
@@ -2014,6 +2047,7 @@
       },
       "min_os": "3.5.2",
       "stage": "dev",
+      "sd_ok": true,
       "base": "apps/star_well/",
       "sha256": "30aacac827f450c8c0e4b9bfd58bed67cd59437ad439401efb25cb6949311d3f",
       "images": [
@@ -2161,6 +2195,7 @@
         "modern"
       ],
       "min_os": "3.5.2",
+      "sd_ok": true,
       "base": "apps/talk_board/",
       "sha256": "637e68b4beedc729f0f0d1b6e7cbc5f68e0dacdbf9e662956b57cfcbf653c1f5",
       "images": [
@@ -2196,6 +2231,7 @@
         "modern"
       ],
       "min_os": "3.5.2",
+      "sd_ok": true,
       "base": "apps/talk_client/",
       "sha256": "27a45d2d42223642aad09dd054f557b02bba5cd42a7a70d2fb4a6d9657cf7fa2",
       "images": [
@@ -2230,6 +2266,7 @@
         "modern"
       ],
       "min_os": "3.5.2",
+      "sd_ok": true,
       "base": "apps/video_play/",
       "sha256": "c161a781dbedb3e4635c533ab33a061324ad51de5c18601750a590b2f42a9030",
       "images": [
@@ -2264,6 +2301,7 @@
         "modern"
       ],
       "min_os": "3.5.2",
+      "sd_ok": true,
       "base": "apps/walk_scroller/",
       "sha256": "ad60754ee372ac58e2ed19e7911349a25eb541a120044adbd48ca2519331c015",
       "images": [
@@ -2383,6 +2421,7 @@
         "modern"
       ],
       "min_os": "3.5.2",
+      "sd_ok": true,
       "base": "apps/weather/",
       "sha256": "fa4c5540305677abc5de9a200607fead38b6fe704723f67e3de92bba26d5760c",
       "images": [
@@ -2418,6 +2457,7 @@
       ],
       "min_width": 400,
       "min_height": 200,
+      "sd_ok": true,
       "base": "apps/wide_only/",
       "sha256": "63117368b0b3f943f4e2ddbda2ab9f55939dc4ea6319c23d8d38d91ddf5aaeee",
       "images": [

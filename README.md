@@ -312,7 +312,8 @@ examples of this shape.
 
 The store installs the manifest and the script. Anything else the app reads
 -- pictures, data, more Ruby to `require` -- goes in `app_files`, and lands
-beside the script in `/app/usr/<app_id>/`, where the app reads it.
+beside the script in the app's directory, where the app reads it (see
+"Where an app is installed" for how it finds that directory).
 
 ```toml
 app_files = ["data.txt", "assets/"]
@@ -335,6 +336,42 @@ app's, and puts it in place only once every file is there and the whole app
 matches the list's digest, so a large app needs no more memory than its
 largest file, and an install that fails leaves the app that was there as it
 was. Removing an app removes its directory with everything in it.
+
+### Where an app is installed
+
+A store puts an app in one of two places: the SD card,
+`/mnt/sd/app/usr/<app_id>/`, when a card is in, or the board's own storage,
+`/app/usr/<app_id>/`. The person installing can pick the board's storage
+(the "To SD" / "To int." button), an update goes where the app already is,
+and the launcher lists both (an app in both places is the one in
+`/app/usr`). Stores on firmware 3.6.0 and older always use `/app/usr`.
+
+So an app does not name its directory. It asks the firmware:
+
+```ruby
+# this app's own directory (no "/" at the end)
+DIR = FmrbApp.respond_to?(:app_dir) ? FmrbApp.app_dir : "/app/usr/my_game"
+require "#{DIR}/stage"
+
+# another installed app's directory, nil when it is in neither place
+engine = (FmrbApp.respond_to?(:app_dir_of) && FmrbApp.app_dir_of("rd_engine")) || "/app/usr/rd_engine"
+require "#{engine}/rd_engine"
+```
+
+`FmrbApp.app_dir` and `FmrbApp.app_dir_of(id)` come with the firmware after
+3.6.0; the `respond_to?` and the `/app/usr` after it keep the app working on
+an older one, where every app is in `/app/usr`. An icon is written as before,
+`icon = "app/usr/<app_id>/<file>"`: the launcher finds it where the app is.
+
+`rake registry` marks an app `sd_ok` (in `registry.json`, and as `1` in the
+last field of its `A` line in `registry.tsv`) when no `.rb` or `.toml` it
+installs names `/app/usr` outside a comment, except on a line that asks
+`respond_to?(:app_dir)` or `respond_to?(:app_dir_of)` first, as above. A
+store installs an app without the mark in the board's own storage even when
+a card is in, and says why before it does: the app would not find its own
+files on the card.
+
+The gems an app uses (see "Ruby gems an app uses") go where the app goes.
 
 ### Why a sidecar
 
@@ -633,6 +670,10 @@ someone installs or updates the app, the store first installs the gems that
 are missing, and what they need, to the SD card when one is in (else to the
 board's own storage when it has room). It asks before it does, naming the
 gems and their sizes, and a gem that is already there is not fetched again.
+The gems go where the app goes: an app put in the board's own storage gets
+its gems there too (a copy only on the SD card does not count for it), and
+when that storage has no room for them the store says so and installs
+nothing.
 When a gem cannot go in (no room, the network), the app is not installed
 either, and the store says why. Removing the app leaves the gems: other apps
 may use them (the store's Installed face and the shell's `gem remove` take

@@ -246,6 +246,28 @@ module Validate
     e
   end
 
+  # Whether the app finds its own files wherever the store puts it (README,
+  # "Where an app is installed"): no .rb or .toml it installs names /app/usr
+  # outside a comment, but on a line that asks the firmware first
+  # (respond_to?(:app_dir) or (:app_dir_of), the fallback for a firmware
+  # that cannot say). The registry marks such an app sd_ok; a store puts an
+  # app without the mark in the board's own storage, never on the SD card.
+  # An icon = "app/usr/<id>/..." is fine: the launcher finds it where the
+  # app is.
+  SD_OK_HARD = %r{/app/usr(?![A-Za-z0-9_])}
+
+  def self.sd_ok?(m)
+    dir = m[:dir]
+    Manifest.install_files(m).all? do |name|
+      next true unless name.end_with?(".rb") || name.end_with?(".toml")
+      File.read(File.join(dir, name)).each_line.none? do |line|
+        code = line.strip
+        next false if code.start_with?("#")
+        line.match?(SD_OK_HARD) && !line.include?("respond_to?(:app_dir")
+      end
+    end
+  end
+
   # app_gems names the Ruby gems the app uses (README, "Ruby gems an app
   # uses"): a store installs the missing ones, and what they need, before the
   # app. Each has to be a gem in gems/ (what it needs follows from gems/, so

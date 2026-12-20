@@ -383,6 +383,24 @@ module Selftest
       end
     end
 
+    SD_OK_CASES.each do |name, line, want|
+      Dir.mktmpdir("fmrb-selftest") do |dir|
+        FileUtils.cp_r("#{root}/apps/paint_pad", dir)
+        add("#{dir}/paint_pad/paint_pad.app.rb", line)
+        got = Validate.sd_ok?(Manifest.load("#{dir}/paint_pad"))
+        failures << "sd_ok, #{name}: expected #{want}, got #{got}" unless got == want
+      end
+    end
+
     failures
   end
+
+  # [name, a line added to an app's .rb, whether it is still sd_ok]
+  # (Validate.sd_ok?: the registry's mark that a store may put it on the SD card)
+  SD_OK_CASES = [
+    ["names /app/usr", 'DIR = "/app/usr/paint_pad"', false],
+    ["lists /app/usr", 'ROOT = "/app/usr"', false],
+    ["only in a comment", '# it used to be in /app/usr/paint_pad', true],
+    ["asks the firmware first", 'D = FmrbApp.respond_to?(:app_dir) ? FmrbApp.app_dir : "/app/usr/paint_pad"', true],
+  ].freeze
 end
