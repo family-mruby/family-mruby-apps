@@ -344,9 +344,16 @@ dungeon_tale のイベント（Fiber）・戦闘の計算・パーティ・セ�
 
 ## 公開に残っていること
 
-- 本体の次のリリース（3.5.3 の後。スプライトの `source_rect=`・`z=`、Modern の追加 canvas、`TileMap.from_bytes`）が出たら:
-  `runtime/release.env` をその版に、manifest の `app_min_os` をその版にし、`stage = "dev"` を外す。
-  そのリリースの端末でもう一度通して遊ぶ
-- dev/games を main へ PR（registry を作り直して）
-- 本体側と見ている白い線（notes.md の「白い線」）: 城で上に歩くと画面の一番下に一瞬白い線。別のセッションで
+2026-12-21 に見返した。本体は 3.7.0 のリリース作業中で、描画の課題（白い線ほか）は本体側で解決した（ユーザから）。
+
+- 3.7.0 が出たら: `runtime/release.env` を 3.7.0 に（3行とも。チェックサムは GitHub のリリースの .deb のもの）、
+  rd_engine と rpg_demo の manifest の `app_min_os` を 3.7.0 にし、両方の `stage = "dev"` を外す
+  （3.5.3 には `TileMap.from_bytes`・スプライトの `source_rect=`・`z=`・Modern の追加 canvas・
+  店の `app_requires_min` が無い）。star_well も同じく dev なら合わせて見る
+- 3.7.0 のランタイムと P4-Nano で通して遊ぶ: 北の関所を手形で通る、竜を封じて終わりまで。
+  城で上に歩いても白い線が出ないこと。第15段で漢字にした文のうち画面で見ていないもの（店・宿・教会・
+  イベントの多く、鎖帷子・噛・舐 などの字）。実機のメモリは `device ps` / `device info` で
+- main へ: dev/games はもう main に入っている（rd_engine の切り出しと rpg_editor も main 上）。
+  上の直しは dev/games で作り、`rake registry` をして main へ PR（出すのは頼まれてから）
+- 済: 白い線（2026-12-21、本体側で解決）。dev/games を main へ（済）
 
