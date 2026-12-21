@@ -225,9 +225,28 @@ end
   `on_create`; `flush` draws only what changed. Do not draw them every
   frame, and do not pass blocks: `handle` returns an id to `case` on.
 - Text too long for a widget is shortened with `..` by the widget.
+- Tabs (Family mruby 3.7.0, `app_min_os = "3.7.0"`):
+  `@ui.tabs(:tabs, x, y, w, h, ["Find", "Installed"], selected: 0)`;
+  `handle` returns `:tabs` only when the choice changes, `@ui.value(:tabs)`
+  is the index, `@ui.set_value` moves it. `@ui.focus(:tabs)` lets left/right
+  switch tabs from the start. Space right of the last tab is the app's.
 - A screen redrawn whole every time (a game table): draw buttons with
   `@gfx.draw_button` and register the clickable rectangles in
   `FmrbUI::HitAreas` (`clear`, `add(id, x, y, w, h)`, `id_at(x, y)`).
+
+## Web apps and Ruby gems (3.7.0)
+
+- A folder with `config.ru` and an `.app.toml` with `rack = "config.ru"` and
+  `rack_port = 8080` is a Web app: the device serves it on the network, and
+  the same folder runs with CRuby's `rackup`. Add `app_gems = ["sinatra"]`
+  for gems the store installs with the app (rack, Sinatra, mqtt and the
+  others in the store's gems list are pure Ruby from rubygems.org).
+- Sinatra's calls are deep: give such an app `task_stack_kb = 40`, and
+  `large_memory = 1`. Needs `app_min_os = "3.7.0"`.
+- CRuby threads (`Thread`, `Queue`, `Mutex`, `Monitor`) work on the boards,
+  the simulation and the Linux build (a reader thread that blocks on a
+  socket lets the app keep drawing); in the browser build there is one
+  thread only.
 
 ## Time
 
