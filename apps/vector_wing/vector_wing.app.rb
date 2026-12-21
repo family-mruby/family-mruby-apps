@@ -38,6 +38,8 @@ class VwView
     @wx = Array.new(64, 0)        # world (camera-relative) coordinates of a model's points
     @wy = Array.new(64, 0)
     @wz = Array.new(64, 0)
+    @sx = Array.new(64, 0)        # their screen positions (when in front of the near plane)
+    @sy = Array.new(64, 0)
   end
 
   def start_frame
@@ -71,28 +73,66 @@ class VwView
     line3(x0 - @cam_x, y0 - @cam_y, z0, x1 - @cam_x, y1 - @cam_y, z1, color)
   end
 
+  # A level line across the view at depth z (the ground grid's cross lines).
+  def hline(x0, x1, y, z, color)
+    return if z < NEAR
+    sy = @cy - (y - @cam_y) * FOCAL / z
+    @gfx.draw_line(@cx + (x0 - @cam_x) * FOCAL / z, sy, @cx + (x1 - @cam_x) * FOCAL / z, sy, color) unless @dry
+    @lines += 1
+  end
+
   # A model at (ox, oy, oz), rolled by (rc, rs) = cos, sin * 256 about z.
+  # Each point is moved and projected once; an edge with both ends in front
+  # is drawn from those, and only one crossing the near plane is cut.
   def model(m, ox, oy, oz, rc = 256, rs = 0)
     pts = m.pts
-    n = pts.size / 3
+    n = pts.size
+    wx = @wx
+    wy = @wy
+    wz = @wz
+    sx = @sx
+    sy = @sy
+    cx = @cx
+    cy = @cy
+    ox -= @cam_x
+    oy -= @cam_y
     i = 0
-    while i < n
-      x = pts[i * 3]
-      y = pts[i * 3 + 1]
-      @wx[i] = (x * rc - y * rs) / 256 + ox - @cam_x
-      @wy[i] = (x * rs + y * rc) / 256 + oy - @cam_y
-      @wz[i] = pts[i * 3 + 2] + oz
+    k = 0
+    while k < n
+      x = pts[k]
+      y = pts[k + 1]
+      px = (x * rc - y * rs) / 256 + ox
+      py = (x * rs + y * rc) / 256 + oy
+      pz = pts[k + 2] + oz
+      wx[i] = px
+      wy[i] = py
+      wz[i] = pz
+      if pz >= NEAR
+        sx[i] = cx + px * FOCAL / pz
+        sy[i] = cy - py * FOCAL / pz
+      end
       i += 1
+      k += 3
     end
     e = m.edges
     c = m.color
+    g = @gfx
+    dry = @dry
+    drawn = 0
     i = 0
-    while i < e.size
+    n = e.size
+    while i < n
       a = e[i]
       b = e[i + 1]
-      line3(@wx[a], @wy[a], @wz[a], @wx[b], @wy[b], @wz[b], c)
+      if wz[a] >= NEAR && wz[b] >= NEAR
+        g.draw_line(sx[a], sy[a], sx[b], sy[b], c) unless dry
+        drawn += 1
+      else
+        line3(wx[a], wy[a], wz[a], wx[b], wy[b], wz[b], c)
+      end
       i += 2
     end
+    @lines += drawn
   end
 end
 
@@ -133,6 +173,11 @@ class VectorWingApp < FmrbApp
     @fps_t = Machine.board_millis
     @fps = 0
     @spent = 0
+    @sum = 0
+    @max = 0
+    @avg = 0
+    @top = 0
+    @due = Machine.board_millis
     @gfx.set_font(:default)
   end
 
@@ -155,14 +200,27 @@ class VectorWingApp < FmrbApp
     draw
     t1 = Machine.board_millis
     @spent = t1 - t0
+    @sum += @spent
+    @max = @spent if @spent > @max
     @frames += 1
     if t1 - @fps_t >= 1000
       @fps = @frames * 1000 / (t1 - @fps_t)
+      @avg = @sum / @frames
+      @top = @max
+      @sum = 0
+      @max = 0
       @frames = 0
       @fps_t = t1
     end
-    w = FRAME_MS - @spent
-    w < 1 ? 1 : w
+    # Wait until the next frame is due, counted from when this one was due,
+    # so time the system adds to a wait does not add up frame by frame.
+    @due += FRAME_MS
+    w = @due - Machine.board_millis
+    if w < 1
+      @due = Machine.board_millis    # fell behind: start counting again
+      w = 1
+    end
+    w
   end
 
   def step
@@ -191,7 +249,7 @@ class VectorWingApp < FmrbApp
     draw_cubes(v)
     r = (@roll + 2) * 2
     v.model(@ship, @x, @y, SHIP_Z, ROLL[r], ROLL[r + 1])
-    @gfx.draw_text(4, 4, "fps #{@fps}  ms #{@spent}  lines #{v.lines}  cubes #{@cubes}#{@view.dry ? " dry" : ""}", 0xFF)
+    @gfx.draw_text(4, 4, "fps #{@fps}  ms #{@avg} max #{@top}  lines #{v.lines}  cubes #{@cubes}#{@view.dry ? " dry" : ""}", 0xFF)
     @gfx.present
   end
 
@@ -199,8 +257,7 @@ class VectorWingApp < FmrbApp
   def draw_grid(v)
     z = GRID - @scroll
     while z < FAR
-      c = z < FAR / 3 ? 0x14 : 0x0C
-      v.wline(-GRID_X, GROUND, z, GRID_X, GROUND, z, c)
+      v.hline(-GRID_X, GRID_X, GROUND, z, z < FAR / 3 ? 0x14 : 0x0C)
       z += GRID
     end
     x = -GRID_X
