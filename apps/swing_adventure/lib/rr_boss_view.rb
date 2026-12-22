@@ -6,6 +6,7 @@ class RrBossView
   BW = RrArt::BODY_W
   AW = RrArt::ARM_W
   BH = RrArt::BOSS_H
+  AH = RrArt::ARM_H          # and where the pictures facing left begin
   WAVE_R = [9, 9, 14, 14]
   ROCK_R = [6, 6, 20, 20]
   ORB_R = [11, 11, 10, 10]
@@ -46,13 +47,13 @@ class RrBossView
     c = body * 10 + arm + (b.face < 0 ? 100 : 0)
     if c != @cell
       @cell = c
-      top = b.face < 0 ? BH : 0
+      top = b.face < 0 ? AH : 0
       @body.source_rect = [body * BW, top, BW, BH]
-      @arm.source_rect = [BW * 3 + arm * AW, top, AW, BH]
+      @arm.source_rect = [BW * 3 + arm * AW, top, AW, AH]
     end
     shake = s == RrBoss::SLAM && t > 4 && t < 14 || s == RrBoss::DIE ? (t & 2) - 1 : 0
     @body.move(x - BW / 2, y + shake)
-    @arm.move(b.face < 0 ? x - AW + 16 : x - 16, y + shake)
+    @arm.move(b.face < 0 ? x - AW + 16 : x - 16, y + BH - AH + shake)
     show_thrown(b, vx, vy)
     i = 0
     while i < @marks.size

@@ -80,4 +80,5 @@ module RrArt
   BODY_W = 72
   ARM_W = 56
   BOSS_H = 96
+  ARM_H = 124
 end

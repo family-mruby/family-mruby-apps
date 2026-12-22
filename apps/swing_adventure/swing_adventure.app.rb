@@ -258,7 +258,7 @@ class SwingAdventureApp < FmrbApp
     @glow = sprite(glow, 3)
     @living = SpriteImage.new(c, width: 1040, height: 84, transparent_color: KEY, use_transparent: true)
     @things = RrThings.new(c, @living, sheet("items", 896, 32), sheet("spikes", 140, 96),
-                           sheet("boss", RrArt::BODY_W * 3 + RrArt::ARM_W * 3, RrArt::BOSS_H * 2))
+                           sheet("boss", RrArt::BODY_W * 3 + RrArt::ARM_W * 3, RrArt::ARM_H * 2))
     @info = SpriteImage.new(c, width: INFO_W, height: 12)
     @info_s = sprite(@info, 30)
     @sign = SpriteImage.new(c, width: SIGN_W, height: 18)

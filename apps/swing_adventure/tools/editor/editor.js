@@ -22,7 +22,7 @@ function laid(c) {
   if (c === "O") return [items, art.RUNNING_HOOK * 32 + 8, 8, 16, 16, 0, 0];
   if (c === "S") return [spikes, 0, 0, 54, 52, -19, 0];
   if (c === "I") return [spikes, 108, 0, 32, 96, -8, 0];
-  if (c === "Z") return [boss, 0, art.BOSS_H, art.BODY_W, art.BOSS_H, 8 - art.BODY_W / 2, 16 - art.BOSS_H];
+  if (c === "Z") return [boss, 0, art.ARM_H, art.BODY_W, art.BOSS_H, 8 - art.BODY_W / 2, 16 - art.BOSS_H];
   if (item !== undefined) return [items, item * 32, 0, 32, 32, -8, -8];
   return null;
 }

@@ -482,6 +482,8 @@ save("spikes", blank(140, 96).put(head, 0, 0).put(blink.crop(54, 0, 54, 52), 54,
 BODY_W = 72
 ARM_W = 56
 BOSS_H = 96
+ARM_H = 124                                          # the arms are taller: one goes up to the ring
+RING = [22, 112].freeze                              # RrBoss::RING_X and RING_Y: where the rope holds
 MOSSY = lambda do |r, g, b|
   l = (r * 3 + g * 5 + b * 2) / 10
   [l * 88 / 100 + 10, l * 94 / 100 + 14, l * 105 / 100 + 34]
@@ -509,28 +511,31 @@ def guardian(step)
   o.put(ORB, 3, BOSS_H - 46)
 end
 def arm(kind)
-  o = blank(ARM_W, BOSS_H)                           # the shoulder's middle is 16 from the left
+  o = blank(ARM_W, ARM_H)                            # the shoulder's middle is 16 from the left
   case kind
   when :down
-    o.put(gray(stone(16, 24)), 8, BOSS_H - 52)
-    o.put(gray(stone(24, 24)), 6, BOSS_H - 30)
+    o.put(gray(stone(16, 24)), 8, ARM_H - 52)
+    o.put(gray(stone(24, 24)), 6, ARM_H - 30)
   when :up
-    o.put(gray(stone(16, 40)), 10, BOSS_H - 52)
-    o.put(gray(stone(24, 24)), 10, BOSS_H - 74)
-    o.put(drawing(%w[..kkkkkk.. .kYYYYyyk. kYykkkkyyk kYk....kyk kYk....kyk kYk....kyk kyykkkkyyk .kyyyyyyk. ..kkkkkk..]), 17, BOSS_H - 83)
+    x = 16 + RING[0]
+    y = ARM_H - RING[1]                              # the ring's middle; the fist hangs from it
+    o.put(gray(stone(24, 24)), 8, ARM_H - 58)
+    o.put(gray(stone(16, 32)), 24, ARM_H - 80)
+    o.put(gray(stone(24, 24)), x - 12, y + 4)
+    o.put(drawing(%w[..kkkkkk.. .kYYYYyyk. kYykkkkyyk kYk....kyk kYk....kyk kYk....kyk kyykkkkyyk .kyyyyyyk. ..kkkkkk..]), x - 5, y - 4)
   else
-    o.put(gray(stone(24, 16)), 10, BOSS_H - 44)
-    o.put(gray(stone(24, 24)), 30, BOSS_H - 26)
+    o.put(gray(stone(24, 16)), 10, ARM_H - 44)
+    o.put(gray(stone(24, 24)), 30, ARM_H - 26)
   end
   o
 end
 struck = guardian(false)
 struck.pixels.map! { |c| C.a(c) < 128 || c == INK["k"] ? c : C.rgb(255, [C.g(c) + 90, 255].min, [C.b(c) + 60, 255].min) }
-boss = blank(BODY_W * 3 + ARM_W * 3, BOSS_H * 2)
+boss = blank(BODY_W * 3 + ARM_W * 3, ARM_H * 2)
 x = 0
 [guardian(false), guardian(true), struck, arm(:down), arm(:up), arm(:out)].each do |i|
   boss.put(i, x, 0)
-  boss.put(i.mirror, x, BOSS_H)
+  boss.put(i.mirror, x, ARM_H)
   x += i.width
 end
 save("boss", boss)
@@ -662,5 +667,6 @@ File.write("#{APP}/lib/rr_art.rb", <<~RUBY)
     BODY_W = #{BODY_W}
     ARM_W = #{ARM_W}
     BOSS_H = #{BOSS_H}
+    ARM_H = #{ARM_H}
   end
 RUBY
