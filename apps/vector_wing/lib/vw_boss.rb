@@ -27,6 +27,10 @@ class VwBoss
 
   attr_reader :on
 
+  def dying?
+    @on && @dying > 0
+  end
+
   def initialize(app, sin)
     @app = app
     @sin = sin
@@ -41,6 +45,7 @@ class VwBoss
   def start
     @on = true
     @x = 0
+    @y = TOP - 10
     @z = 1900
     @t = 0
     @hold = -1               # frames since it reached HOLD_Z (-1: not yet)
@@ -93,17 +98,7 @@ class VwBoss
     @gun_flash[0] -= 1 if @gun_flash[0] > 0
     @gun_flash[1] -= 1 if @gun_flash[1] > 0
     if @dying > 0
-      @dying -= 1
-      if @dying % 6 == 0
-        big = ((@dying / 6) & 1) == 1
-        s = big ? VwData::HULL : VwData::TURRET
-        @app.explode(s[0], s[1], @x + rand(181) - 90, TOP - 30 + rand(40), @z + rand(81) - 40,
-                     big ? HULL_C : TURRET_C)
-      end
-      if @dying == 0
-        @on = false
-        @app.boss_done
-      end
+      blow_up(VwData::HULL, HULL_C, VwData::TURRET, TURRET_C, @y)
       return
     end
     return if @hold < 0 || !@app.alive?
@@ -113,7 +108,7 @@ class VwBoss
       @side = 1 - @side
       @side = 1 - @side if @gun_hp[@side] <= 0
       @app.shoot_from(gun_x(@side), GUN_Y, @z + GUN_Z - 80, 0)
-      @fire = 28
+      @fire = 34
     else
       z = @z - 130
       @app.shoot_from(@x, TURRET_Y, z, 0)
@@ -121,6 +116,21 @@ class VwBoss
       @app.shoot_from(@x, TURRET_Y, z, 50)
       @fire = 42
     end
+  end
+
+  # One frame of the end: pieces a and b burst by turns around the middle,
+  # then the stage is won.
+  def blow_up(a, a_color, b, b_color, y)
+    @dying -= 1
+    if @dying % 6 == 0
+      big = ((@dying / 6) & 1) == 1
+      s = big ? a : b
+      @app.explode(s[0], s[1], @x + rand(181) - 90, y - 20 + rand(40), @z + rand(81) - 40,
+                   big ? a_color : b_color)
+    end
+    return if @dying > 0
+    @on = false
+    @app.boss_done
   end
 
   # A shot at (sx, sy) reaching depth sz this frame (swept back by reach).

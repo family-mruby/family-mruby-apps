@@ -1,4 +1,4 @@
-# Vector Wing: a wireframe 3D rail shooter (step 3: stage 1 and its boss).
+# Vector Wing: a wireframe 3D rail shooter (step 4: two stages and their bosses).
 #
 # The 3D work is the firmware's: shapes are FmrbGfx::Mesh (points and edges
 # held in C), the view is an FmrbGfx::Camera3D, and @gfx.draw_mesh /
@@ -7,20 +7,23 @@
 #
 # The world: the camera looks down +z, the ship flies at a fixed z and moves
 # in x and y; enemies and scenery come from the far fog toward the camera.
-# The shapes and the stage script are lib/vw_data.rb, the boss lib/vw_boss.rb.
+# The shapes and the stage scripts are lib/vw_data.rb, the bosses
+# lib/vw_boss.rb and lib/vw_boss2.rb.
 #
 # Keys: arrows move, Z or Space shoots (hold for more), Enter goes on after
 # a stage or the game is over, D shows the frame timing (and then B jumps
-# to the boss, for trying it), Esc quits.
+# to the boss and N to the next stage, for trying them), Esc quits.
 
 VW_DIR = ((FmrbApp.respond_to?(:app_dir_of) && FmrbApp.app_dir_of("vector_wing")) || "/app/usr/vector_wing") + "/"
 require VW_DIR + "lib/vw_data"
 require VW_DIR + "lib/vw_boss"
+require VW_DIR + "lib/vw_boss2"
 
 # One enemy: its kind, where it is, where it started (bx, by), and its clock
-# (t counts frames; below 0 it is waiting its turn in a formation).
+# (t counts frames; below 0 it is waiting its turn in a formation). vx and vy
+# are a small rock's drift.
 class VwEnemy
-  attr_accessor :on, :kind, :x, :y, :z, :bx, :by, :t, :hp, :fire, :flash, :phase
+  attr_accessor :on, :kind, :x, :y, :z, :bx, :by, :t, :hp, :fire, :flash, :phase, :vx, :vy
 
   def initialize
     @on = false
@@ -35,6 +38,8 @@ class VwEnemy
     @fire = 0
     @flash = 0
     @phase = 0
+    @vx = 0
+    @vy = 0
   end
 end
 
@@ -59,14 +64,17 @@ class VectorWingApp < FmrbApp
   SHOT_SPEED = 48
   SHOT_LEN = 90
   SHOT_GAP = 5               # frames between shots while the key is held
-  ENEMIES = 16
+  ENEMIES = 24
   BULLETS = 16
   BULLET_SPEED = 22          # how far an enemy bullet comes a frame
   DEBRIS = 160               # flying lines at once
   FX_MAX = SHOTS * 3 + BULLETS * 3 + DEBRIS
   PROPS = 24
+  STARS = 40
+  RESPAWN_INV = 150          # frames a new ship cannot be hurt
   SHIELD_MAX = 4
   LIVES = 3
+  RETICLE_C = 0x10           # a dim green, not to outshine what it aims at
   PARKED = -1000             # a line with both ends here lies behind the camera
 
   # enemy kinds
@@ -74,10 +82,13 @@ class VectorWingApp < FmrbApp
   WOBBLE = 1                 # sways side to side
   GUNNER = 2                 # slows down and shoots
   WING = 3                   # five in a line, weaving
-  RADIUS = [22, 26, 28, 22]
-  HP = [1, 1, 3, 1]
-  SCORE = [100, 150, 300, 200]
-  COLOR = [0xE0, 0xF0, 0xE3, 0xFC]
+  ROCK = 4                   # breaks into three small ones
+  PEBBLE = 5                 # a small rock, drifting
+  CHASER = 6                 # bends toward the ship
+  RADIUS = [22, 26, 28, 22, 34, 17, 22]
+  HP = [1, 1, 3, 1, 3, 1, 1]
+  SCORE = [100, 150, 300, 200, 100, 50, 250]
+  COLOR = [0xE0, 0xF0, 0xE3, 0xFC, 0xB1, 0xB1, 0xEB]
 
   # scenery and items
   MOUNTAIN = 0               # beside the way, only to look at
@@ -113,17 +124,20 @@ class VectorWingApp < FmrbApp
       @sin[i] = (Math.sin(i * 3.14159265 / 128) * 256).round
       i += 1
     end
-    @boss = VwBoss.new(self, @sin)
-    @script = VwData::STAGE1
-    @gates_all = 0
+    @bosses = [VwBoss.new(self, @sin), VwBattleship.new(self, @sin)]
+    @stars = Array.new(STARS * 6, 0)
+    @star_c = Array.new(STARS, 0xFF)
     i = 0
-    while i < @script.size
-      @gates_all += 1 if @script[i][1] == :gate
+    while i < STARS
+      place_star(i * 6, 20 + rand(FAR))
+      @star_c[i] = [0xFF, 0xB6, 0x9B, 0xDA][i & 3]
       i += 1
     end
     @grid = Array.new((CROSS + LONG) * 6, 0)
     fill_long_lines
     @enemies = Array.new(ENEMIES) { VwEnemy.new }
+    @live = Array.new(ENEMIES, nil)
+    @live_n = 0
     @shx = Array.new(SHOTS, 0)
     @shy = Array.new(SHOTS, 0)
     @shz = Array.new(SHOTS, 0)
@@ -145,7 +159,8 @@ class VectorWingApp < FmrbApp
     @d = Array.new(DEBRIS * 10, 0)
     @dc = Array.new(DEBRIS, 0)
     @dnext = 0
-    @dtime = 0                   # frames until every debris line is gone
+    @dfirst = 0                  # the oldest line still flying, and how many
+    @dcount = 0                  # follow it round the table
     # every loose 3D line of a frame (shots, bullets, debris) goes in one call
     @fx = Array.new(FX_MAX * 6, PARKED)
     @fxc = Array.new(FX_MAX, 0xFF)
@@ -174,10 +189,25 @@ class VectorWingApp < FmrbApp
     @lives = LIVES
     @shield = SHIELD_MAX
     @over = false
-    start_stage
+    start_stage(0)
   end
 
-  def start_stage
+  # Stage n (from 0); the score, the ships and the shield stay.
+  def start_stage(n)
+    @stage = n
+    s = VwData::STAGES[n]
+    @name = s[0]
+    @place = s[1]
+    @ground = s[2]
+    @script = s[3]
+    @boss = @bosses[n]
+    @gates_all = 0
+    i = 0
+    while i < @script.size
+      @gates_all += 1 if @script[i][1] == :gate
+      i += 1
+    end
+    @rocks = 0
     @clear = false
     @dead = 0
     @inv = 60
@@ -235,6 +265,9 @@ class VectorWingApp < FmrbApp
       when :tall then prop(TALL, ev[2], GROUND, SPAWN_Z, 256)
       when :short then prop(SHORT, ev[2], GROUND, SPAWN_Z, 256)
       when :gate then prop(GATE, ev[2], GROUND, SPAWN_Z, 256)
+      when :rock then spawn(ROCK, ev[2], ev[3], SPAWN_Z, 0)
+      when :chaser then spawn(CHASER, ev[2], ev[3], SPAWN_Z, 0)
+      when :ring then prop(RING, ev[2], ev[3], SPAWN_Z, 256)
       when :warn then @warn = 100
       when :boss then @boss.start
       end
@@ -260,12 +293,17 @@ class VectorWingApp < FmrbApp
     GC.start
   end
 
-  def add_score(n)
-    @score += n
+  # called by the battleship
+  def launch_chaser(x, y, z)
+    spawn(CHASER, x, y, z, 0)
   end
 
-  def ship_x
-    @x
+  def last_stage?
+    @stage == VwData::STAGES.size - 1
+  end
+
+  def add_score(n)
+    @score += n
   end
 
   def alive?
@@ -284,11 +322,12 @@ class VectorWingApp < FmrbApp
       @held[sc] = true
       @debug = !@debug if sc == FmrbConst::KEY_D
       skip_to_boss if sc == FmrbConst::KEY_B && @debug && alive? && !@boss.on
+      start_stage(@stage + 1) if sc == FmrbConst::KEY_N && @debug && alive? && !last_stage?
       if sc == FmrbConst::KEY_ENTER
         if @over
           reset_game
         elsif @clear
-          start_stage              # no stage 2 yet: stage 1 again
+          last_stage? ? reset_game : start_stage(@stage + 1)
         end
       end
       stop if sc == FmrbConst::KEY_ESC
@@ -381,7 +420,7 @@ class VectorWingApp < FmrbApp
       @boss.stop
     else
       @shield = SHIELD_MAX
-      @inv = 90
+      @inv = RESPAWN_INV
       @x = 0
       @y = 0
       @roll = 0
@@ -405,6 +444,19 @@ class VectorWingApp < FmrbApp
 
   def move_shots
     boss = @boss
+    # the enemies there are, gathered once for all the shots
+    es = @enemies
+    n = 0
+    i = 0
+    while i < ENEMIES
+      e = es[i]
+      if e.on && e.t >= 0
+        @live[n] = e
+        n += 1
+      end
+      i += 1
+    end
+    @live_n = n
     i = 0
     while i < SHOTS
       if @shon[i]
@@ -430,11 +482,12 @@ class VectorWingApp < FmrbApp
     sx = @shx[i]
     sy = @shy[i]
     sz = @shz[i]
-    es = @enemies
+    es = @live
+    n = @live_n
     k = 0
-    while k < ENEMIES
+    while k < n
       e = es[k]
-      if e.on && e.t >= 0
+      if e.on                    # not broken by a shot just before
         r = RADIUS[e.kind]
         ez = e.z
         if sz >= ez - r && sz - SHOT_SPEED - 20 <= ez + r &&
@@ -443,7 +496,12 @@ class VectorWingApp < FmrbApp
           e.hp -= 1
           if e.hp <= 0
             @score += SCORE[e.kind]
-            @killed += 1
+            if e.kind == ROCK
+              @rocks += 1
+              split_rock(e)
+            elsif e.kind != PEBBLE
+              @killed += 1
+            end
             if e.kind == WING
               @wing_hits += 1
               if @wing_hits == 5        # the whole formation: a ring
@@ -460,6 +518,18 @@ class VectorWingApp < FmrbApp
         end
       end
       k += 1
+    end
+  end
+
+  # Three small rocks drift apart from where a big one was.
+  def split_rock(e)
+    j = 0
+    while j < 3
+      p = spawn(PEBBLE, e.x, e.y, e.z, 0)
+      return unless p
+      p.vx = (j - 1) * 3 + rand(3) - 1
+      p.vy = j == 1 ? 2 : -1 - rand(2)
+      j += 1
     end
   end
 
@@ -497,7 +567,7 @@ class VectorWingApp < FmrbApp
         e.fire = 30 + rand(30)
         e.flash = 0
         e.phase = phase
-        @appeared += 1
+        @appeared += 1 if kind != ROCK && kind != PEBBLE
         return e
       end
       k += 1
@@ -529,6 +599,18 @@ class VectorWingApp < FmrbApp
               shoot_from(e.x, e.y, e.z - 40, 0)
               e.fire = 40
             end
+          when ROCK
+            e.z -= SPEED
+          when PEBBLE
+            e.z -= SPEED
+            e.x += e.vx if t < 40
+            e.y += e.vy if t < 20
+          when CHASER
+            e.z -= 13
+            if e.z > SHIP_Z + 120 && alive?     # past that it flies on straight
+              e.x += (@x - e.x).clamp(-3, 3)
+              e.y += (@y - e.y).clamp(-2, 2)
+            end
           else
             e.z -= 14
             e.x = e.bx + sn[(t * 3) & 255] * 90 / 256
@@ -541,7 +623,7 @@ class VectorWingApp < FmrbApp
             r = RADIUS[e.kind]
             if (e.x - @x).abs < r + 26 && (e.y - @y).abs < r + 8
               kill_enemy(e)            # a crash: it breaks, no points
-              damage(2)
+              damage(1)
             end
           end
         end
@@ -571,8 +653,8 @@ class VectorWingApp < FmrbApp
   # Mountains come by themselves, one side then the other. Everything
   # flows with the ground; what crosses the ship's depth is checked.
   def move_props
-    @mtn_t -= 1
-    if @mtn_t <= 0
+    @mtn_t -= 1 if @ground
+    if @ground && @mtn_t <= 0
       @mtn_t = 22
       @mtn_side = -@mtn_side
       prop(MOUNTAIN, @mtn_side * (260 + rand(160)), GROUND, SPAWN_Z, 256 + rand(200))
@@ -658,7 +740,7 @@ class VectorWingApp < FmrbApp
   end
 
   def damage(n)
-    return if @inv > 0
+    return if @inv > 0 || @boss.dying?   # the stage is won: no more harm
     @shield -= n
     @flash = 6
     @inv = 20
@@ -679,6 +761,11 @@ class VectorWingApp < FmrbApp
       b = edges[i + 1] * 3
       s = @dnext
       @dnext = (s + 1) % DEBRIS
+      if @dcount < DEBRIS
+        @dcount += 1
+      else
+        @dfirst = @dnext         # full: the oldest made room
+      end
       k = s * 10
       mx = (pts[a] + pts[b]) / 2
       my = (pts[a + 1] + pts[b + 1]) / 2
@@ -696,26 +783,29 @@ class VectorWingApp < FmrbApp
       @dc[s] = color
       i += 2
     end
-    @dtime = 36                  # longer than any line lives
   end
 
-  # The lines fly, fall a little and turn (half of them about z, half about x).
+  # The lines fly, fall a little (not in space) and turn (half of them
+  # about z, half about x).
   def move_debris
-    return if @dtime == 0        # nothing has broken lately: skip the table
-    @dtime -= 1
     d = @d
-    k = 0
-    lim = DEBRIS * 10
-    odd = false
-    while k < lim
+    while @dcount > 0 && d[@dfirst * 10 + 9] <= 0    # the oldest are gone
+      @dfirst = (@dfirst + 1) % DEBRIS
+      @dcount -= 1
+    end
+    fall = @ground ? 1 : 0
+    s = @dfirst
+    n = @dcount
+    while n > 0
+      k = s * 10
       life = d[k + 9]
       if life > 0
         d[k] += d[k + 3]
         d[k + 1] += d[k + 4]
         d[k + 2] += d[k + 5]
-        d[k + 4] -= 1
+        d[k + 4] -= fall
         hy = d[k + 7]
-        if odd
+        if (s & 1) == 1
           hz = d[k + 8]
           d[k + 7] = (hy * 250 - hz * 56) / 256
           d[k + 8] = (hy * 56 + hz * 250) / 256
@@ -726,8 +816,8 @@ class VectorWingApp < FmrbApp
         end
         d[k + 9] = life - 1
       end
-      odd = !odd
-      k += 10
+      s = (s + 1) % DEBRIS
+      n -= 1
     end
   end
 
@@ -737,7 +827,7 @@ class VectorWingApp < FmrbApp
     clear_user_area(FmrbGfx::BLACK)
     g = @gfx
     cam = @cam
-    n = draw_grid(g, cam)
+    n = @ground ? draw_grid(g, cam) : draw_stars(g, cam)
     n += draw_props(g, cam)
     n += @boss.draw(g, cam)
     n += draw_enemies(g, cam)
@@ -786,6 +876,31 @@ class VectorWingApp < FmrbApp
     g.draw_lines3d(a, cam, 0x14)
   end
 
+  # A star is a short line along the way, k its first number in @stars.
+  def place_star(k, z)
+    a = @stars
+    a[k] = a[k + 3] = rand(1401) - 700
+    a[k + 1] = a[k + 4] = rand(801) - 400
+    a[k + 2] = z
+    a[k + 5] = z + 30
+  end
+
+  def draw_stars(g, cam)
+    a = @stars
+    k = 0
+    while k < STARS * 6
+      z = a[k + 2] - 16
+      if z < 20
+        place_star(k, z + FAR)
+      else
+        a[k + 2] = z
+        a[k + 5] = z + 30
+      end
+      k += 6
+    end
+    g.draw_lines3d(a, cam, @star_c)
+  end
+
   def draw_props(g, cam)
     ms = @prop_meshes
     n = 0
@@ -822,6 +937,10 @@ class VectorWingApp < FmrbApp
           n += g.draw_mesh(ms[WOBBLE], cam, e.x, e.y, e.z, yaw: t * 16, color: c)
         when GUNNER
           n += g.draw_mesh(ms[GUNNER], cam, e.x, e.y, e.z, color: c)
+        when ROCK, PEBBLE
+          n += g.draw_mesh(ms[e.kind], cam, e.x, e.y, e.z, yaw: t * 10, roll: t * 6, color: c)
+        when CHASER
+          n += g.draw_mesh(ms[CHASER], cam, e.x, e.y, e.z, roll: t * 20, color: c)
         else       # leans into its turn
           n += g.draw_mesh(ms[WING], cam, e.x, e.y, e.z,
                            roll: -sn[(t * 3 + 64) & 255] / 2, color: c)
@@ -907,8 +1026,9 @@ class VectorWingApp < FmrbApp
     end
     d = @d
     dc = @dc
-    s = @dtime == 0 ? DEBRIS : 0
-    while s < DEBRIS
+    s = @dfirst
+    left = @dcount
+    while left > 0
       q = s * 10
       life = d[q + 9]
       if life > 0
@@ -928,7 +1048,8 @@ class VectorWingApp < FmrbApp
         c[j] = life > 27 ? 0xFF : (life > 10 ? dc[s] : dim(dc[s], life))
         j += 1
       end
-      s += 1
+      s = (s + 1) % DEBRIS
+      left -= 1
     end
     m = j
     p = @fxp
@@ -955,7 +1076,7 @@ class VectorWingApp < FmrbApp
     a = @ret
     j = square(a, 0, cam.project(@x, @y, SHIP_Z + 400), 9)
     j = square(a, j, cam.project(@x, @y, SHIP_Z + 900), 5)
-    g.draw_lines(a, 0x1C) if j == 32
+    g.draw_lines(a, RETICLE_C) if j == 32
   end
 
   def square(a, j, p, r)
@@ -1008,20 +1129,20 @@ class VectorWingApp < FmrbApp
       g.fill_rect(bx + 1, @h - 12, (bw - 2) * @boss.hp / @boss.hp_max, 5, 0xE3)
     end
     if @banner > 0 && !@over
-      center(g, 70, "STAGE 1", 0xFF)
-      center(g, 84, "THE PLAINS", 0x9B)
+      center(g, 30, @name, 0xFF)
+      center(g, 44, @place, 0x9B)
     end
-    center(g, 70, "WARNING", 0xE0) if @warn > 0 && (@tick & 8) == 0
+    center(g, 44, "WARNING", 0xE0) if @warn > 0 && (@tick & 8) == 0
     center(g, 24, @msg, 0x7E) if @msg_t > 0 && @msg
     if @clear
       g.fill_rect(@w / 2 - 80, 50, 160, 116, 0)
       g.draw_rect(@w / 2 - 80, 50, 160, 116, 0x5B)
-      center(g, 60, "STAGE 1 CLEAR", 0xFF)
+      center(g, 60, "#{@name} CLEAR", 0xFF)
       center(g, 84, "SCORE #{@score}", 0xFF)
       center(g, 98, "ENEMIES #{@killed} / #{@appeared}", 0xB6)
-      center(g, 112, "GATES #{@gates} / #{@gates_all}", 0xB6)
+      center(g, 112, @gates_all > 0 ? "GATES #{@gates} / #{@gates_all}" : "ROCKS #{@rocks}", 0xB6)
       center(g, 126, "SHIELD +2", 0x7E)
-      center(g, 150, "ENTER: PLAY AGAIN", 0x9B)
+      center(g, 150, last_stage? ? "ENTER: PLAY AGAIN" : "ENTER: NEXT STAGE", 0x9B)
     end
     if @over
       center(g, @h / 2 - 12, "GAME OVER", 0xFF)

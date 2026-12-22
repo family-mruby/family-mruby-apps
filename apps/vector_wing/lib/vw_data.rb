@@ -5,12 +5,19 @@
 # game puts them on the ground); the others are centred on their middle.
 
 module VwData
+  # a lumpy rock; the small one is the same at half the size
+  ROCK = [
+    [-34, 4, -6,  -12, 30, -10,  20, 26, 6,  36, -2, -8,  14, -30, 4,  -20, -26, -4,
+     2, 4, -34,  -4, -2, 32],
+    [0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 0, 6, 0, 6, 1, 6, 3, 6, 4, 7, 0, 7, 2, 7, 3, 7, 5]
+  ]
+
   SHIP = [
     [0, 0, 34,  -32, -4, -8,  32, -4, -8,  0, 9, -6,  0, -5, -10,  -12, -2, -8,  12, -2, -8],
     [0, 1, 0, 2, 0, 3, 0, 4, 1, 5, 2, 6, 5, 3, 6, 3, 5, 4, 6, 4, 1, 3, 2, 3]
   ]
 
-  # enemies, by kind (DART, WOBBLE, GUNNER, WING)
+  # enemies, by kind (DART, WOBBLE, GUNNER, WING, ROCK, PEBBLE, CHASER)
   ENEMY = [
     # dart: a pyramid pointing at the player
     [[0, 0, -30,  -18, -12, 15,  18, -12, 15,  18, 12, 15,  -18, 12, 15],
@@ -24,7 +31,12 @@ module VwData
      [0, 1, 1, 2, 2, 3, 3, 0, 4, 5, 5, 6, 6, 7, 7, 4, 0, 4, 1, 5, 2, 6, 3, 7, 8, 9]],
     # wing: a chevron with a fin
     [[0, 0, -22,  -28, 0, 14,  28, 0, 14,  0, 0, 8,  0, 10, 6],
-     [0, 1, 0, 2, 1, 3, 2, 3, 0, 4, 1, 4, 2, 4]]
+     [0, 1, 0, 2, 1, 3, 2, 3, 0, 4, 1, 4, 2, 4]],
+    ROCK,
+    [ROCK[0].map { |v| v / 2 }, ROCK[1]],
+    # chaser: three claws round a spike
+    [[0, 0, -30,  0, 24, 4,  -21, -12, 4,  21, -12, 4,  0, 0, 16],
+     [0, 1, 0, 2, 0, 3, 4, 1, 4, 2, 4, 3, 1, 2, 2, 3, 3, 1]]
   ]
 
   # scenery and items, by kind (MOUNTAIN, TALL, SHORT, GATE, RING)
@@ -68,12 +80,22 @@ module VwData
      [0, 1, 1, 2, 2, 3, 3, 0, 4, 5, 5, 6, 6, 7, 7, 4, 0, 4, 1, 5, 2, 6, 3, 7, 8, 9]
   ]
 
+  # the battleship's hull, lying across the view: bow at -x, stern at +x
+  BATTLESHIP = [
+    [-150, -18, -26,  -150, 14, -26,  -150, 14, 26,  -150, -18, 26,
+     165, -18, -30,  165, 14, -30,  165, 14, 30,  165, -18, 30,
+     -215, 2, 0,  200, -10, 0,  200, 10, 0,  -150, -2, -26,  165, -2, -30],
+    [0, 1, 1, 2, 2, 3, 3, 0, 4, 5, 5, 6, 6, 7, 7, 4, 0, 4, 1, 5, 2, 6, 3, 7,
+     8, 0, 8, 1, 8, 2, 8, 3, 9, 4, 9, 7, 10, 5, 10, 6, 9, 10, 11, 12]
+  ]
+
   # Stage 1, the ground: [frame, word, a, b] by frame (30 frames a second).
   #   :dart x y / :wobble x y phase / :gunner x y / :wings x  -- enemies
   #   :tall x / :short x / :gate x                              -- on the ground
-  #   :warn  -- WARNING; :boss -- the tank comes
+  #   :rock x y / :chaser x y / :ring x y                   -- in space
+  #   :warn  -- WARNING; :boss -- the stage's boss comes
   STAGE1 = [
-    [120, :dart, -40, 0], [135, :dart, 0, 10], [150, :dart, 40, 0],
+    [120, :dart, -90, 20], [135, :dart, 90, 20], [150, :dart, -80, -10],
     [240, :wobble, -60, 20, 0], [250, :wobble, 60, 20, 128],
     [330, :short, 0], [370, :tall, -80], [400, :tall, 80],
     [480, :wings, 0],
@@ -103,5 +125,44 @@ module VwData
     [3420, :dart, -60, 0], [3430, :dart, 0, 20], [3440, :dart, 60, 0], [3460, :dart, -30, 40], [3470, :dart, 30, 40],
     [3560, :warn],
     [3680, :boss]
+  ]
+
+  # Stage 2, space
+  STAGE2 = [
+    [110, :rock, -80, 20], [150, :rock, 80, -10], [190, :rock, 0, 40],
+    [270, :chaser, -100, 40], [300, :chaser, 100, 0],
+    [380, :wings, 0],
+    [500, :rock, -40, 0], [515, :rock, 60, 30], [530, :rock, -100, 40], [545, :rock, 10, -30],
+    [640, :gunner, -60, 40], [660, :gunner, 60, 0],
+    [800, :chaser, 0, 60], [820, :chaser, -110, -20], [840, :chaser, 110, -20],
+    [930, :wobble, -60, 0, 0], [940, :wobble, 60, 40, 128],
+    [1030, :ring, -60, 20],
+    [1060, :rock, 0, 0], [1080, :rock, 90, 40], [1100, :rock, -90, -20], [1120, :rock, 40, 10],
+    [1220, :wings, -40],
+    [1340, :gunner, 0, 50], [1360, :rock, -70, 10], [1380, :rock, 70, 10],
+    [1500, :dart, -100, 0], [1510, :dart, -50, 20], [1520, :dart, 0, 40], [1530, :dart, 50, 20], [1540, :dart, 100, 0],
+    [1640, :chaser, -80, 50], [1655, :chaser, 80, 50], [1670, :chaser, 0, -30],
+    [1770, :ring, 80, -10],
+    [1800, :rock, -100, 0], [1812, :rock, -40, 40], [1824, :rock, 20, -20], [1836, :rock, 80, 30], [1848, :rock, -20, 10],
+    [1980, :wings, 40],
+    [2090, :gunner, -80, 20], [2100, :gunner, 80, 40], [2150, :chaser, 0, 20],
+    [2280, :wobble, -70, 40, 0], [2290, :wobble, 70, 0, 64], [2300, :wobble, 0, 20, 128],
+    [2400, :rock, 100, 50], [2415, :rock, 40, 0], [2430, :rock, -30, 30], [2445, :rock, -90, -20],
+    [2560, :chaser, -110, 0], [2575, :chaser, 110, 0], [2590, :chaser, -50, 60], [2605, :chaser, 50, 60],
+    [2720, :ring, 0, 30],
+    [2760, :wings, 0], [2880, :gunner, 0, 0],
+    [2980, :rock, -60, -20], [2992, :rock, 60, 40], [3004, :rock, 0, 10], [3016, :rock, -100, 40], [3028, :rock, 100, -20],
+    [3160, :dart, -60, 0], [3170, :dart, 60, 0], [3185, :chaser, 0, 50],
+    [3280, :wings, -40],
+    [3400, :ring, 40, 10],
+    [3480, :warn],
+    [3600, :boss]
+  ]
+
+  # The stages in order: name, place, over the ground or in space, script.
+  # The boss of stage n is the app's @bosses[n].
+  STAGES = [
+    ["STAGE 1", "THE PLAINS", true, STAGE1],
+    ["STAGE 2", "THE ROCK BELT", false, STAGE2]
   ]
 end
