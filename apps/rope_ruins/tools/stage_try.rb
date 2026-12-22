@@ -6,6 +6,7 @@
 require_relative "../lib/rr_art"
 require_relative "../lib/rr_map"
 require_relative "../lib/rr_player"
+require_relative "../lib/rr_world"
 
 module StageTry
   module_function
@@ -33,32 +34,58 @@ module StageTry
     end
   end
 
-  # One random run; the seconds it took, or nil.
+  # One random run, with the creatures and three hearts as in the game; the
+  # seconds it took, or nil.
   def random_run(map, from, target, rng)
+    play(map, from, rng, 450) { |q, _| q.x / 256 >= target && q.ground }
+  end
+
+  # Plays on from a flag at random, two steps of the explorer a frame as the
+  # game does, until the block says it is there. wander: goes left as well.
+  def play(map, from, rng, frames, wander: false)
     q = RrPlayer.new(map)
     q.put(*from)
+    w = RrWorld.new(map)
     hold = 0
     back = 0
-    900.times do |s|
-      q.look_for_hook if s.even?
-      if q.rope
-        q.press_jump if q.throw == 0 && q.vx > 200 && q.x > q.ax && rng.rand < 0.08
-      else
-        if q.ground && rng.rand < 0.06
-          q.press_jump
-          hold = 25
-        end
-        q.press_rope if q.near >= 0 && !q.ground && rng.rand < 0.12
-        back = 20 if rng.rand < 0.004
-      end
+    n = (1..frames).find do |_|
+      back = 8 + rng.rand(wander ? 70 : 10) if back < -6 && rng.rand < (wander ? 0.02 : 0.008)
       back -= 1
-      hold -= 1
       dx = q.rope && q.vx.negative? ? -1 : (back.positive? ? -1 : 1)
-      q.step(dx, q.rope && rng.rand < 0.3 ? -1 : 0, hold.positive?)
-      return nil if dead?(map, q)
-      return s / 60.0 if q.x / 256 >= target && q.ground
+      dy = 0
+      if q.rope
+        q.press_jump if q.throw == 0 && q.vx.abs > 200 && (q.x - q.ax) * q.vx > 0 && rng.rand < 0.14
+        dy = rng.rand < 0.75 ? -1 : 1 if rng.rand < 0.3
+      elsif q.ground && w.foes.any? { |e| e.on && ((e.x / 16 - q.x / 256) * q.face).between?(0, 74) && (e.y / 16 - q.y / 256).abs < 26 } && rng.rand < 0.7
+        q.press_rope if q.near < 0
+        dx = 0
+      else
+        if q.ground && rng.rand < 0.12
+          q.press_jump
+          hold = 2 + rng.rand(12)
+        end
+        q.press_rope if q.near >= 0 && !q.ground && rng.rand < 0.22
+      end
+      hold -= 1
+      2.times { q.step(dx, dy, hold.positive?) }
+      q.look_for_hook
+      break if w.step(q) || q.y / 256 > map.h * 16 + 40
+      yield q, w
     end
-    nil
+    w.again                           # puts the fallen floors back in the map
+    n && n / 30.0
+  end
+
+  # For each jewel: from the flag before it, how many of the wandering tries
+  # took it.
+  def jewels(map, tries = 1500)
+    flags = map.flags.each_slice(2).to_a
+    map.jewels.each_slice(2).map do |x, y|
+      from = flags.select { |f| f[0] <= x }.last || flags.first
+      rng = Random.new(1)
+      got = Array.new(tries) { play(map, from, rng, 600, wander: true) { |q, _| (q.x / 256 - x).abs < 17 && (q.y / 256 - 13 - y).abs < 22 } }.compact
+      { at: [x / 16, y / 16], from: from[0] / 16, tries: tries, got: got.size, best: got.min }
+    end
   end
 
   # What is in reach from square (col, row): the ways of a few jumps and, for

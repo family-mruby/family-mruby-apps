@@ -13,7 +13,7 @@
 #       each time the file is saved checks it, sends it, and has the game
 #       show it from where the explorer stands. Ctrl-C ends it.
 #
-# FILE is data/test.txt when left out. A page to draw in: tools/editor.rb.
+# FILE is data/stage1.txt when left out. A page to draw in: tools/editor.rb.
 
 APP = File.expand_path("..", __dir__)
 ROOT = File.expand_path("../..", APP)
@@ -21,11 +21,15 @@ require_relative "stage_try"
 
 def check(file)
   map = RrMap.new(File.read(file))
-  puts "#{file}: #{map.w}x#{map.h}, #{map.flags.size / 2} flags, #{map.hooks.size / 2} hooks, #{map.targets.size / 2} creatures"
+  puts "#{file}: #{map.w}x#{map.h}, #{map.flags.size / 2} flags, #{map.hooks.size / 2} hooks, #{map.foes.size / 3} creatures, " \
+       "#{map.coins.size / 2} coins, #{map.cherries.size / 2} cherries, #{map.jewels.size / 2} jewels"
   warn "  no goal (G)" unless map.goal_x
   StageTry.sections(map).each do |s|
     say = s[:got].zero? ? "NOBODY got through (of #{s[:tries]})" : format("%5.1f %% got through, the fastest in %.1f s", s[:got] * 100.0 / s[:tries], s[:best])
     puts format("  column %3d to %3d: %s", s[:from], s[:to], say)
+  end
+  StageTry.jewels(map).each do |j|
+    puts format("  jewel at %d,%d: %s from the flag at %d", *j[:at], j[:got].zero? ? "NOBODY took it" : format("%.1f %% took it, the fastest in %.1f s", j[:got] * 100.0 / j[:tries], j[:best]), j[:from])
   end
 end
 
@@ -69,7 +73,7 @@ end
 
 cmd = ARGV.shift
 board = !ARGV.delete("--board").nil?
-file = File.expand_path(ARGV.shift || "#{APP}/data/test.txt")
+file = File.expand_path(ARGV.shift || "#{APP}/data/stage1.txt")
 begin
   case cmd
   when "check" then check(file)

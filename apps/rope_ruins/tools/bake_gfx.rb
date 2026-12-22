@@ -30,7 +30,8 @@ class ChunkyPNG::Image
 end
 
 INK = { "k" => 0x332c3fff, "h" => 0xf0e0b0ff, "H" => 0xc8a878ff, "r" => 0xe03838ff, "R" => 0xa02840ff, "b" => 0x8a5038ff,
-        "f" => 0xb84430ff, "y" => 0xf0b040ff, "Y" => 0xffe070ff, "g" => 0x7c7888ff, "w" => 0xf4f4f4ff, "." => 0 }.freeze
+        "f" => 0xb84430ff, "y" => 0xf0b040ff, "Y" => 0xffe070ff, "g" => 0x7c7888ff, "w" => 0xf4f4f4ff,
+        "o" => 0xc07818ff, "W" => 0xffe8ffff, "L" => 0xf090f0ff, "M" => 0xd050d0ff, "D" => 0x8c2c98ff, "." => 0 }.freeze
 
 def png(f) = ChunkyPNG::Image.from_file(f)
 def blank(w, h) = ChunkyPNG::Image.new(w, h, 0)
@@ -151,6 +152,13 @@ add.(:PEBBLE2, square(112, 112))
 long = prop("platform-long")
 add.(:FLOOR, long.crop(0, 0, 16, 16))
 add.(:FLOOR2, long.crop(16, 0, 16, 16))
+crumble = prop("small-platform")
+crumble.pixels.map! { |c| C.a(c) < 128 ? c : C.rgb([C.r(c) + 40, 255].min, [C.g(c) + 44, 255].min, [C.b(c) + 40, 255].min) }
+[[4, 1, 6, 4], [11, 2, 9, 5]].each { |l| line(crumble, *l, 1, INK["k"]) }
+add.(:CRUMBLE, crumble)
+cracked = crumble.dup
+[[3, 1, 6, 5], [6, 5, 5, 8], [10, 1, 9, 6], [9, 6, 12, 8], [1, 3, 4, 7], [13, 1, 14, 6]].each { |l| line(cracked, *l, 1, INK["k"]) }
+add.(:CRACKED, cracked)
 add.(:SPIKES, blank(16, 16).put(prop("spikes"), 0, 6))
 add.(:HOOK, blank(16, 16).put(square(16, 320), 0, -5).put(drawing(%w[
   ..kkkk..
@@ -202,15 +210,64 @@ save("tiles", sheet)
 
 # --- the scenery, once for each stage's light --------------------------------
 
+MID_TOP = 86                 # nothing but sky above: not laid over the screen
 LIGHT = { "day" => nil }.freeze
 LIGHT.each do |name, tint|
   save("far_#{name}", png("#{ART}/back.png"), tint)                          # 384 wide, meets itself
-  mid = blank(528, 240)
-  3.times { |i| mid.put(png("#{ART}/middle.png"), i * 176, [86, 104, 95][i]) }
+  mid = blank(528, 240 - MID_TOP)                    # stands on the bottom of the screen
+  3.times { |i| mid.put(png("#{ART}/middle.png"), i * 176, [86, 104, 95][i] - MID_TOP) }
   save("mid_#{name}", mid, tint)
 end
 
-save("frog", png("#{ART}/foes/frog-idle.png"))
+# --- the creatures and the puff they go up in ---------------------------------
+# 40x42 a picture, standing on the bottom; facing left, below facing right.
+
+def cells(file, w, n) = Array.new(n) { |i| s = png("#{ART}/#{file}.png"); s.crop(i * w, 0, w, s.height) }
+THING_W = 40
+THING_H = 42
+kinds = { FROG: cells("foes/frog-idle", 35, 4), FROG_HOP: cells("foes/frog-jump", 35, 3).drop(1),
+          RUNNER: cells("foes/opossum", 36, 6), EAGLE: cells("foes/eagle", 40, 4), PUFF: cells("fx/puff", 40, 6) }
+things = blank(THING_W * kinds.sum { |_, c| c.size }, THING_H * 2)
+thing_at = {}
+at = 0
+kinds.each do |k, list|
+  thing_at[k] = at
+  list.each do |c|
+    p = blank(THING_W, THING_H).put(c, (THING_W - c.width) / 2, THING_H - c.height)
+    things.put(p, at * THING_W, 0)
+    things.put(p.mirror, at * THING_W, THING_H)
+    at += 1
+  end
+end
+save("things", things)
+
+# --- what can be taken, and the marks at the top of the screen; 32x32 each -----
+
+COINS = [
+  %w[...kkkkkk... .kkYYYYYYkk. .kYYyyyyyYok kYYyyyyyyyok kYyyykkyyyok kYyyyYkyyyok kYyyyYkyyyok kYyyyYkyyyok kYYyyyyyyyok .kYyyyyyyok. .kkooooookk. ...kkkkkk...],
+  %w[..kkkk.. .kYYYyk. kYYyyyok kYyyyyok kYykyyok kYykyyok kYykyyok kYykyyok kYyyyyok kYyyyyok .kyyyok. ..kkkk..],
+  %w[.kk. kYok kYok kYok kYok kYok kYok kYok kYok kYok kYok .kk.]
+].map { |r| drawing(r) }
+JEWEL = %w[
+  ...kkkkkkkkkkkkkk... ..kLLLMMWWWWMMLLLk.. .kLLLMMWWWWWWMMLLLk. kMMMMMMMMMMMMMMMMMMk kDDMMMLLLLLLLLMMMDDk
+  .kDDMMLLLLLLLLMMDDk. ..kDDMMLLLLLLMMDDk.. ...kDDMLLLLLLMDDk... ....kDDMLLLLMDDk.... .....kDMLLLLMDk.....
+  ......kDMLLMDk...... .......kDLLDk....... ........kDDk........ .........kk.........].freeze
+HEART = %w[..kkk..kkk.. .krrrkkrrrk. krwwrrrrrrRk krwrrrrrrrRk krrrrrrrrrRk krrrrrrrrRRk .krrrrrrRRk. ..krrrrRRk.. ...krrRRk... ....kRRk.... .....kk.....].freeze
+items = { COIN: [COINS[0], COINS[1], COINS[2], COINS[1].mirror], CHERRY: cells("fx/cherry", 21, 5),
+          JEWEL: ["LMWD", "WLWM", "LMLD", "WMWD"].map { |t| drawing(JEWEL.map { |r| r.tr("LMWD", t) }) },
+          GLINT: cells("fx/glint", 32, 4), HEART: [drawing(HEART)], NO_HEART: [drawing(HEART.map { |r| r.tr("rRw", "ggg") })],
+          NO_JEWEL: [drawing(JEWEL.map { |r| r.tr("LMWD", "gggg") })] }
+sheet = blank(32 * items.sum { |_, c| c.size }, 32)
+item_at = {}
+at = 0
+items.each do |k, list|
+  item_at[k] = at
+  list.each do |c|
+    sheet.put(c, at * 32 + (32 - c.width) / 2, (32 - c.height) / 2)
+    at += 1
+  end
+end
+save("items", sheet)
 
 File.write("#{APP}/lib/rr_art.rb", <<~RUBY)
   # Rope and Ruins: where the pictures are in data/gfx. Made by
@@ -227,5 +284,13 @@ File.write("#{APP}/lib/rr_art.rb", <<~RUBY)
     HERO_W = #{CELL_W}
     HERO_H = #{CELL_H}
   #{FRAMES.each_with_index.group_by { |f, _| f[0] }.map { |k, v| "  #{k.upcase} = #{v[0][1]}" }.join("\n")}
+    # things.png: #{THING_W}x#{THING_H} a picture, facing left, below facing right
+    THING_W = #{THING_W}
+    THING_H = #{THING_H}
+  #{thing_at.map { |k, v| "  #{k} = #{v}" }.join("\n")}
+    # the nearer scenery begins this far down the screen
+    MID_TOP = #{MID_TOP}
+    # items.png: 32x32 a picture
+  #{item_at.map { |k, v| "  #{k} = #{v}" }.join("\n")}
   end
 RUBY

@@ -87,6 +87,16 @@ class RrPlayer
     end
   end
 
+  # Struck: thrown back (dir: which way) and up. On the rope they hold on.
+  def knock(dir, up)
+    return if @rope
+    @vx = dir * 420
+    @vy = -up
+    @ground = false
+    @held = false
+    @whip = 0
+  end
+
   def drop
     @rope = false
     @throw = 0
@@ -288,6 +298,6 @@ class RrPlayer
     l = (@x / 256 - HALF) / 16
     r = (@x / 256 + HALF) / 16
     return true if @map.solid?(l, ty) || @map.solid?(r, ty)
-    was <= ty * 16 && (@map.at(l, ty) == 61 || @map.at(r, ty) == 61)
+    was <= ty * 16 && (@map.ledge?(l, ty) || @map.ledge?(r, ty))
   end
 end

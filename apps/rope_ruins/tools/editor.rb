@@ -39,8 +39,8 @@ class StageEditor
     case [req.method, req.path]
     in ["GET", "/"] then file("#{__dir__}/editor/index.html", "text/html; charset=utf-8")
     in ["GET", "/editor.js"] then file("#{__dir__}/editor/editor.js", "text/javascript; charset=utf-8")
-    in ["GET", %r{\A/gfx/(tiles|frog|hero)\.png\z}] then file("#{APP}/data#{req.path}", "image/png")
-    in ["GET", "/api/start"] then json(stages: names, stand: RrArt::STAND)
+    in ["GET", %r{\A/gfx/(tiles|things|items)\.png\z}] then file("#{APP}/data#{req.path}", "image/png")
+    in ["GET", "/api/start"] then json(stages: names, stand: RrArt::STAND, art: RrArt.constants.to_h { |c| [c, RrArt.const_get(c)] })
     in ["GET", %r{\A/api/stage/(\w+)\z}] then json(read($1))
     in ["PUT", %r{\A/api/stage/(\w+)\z}] then json(write($1, body(req)))
     in ["POST", "/api/render"] then json(render(body(req)["text"]))
@@ -131,5 +131,8 @@ rescue Errno::EADDRINUSE
   abort "port #{port} is in use: is the editor running already? (http://localhost:#{port}/, or --port N)"
 end
 puts "stage editor: http://localhost:#{server.port}/ (Ctrl-C ends)"
-trap("INT") { server.stop }
-server.run
+begin
+  server.run
+rescue Interrupt
+  puts
+end

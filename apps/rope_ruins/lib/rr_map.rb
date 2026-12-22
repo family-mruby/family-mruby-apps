@@ -2,19 +2,25 @@
 #
 # A stage is a text file, a character a square:
 #   (space) or .  nothing         #  earth          %  carved stone
-#   =  a floor to jump through    ^  spikes         o  a hook for the rope
-#   F  a flag (start again here)  G  the door out   E  a creature
+#   =  a floor to jump through    ~  one that falls when stood on
+#   ^  spikes                     o  a hook for the rope
+#   F  a flag (start again here)  G  the door out
+#   f  a frog   w  a runner   e  an eagle (where it hangs in the air)
+#   *  a coin   +  a cherry   $  a hidden jewel
 # These stand on their square, growing right and up. Only to look at:
 #   T tree   P palm   p pine   b bush   r rock   s skulls   m mushrooms   i sign
 # As hard as stone (two squares each way, c one):
 #   K stone face   k stone block   C big crate   c crate
-# A line that starts with ; is a remark. A short line is filled up with nothing.
+# A line that starts with ; is a remark; one with ;i is what a sign says, from
+# the left on: ";i Japanese | English". A short line is filled up with nothing.
 
 class RrMap
   TILE = 16
-  MARKS = " .#%=o^E" + RrArt::STAND.keys.join
+  MARKS = " .#%=~o^fwe*+$" + RrArt::STAND.keys.join
   HARD = "KkCc"
-  attr_reader :w, :h, :hooks, :flags, :targets, :goal_x
+  # x, y of each, flat, in pixels: hooks, coins, cherries and jewels the
+  # middle, flags, creatures (with their character before) and signs the feet
+  attr_reader :w, :h, :hooks, :flags, :foes, :coins, :cherries, :jewels, :signs, :words, :goal_x, :goal_y
 
   # strict false (the editor's, for a stage half made): no flag and any size
   # will do.
@@ -23,14 +29,22 @@ class RrMap
     @rows = []
     @hooks = []                # x, y of each middle, flat
     @flags = []
-    @targets = []
+    @foes = []
+    @coins = []
+    @cherries = []
+    @jewels = []
+    @signs = []
+    @words = []                # what the signs say: [Japanese, English]
     @goal_x = nil
     @w = 0
     n = 0
     text.split("\n").each do |l|
       n += 1
       l = l.chomp("\r")
-      next if l.start_with?(";")
+      if l.start_with?(";")
+        @words << l[2..-1].split("|").map { |t| t.strip } if l.start_with?(";i")
+        next
+      end
       check_line(l, n)
       @rows << l
       @w = l.size if l.size > @w
@@ -48,8 +62,14 @@ class RrMap
         case @rows[y][x]
         when "o" then @hooks << x * TILE + 8 << y * TILE + 8
         when "F" then @flags << x * TILE + 8 << (y + 1) * TILE
-        when "E" then @targets << x * TILE + 8 << (y + 1) * TILE
-        when "G" then @goal_x = x * TILE
+        when "f", "w", "e" then @foes << @rows[y][x] << x * TILE + 8 << (y + 1) * TILE
+        when "*" then @coins << x * TILE + 8 << y * TILE + 8
+        when "+" then @cherries << x * TILE + 8 << y * TILE + 8
+        when "$" then @jewels << x * TILE + 8 << y * TILE + 8
+        when "i" then @signs << x * TILE + 16 << (y + 1) * TILE
+        when "G"
+          @goal_x = x * TILE
+          @goal_y = (y + 1) * TILE
         end
         y += 1
       end
@@ -146,6 +166,17 @@ class RrMap
     c == 35 || c == 37 || c == 38
   end
 
+  # A floor that holds only from above?
+  def ledge?(x, y)
+    c = at(x, y)
+    c == 61 || c == 126 || c == 33
+  end
+
+  # A falling floor's square: 126 whole, 33 cracked, 46 gone.
+  def set_floor(x, y, code)
+    @rows[y].setbyte(x, code)
+  end
+
   # Earth or stone, for the looks: it goes on past the top and the bottom.
   def full?(x, y)
     c = at(x, y.clamp(0, @h - 1))
@@ -167,6 +198,8 @@ class RrMap
       RrArt::EARTH + open
     when 61 then RrArt::FLOOR + (x & 1)
     when 111 then RrArt::HOOK
+    when 126 then RrArt::CRUMBLE
+    when 33 then RrArt::CRACKED
     when 94 then RrArt::SPIKES
     else y < @h && x < @w ? @over[y].getbyte(x) : 0
     end

@@ -4,12 +4,21 @@
 
 const $ = (id) => document.getElementById(id);
 const THINGS = [
-  ["#", "土"], ["%", "石"], ["=", "床"], ["^", "針"], ["o", "掛け具"], ["F", "旗"], ["G", "出口"], ["E", "敵"],
+  ["#", "土"], ["%", "石"], ["=", "床"], ["^", "針"], ["o", "掛け具"], ["F", "旗"], ["G", "出口"], ["~", "落ちる床"],
+  ["f", "かえる"], ["w", "走る獣"], ["e", "ワシ"], ["*", "コイン"], ["+", "実"], ["$", "隠し宝"],
   ["K", "石の顔"], ["k", "石の箱"], ["c", "木箱"], ["C", "大木箱"],
   ["T", "木"], ["P", "やし"], ["p", "松"], ["b", "茂み"], ["r", "岩"], ["s", "骨"], ["m", "きのこ"], ["i", "看板"], [".", "消す"],
 ];
-const PLAIN = { "#": 2, "%": 18, "=": 35, "^": 37, "o": 38 };
-let stand, tiles, frog;
+let stand, art, tiles, things, items;
+// A square's own picture, for the ones that are a single square.
+const plain = (c) => ({ "#": art.EARTH + 1, "%": art.STONE + 1, "=": art.FLOOR, "~": art.CRUMBLE, "^": art.SPIKES, "o": art.HOOK })[c];
+// What is laid over the squares: sheet, x, y, w, h of the picture, and where its corner is from the square's.
+function laid(c) {
+  const foe = { f: art.FROG, w: art.RUNNER, e: art.EAGLE }[c], item = { "*": art.COIN, "+": art.CHERRY, "$": art.JEWEL }[c];
+  if (foe !== undefined) return [things, foe * art.THING_W, 0, art.THING_W, art.THING_H, 8 - art.THING_W / 2, 16 - art.THING_H];
+  if (item !== undefined) return [items, item * 32, 0, 32, 32, -8, -8];
+  return null;
+}
 let name, version, remarks = [], rows = [], saved = "";
 let pics = [], undo = [], redo = [];
 let tool = "pen", thing = "#", last = [0, 0], over = null, drag = null;
@@ -44,7 +53,10 @@ function draw() {
     if (n) cx.drawImage(tiles, n % 32 * 16, (n >> 5) * 16, 16, 16, x * S, y * S, S, S);
   }
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++)
-    if (rows[y][x] === "E") cx.drawImage(frog, 0, 0, 35, 32, (x * 16 - 9) * z, (y * 16 - 16) * z, 35 * z, 32 * z);
+  {
+    const p = laid(rows[y][x]);
+    if (p) cx.drawImage(p[0], p[1], p[2], p[3], p[4], (x * 16 + p[5]) * z, (y * 16 + p[6]) * z, p[3] * z, p[4] * z);
+  }
   if (reach) drawReach(z, S);
   if (drag?.box) {
     const [x0, y0, x1, y1] = corners(drag.from, over || drag.from);
@@ -253,8 +265,9 @@ function palette() {
   for (const [c, label] of THINGS) {
     const b = document.createElement("button"), v = document.createElement("canvas"), g = v.getContext("2d");
     b.dataset.c = c; b.title = c; v.width = v.height = 32; g.imageSmoothingEnabled = false;
-    if (PLAIN[c]) g.drawImage(tiles, PLAIN[c] % 32 * 16, (PLAIN[c] >> 5) * 16, 16, 16, 0, 0, 32, 32);
-    else if (c === "E") g.drawImage(frog, 0, 0, 35, 32, 0, 0, 32, 30);
+    const n = plain(c), p = laid(c);
+    if (n) g.drawImage(tiles, n % 32 * 16, (n >> 5) * 16, 16, 16, 0, 0, 32, 32);
+    else if (p) g.drawImage(p[0], p[1], p[2], p[3], p[4], p[3] > 32 ? -4 : 0, p[4] > 32 ? -10 : 0, p[3], p[4]);
     else if (stand[c]) {
       const [n, w, h] = stand[c], s = Math.min(32 / w, 32 / h, 32);
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = n + y * w + x; g.drawImage(tiles, i % 32 * 16, (i >> 5) * 16, 16, 16, (32 - w * s) / 2 + x * s, 32 - h * s + y * s, s, s); }
@@ -266,8 +279,8 @@ function palette() {
 }
 (async () => {
   try {
-    const d = await api("GET", "/api/start"); stand = d.stand;
-    [tiles, frog] = await Promise.all([image("/gfx/tiles.png"), image("/gfx/frog.png")]);
+    const d = await api("GET", "/api/start"); stand = d.stand; art = d.art;
+    [tiles, things, items] = await Promise.all(["tiles", "things", "items"].map((n) => image(`/gfx/${n}.png`)));
     palette(); fill(d.stages); await open(d.stages[0]);
     const m = $("main"); m.scrollTop = m.scrollHeight;
   } catch (e) { tell(e); }

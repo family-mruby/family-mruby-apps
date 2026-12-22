@@ -5,7 +5,8 @@
 # The movement is lib/rr_player.rb (no drawing, 60 steps a second), the
 # camera lib/rr_camera.rb, the stage and its canvas lib/rr_map.rb, the stage
 # data/*.txt, the pictures data/gfx (made by tools/bake_gfx.rb, which writes
-# lib/rr_art.rb).
+# lib/rr_art.rb). The creatures, the coins and what they do are
+# lib/rr_world.rb, shown by lib/rr_things.rb.
 #
 # What is drawn: the map on a see-through ring canvas over the scenery, and
 # the explorer, the rope (a row of dots) and the words as sprites on it.
@@ -14,32 +15,41 @@
 # pictures a second: doc/notes.md.) They are made before anything moves.
 #
 # Keys: left and right run, Z or Space jumps (off the rope too), X the rope,
-# up and down take it in and let it out, R back to the flag, N on to
-# the next one, L reads the stage's file again, D the timing, Esc quits.
+# up and down take it in and let it out, P or Esc pauses. For work on the
+# game: R back to the flag, N on to the next one, L reads the stage's file
+# again, K starts where the stage editor says, D shows the timing.
 
 RR_DIR = ((FmrbApp.respond_to?(:app_dir_of) && FmrbApp.app_dir_of("rope_ruins")) || "/app/usr/rope_ruins") + "/"
 require RR_DIR + "lib/rr_art"
 require RR_DIR + "lib/rr_map"
 require RR_DIR + "lib/rr_player"
 require RR_DIR + "lib/rr_camera"
+require RR_DIR + "lib/rr_world"
+require RR_DIR + "lib/rr_things"
 
 class RopeRuinsApp < FmrbApp
   FRAME_MS = 33
+  SHOW_AT = 17               # ms from a frame's beginning to its showing
   W = 426
   H = 240
   KEY = 0x01                 # the see-through colour everywhere
   FAR_W = 768                # the layers' canvases; the scenery repeats after this
   MID_W = 528
+  MID_H = H - RrArt::MID_TOP
   FAR_SPEED = 6              # of 32: how much of the camera's way a layer goes
   MID_SPEED = 14
   LINKS = 14                 # the rope's dots
-  BACK = 120                 # frames until a broken target stands again
+  PANEL_W = 240
+  PANEL_H = 120
+  SIGN_W = 300
+  HURT_FACE = 16             # frames of the face after a hurt
   INFO_W = 290
 
   def on_create
     @gfx.clear(FmrbGfx::BLACK)
     @gfx.present
-    @stage = "test"
+    @stage = "stage1"
+    @ja = FmrbI18n.lang == "ja"
     @map = read_map
     @pl = RrPlayer.new(@map)
     @cam = RrCamera.new
@@ -51,15 +61,17 @@ class RopeRuinsApp < FmrbApp
     @tick = 0
     @falls = 0
     @flag = 0
-    stand_foes
+    new_world
+    @mode = :play              # :pause, :clear
+    @began = Machine.board_millis
     @frames = 0
     @sum = 0
     @max = 0
     @late = 0
     @fps_t = Machine.board_millis
     @due = @fps_t
+    @made = false
     start_at_flag
-    say("Arrows run  Z jump  X rope  R again  N next")
     GC.start
   end
 
@@ -67,20 +79,9 @@ class RopeRuinsApp < FmrbApp
     RrMap.new(File.open(RR_DIR + "data/" + @stage + ".txt", "r") { |f| f.read })
   end
 
-  # A sprite for each target of the map.
-  def stand_foes
-    n = @map.targets.size / 2
-    while @foes.size < n
-      f = sprite(@frog, 2)
-      f.source_rect = [0, 0, 35, 32]
-      @foes << f
-    end
-    i = n
-    while i < @foes.size
-      @foes[i].move(-600, -600)
-      i += 1
-    end
-    @hits = Array.new(n, 0)      # frames until it stands again
+  def new_world
+    @world = RrWorld.new(@map)
+    @things.world = @world
   end
 
   # The stage's file was changed (tools/stage.rb watch sends it and presses
@@ -92,9 +93,15 @@ class RopeRuinsApp < FmrbApp
     @pl.map = m
     @ring.map = m
     @flag = 0 if @flag >= m.flags.size
+    @mode = :play
+    @panel_s.move(-600, -600)
     @cam.size(m.w * 16, m.h * 16)
-    stand_foes
-    say("stage read again: #{m.w}x#{m.h}")
+    new_world
+    if @debug
+      say("stage read again: #{m.w}x#{m.h}")
+    else
+      @info_s.move(-600, -600)     # what was wrong with it before is put right
+    end
     GC.start
   rescue => e
     say(e.message)
@@ -118,22 +125,23 @@ class RopeRuinsApp < FmrbApp
   # over them.
   def make_layers
     a = create_canvas_gfx(width: FAR_W, height: H, z_offset: 1)
-    lay(a, "far_day", 384, FAR_W)
-    b = create_canvas_gfx(width: MID_W, height: H, z_offset: 2, transparent: true, transparent_color: KEY)
-    lay(b, "mid_day", MID_W, MID_W)
+    lay(a, "far_day", 384, FAR_W, H, 0)
+    b = create_canvas_gfx(width: MID_W, height: MID_H, z_offset: 2, transparent: true, transparent_color: KEY)
+    lay(b, "mid_day", MID_W, MID_W, MID_H, RrArt::MID_TOP)
     @layers = [a, b]
   end
 
-  # Fills a canvas w wide with a picture pw wide, side by side.
-  def lay(canvas, name, pw, w)
-    img = SpriteImage.new(canvas, width: pw, height: H)
+  # Fills a canvas w wide with a picture pw wide and h high, side by side, and
+  # puts it y down the screen.
+  def lay(canvas, name, pw, w, h, y)
+    img = SpriteImage.new(canvas, width: pw, height: h)
     img.load_bmp(picture(name))
     x = 0
     while x < w
-      canvas.draw_tile_raw(img.id, 0, 0, pw, H, x, 0)
+      canvas.draw_tile_raw(img.id, 0, 0, pw, h, x, 0)
       x += pw
     end
-    canvas.present(0, 0)
+    canvas.present(0, y)
     img.destroy                # the canvas has it now
   end
 
@@ -176,22 +184,81 @@ class RopeRuinsApp < FmrbApp
       g.draw_circle(8, 10, 5, 0xFE)
     end
     @glow = sprite(glow, 3)
-    @frog = sheet("frog", 140, 32)
-    @foes = []
+    @things = RrThings.new(c, sheet("things", 880, 84), sheet("items", 640, 32))
     @info = SpriteImage.new(c, width: INFO_W, height: 12)
-    @info_s = sprite(@info, 9)
+    @info_s = sprite(@info, 30)
+    @sign = SpriteImage.new(c, width: SIGN_W, height: 18)
+    @sign_s = sprite(@sign, 21)
+    @sign_n = -1
+    @panel = SpriteImage.new(c, width: PANEL_W, height: PANEL_H)
+    @panel_s = sprite(@panel, 25)
   end
 
   def sprite(image, z) = SpriteInstance.new(@front, image, x: -600, y: -600, z: z)
 
-  # Words at the top left, drawn only when they change.
+  # Words for work on the game, at the bottom.
   def say(text)
     @info.draw do |g|
       g.fill_rect(0, 0, INFO_W, 12, 0x00)
       g.set_font(:default)
       g.draw_text(3, 2, text, 0xFF)
     end
-    @info_s.move(4, 4)
+    @info_s.move(4, 224)
+  end
+
+  # What a sign says, while the explorer stands by it.
+  def read_sign(x, y)
+    l = @map.signs
+    n = -1
+    i = 0
+    while i < l.size
+      n = i / 2 if (x - l[i]).abs < 52 && (y - l[i + 1]).abs < 40
+      i += 2
+    end
+    return if n == @sign_n
+    @sign_n = n
+    w = n >= 0 ? @map.words[n] : nil
+    return @sign_s.move(-600, -600) if w.nil?
+    t = @ja ? w[0] : (w[1] || w[0])
+    @sign.draw do |g|
+      g.fill_rect(0, 0, SIGN_W, 18, 0x44)
+      g.draw_rect(0, 0, SIGN_W, 18, 0xD1)
+      write(g, SIGN_W, 3, t, 0xFF)
+    end
+    @sign_s.move((W - SIGN_W) / 2, 32)
+  end
+
+  # A line of Japanese or English in the middle of a picture w wide.
+  def write(g, w, y, text, color)
+    if @ja
+      g.set_font(:ja, 12)
+    else
+      g.set_font(:default)
+    end
+    g.draw_text((w - wide(text)) / 2, y, text, color)
+    g.set_font(:default)
+  end
+
+  # How wide a line comes out: 6 dots a letter, 12 a Japanese one.
+  def wide(text)
+    n = 0
+    text.each_char { |c| n += c.bytesize > 1 ? 12 : 6 }
+    n
+  end
+
+  # Lines in the middle of the screen: [text, colour] each.
+  def panel(lines)
+    @panel.draw do |g|
+      g.fill_rect(0, 0, PANEL_W, PANEL_H, 0x44)
+      g.draw_rect(0, 0, PANEL_W, PANEL_H, 0xD1)
+      g.draw_rect(2, 2, PANEL_W - 4, PANEL_H - 4, 0x88)
+      i = 0
+      while i < lines.size
+        write(g, PANEL_W, 10 + i * 17, lines[i][0], lines[i][1])
+        i += 1
+      end
+    end
+    @panel_s.move((W - PANEL_W) / 2, 64)
   end
 
   # ---- input --------------------------------------------------------------
@@ -202,58 +269,127 @@ class RopeRuinsApp < FmrbApp
       sc = ev[:scancode]
       return if @held[sc]
       @held[sc] = true
+      return key_in_panel(sc) if @mode != :play
       case sc
       when FmrbConst::KEY_Z, FmrbConst::KEY_SPACE then @pl.press_jump
       when FmrbConst::KEY_X then @pl.press_rope
+      when FmrbConst::KEY_P, FmrbConst::KEY_ESC then pause
       when FmrbConst::KEY_R then start_at_flag
       when FmrbConst::KEY_L then reload_map
       when FmrbConst::KEY_K then start_from_file
-      when FmrbConst::KEY_N                 # for trying a place: the next flag
+      when FmrbConst::KEY_N
         @flag = (@flag + 2) % @map.flags.size
         start_at_flag
       when FmrbConst::KEY_D
         @debug = !@debug
         @info_s.move(-600, -600) unless @debug
-      when FmrbConst::KEY_ESC then stop
       end
     when :key_up
       @held[ev[:scancode]] = false
     end
   end
 
+  def pause
+    @mode = :pause
+    @paused_at = Machine.board_millis
+    panel([[@ja ? "一時停止" : "PAUSE", 0xFC], ["", 0], [@ja ? "Enter  つづける" : "Enter  go on", 0xFF], [@ja ? "Esc  やめる" : "Esc  quit", 0xFF]])
+  end
+
+  def key_in_panel(sc)
+    case sc
+    when FmrbConst::KEY_K then start_from_file
+    when FmrbConst::KEY_ESC then stop
+    when FmrbConst::KEY_P, FmrbConst::KEY_ENTER
+      if @mode == :pause
+        @began += Machine.board_millis - @paused_at
+        @mode = :play
+        @panel_s.move(-600, -600)
+      elsif @tick - @cleared > 20
+        play_again
+      end
+    end
+  end
+
+  # Out of the door.
+  def clear_stage
+    @mode = :clear
+    @cleared = @tick
+    s = (Machine.board_millis - @began) / 1000
+    w = @world
+    sec = s % 60
+    lines = [[@ja ? "面 1 クリア" : "STAGE 1 CLEAR", 0xFC],
+             [(@ja ? "時間  " : "Time  ") + "#{s / 60}:#{sec < 10 ? "0" : ""}#{sec}", 0xFF],
+             [(@ja ? "コイン  " : "Coins  ") + "#{w.got_coins} / #{@map.coins.size / 2}", 0xFF],
+             [(@ja ? "隠し宝  " : "Jewels  ") + "#{w.got_jewels} / #{@map.jewels.size / 2}", 0xFF],
+             [(@ja ? "やられた回数  " : "Falls  ") + @falls.to_s, 0xFF],
+             [@ja ? "Enter  もう一度" : "Enter  again", 0xB6]]
+    panel(lines)
+    GC.start
+  end
+
+  def play_again
+    @map = read_map
+    @pl.map = @map
+    @ring.map = @map
+    @mode = :play
+    @panel_s.move(-600, -600)
+    @flag = 0
+    @falls = 0
+    new_world
+    start_at_flag
+    @began = Machine.board_millis
+  end
+
   # ---- the frame ----------------------------------------------------------
 
+  # A frame is made, then shown SHOW_AT after it began, by an update of its
+  # own: making one takes 6 to 20 ms on a P4-Nano, and shown as soon as each
+  # was ready they came at uneven times and one in twenty was never seen.
   def on_update
-    t0 = Machine.board_millis
+    t = Machine.board_millis
+    if @made
+      @made = false
+      show
+      @due += FRAME_MS
+      return wait_for(@due)
+    end
     @tick += 1
     step
     draw
+    @made = true
+    count(t)
+    wait_for(@due + SHOW_AT)
+  end
+
+  # Milliseconds until then. Far behind, the count begins again from now.
+  def wait_for(at)
+    w = at - Machine.board_millis
+    return w if w > 0
+    @due -= w if w < -FRAME_MS
+    1
+  end
+
+  # The timing for D, from when the frame began.
+  def count(t0)
     t1 = Machine.board_millis
     d = t1 - t0
     @sum += d
     @max = d if d > @max
-    @late += 1 if d > FRAME_MS
+    @late += 1 if d > SHOW_AT
     @frames += 1
-    if t1 - @fps_t >= 2000
-      if @debug
-        say("#{@frames * 1000 / (t1 - @fps_t)} fps  #{@sum / @frames} ms  max #{@max}  over #{@late}  falls #{@falls}")
-      end
-      @frames = 0
-      @sum = 0
-      @max = 0
-      @late = 0
-      @fps_t = t1
+    return if t1 - @fps_t < 2000
+    if @debug
+      say("#{@frames * 1000 / (t1 - @fps_t)} fps  #{@sum / @frames} ms  max #{@max}  late #{@late}  falls #{@falls}")
     end
-    @due += FRAME_MS
-    w = @due - Machine.board_millis
-    if w < 1
-      @due = Machine.board_millis
-      w = 1
-    end
-    w
+    @frames = 0
+    @sum = 0
+    @max = 0
+    @late = 0
+    @fps_t = t1
   end
 
   def step
+    return if @mode != :play
     pl = @pl
     h = @held
     dx = 0
@@ -269,10 +405,21 @@ class RopeRuinsApp < FmrbApp
     x = pl.x / 256
     y = pl.y / 256
     touch_flags(x, y)
-    lash(x, y) if pl.whip > 4 && pl.whip < RrPlayer::WHIP - 3
-    if y > @map.h * 16 + 40 || @map.at(x / 16, (y - 4) / 16) == 94
+    read_sign(x, y)
+    if @world.step(pl) || y > @map.h * 16 + 40
       @falls += 1
       start_at_flag
+    elsif @map.goal_x && pl.ground && x > @map.goal_x + 6 && (y - @map.goal_y).abs < 8
+      clear_stage
+    end
+    f = @world.changed
+    if f.size > 0                # a floor cracked, fell or came back
+      i = 0
+      while i < f.size
+        @ring.again(f[i], f[i + 1])
+        i += 2
+      end
+      f.clear
     end
     @cam.follow(pl.x / 256, pl.y / 256, pl.ground, pl.rope)
   end
@@ -282,6 +429,7 @@ class RopeRuinsApp < FmrbApp
     i = 0
     while i < f.size
       if (x - f[i]).abs < 10 && (y - f[i + 1]).abs < 48
+        @world.heal if i != @flag
         @flag = i
         @map.raise_flag(i) do |fx, fy|
           @ring.again(fx, fy)
@@ -293,22 +441,11 @@ class RopeRuinsApp < FmrbApp
     end
   end
 
-  # What stands in the whip's way falls.
-  def lash(x, y)
-    t = @map.targets
-    i = 0
-    while i < @hits.size
-      d = (t[i * 2] - x) * @pl.face
-      if @hits[i] == 0 && d > 0 && d < RrPlayer::WHIP_LONG + 24 && (t[i * 2 + 1] - y).abs < 20
-        @hits[i] = BACK
-      end
-      i += 1
-    end
-  end
-
   def start_at_flag
     @pl.put(@map.flags[@flag], @map.flags[@flag + 1])
+    @world.again
     look_here
+    GC.start
   end
 
   # The camera goes to the explorer at once.
@@ -317,13 +454,18 @@ class RopeRuinsApp < FmrbApp
   end
 
   def draw
-    vx = @cam.x
-    vy = @cam.y
-    stamped = @ring.look(vx, vy)
-    place(vx, vy)
+    @vx = @cam.x
+    @vy = @cam.y
+    @stamped = @ring.look(@vx, @vy)
+    place(@vx, @vy)
+  end
+
+  def show
+    vx = @vx
+    vy = @vy
     @layers[0].set_viewport(vx * FAR_SPEED / 32 % FAR_W, 0, W, H)
-    @layers[1].set_viewport(vx * MID_SPEED / 32 % MID_W, 0, W, H)
-    @front.present(0, 0) if stamped
+    @layers[1].set_viewport(vx * MID_SPEED / 32 % MID_W, 0, W, MID_H)
+    @front.present(0, 0) if @stamped
     @front.set_viewport(vx % (RrRing::W * 16), vy % (RrRing::H * 16), W, H)
     @gfx.present
   end
@@ -333,7 +475,8 @@ class RopeRuinsApp < FmrbApp
     x = pl.x / 256 - vx
     y = pl.y / 256 - vy
     show_hero(pl)
-    @man_s.move(x - RrArt::HERO_W / 2, y - RrArt::HERO_H)
+    blink = @mode == :play && @world.safe > 0 && @world.safe < RrWorld::SAFE - HURT_FACE && (@tick & 2) == 0
+    @man_s.move(blink ? -600 : x - RrArt::HERO_W / 2, y - RrArt::HERO_H)
     hx = x + pl.face * 14        # the paw: out ahead, or up on the rope
     hy = y - 11
     if pl.rope
@@ -373,19 +516,14 @@ class RopeRuinsApp < FmrbApp
       @glow.move(-600, -600)
       @glowing = false
     end
-    t = @map.targets
-    i = 0
-    while i < @hits.size
-      @hits[i] -= 1 if @hits[i] > 0
-      gone = @hits[i] > 10 || (@hits[i] > 0 && (@hits[i] & 2) == 0)
-      @foes[i].move(gone ? -600 : t[i * 2] - 17 - vx, t[i * 2 + 1] - 32 - vy)
-      i += 1
-    end
+    @things.show(vx, vy)
   end
 
   # The picture for what the explorer is doing.
   def show_hero(pl)
-    n = if pl.whip > 0 || pl.throw > 0 then RrArt::WHIP
+    n = if @mode == :clear then RrArt::GLAD
+        elsif @world.safe > RrWorld::SAFE - HURT_FACE && !pl.rope then RrArt::HURT
+        elsif pl.whip > 0 || pl.throw > 0 then RrArt::WHIP
         elsif pl.rope then RrArt::SWING
         elsif !pl.ground then pl.vy < 0 ? RrArt::UP : RrArt::DOWN
         elsif pl.vx.abs > 60
