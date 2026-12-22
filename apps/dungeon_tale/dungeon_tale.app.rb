@@ -44,6 +44,7 @@ class DungeonTaleApp < FmrbApp
   HELP = ["help_walk", "help_turn", "help_act", "help_panel"]
 
   def on_create
+    FmrbApp.set_cursor_visible(false)      # played with keys only
     @gfx.set_font(:ja, 12)
     sc = DtScenario.new(DT_ROOT + "scenario/", FmrbApp.language)
     @game = DtGame.new(sc, DtSave.new("/home/" + app_handle_name + ".save.json"))
@@ -67,6 +68,10 @@ class DungeonTaleApp < FmrbApp
     @game.start
     clear_user_area(FmrbGfx::BLACK)
     draw_all
+  end
+
+  def on_destroy
+    FmrbApp.set_cursor_visible(true)
   end
 
   # A battle's actions are shown one every STEP_MS.

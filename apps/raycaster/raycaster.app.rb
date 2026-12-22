@@ -165,6 +165,7 @@ class RaycasterApp < FmrbApp
   end
 
   def on_create
+    FmrbApp.set_cursor_visible(false)      # played with keys only
     Log.info("Raycaster on_create")
     @frame_ms = FAST_BOARDS.include?(FmrbConst::BOARD) ? FRAME_MS_FAST : FRAME_MS_SLOW
     Log.info("Raycaster board=#{FmrbConst::BOARD} frame=#{@frame_ms}ms")
@@ -678,6 +679,7 @@ class RaycasterApp < FmrbApp
   end
 
   def on_destroy
+    FmrbApp.set_cursor_visible(true)
     @caster.close if @caster
     Log.info("Raycaster destroyed")
   end

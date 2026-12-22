@@ -121,6 +121,7 @@ class VectorWingApp < FmrbApp
   TOWER_TOP = [0, GROUND + 140, GROUND + 80]
 
   def on_create
+    FmrbApp.set_cursor_visible(false)      # played with keys only
     @w = @user_area_width
     @h = @user_area_height
     @cam = FmrbGfx::Camera3D.new(focal: 220, cx: @w / 2, cy: @h / 3,
@@ -235,6 +236,7 @@ class VectorWingApp < FmrbApp
   end
 
   def on_destroy
+    FmrbApp.set_cursor_visible(true)
     @sound.silence if @sound
   end
 

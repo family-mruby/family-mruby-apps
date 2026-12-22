@@ -6,7 +6,7 @@ large_memory = 1
 
 # Keys the store reads.
 app_id = "raycaster"
-app_version = "1.0.0"
+app_version = "1.0.1"
 app_author = "Family mruby"
 app_description = "Walk a 3D maze (a raycaster, compiled with Spinel)"
 app_description_ja = "3D の迷路を歩く (レイキャスタ。Spinel で速くした見本)"

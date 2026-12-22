@@ -95,6 +95,7 @@ class NovaFrontApp < FmrbApp
   DY = [-1, 0, 1, 0]
 
   def on_create
+    FmrbApp.set_cursor_visible(false)      # played with keys only
     @gfx.set_font(:ja, 12)
     @tiles = SpriteImage.new(@gfx, width: SHEET_COLS * TILE, height: SHEET_ROWS * TILE,
                              transparent_color: 0x01, use_transparent: true)
@@ -365,6 +366,7 @@ class NovaFrontApp < FmrbApp
   end
 
   def on_destroy
+    FmrbApp.set_cursor_visible(true)
     @tiles.destroy if @tiles
     @sound.quiet if @sound
   end

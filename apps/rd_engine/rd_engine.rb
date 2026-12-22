@@ -25,6 +25,7 @@ end
 # beside the game's own .app.rb (rd_scenario_dir).
 class RdGameApp < FmrbApp
   def on_create
+    FmrbApp.set_cursor_visible(false)      # played with keys only
     @gfx.clear(FmrbGfx::BLACK)
     @gfx.present
     @arrow_keys = [FmrbConst::KEY_DOWN, FmrbConst::KEY_UP, FmrbConst::KEY_LEFT, FmrbConst::KEY_RIGHT]
@@ -37,6 +38,10 @@ class RdGameApp < FmrbApp
     @cancel = false
     @hold_off = false
     @world = RdWorld.new(self, @gfx, RdScenario.new(rd_scenario_dir))
+  end
+
+  def on_destroy
+    FmrbApp.set_cursor_visible(true)
   end
 
   # The game's scenario directory, ending in "/": scenario/ beside the

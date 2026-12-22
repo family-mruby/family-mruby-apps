@@ -59,6 +59,7 @@ class SwingAdventureApp < FmrbApp
   END_W = 236                # the words' part of the last picture
 
   def on_create
+    FmrbApp.set_cursor_visible(false)      # played with keys only
     @gfx.clear(FmrbGfx::BLACK)
     @gfx.present
     @stage = STAGES[0]
@@ -95,6 +96,7 @@ class SwingAdventureApp < FmrbApp
   end
 
   def on_destroy
+    FmrbApp.set_cursor_visible(true)
     @sound.silence if @sound
   end
 
