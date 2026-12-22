@@ -125,7 +125,11 @@ end
 
 port = (i = ARGV.index("--port")) ? Integer(ARGV[i + 1]) : 8760
 editor = StageEditor.new
-server = RpgEditor::Http.new("127.0.0.1", port) { |r| editor.call(r) }
+begin
+  server = RpgEditor::Http.new("127.0.0.1", port) { |r| editor.call(r) }
+rescue Errno::EADDRINUSE
+  abort "port #{port} is in use: is the editor running already? (http://localhost:#{port}/, or --port N)"
+end
 puts "stage editor: http://localhost:#{server.port}/ (Ctrl-C ends)"
 trap("INT") { server.stop }
 server.run

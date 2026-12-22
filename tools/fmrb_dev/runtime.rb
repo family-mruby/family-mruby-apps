@@ -408,7 +408,8 @@ module FmrbDev
         if state != "running"
           raise Error, "the runtime container stopped (#{state || 'gone'}); its log:\n#{logs(tail: 40)}"
         end
-        if logs(tail: 400).include?(BOOT_MARK)
+        # the mark is far back in the log of a runtime up for long
+        if [400, "all"].any? { |n| logs(tail: n).include?(BOOT_MARK) }
           begin
             DebugLink.open(config.port, timeout: 2) { |l| l.request("version") }
             return true
