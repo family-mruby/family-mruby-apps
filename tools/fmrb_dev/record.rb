@@ -18,6 +18,7 @@ require_relative "device"
 module FmrbDev
   class Recorder
     TIMEOUT = 5              # seconds without a picture before giving up
+    STALL = 2                # after so many the H.264 stream is asked for anew
     START_CODE = "\0\0\0\1".b
     SOI = "\xFF\xD8".b
     EOI = "\xFF\xD9".b
@@ -25,7 +26,11 @@ module FmrbDev
     # pictures: the JPEGs, or the H.264 access units; times in seconds;
     # sizes: of each H.264 picture, [w, h] to show of a wider encoded one (nil:
     # not told). It changes when a fullscreen app starts or ends.
-    Take = Struct.new(:mode, :pictures, :times, :sizes, :note)
+    # joins: how often the stream had to be asked for again
+    Take = Struct.new(:mode, :pictures, :times, :sizes, :note, :joins)
+    # The board sends no more pictures: one that could not be sent (while an
+    # app loads, say) ends its stream, with the connection left open.
+    class Stalled < StandardError; end
 
     def initialize(link)
       @link = link
@@ -34,14 +39,18 @@ module FmrbDev
     # Takes seconds' worth of pictures. Ctrl-C, or the board going away,
     # ends it early with what came.
     def take(seconds, mode: :h264)
-      t = Take.new(mode, [], [], [], nil)
-      s = @link.open_stream(mode == :h264 ? "/ws_video" : "/stream", websocket: mode == :h264)
-      @s = s
-      @buf = "".b
+      t = Take.new(mode, [], [], [], nil, 0)
+      open(mode)
       start = clock
+      @until = start + seconds
       begin
-        while clock - start < seconds
-          mode == :h264 ? take_h264(t) : take_jpeg(t, start)
+        while clock < @until
+          begin
+            mode == :h264 ? take_h264(t) : take_jpeg(t, start)
+          rescue Stalled
+            t.joins += 1
+            open_again(mode)
+          end
         end
       rescue Interrupt
         t.note = "stopped by hand"
@@ -52,7 +61,7 @@ module FmrbDev
       raise Error, "no pictures came" if t.times.size < 2
       t
     ensure
-      s&.close
+      @s&.close
     end
 
     # Writes a take to out, each dot scale dots wide.
@@ -117,20 +126,46 @@ module FmrbDev
 
     private
 
+    def open(mode)
+      @s = @link.open_stream(mode == :h264 ? "/ws_video" : "/stream", websocket: mode == :h264)
+      @buf = "".b
+      @seen = clock            # when the last picture came
+      @fresh = true            # none of this connection's yet
+    end
+
+    def open_again(mode)
+      @s.close
+      begin
+        open(mode)
+      rescue Error, SystemCallError
+        raise if clock > @until
+        sleep 0.5
+        retry
+      end
+    end
+
     # A message is type (1), flags (bit 0: a key frame), the encoded width
     # and the time in ms; then the size to show and the encoded height
     # (firmware before 2026-12 has not these six bytes); then the picture,
     # from its first start code on.
     def take_h264(t)
       m = message
-      return if m.bytesize < 12
+      return if m.nil? || m.bytesize < 12
       type, flags, _, ms = m.unpack("CCvV")
       at = m.index(START_CODE, 8)
       return if type != 1 || at.nil?
-      return if t.times.empty? && flags & 1 == 0     # begin at a key frame
+      return if @fresh && flags & 1 == 0     # begin at a key frame
+      # the board counts from the start of its stream; a new one goes on
+      # where this PC's clock says
+      if @fresh
+        @zero = clock - ms / 1000.0 if t.times.empty?
+        @shift = t.times.empty? ? 0 : [clock - @zero, t.times[-1] + 0.01].max - ms / 1000.0
+      end
+      @fresh = false
+      @seen = clock
       t.sizes << (at >= 14 ? m.unpack("x8vv") : nil)
       t.pictures << m.byteslice(at..)
-      t.times << ms / 1000.0
+      t.times << ms / 1000.0 + @shift
     end
 
     def take_jpeg(t, start)
@@ -138,13 +173,15 @@ module FmrbDev
         if (a = @buf.index(SOI)) && (b = @buf.index(EOI, a + 2))
           t.pictures << @buf.slice!(0, b + 2).byteslice(a..)
           t.times << clock - start
+          @seen = clock
           return
         end
         fill
       end
     end
 
-    # The next binary WebSocket message.
+    # The next binary WebSocket message; nil when the time is up first (a
+    # screen that stands still sends no pictures, only other messages).
     def message
       loop do
         op, len = bytes(2).unpack("C2")
@@ -154,6 +191,8 @@ module FmrbDev
         data = bytes(len)
         raise Error, "the board closed the stream" if op & 15 == 8
         return data if op & 15 == 2
+        return nil if clock > @until
+        raise Stalled if clock - @seen > STALL
       end
     end
 
@@ -163,7 +202,10 @@ module FmrbDev
     end
 
     def fill
-      raise Error, "nothing from the board for #{TIMEOUT} s" unless IO.select([@s], nil, nil, TIMEOUT)
+      until IO.select([@s], nil, nil, 0.5)
+        raise Stalled if @zero && clock - @seen > STALL && clock < @until
+        raise Error, "nothing from the board for #{TIMEOUT} s" if clock - @seen > TIMEOUT
+      end
       @buf << @s.readpartial(65_536)
     rescue EOFError, SystemCallError
       raise Error, "the board closed the stream"
@@ -192,7 +234,7 @@ module FmrbDev
       { device: name, file: out, mode: mode, seconds: span.round(1),
         pictures_a_second: ((t.times.size - 1) / span).round(1),
         longest_gap_ms: (t.times.each_cons(2).map { |a, b| b - a }.max * 1000).round,
-        note: t.note }.compact
+        joined_again: t.joins.positive? ? t.joins : nil, note: t.note }.compact
     end
   end
 end
