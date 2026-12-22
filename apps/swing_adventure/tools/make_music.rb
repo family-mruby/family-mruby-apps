@@ -2,7 +2,7 @@
 # frozen_string_literal: true
 
 # Swing Adventure: makes the tunes (sounds/*.fmsq) from the scores below. Runs
-# on the PC: ruby apps/rope_ruins/tools/make_music.rb. The tunes are our own.
+# on the PC: ruby apps/swing_adventure/tools/make_music.rb. The tunes are our own.
 # How a score is written: tools/chiptune.rb.
 
 require_relative "../../../tools/chiptune"

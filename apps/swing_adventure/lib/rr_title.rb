@@ -19,7 +19,7 @@ class RrTitle
     @c = canvas
     @r = records
     @ja = ja
-    hero = SpriteImage.new(canvas, width: 544, height: 64, transparent_color: RopeRuinsApp::KEY, use_transparent: true)
+    hero = SpriteImage.new(canvas, width: 544, height: 64, transparent_color: SwingAdventureApp::KEY, use_transparent: true)
     hero.load_bmp(app.picture("hero"))
     @fox = SpriteInstance.new(canvas, hero, x: OFF, y: OFF, z: 5)
     dot = SpriteImage.new(canvas, width: 3, height: 3)

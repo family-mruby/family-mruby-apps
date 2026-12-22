@@ -40,7 +40,7 @@ class RrRecords
     @reached = i + 2 if @reached < i + 2 && i + 2 <= @n
     k = i + 1
     ok = @app.save_app_settings({ "reached" => @reached, "time_#{k}" => @time[i], "coins_#{k}" => @coins[i], "all_#{k}" => @all[i], "jewels_#{k}" => @jewels[i] })
-    puts "rope_ruins: the record was not saved" unless ok
+    puts "swing_adventure: the record was not saved" unless ok
     was
   end
 end

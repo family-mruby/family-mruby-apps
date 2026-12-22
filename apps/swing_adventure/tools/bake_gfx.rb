@@ -4,7 +4,7 @@
 # Swing Adventure: makes the pictures the game reads (data/gfx/*.png) and the
 # table that says what is where (lib/rr_art.rb) from the originals in art/
 # (their sources: art/CREDITS.md) and the drawings in this file. Runs on the
-# PC, needs chunky_png:  ruby apps/rope_ruins/tools/bake_gfx.rb
+# PC, needs chunky_png:  ruby apps/swing_adventure/tools/bake_gfx.rb
 #
 # Colours become the screen's (RGB332), rounded to the nearest. A see-through
 # pixel stays see-through in the file; the firmware reads it as RGB332 0x01.

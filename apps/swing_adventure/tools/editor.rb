@@ -3,7 +3,7 @@
 
 # Swing Adventure: a page in the browser to draw a stage in.
 #
-#   ruby apps/rope_ruins/tools/editor.rb [--port N]
+#   ruby apps/swing_adventure/tools/editor.rb [--port N]
 #
 # then open http://localhost:8760/ . It reads and writes the stages' own text
 # files (data/*.txt). What a square looks like, what can be reached and
@@ -114,8 +114,8 @@ class StageEditor
     @rt_lock.synchronize do
       @rt.up
       fresh = @rt.ps.none? { |a| a["name"] == "Swing Adventure" }
-      @rt.run_app("rope_ruins", settle_ms: 1200) if fresh
-      dir = File.join(@rt.user_dir, "app", "usr", "rope_ruins", "data")
+      @rt.run_app("swing_adventure", settle_ms: 1200) if fresh
+      dir = File.join(@rt.user_dir, "app", "usr", "swing_adventure", "data")
       File.write("#{dir}/#{b['name']}.txt", b["text"])
       File.write("#{dir}/start.txt", "#{b['name']} #{Integer(b['x'])} #{Integer(b['y'])}\n")
       @rt.input(%w[move 425 239 key k])

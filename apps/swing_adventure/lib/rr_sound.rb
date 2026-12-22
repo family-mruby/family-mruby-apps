@@ -66,7 +66,7 @@ class RrSound
       end
       @audio = FmrbAudio.new(app)
     rescue => e
-      puts "rope_ruins: no sound (#{e.message})"
+      puts "swing_adventure: no sound (#{e.message})"
     end
   end
 
@@ -171,6 +171,6 @@ class RrSound
     @audio.load_fmsq_file(SLOT, @dir + @tune + ".fmsq")
     @audio.play_slot_raw(SLOT, FmrbAudio::MAIN)
   rescue => e
-    puts "rope_ruins: tune #{@tune}: #{e.message}"
+    puts "swing_adventure: tune #{@tune}: #{e.message}"
   end
 end

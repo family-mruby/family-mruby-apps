@@ -48,7 +48,7 @@ class RrThings
     @hearts = Array.new(RrWorld::HEALTH) { |i| mark(15 + i * 14, 8, RrArt::HEART, HEART_R) }
     @slots = Array.new(3) { |i| mark(390 - i * 22, 7, RrArt::NO_JEWEL, JEWEL_R) }
     @coin_mark = mark(68, 8, RrArt::COIN, COIN_R)
-    @text = SpriteImage.new(canvas, width: 64, height: 10, transparent_color: RopeRuinsApp::KEY, use_transparent: true)
+    @text = SpriteImage.new(canvas, width: 64, height: 10, transparent_color: SwingAdventureApp::KEY, use_transparent: true)
     @text_s = SpriteInstance.new(canvas, @text, x: 86, y: 9, z: 20)
     @health = -1
     @purse = -1
@@ -343,7 +343,7 @@ class RrThings
       @purse = @w.got_coins
       t = "x #{@purse}"
       @text.draw do |g|
-        g.fill_rect(0, 0, 64, 10, RopeRuinsApp::KEY)
+        g.fill_rect(0, 0, 64, 10, SwingAdventureApp::KEY)
         g.draw_text(1, 1, t, 0x24)
         g.draw_text(0, 0, t, 0xFF)
       end

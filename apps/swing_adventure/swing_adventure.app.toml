@@ -1,10 +1,10 @@
-app_handle_name = "rope_ruins"
+app_handle_name = "swing_adventure"
 app_screen_name = "Swing Adventure"
 app_screen_name_ja = "スイングアドベンチャー"
 default_window_mode = "fullscreen"
 
 # Keys the store reads.
-app_id = "rope_ruins"
+app_id = "swing_adventure"
 app_version = "0.1.0"
 app_author = "Family mruby"
 app_description = "A side-scrolling action game: a fox in a hat swings through ruins on a rope. Three stages, hidden jewels and a stone guardian at the end"

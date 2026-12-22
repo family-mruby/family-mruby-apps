@@ -4,11 +4,11 @@
 # Swing Adventure: work on a stage's file (data/*.txt; what the characters
 # mean is at the top of lib/rr_map.rb). Runs on the PC.
 #
-#   ruby apps/rope_ruins/tools/stage.rb check [FILE]
+#   ruby apps/swing_adventure/tools/stage.rb check [FILE]
 #       reads it as the game does, then tries it: from each flag, random
 #       running, jumping and swinging, a few seconds. A stretch nobody gets
 #       through is probably too hard, or not possible.
-#   ruby apps/rope_ruins/tools/stage.rb watch [FILE] [--board]
+#   ruby apps/swing_adventure/tools/stage.rb watch [FILE] [--board]
 #       starts the game (in the runtime; --board: on the default device), and
 #       each time the file is saved checks it, sends it, and has the game
 #       show it from where the explorer stands. Ctrl-C ends it.
@@ -44,11 +44,11 @@ def watch(file, board)
   rt = FmrbDev::Runtime.new
   dev = FmrbDev::Devices.new(rt)
   if board
-    dev.push("rope_ruins")
-    dev.launch("rope_ruins")
+    dev.push("swing_adventure")
+    dev.launch("swing_adventure")
   else
     rt.up
-    rt.run_app("rope_ruins", settle_ms: 300)
+    rt.run_app("swing_adventure", settle_ms: 300)
   end
   puts "watching #{file}; save it to see it (Ctrl-C ends)"
   was = File.read(file)
@@ -60,10 +60,10 @@ def watch(file, board)
     begin
       map = RrMap.new(now)
       if board
-        dev.push("rope_ruins")
+        dev.push("swing_adventure")
         dev.input(%w[key l])
       else
-        dest = File.join(rt.user_dir, "app", "usr", "rope_ruins", "data", File.basename(file))
+        dest = File.join(rt.user_dir, "app", "usr", "swing_adventure", "data", File.basename(file))
         File.write(dest, now)
         rt.input(%w[key l])
       end

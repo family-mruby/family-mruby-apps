@@ -1,4 +1,4 @@
-# Swing Adventure (rope_ruins): a side-scrolling action game. The explorer, a fox in a
+# Swing Adventure: a side-scrolling action game. The explorer, a fox in a
 # hat, runs, jumps, and has one rope: it catches a hook and swings, or
 # lashes out where there is none.
 #
@@ -20,10 +20,10 @@
 # up and down take it in and let it out, P or Esc pauses, R back to the flag.
 # For the tools: L reads the stage's file again if it was changed, K starts
 # where the stage editor says (it leaves a file for that). With debug = true
-# in the settings (/home/rope_ruins.toml) D shows the timing, N goes on to
+# in the settings (/home/swing_adventure.toml) D shows the timing, N goes on to
 # the next flag.
 
-RR_DIR = ((FmrbApp.respond_to?(:app_dir_of) && FmrbApp.app_dir_of("rope_ruins")) || "/app/usr/rope_ruins") + "/"
+RR_DIR = ((FmrbApp.respond_to?(:app_dir_of) && FmrbApp.app_dir_of("swing_adventure")) || "/app/usr/swing_adventure") + "/"
 require RR_DIR + "lib/rr_art"
 require RR_DIR + "lib/rr_map"
 require RR_DIR + "lib/rr_player"
@@ -36,7 +36,7 @@ require RR_DIR + "lib/rr_records"
 require RR_DIR + "lib/rr_title"
 require RR_DIR + "lib/rr_sound"
 
-class RopeRuinsApp < FmrbApp
+class SwingAdventureApp < FmrbApp
   FRAME_MS = 33
   SHOW_AT = 17               # ms from a frame's beginning to its showing
   W = 426
