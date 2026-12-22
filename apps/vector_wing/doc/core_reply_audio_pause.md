@@ -35,3 +35,8 @@
 `lib/vw_sound.rb` の `pause` / `resume` は、`main_volume` をやめて `@audio.pause` / `@audio.resume` に戻せる。
 **ただし 3.7.0 以前の本体では、`pause` は今までどおり何もしない。** 3.7.0 でも動かすなら、次のリリースを `min_os` にするか、
 今の避け方を残す。
+
+## 追記: 端末でも確かめた（2026-12-22）
+
+P4-Nano（3.7.0-65-gf51c1288）で、ユーザが Vector Wing の曲を聞いて確かめた: `pause` で止まり、`resume` で続きから鳴る。
+Tab5 と Retro では聞いていない。
