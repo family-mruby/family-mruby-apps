@@ -13,7 +13,7 @@
 #
 # Keys: left and right run, Z or Space jumps (off the rope too), X the rope,
 # up and down take it in and let it out, R back to the flag, N on to
-# the next one, D the timing, Esc quits.
+# the next one, L reads the stage's file again, D the timing, Esc quits.
 
 RR_DIR = ((FmrbApp.respond_to?(:app_dir_of) && FmrbApp.app_dir_of("rope_ruins")) || "/app/usr/rope_ruins") + "/"
 require RR_DIR + "lib/rr_map"
@@ -36,11 +36,9 @@ class RopeRuinsApp < FmrbApp
   def on_create
     @gfx.clear(FmrbGfx::BLACK)
     @gfx.present
-    text = File.open(RR_DIR + "data/test.txt", "r") { |f| f.read }
-    @map = RrMap.new(text)
+    @map = read_map
     @pl = RrPlayer.new(@map)
-    @cam_max_x = @map.w * 16 - W
-    @cam_max_y = @map.h * 16 - H
+    set_edges
     make_scenery
     make_layers
     make_front
@@ -49,7 +47,7 @@ class RopeRuinsApp < FmrbApp
     @tick = 0
     @falls = 0
     @flag = 0
-    @hits = Array.new(@map.targets.size / 2, 0)    # frames until it stands again
+    stand_foes
     @frames = 0
     @sum = 0
     @max = 0
@@ -59,6 +57,44 @@ class RopeRuinsApp < FmrbApp
     start_at_flag
     say("Arrows run  Z jump  X rope  R again  N next")
     GC.start
+  end
+
+  def read_map
+    RrMap.new(File.open(RR_DIR + "data/test.txt", "r") { |f| f.read })
+  end
+
+  def set_edges
+    @cam_max_x = @map.w * 16 - W
+    @cam_max_y = @map.h * 16 - H
+  end
+
+  # A sprite for each target of the map.
+  def stand_foes
+    n = @map.targets.size / 2
+    @foes << sprite(@foe, 2) while @foes.size < n
+    i = n
+    while i < @foes.size
+      @foes[i].move(-600, -600)
+      i += 1
+    end
+    @hits = Array.new(n, 0)      # frames until it stands again
+  end
+
+  # The stage's file was changed (tools/stage.rb watch sends it and presses
+  # L): show it, going on from here. A mistake in it is told, and the old
+  # one stays.
+  def reload_map
+    m = read_map
+    @map = m
+    @pl.map = m
+    @ring.map = m
+    @flag = 0 if @flag >= m.flags.size
+    set_edges
+    stand_foes
+    say("stage read again: #{m.w}x#{m.h}")
+    GC.start
+  rescue => e
+    say(e.message)
   end
 
   # ---- pictures (plain boxes for now) -------------------------------------
@@ -159,13 +195,13 @@ class RopeRuinsApp < FmrbApp
       g.draw_rect(1, 1, 14, 14, 0xFC)
     end
     @glow = sprite(glow, 3)
-    foe = SpriteImage.new(c, width: 14, height: 16)
-    foe.draw do |g|
+    @foe = SpriteImage.new(c, width: 14, height: 16)
+    @foe.draw do |g|
       g.fill_rect(0, 0, 14, 16, 0xA0)
       g.fill_rect(3, 4, 3, 3, 0xFF)
       g.fill_rect(9, 4, 3, 3, 0xFF)
     end
-    @foes = Array.new(@map.targets.size / 2) { sprite(foe, 2) }
+    @foes = []
     @info = SpriteImage.new(c, width: INFO_W, height: 12)
     @info_s = sprite(@info, 9)
   end
@@ -194,6 +230,7 @@ class RopeRuinsApp < FmrbApp
       when FmrbConst::KEY_Z, FmrbConst::KEY_SPACE then @pl.press_jump
       when FmrbConst::KEY_X then @pl.press_rope
       when FmrbConst::KEY_R then start_at_flag
+      when FmrbConst::KEY_L then reload_map
       when FmrbConst::KEY_N                 # for trying a place: the next flag
         @flag = (@flag + 2) % @map.flags.size
         start_at_flag

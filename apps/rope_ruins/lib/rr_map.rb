@@ -4,9 +4,11 @@
 #   (space) or .  nothing         #  stone          =  a floor to jump through
 #   o  a hook for the rope        ^  spikes         F  a flag (start again here)
 #   E  a target for the whip      G  the goal
+# A line that starts with ; is a remark. A short line is filled up with nothing.
 
 class RrMap
   TILE = 16
+  MARKS = " .#=o^FEG"
   attr_reader :w, :h, :hooks, :flags, :targets, :goal_x
 
   def initialize(text)
@@ -15,12 +17,20 @@ class RrMap
     @flags = []
     @targets = []
     @goal_x = nil
-    text.split("\n").each { |l| @rows << l }
+    @w = 0
+    n = 0
+    text.split("\n").each do |l|
+      n += 1
+      l = l.chomp("\r")
+      next if l.start_with?(";")
+      check_line(l, n)
+      @rows << l
+      @w = l.size if l.size > @w
+    end
     @h = @rows.size
-    @w = @rows[0].size
     y = 0
     while y < @h
-      raise "row #{y} is #{@rows[y].size} wide, not #{@w}" if @rows[y].size != @w
+      @rows[y] += "." * (@w - @rows[y].size) if @rows[y].size < @w
       y += 1
     end
     x = 0                      # column by column, so the flags go left to right
@@ -36,6 +46,16 @@ class RrMap
         y += 1
       end
       x += 1
+    end
+    raise "smaller than the screen (#{@w}x#{@h}, at least 27x15)" if @w < 27 || @h < 15
+    raise "no flag (F) to start from" if @flags.empty?
+  end
+
+  def check_line(l, n)
+    i = 0
+    while i < l.size
+      raise "line #{n}, column #{i + 1}: what is '#{l[i]}'?" unless MARKS.include?(l[i])
+      i += 1
     end
   end
 
@@ -78,6 +98,13 @@ class RrRing
     @q = []                  # squares to stamp: y * 4096 + x
     @x0 = nil
     @y0 = 0
+  end
+
+  # Another map: all of it is stamped anew.
+  def map=(map)
+    @map = map
+    @q.clear
+    @x0 = nil
   end
 
   # Gets the view at (vx, vy) ready. True when it stamped something.

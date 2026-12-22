@@ -39,6 +39,15 @@ class RrPlayer
     put(0, 0)
   end
 
+  # The stage was changed under the feet: stay, but not inside stone.
+  def map=(map)
+    @map = map
+    @hooks = map.hooks
+    drop
+    @near = -1
+    @y -= 16 * 256 while @y > 0 && (wall?((@x / 256 - HALF) / 16) || wall?((@x / 256 + HALF) / 16))
+  end
+
   # Stand at pixel (x, y), feet down, at rest.
   def put(x, y)
     @x = x * 256
