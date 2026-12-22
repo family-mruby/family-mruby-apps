@@ -1,4 +1,4 @@
-# Rope and Ruins: shows the guardian (RrBoss), its waves and stones, and how
+# Swing Adventure: shows the guardian (RrBoss), its waves and stones, and how
 # many blows it still takes.
 
 class RrBossView

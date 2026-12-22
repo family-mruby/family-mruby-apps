@@ -1,4 +1,4 @@
-# Rope and Ruins: where the screen is over the stage, in whole pixels.
+# Swing Adventure: where the screen is over the stage, in whole pixels.
 #
 # A camera that comes after the explorer with a delay makes one seasick, so
 # this one never eases sideways: the explorer has a window on the screen,

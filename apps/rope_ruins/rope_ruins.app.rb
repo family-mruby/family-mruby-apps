@@ -1,4 +1,4 @@
-# Rope and Ruins: a side-scrolling action game. The explorer, a fox in a
+# Swing Adventure (rope_ruins): a side-scrolling action game. The explorer, a fox in a
 # hat, runs, jumps, and has one rope: it catches a hook and swings, or
 # lashes out where there is none.
 #
@@ -7,7 +7,8 @@
 # data/*.txt, the pictures data/gfx (made by tools/bake_gfx.rb, which writes
 # lib/rr_art.rb). The creatures, the coins and what they do are
 # lib/rr_world.rb, shown by lib/rr_things.rb; the guardian at the end is
-# lib/rr_boss.rb and lib/rr_boss_view.rb.
+# lib/rr_boss.rb and lib/rr_boss_view.rb. The title is lib/rr_title.rb, what
+# is kept lib/rr_records.rb, the sound lib/rr_sound.rb.
 #
 # What is drawn: the map on a see-through ring canvas over the scenery, and
 # the explorer, the rope (a row of dots) and the words as sprites on it.
@@ -16,9 +17,11 @@
 # pictures a second: doc/notes.md.) They are made before anything moves.
 #
 # Keys: left and right run, Z or Space jumps (off the rope too), X the rope,
-# up and down take it in and let it out, P or Esc pauses. For work on the
-# game: R back to the flag, N on to the next one, L reads the stage's file
-# again, K starts where the stage editor says, D shows the timing.
+# up and down take it in and let it out, P or Esc pauses, R back to the flag.
+# For the tools: L reads the stage's file again if it was changed, K starts
+# where the stage editor says (it leaves a file for that). With debug = true
+# in the settings (/home/rope_ruins.toml) D shows the timing, N goes on to
+# the next flag.
 
 RR_DIR = ((FmrbApp.respond_to?(:app_dir_of) && FmrbApp.app_dir_of("rope_ruins")) || "/app/usr/rope_ruins") + "/"
 require RR_DIR + "lib/rr_art"
@@ -29,6 +32,9 @@ require RR_DIR + "lib/rr_boss"
 require RR_DIR + "lib/rr_world"
 require RR_DIR + "lib/rr_boss_view"
 require RR_DIR + "lib/rr_things"
+require RR_DIR + "lib/rr_records"
+require RR_DIR + "lib/rr_title"
+require RR_DIR + "lib/rr_sound"
 
 class RopeRuinsApp < FmrbApp
   FRAME_MS = 33
@@ -43,6 +49,7 @@ class RopeRuinsApp < FmrbApp
   MID_SPEED = 14
   WATER_W = 512
   STAGES = ["stage1", "stage2", "stage3"]
+  TUNE_OF = { "day" => "stage1", "cave" => "stage2", "dusk" => "stage3" }
   LINKS = 14                 # the rope's dots
   PANEL_W = 240
   PANEL_H = 120
@@ -63,17 +70,19 @@ class RopeRuinsApp < FmrbApp
     @cam.size(@map.w * 16, @map.h * 16)
     make_layers
     make_front
-    look_like(@map.theme)
     @held = {}
     @debug = false
+    set = app_settings
+    @testing = set["debug"] == true
+    @records = RrRecords.new(self, STAGES.size)
+    @title = RrTitle.new(self, @layers[0], @records, @ja)
+    @sound = RrSound.new(self, @gfx, RR_DIR, set["sound"] != false)
     @tick = 0
     @falls = 0
+    @all_falls = 0             # since the title
     @flag = 0
-    new_world
-    @mode = :play              # :pause, :clear, :load, :end
-    @next = nil                # the stage to go to, or :end
-    @scores = []               # of each stage: seconds, coins, all coins, jewels, all jewels, falls
-    @began = Machine.board_millis
+    @next = nil                # the stage to go to, :end or :title
+    @from_file = false         # begun by the stage editor: no records
     @frames = 0
     @sum = 0
     @max = 0
@@ -81,16 +90,22 @@ class RopeRuinsApp < FmrbApp
     @fps_t = Machine.board_millis
     @due = @fps_t
     @made = false
-    start_at_flag
-    GC.start
+    new_world
+    show_title                 # @mode: :title, :play, :pause, :clear, :load, :end
+  end
+
+  def on_destroy
+    @sound.silence if @sound
   end
 
   def read_map
-    RrMap.new(File.open(RR_DIR + "data/" + @stage + ".txt", "r") { |f| f.read })
+    @text = File.open(RR_DIR + "data/" + @stage + ".txt", "r") { |f| f.read }
+    RrMap.new(@text)
   end
 
   def new_world
-    @world = RrWorld.new(@map)
+    i = STAGES.index(@stage)
+    @world = RrWorld.new(@map, i ? @records.jewels(i) : 0)
     @things.world = @world
   end
 
@@ -98,6 +113,7 @@ class RopeRuinsApp < FmrbApp
   # L): show it, going on from here. A mistake in it is told, and the old
   # one stays.
   def reload_map
+    @title.close
     m = read_map
     look_like(m.theme)
     @map = m
@@ -121,7 +137,10 @@ class RopeRuinsApp < FmrbApp
   # For the stage editor (tools/editor.rb), which writes data/start.txt (a
   # stage's name, a column, a row) and presses K: that stage, from there.
   def start_from_file
-    a = File.open(RR_DIR + "data/start.txt", "r") { |f| f.read }.split(" ")
+    f = RR_DIR + "data/start.txt"
+    return unless File.exist?(f)
+    a = File.open(f, "r") { |g| g.read }.split(" ")
+    @from_file = true
     @stage = a[0]
     reload_map
     @pl.put(a[1].to_i * 16 + 8, a[2].to_i * 16 + 16)
@@ -172,11 +191,36 @@ class RopeRuinsApp < FmrbApp
     @living.load_bmp(picture("things_" + theme))
   end
 
-  # The graphics side's copy of a picture.
+  # The title, from anywhere.
+  def show_title
+    @title.close
+    lay(@layers[0], @ja ? "title_ja" : "title_en", W, W, H, 0)
+    only_far
+    @title.open((STAGES.index(@stage) || 0).clamp(0, @records.reached - 1), @sound.on)
+    @gfx.present
+    @all_falls = 0
+    @from_file = false
+    @mode = :title
+    @sound.tune("title")
+    GC.start
+  end
+
+  # The far canvas alone, still, for a picture as large as the screen.
+  def only_far
+    @layers[0].set_viewport(0, 0, W, H)
+    @layers[1].set_visible(false)
+    @water_c.set_visible(false)
+    @flood = false
+    @front.set_visible(false)
+    @theme = nil               # whichever stage comes next, its pictures are read
+  end
+
+  # A picture for the graphics side, which reads its own files. Where that is
+  # the same storage (Modern) nothing is copied: no second path is given.
   def picture(name)
-    dest = "/cache/app/rope_ruins/" + name + ".png"
-    raise "no room to copy #{name}.png (storage full?)" unless @gfx.sync_file(RR_DIR + "data/gfx/" + name + ".png", dest: dest)
-    dest
+    f = RR_DIR + "data/gfx/" + name + ".png"
+    raise "no room to copy #{name}.png (storage full?)" unless @gfx.sync_file(f)
+    f
   end
 
   def sheet(name, w, h)
@@ -297,18 +341,21 @@ class RopeRuinsApp < FmrbApp
       sc = ev[:scancode]
       return if @held[sc]
       @held[sc] = true
+      return key_in_title(sc) if @mode == :title
       return key_in_panel(sc) if @mode != :play
       case sc
       when FmrbConst::KEY_Z, FmrbConst::KEY_SPACE then @pl.press_jump
       when FmrbConst::KEY_X then @pl.press_rope
       when FmrbConst::KEY_P, FmrbConst::KEY_ESC then pause
       when FmrbConst::KEY_R then start_at_flag
-      when FmrbConst::KEY_L then reload_map
+      when FmrbConst::KEY_L then reload_map if File.open(RR_DIR + "data/" + @stage + ".txt", "r") { |f| f.read } != @text
       when FmrbConst::KEY_K then start_from_file
       when FmrbConst::KEY_N
+        return unless @testing
         @flag = (@flag + 2) % @map.flags.size
         start_at_flag
       when FmrbConst::KEY_D
+        return unless @testing
         @debug = !@debug
         @info_s.move(-600, -600) unless @debug
       end
@@ -320,22 +367,44 @@ class RopeRuinsApp < FmrbApp
   def pause
     @mode = :pause
     @paused_at = Machine.board_millis
-    panel([[@ja ? "一時停止" : "PAUSE", 0xFC], ["", 0], [@ja ? "Enter  つづける" : "Enter  go on", 0xFF], [@ja ? "Esc  やめる" : "Esc  quit", 0xFF]])
+    @sound.pause
+    panel([[@ja ? "一時停止" : "PAUSE", 0xFC], ["", 0], [@ja ? "Enter  つづける" : "Enter  go on", 0xFF], [@ja ? "Esc  タイトルへ" : "Esc  to the title", 0xFF]])
+  end
+
+  def key_in_title(sc)
+    case sc
+    when FmrbConst::KEY_UP then @sound.se(:move) if @title.move(-1, @sound.on)
+    when FmrbConst::KEY_DOWN then @sound.se(:move) if @title.move(1, @sound.on)
+    when FmrbConst::KEY_ENTER, FmrbConst::KEY_Z, FmrbConst::KEY_SPACE
+      @sound.se(:ok)
+      @next = STAGES[@title.at]
+    when FmrbConst::KEY_S
+      @sound.on = !@sound.on
+      save_app_settings({ "sound" => @sound.on })
+      @title.words(@sound.on)
+    when FmrbConst::KEY_K then start_from_file
+    when FmrbConst::KEY_ESC then stop
+    end
   end
 
   def key_in_panel(sc)
     case sc
     when FmrbConst::KEY_K then start_from_file
-    when FmrbConst::KEY_ESC then stop
+    when FmrbConst::KEY_ESC
+      return if @mode == :load
+      @mode = :load
+      @next = :title
     when FmrbConst::KEY_P, FmrbConst::KEY_ENTER
       if @mode == :pause
         @began += Machine.board_millis - @paused_at
         @mode = :play
         @panel_s.move(-600, -600)
+        @sound.resume
       elsif @mode == :clear && @tick - @cleared > 20
-        go_to((STAGES.index(@stage) || -1) + 1)
+        @sound.se(:ok)
+        @from_file ? go_to(STAGES.size + 1) : go_to((STAGES.index(@stage) || -1) + 1)
       elsif @mode == :end && sc == FmrbConst::KEY_ENTER
-        @next = STAGES[0]
+        @next = :title
       end
     end
   end
@@ -346,10 +415,19 @@ class RopeRuinsApp < FmrbApp
     @cleared = @tick
     s = (Machine.board_millis - @began) / 1000
     w = @world
-    n = (STAGES.index(@stage) || -1) + 1
-    @scores[n - 1] = [s, w.got_coins, @map.coins.size / 2, w.got_jewels, @map.jewels.size / 2, @falls] if n > 0
+    i = STAGES.index(@stage)
+    n = i ? i + 1 : 0
+    note = ""
+    if i && !@from_file
+      was = @records.cleared(i, s, w.got_coins, @map.coins.size / 2, w.found)
+      note = if was == 0 then ""
+             elsif s < was then @ja ? "  新記録！" : "  a record!"
+             else "  (#{@ja ? "最短" : "best"} #{clock(was)})"
+             end
+    end
+    @sound.tune("clear")
     lines = [[@ja ? "ステージ#{n} クリア" : "STAGE #{n} CLEAR", 0xFC],
-             [(@ja ? "時間  " : "Time  ") + clock(s), 0xFF],
+             [(@ja ? "時間  " : "Time  ") + clock(s) + note, note != "" && s < was ? 0xFC : 0xFF],
              [(@ja ? "コイン  " : "Coins  ") + "#{w.got_coins} / #{@map.coins.size / 2}", 0xFF],
              [(@ja ? "隠し宝  " : "Jewels  ") + "#{w.got_jewels} / #{@map.jewels.size / 2}", 0xFF],
              [(@ja ? "やられた回数  " : "Falls  ") + @falls.to_s, 0xFF],
@@ -360,19 +438,25 @@ class RopeRuinsApp < FmrbApp
 
   def clock(s) = "#{s / 60}:#{s % 60 < 10 ? "0" : ""}#{s % 60}"
 
-  # The last picture and what all the stages came to, on the far canvas; the
-  # others are hidden.
+  # The last picture and what all the stages came to, by the records.
   def show_end
-    sum = Array.new(6, 0)
-    @scores.each { |s| 6.times { |i| sum[i] += s[i] } if s }
+    time = coins = all = jewels = 0
+    i = 0
+    while i < STAGES.size
+      time += @records.time(i)
+      coins += @records.coins(i)
+      all += @records.all_coins(i)
+      jewels += @records.found(i)
+      i += 1
+    end
     c = @layers[0]
-    lay(c, sum[3] >= STAGES.size * 3 ? "ending_all" : "ending", W, W, H, 0)
+    lay(c, jewels >= STAGES.size * 3 ? "ending_all" : "ending", W, W, H, 0)
     lines = [[@ja ? "遺跡の旅  おわり" : "THE END", 0xFC],
-             [(@ja ? "時間  " : "Time  ") + clock(sum[0]), 0xFF],
-             [(@ja ? "コイン  " : "Coins  ") + "#{sum[1]} / #{sum[2]}", 0xFF],
-             [(@ja ? "隠し宝  " : "Jewels  ") + "#{sum[3]} / #{sum[4]}", 0xFF],
-             [(@ja ? "やられた回数  " : "Falls  ") + sum[5].to_s, 0xFF],
-             [@ja ? "Enter  はじめから" : "Enter  from the start", 0xDB]]
+             [(@ja ? "最短時間の合計  " : "Best times  ") + clock(time), 0xFF],
+             [(@ja ? "コイン  " : "Coins  ") + "#{coins} / #{all}", 0xFF],
+             [(@ja ? "隠し宝  " : "Jewels  ") + "#{jewels} / #{STAGES.size * 3}", 0xFF],
+             [(@ja ? "今回やられた回数  " : "Falls this time  ") + @all_falls.to_s, 0xFF],
+             [@ja ? "Enter  タイトルへ" : "Enter  to the title", 0xDB]]
     i = 0
     while i < lines.size
       t = lines[i][0]
@@ -381,28 +465,23 @@ class RopeRuinsApp < FmrbApp
       i += 1
     end
     c.present(0, 0)
-    c.set_viewport(0, 0, W, H)
-    @layers[1].set_visible(false)
-    @water_c.set_visible(false)
-    @flood = false
-    @front.set_visible(false)
+    only_far
     @gfx.present
-    @theme = nil                   # whichever stage comes next, its pictures are read
     @mode = :end
+    @sound.tune("ending")
     GC.start
   end
 
-  # Nothing moves; Enter begins again.
-  def end_waits
-    if @next
-      s = @next
-      @next = nil
-      @scores.clear
-      play(s)
-      @held.clear
-      @due = Machine.board_millis
+  # Goes where @next says; the screen stands still meanwhile.
+  def go_on
+    n = @next
+    @next = nil
+    if n == :title then show_title
+    elsif n == :end then show_end
+    else play(n)
     end
-    FRAME_MS
+    @held.clear                # a key let go meanwhile may not have been told
+    @due = Machine.board_millis
   end
 
   # Tells which stage is next; on_update begins it once that is on the
@@ -410,7 +489,7 @@ class RopeRuinsApp < FmrbApp
   def go_to(n)
     @mode = :load
     if n >= STAGES.size
-      @next = :end
+      @next = n > STAGES.size ? :title : :end
       return panel([["", 0], ["", 0], ["", 0], ["...", 0xFF]])
     end
     @next = STAGES[n]
@@ -419,6 +498,7 @@ class RopeRuinsApp < FmrbApp
 
   # A stage from its beginning.
   def play(stage)
+    @title.close
     @stage = stage
     @map = read_map
     look_like(@map.theme)
@@ -426,11 +506,14 @@ class RopeRuinsApp < FmrbApp
     @ring.map = @map
     @cam.size(@map.w * 16, @map.h * 16)
     @mode = :play
-    @panel_s.move(-600, -600)
     @flag = 0
     @falls = 0
+    @from_file = false
     new_world
     start_at_flag
+    draw                       # the new map first, then away with the words before it
+    @panel_s.move(-600, -600)
+    show
     @began = Machine.board_millis
   end
 
@@ -444,18 +527,22 @@ class RopeRuinsApp < FmrbApp
     if @made
       @made = false
       show
-      if @next
-        @next == :end ? show_end : play(@next)
-        @held.clear            # a key let go meanwhile may not have been told
-        @next = nil
-        @due = Machine.board_millis
-      end
+      go_on if @next
       @due += FRAME_MS
       return wait_for(@due)
     end
     @tick += 1
-    return end_waits if @mode == :end
+    if @mode == :end || @mode == :title
+      @sound.tick
+      go_on if @next
+      if @mode == :title
+        @title.tick
+        @gfx.present
+      end
+      return FRAME_MS if @mode == :end || @mode == :title
+    end
     step
+    @sound.tick if @mode != :play
     draw
     @made = true
     count(t)
@@ -507,8 +594,12 @@ class RopeRuinsApp < FmrbApp
     y = pl.y / 256
     touch_flags(x, y)
     read_sign(x, y)
-    if @world.step(pl) || y > @map.h * 16 + 40
+    lost = @world.step(pl) || y > @map.h * 16 + 40
+    hear(pl)
+    if lost
       @falls += 1
+      @all_falls += 1
+      @sound.se(:lose)
       start_at_flag
     elsif @map.goal_x && pl.ground && x > @map.goal_x + 6 && (y - @map.goal_y).abs < 8
       clear_stage
@@ -525,12 +616,32 @@ class RopeRuinsApp < FmrbApp
     @cam.follow(pl.x / 256, pl.y / 256, pl.ground, pl.rope)
   end
 
+  # The sounds of what happened, and the tune for where they are.
+  def hear(pl)
+    if pl.did
+      @sound.se(pl.did)
+      pl.did = nil
+    end
+    h = @world.heard
+    i = 0
+    while i < h.size
+      @sound.se(h[i])
+      i += 1
+    end
+    b = @world.boss
+    @sound.tune(b && b.awake? ? "boss" : TUNE_OF[@map.theme])
+    @sound.tick
+  end
+
   def touch_flags(x, y)
     f = @map.flags
     i = 0
     while i < f.size
       if (x - f[i]).abs < 10 && (y - f[i + 1]).abs < 48
-        @world.heal if i != @flag
+        if i != @flag
+          @world.heal
+          @sound.se(:flag)
+        end
         @flag = i
         @map.raise_flag(i) do |fx, fy|
           @ring.again(fx, fy)

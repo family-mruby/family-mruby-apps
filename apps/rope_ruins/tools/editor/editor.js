@@ -1,5 +1,5 @@
 "use strict";
-// Rope and Ruins: the stage editor's page. The server (tools/editor.rb) asks
+// Swing Adventure: the stage editor's page. The server (tools/editor.rb) asks
 // the game's own code for every square's picture and for what is in reach.
 
 const $ = (id) => document.getElementById(id);

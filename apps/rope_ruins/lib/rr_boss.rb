@@ -1,4 +1,4 @@
-# Rope and Ruins: the guardian of the temple, and what it throws about. No
+# Swing Adventure: the guardian of the temple, and what it throws about. No
 # drawing here (lib/rr_boss_view.rb does it).
 #
 # It walks at the explorer and lifts an arm with a ring in the fist: a hook
@@ -128,10 +128,12 @@ class RrBoss
       @hp -= 1
       ring_away(pl)
       world.effect(0, x - @face * 30, @foot - 24)
+      world.heard << :blow
       clear
       go(@hp > 0 ? HIT : DIE)
     elsif pl.whip == 8
       world.effect(1, x + @face * HALF, @foot - 30)      # only stone here
+      world.heard << :clink
     end
   end
 
@@ -197,6 +199,7 @@ class RrBoss
       @waves[3] = -@face
     end
     world.effect(0, x + @face * 44, @foot)
+    world.heard << :slam
     return if n == 0
     @thrown += 1
     k = 0

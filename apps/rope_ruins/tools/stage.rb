@@ -1,7 +1,7 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
-# Rope and Ruins: work on a stage's file (data/*.txt; what the characters
+# Swing Adventure: work on a stage's file (data/*.txt; what the characters
 # mean is at the top of lib/rr_map.rb). Runs on the PC.
 #
 #   ruby apps/rope_ruins/tools/stage.rb check [FILE]
@@ -83,7 +83,7 @@ begin
   case cmd
   when "check" then check(file)
   when "watch" then watch(file, board)
-  else abort File.read(__FILE__)[/^# Rope and Ruins.*?(?=\n\n)/m].gsub(/^# ?/, "")
+  else abort File.read(__FILE__)[/^# Swing Adventure.*?(?=\n\n)/m].gsub(/^# ?/, "")
   end
 rescue RuntimeError, Errno::ENOENT => e
   abort "#{file}: #{e.message}"

@@ -1,4 +1,4 @@
-# Rope and Ruins: where the pictures are in data/gfx. Made by
+# Swing Adventure: where the pictures are in data/gfx. Made by
 # tools/bake_gfx.rb; do not edit.
 
 module RrArt

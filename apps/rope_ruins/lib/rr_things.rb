@@ -1,4 +1,4 @@
-# Rope and Ruins: shows what is in RrWorld (sprites on the map's canvas) and
+# Swing Adventure: shows what is in RrWorld (sprites on the map's canvas) and
 # the marks at the top of the screen. A sprite not needed waits off the
 # screen; coins, cherries and jewels in sight share a few.
 

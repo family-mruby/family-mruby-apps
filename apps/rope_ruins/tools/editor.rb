@@ -1,7 +1,7 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
-# Rope and Ruins: a page in the browser to draw a stage in.
+# Swing Adventure: a page in the browser to draw a stage in.
 #
 #   ruby apps/rope_ruins/tools/editor.rb [--port N]
 #
@@ -113,7 +113,7 @@ class StageEditor
     path(b["name"])
     @rt_lock.synchronize do
       @rt.up
-      fresh = @rt.ps.none? { |a| a["name"] == "Rope and Ruins" }
+      fresh = @rt.ps.none? { |a| a["name"] == "Swing Adventure" }
       @rt.run_app("rope_ruins", settle_ms: 1200) if fresh
       dir = File.join(@rt.user_dir, "app", "usr", "rope_ruins", "data")
       File.write("#{dir}/#{b['name']}.txt", b["text"])

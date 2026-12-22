@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Rope and Ruins: what can be done in a stage, by the game's own movement
+# Swing Adventure: what can be done in a stage, by the game's own movement
 # (lib/rr_player.rb). For tools/stage.rb and tools/editor.rb.
 
 require_relative "../lib/rr_art"

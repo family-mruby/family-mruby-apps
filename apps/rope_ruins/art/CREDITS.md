@@ -14,3 +14,4 @@ Checked and downloaded on 2026-12-22. No attribution is required; this note is a
 - The clouds to stand on, the gate, the wind, the waves and the islands behind stage 3 are ours as well. The guardian, the
   sinking pillar's slab, stage 3's sky and the last picture are put together from SunnyLand's pieces, recoloured.
 - The game ships copies brought to the screen's colours (RGB332) and cut into sheets.
+- The title's lettering is ours, and so are the tunes and the sounds (`tools/make_music.rb`, `lib/rr_sound.rb`).

@@ -1,7 +1,7 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
-# Rope and Ruins: makes the pictures the game reads (data/gfx/*.png) and the
+# Swing Adventure: makes the pictures the game reads (data/gfx/*.png) and the
 # table that says what is where (lib/rr_art.rb) from the originals in art/
 # (their sources: art/CREDITS.md) and the drawings in this file. Runs on the
 # PC, needs chunky_png:  ruby apps/rope_ruins/tools/bake_gfx.rb
@@ -580,8 +580,63 @@ rng = Random.new(2)
 90.times { x = rng.rand(500); y = 12 + rng.rand(225); line(rise, x, y, [x + 4 + rng.rand(12), 511].min, y, 1, WATER[1]) }
 save("water", rise)
 
+# --- the title, in Japanese and in English; the letters are our own ------------
+KANA = {
+  "su" => %w[######### .......## ......##. .....##.. ....###.. ...##.##. .###...## ##......# .........],
+  "i" => %w[.......## ......##. .....##.. ...###... #####.... ....#.... ....#.... ....#.... .........],
+  "n" => %w[##......# .##....## .......## ......##. .....##.. ...###... ####..... ......... .........],
+  "gu" => %w[..##..#.# ..#####.# ..#...#.. .##..##.. ##...#... ....##... ...##.... .##...... .........],
+  "a" => %w[######### .......## ...##.##. ...####.. ...##.... ..##..... .##...... ##....... .........],
+  "do" => %w[..##..#.# ..##..#.# ..###.... ..####... ..##.##.. ..##..##. ..##..... ..##..... .........],
+  "be" => %w[......#.# .###..#.# .####.... ##.##.... #...##... .....##.. ......##. .......## .........],
+  "chi" => %w[.....###. .#####... ....##... ######### ....##... ....##... ...##.... .##...... .........],
+  "ya" => %w[......... ......... ..##..... ..##.###. .#######. ..###.##. ...##.... ...##.... .........],
+  "-" => %w[......... ......... ......... ######### ######### ......... ......... ......... .........]
+}.freeze
+LATIN = {
+  "S" => %w[.#### ##... ##... .###. ...## ...## ####.], "W" => %w[#...# #...# #...# #.#.# ##### ##.## #...#],
+  "I" => %w[##### ..#.. ..#.. ..#.. ..#.. ..#.. #####], "N" => %w[#...# ##..# ###.# ##### #.### #..## #...#],
+  "G" => %w[.#### ##... ##... ##.## ##..# ##..# .####], "A" => %w[.###. ##.## ##.## ##### ##.## ##.## ##.##],
+  "D" => %w[####. ##.## ##.## ##.## ##.## ##.## ####.], "V" => %w[##.## ##.## ##.## ##.## ##.## .###. ..#..],
+  "E" => %w[##### ##... ##... ####. ##... ##... #####], "T" => %w[##### ..#.. ..#.. ..#.. ..#.. ..#.. ..#..],
+  "U" => %w[##.## ##.## ##.## ##.## ##.## ##.## .###.], "R" => %w[####. ##.## ##.## ####. ###.. ##.#. ##.##], " " => %w[..... ..... ..... ..... ..... ..... .....]
+}.freeze
+
+# Letters scale times their size, gold with a dark rim and a shadow.
+def logo(glyphs, scale, gap)
+  w = glyphs.sum { |g| g[0].size * scale + gap } + 6
+  h = glyphs[0].size * scale + 8
+  face = blank(w, h)
+  x = 3
+  glyphs.each do |g|
+    g.each_with_index { |r, gy| r.each_char.with_index { |c, gx| next if c != "#"; scale.times { |a| scale.times { |b| face[x + gx * scale + a, 3 + gy * scale + b] = 1 } } } }
+    x += g[0].size * scale + gap
+  end
+  o = blank(w, h)
+  h.times { |y| w.times { |x2| next if face[x2, y] == 0
+    (-2..2).each { |a| (-2..4).each { |b| o[x2 + a, y + b] = INK["k"] if o.include_xy?(x2 + a, y + b) } } } }
+  h.times { |y| w.times { |x2| o[x2, y] = [0xfff4a0ff, 0xffe070ff, 0xffc040ff, 0xf09030ff][(y - 3) * 4 / (h - 8)] || 0xf09030ff if face[x2, y] == 1 } }
+  o
+end
+
+def title(words)
+  o = blank(426, 240)
+  2.times { |i| o.put(png("#{ART}/back.png"), i * 384, 0) }
+  [[-30, 100], [140, 118], [310, 96]].each { |x, y| o.put(png("#{ART}/middle.png"), x, y) }
+  27.times { |x| o.put(edges(16, 16)[1], x * 16, 224) }
+  # what the fox swings from: a beam on carved stone
+  4.times { |i| o.put(prop("block-big"), 392, 192 - i * 32) }
+  3.times { |i| o.put(prop("platform-long"), 332 + i * 32, 80) }
+  y = 14
+  words.each { |l| o.put(l, (426 - l.width) / 2, y); y += l.height + 2 }
+  o
+end
+latin = ->(t) { t.chars.map { |c| LATIN.fetch(c) } }
+save("title_ja", title([logo(%w[su i n gu a do be n chi ya -].map { |k| KANA[k] }, 3, 3), logo(latin.("SWING ADVENTURE"), 1, 2)]))
+save("title_en", title([logo(latin.("SWING ADVENTURE"), 4, 4)]))
+
 File.write("#{APP}/lib/rr_art.rb", <<~RUBY)
-  # Rope and Ruins: where the pictures are in data/gfx. Made by
+  # Swing Adventure: where the pictures are in data/gfx. Made by
   # tools/bake_gfx.rb; do not edit.
 
   module RrArt

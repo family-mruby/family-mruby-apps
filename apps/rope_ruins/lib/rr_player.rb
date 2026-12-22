@@ -1,4 +1,4 @@
-# Rope and Ruins: the explorer's movement. No drawing here, so it can be
+# Swing Adventure: the explorer's movement. No drawing here, so it can be
 # tried on the PC.
 #
 # Places and speeds are 256 to a pixel; one step is 1/60 s (the app takes
@@ -41,6 +41,9 @@ class RrPlayer
   attr_reader :x, :y, :vx, :vy, :face, :ground, :rope, :ax, :ay, :len, :whip, :throw, :near, :hook
   # floors that move, set by the world: each has x, top (pixels) and half
   attr_accessor :floors, :on
+  # what they did since it was last looked at (:jump :leap :rope :whip), for
+  # the ears; who looks sets it to nil
+  attr_accessor :did
 
   def initialize(map)
     @map = map
@@ -95,10 +98,12 @@ class RrPlayer
       @hook = @near
       @carry = 0
       @throw = THROW
+      @did = :rope
       @taut = false
       @whip = 0
     elsif @whip == 0
       @whip = WHIP
+      @did = :whip
     end
   end
 
@@ -208,6 +213,7 @@ class RrPlayer
     @coyote = @ground ? COYOTE : (@coyote > 0 ? @coyote - 1 : 0)
     if @buffer > 0 && @coyote > 0
       @vy = -JUMP
+      @did = :jump
       @buffer = 0
       @coyote = 0
       @held = true
@@ -252,6 +258,7 @@ class RrPlayer
     if @buffer > 0
       @buffer = 0
       drop
+      @did = :leap
       @vy -= LEAP
       @vy = -JUMP - 200 if @vy < -JUMP - 200
       @held = false

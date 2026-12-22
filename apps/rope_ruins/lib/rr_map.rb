@@ -1,4 +1,4 @@
-# Rope and Ruins: the stage's squares, and the ring canvas that shows them.
+# Swing Adventure: the stage's squares, and the ring canvas that shows them.
 #
 # A stage is a text file, a character a square:
 #   (space) or .  nothing         #  earth          %  carved stone

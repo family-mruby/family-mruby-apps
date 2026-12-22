@@ -1,4 +1,4 @@
-# Rope and Ruins: what lives and lies in a stage: the creatures, the coins,
+# Swing Adventure: what lives and lies in a stage: the creatures, the coins,
 # cherries and jewels, the floors that fall, and what they do to the
 # explorer. One step a frame (30 a second). No drawing here (lib/rr_things.rb
 # does it), so it can be tried on the PC.
@@ -58,16 +58,28 @@ class RrWorld
   attr_reader :fx_kind, :fx_x, :fx_y, :fx_t, :changed
   # movers; stones; water: the rising water's height in pixels, nil: none yet
   attr_reader :movers, :stones, :water, :pillars, :boss
+  # what there was to hear in the last step (names of RrSound::SE)
+  attr_reader :heard
 
   # changed: squares of falling floors whose look changed, x, y flat; the one
-  # who shows them empties it.
-  def initialize(map)
+  # who shows them empties it. found: jewels taken on an earlier visit, a bit
+  # each by their place in the map's list; those are gone and counted.
+  def initialize(map, found = 0)
     @map = map
+    @heard = []
     @coins = map.coins.dup           # x, y, flat; a taken one's y is -1000
     @cherries = map.cherries.dup
     @jewels = map.jewels.dup
     @got_coins = 0
     @got_jewels = 0
+    i = 0
+    while i < @jewels.size
+      if found >> i / 2 & 1 == 1
+        @jewels[i + 1] = -1000
+        @got_jewels += 1
+      end
+      i += 2
+    end
     @beaten = 0
     @health = HEALTH
     @safe = 0
@@ -194,8 +206,20 @@ class RrWorld
     @health = HEALTH
   end
 
+  # The jewels taken by now, a bit each.
+  def found
+    n = 0
+    i = 0
+    while i < @jewels.size
+      n |= 1 << i / 2 if @jewels[i + 1] == -1000
+      i += 2
+    end
+    n
+  end
+
   # A frame. True when the explorer is out of health.
   def step(pl)
+    @heard.clear
     px = pl.x / 256
     py = pl.y / 256
     @safe -= 1 if @safe > 0
@@ -256,6 +280,7 @@ class RrWorld
 
   # The guardian is beaten: the way out is open.
   def open_gate
+    @heard << :gate
     g = @map.gates
     i = 0
     while i < g.size
@@ -278,6 +303,7 @@ class RrWorld
   private
 
   def hurt(pl, dir, up)
+    @heard << :hurt
     @health -= 1
     @safe = SAFE
     pl.knock(dir, up)
@@ -349,7 +375,10 @@ class RrWorld
       l = @pillars[i]
       i += 1
       if l.t == 0
-        l.t = 1 if pl.on == l && !pl.rope
+        if pl.on == l && !pl.rope
+          l.t = 1
+          @heard << :crack
+        end
         next
       end
       l.t += 1
@@ -436,6 +465,7 @@ class RrWorld
         if d > -4 && d < WHIP_TO + WIDE[e.kind] && h < 28 && h > -TALL[e.kind] - 2
           e.on = false
           @beaten += 1
+          @heard << :hit
           effect(0, e.x / 16, e.y / 16)
         end
       end
@@ -447,18 +477,21 @@ class RrWorld
     n = touch(@coins, px, py, 14)
     if n >= 0
       @got_coins += 1
+      @heard << :coin
       effect(1, @coins[n], @coins[n + 1])
       @coins[n + 1] = -1000
     end
     n = touch(@jewels, px, py, 17)
     if n >= 0
       @got_jewels += 1
+      @heard << :jewel
       effect(1, @jewels[n], @jewels[n + 1])
       @jewels[n + 1] = -1000
     end
     n = touch(@cherries, px, py, 16)
     if n >= 0 && @health < HEALTH
       @health += 1
+      @heard << :cherry
       effect(1, @cherries[n], @cherries[n + 1])
       @cherries[n + 1] = -1000
     end
@@ -518,6 +551,7 @@ class RrWorld
   def stand_on(x, y)
     return if @map.at(x, y) != 126
     @map.set_floor(x, y, 33)
+    @heard << :crack
     @changed << x << y
     @floors << x << y << 0
   end
