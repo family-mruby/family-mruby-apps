@@ -18,6 +18,12 @@ class RrStone
   attr_accessor :x, :y, :home, :low, :t, :vy
 end
 
+# A pillar: trembles when stood on, sinks out of sight, comes up again. A
+# floor to the explorer, as RrMover.
+class RrPillar
+  attr_accessor :x, :top, :half, :home, :t, :v
+end
+
 class RrWorld
   HEALTH = 3
   SAFE = 60                  # frames nothing hurts after a hurt
@@ -40,12 +46,18 @@ class RrWorld
   STONE_HANG = 46            # frames
   RISE = 100                 # how fast the water rises: 256 to a pixel, a frame
   RISE_FAR = 240             # this far under the explorer it comes twice as fast
+  PILLAR_HOLD = 18           # frames a pillar only trembles
+  PILLAR_LOW = 340           # how far it sinks
+  PILLAR_BACK = 150          # frames from the first step until it is back
+  CLOUD_BEAT = 160           # frames the clouds go round in
+  CLOUD_THERE = 96           # of them one is there; the last THIN of these thin
+  CLOUD_THIN = 26
   HEAD_START = 140           # how far under a flag it begins
 
   attr_reader :foes, :coins, :cherries, :jewels, :health, :safe, :got_coins, :got_jewels, :beaten
   attr_reader :fx_kind, :fx_x, :fx_y, :fx_t, :changed
   # movers; stones; water: the rising water's height in pixels, nil: none yet
-  attr_reader :movers, :stones, :water
+  attr_reader :movers, :stones, :water, :pillars, :boss
 
   # changed: squares of falling floors whose look changed, x, y flat; the one
   # who shows them empties it.
@@ -86,6 +98,20 @@ class RrWorld
       @floors_moving << m if m.hook < 0
       i += 8
     end
+    @pillars = []
+    i = 0
+    while i < map.pillars.size
+      l = RrPillar.new
+      l.x = map.pillars[i]
+      l.home = map.pillars[i + 1]
+      l.half = 16
+      @pillars << l
+      @floors_moving << l
+      i += 2
+    end
+    @beat = 0
+    @sky = [110, 110]                # what the clouds n and N are now
+    @boss = map.boss ? RrBoss.new(map, map.hooks.size - 2) : nil
     @stones = []
     i = 0
     while i < map.stones.size
@@ -129,6 +155,17 @@ class RrWorld
       s.vy = 0
       i += 1
     end
+    i = 0
+    while i < @pillars.size
+      l = @pillars[i]
+      l.top = l.home
+      l.t = 0
+      l.v = 0
+      i += 1
+    end
+    @beat = 0
+    clouds if @map.clouds.size > 0
+    @boss.again if @boss
     f = @map.foes
     i = 0
     while i < @foes.size
@@ -166,6 +203,15 @@ class RrWorld
     return true if drown?(px, py)
     move_floors(pl)
     drop_stones(pl, px, py)
+    sink(pl) if @pillars.size > 0
+    if @map.clouds.size > 0
+      @beat += 1
+      clouds
+    end
+    if @boss
+      @boss.step(self, pl, px, py)
+      @boss.lash(self, pl, px, py) if pl.whip > 4 && pl.whip < RrPlayer::WHIP - 3
+    end
     lash(pl, px, py) if pl.whip > 4 && pl.whip < RrPlayer::WHIP - 3
     i = 0
     n = @foes.size
@@ -201,6 +247,32 @@ class RrWorld
       i += 1
     end
     @health <= 0
+  end
+
+  # The guardian's doing: a hurt, if one can be hurt now.
+  def hit(pl, dir, up)
+    hurt(pl, dir, up) if @safe == 0
+  end
+
+  # The guardian is beaten: the way out is open.
+  def open_gate
+    g = @map.gates
+    i = 0
+    while i < g.size
+      @map.set_floor(g[i], g[i + 1], 46)
+      @changed << g[i] << g[i + 1]
+      effect(0, g[i] * 16 + 8, g[i + 1] * 16 + 16)
+      i += 2
+    end
+  end
+
+  def effect(kind, x, y)
+    k = @fx_n
+    @fx_n = (k + 1) % FX
+    @fx_kind[k] = kind
+    @fx_x[k] = x
+    @fx_y[k] = y
+    @fx_t[k] = 0
   end
 
   private
@@ -269,6 +341,53 @@ class RrWorld
     @map.hooks[m.hook + 1] = m.py / 16
   end
 
+  # ---- pillars that sink, clouds that come and go ----
+
+  def sink(pl)
+    i = 0
+    while i < @pillars.size
+      l = @pillars[i]
+      i += 1
+      if l.t == 0
+        l.t = 1 if pl.on == l && !pl.rope
+        next
+      end
+      l.t += 1
+      if l.t >= PILLAR_BACK
+        l.top = l.home
+        l.t = 0
+        l.v = 0
+      elsif l.t > PILLAR_HOLD && l.top < l.home + PILLAR_LOW
+        l.v += 5 if l.v < 72
+        d = l.v / 16
+        l.top += d
+        pl.carried(0, d * 256) if pl.on == l && !pl.rope
+      end
+    end
+  end
+
+  # Half a beat apart, so for a moment both are there.
+  def clouds
+    k = 0
+    while k < 2
+      t = (@beat + k * CLOUD_BEAT / 2) % CLOUD_BEAT
+      s = t >= CLOUD_THERE ? 125 : (t >= CLOUD_THERE - CLOUD_THIN ? 123 : 110)
+      if s != @sky[k]
+        @sky[k] = s
+        c = @map.clouds
+        i = 0
+        while i < c.size
+          if c[i + 2] == k
+            @map.set_floor(c[i], c[i + 1], s)
+            @changed << c[i] << c[i + 1]
+          end
+          i += 3
+        end
+      end
+      k += 1
+    end
+  end
+
   # ---- the spiked stones ----
 
   # How low the top of a stone hung at (x, y) comes: until it meets ground.
@@ -322,15 +441,6 @@ class RrWorld
       end
       i += 1
     end
-  end
-
-  def effect(kind, x, y)
-    k = @fx_n
-    @fx_n = (k + 1) % FX
-    @fx_kind[k] = kind
-    @fx_x[k] = x
-    @fx_y[k] = y
-    @fx_t[k] = 0
   end
 
   def take(px, py)

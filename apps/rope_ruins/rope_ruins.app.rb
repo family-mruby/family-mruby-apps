@@ -6,7 +6,8 @@
 # camera lib/rr_camera.rb, the stage and its canvas lib/rr_map.rb, the stage
 # data/*.txt, the pictures data/gfx (made by tools/bake_gfx.rb, which writes
 # lib/rr_art.rb). The creatures, the coins and what they do are
-# lib/rr_world.rb, shown by lib/rr_things.rb.
+# lib/rr_world.rb, shown by lib/rr_things.rb; the guardian at the end is
+# lib/rr_boss.rb and lib/rr_boss_view.rb.
 #
 # What is drawn: the map on a see-through ring canvas over the scenery, and
 # the explorer, the rope (a row of dots) and the words as sprites on it.
@@ -24,7 +25,9 @@ require RR_DIR + "lib/rr_art"
 require RR_DIR + "lib/rr_map"
 require RR_DIR + "lib/rr_player"
 require RR_DIR + "lib/rr_camera"
+require RR_DIR + "lib/rr_boss"
 require RR_DIR + "lib/rr_world"
+require RR_DIR + "lib/rr_boss_view"
 require RR_DIR + "lib/rr_things"
 
 class RopeRuinsApp < FmrbApp
@@ -39,13 +42,14 @@ class RopeRuinsApp < FmrbApp
   FAR_SPEED = 6              # of 32: how much of the camera's way a layer goes
   MID_SPEED = 14
   WATER_W = 512
-  STAGES = ["stage1", "stage2"]
+  STAGES = ["stage1", "stage2", "stage3"]
   LINKS = 14                 # the rope's dots
   PANEL_W = 240
   PANEL_H = 120
   SIGN_W = 300
   HURT_FACE = 16             # frames of the face after a hurt
   INFO_W = 290
+  END_W = 236                # the words' part of the last picture
 
   def on_create
     @gfx.clear(FmrbGfx::BLACK)
@@ -66,8 +70,9 @@ class RopeRuinsApp < FmrbApp
     @falls = 0
     @flag = 0
     new_world
-    @mode = :play              # :pause, :clear, :load
-    @next = nil                # the stage to go to
+    @mode = :play              # :pause, :clear, :load, :end
+    @next = nil                # the stage to go to, or :end
+    @scores = []               # of each stage: seconds, coins, all coins, jewels, all jewels, falls
     @began = Machine.board_millis
     @frames = 0
     @sum = 0
@@ -154,10 +159,12 @@ class RopeRuinsApp < FmrbApp
     img.destroy                # the canvas has it now
   end
 
-  # The pictures for a stage's look ("day", "cave"), if others are there now.
+  # The pictures for a stage's look ("day", "cave", "dusk"), if others are there now.
   def look_like(theme)
     return if theme == @theme
     @theme = theme
+    @front.set_visible(true)       # the last picture hides these
+    @layers[1].set_visible(true)
     lay(@layers[0], "far_" + theme, 384, FAR_W, H, 0)
     lay(@layers[1], "mid_" + theme, MID_W, MID_W, MID_H, RrArt::MID_TOP)
     @mid_y = RrArt::MID_TOP
@@ -168,7 +175,7 @@ class RopeRuinsApp < FmrbApp
   # The graphics side's copy of a picture.
   def picture(name)
     dest = "/cache/app/rope_ruins/" + name + ".png"
-    @gfx.sync_file(RR_DIR + "data/gfx/" + name + ".png", dest: dest)
+    raise "no room to copy #{name}.png (storage full?)" unless @gfx.sync_file(RR_DIR + "data/gfx/" + name + ".png", dest: dest)
     dest
   end
 
@@ -204,7 +211,8 @@ class RopeRuinsApp < FmrbApp
     end
     @glow = sprite(glow, 3)
     @living = SpriteImage.new(c, width: 1040, height: 84, transparent_color: KEY, use_transparent: true)
-    @things = RrThings.new(c, @living, sheet("items", 704, 32), sheet("spikes", 108, 52))
+    @things = RrThings.new(c, @living, sheet("items", 896, 32), sheet("spikes", 140, 96),
+                           sheet("boss", RrArt::BODY_W * 3 + RrArt::ARM_W * 3, RrArt::BOSS_H * 2))
     @info = SpriteImage.new(c, width: INFO_W, height: 12)
     @info_s = sprite(@info, 30)
     @sign = SpriteImage.new(c, width: SIGN_W, height: 18)
@@ -248,14 +256,14 @@ class RopeRuinsApp < FmrbApp
     @sign_s.move((W - SIGN_W) / 2, 32)
   end
 
-  # A line of Japanese or English in the middle of a picture w wide.
-  def write(g, w, y, text, color)
+  # A line of Japanese or English in the middle of w dots, from x on.
+  def write(g, w, y, text, color, x = 0)
     if @ja
       g.set_font(:ja, 12)
     else
       g.set_font(:default)
     end
-    g.draw_text((w - wide(text)) / 2, y, text, color)
+    g.draw_text(x + (w - wide(text)) / 2, y, text, color)
     g.set_font(:default)
   end
 
@@ -326,6 +334,8 @@ class RopeRuinsApp < FmrbApp
         @panel_s.move(-600, -600)
       elsif @mode == :clear && @tick - @cleared > 20
         go_to((STAGES.index(@stage) || -1) + 1)
+      elsif @mode == :end && sc == FmrbConst::KEY_ENTER
+        @next = STAGES[0]
       end
     end
   end
@@ -336,23 +346,73 @@ class RopeRuinsApp < FmrbApp
     @cleared = @tick
     s = (Machine.board_millis - @began) / 1000
     w = @world
-    sec = s % 60
     n = (STAGES.index(@stage) || -1) + 1
+    @scores[n - 1] = [s, w.got_coins, @map.coins.size / 2, w.got_jewels, @map.jewels.size / 2, @falls] if n > 0
     lines = [[@ja ? "ステージ#{n} クリア" : "STAGE #{n} CLEAR", 0xFC],
-             [(@ja ? "時間  " : "Time  ") + "#{s / 60}:#{sec < 10 ? "0" : ""}#{sec}", 0xFF],
+             [(@ja ? "時間  " : "Time  ") + clock(s), 0xFF],
              [(@ja ? "コイン  " : "Coins  ") + "#{w.got_coins} / #{@map.coins.size / 2}", 0xFF],
              [(@ja ? "隠し宝  " : "Jewels  ") + "#{w.got_jewels} / #{@map.jewels.size / 2}", 0xFF],
              [(@ja ? "やられた回数  " : "Falls  ") + @falls.to_s, 0xFF],
-             [n < STAGES.size ? (@ja ? "Enter  次のステージへ" : "Enter  next stage") : (@ja ? "Enter  ステージ1 から" : "Enter  from stage 1"), 0xB6]]
+             [n < STAGES.size ? (@ja ? "Enter  次のステージへ" : "Enter  next stage") : (@ja ? "Enter  つぎへ" : "Enter  go on"), 0xB6]]
     panel(lines)
     GC.start
+  end
+
+  def clock(s) = "#{s / 60}:#{s % 60 < 10 ? "0" : ""}#{s % 60}"
+
+  # The last picture and what all the stages came to, on the far canvas; the
+  # others are hidden.
+  def show_end
+    sum = Array.new(6, 0)
+    @scores.each { |s| 6.times { |i| sum[i] += s[i] } if s }
+    c = @layers[0]
+    lay(c, sum[3] >= STAGES.size * 3 ? "ending_all" : "ending", W, W, H, 0)
+    lines = [[@ja ? "遺跡の旅  おわり" : "THE END", 0xFC],
+             [(@ja ? "時間  " : "Time  ") + clock(sum[0]), 0xFF],
+             [(@ja ? "コイン  " : "Coins  ") + "#{sum[1]} / #{sum[2]}", 0xFF],
+             [(@ja ? "隠し宝  " : "Jewels  ") + "#{sum[3]} / #{sum[4]}", 0xFF],
+             [(@ja ? "やられた回数  " : "Falls  ") + sum[5].to_s, 0xFF],
+             [@ja ? "Enter  はじめから" : "Enter  from the start", 0xDB]]
+    i = 0
+    while i < lines.size
+      t = lines[i][0]
+      write(c, END_W, 139 + i * 15, t, 0x00, W - END_W + 1)
+      write(c, END_W, 138 + i * 15, t, lines[i][1], W - END_W)
+      i += 1
+    end
+    c.present(0, 0)
+    c.set_viewport(0, 0, W, H)
+    @layers[1].set_visible(false)
+    @water_c.set_visible(false)
+    @flood = false
+    @front.set_visible(false)
+    @gfx.present
+    @theme = nil                   # whichever stage comes next, its pictures are read
+    @mode = :end
+    GC.start
+  end
+
+  # Nothing moves; Enter begins again.
+  def end_waits
+    if @next
+      s = @next
+      @next = nil
+      @scores.clear
+      play(s)
+      @held.clear
+      @due = Machine.board_millis
+    end
+    FRAME_MS
   end
 
   # Tells which stage is next; on_update begins it once that is on the
   # screen, as a new look's pictures take seconds on a board.
   def go_to(n)
-    n = n % STAGES.size
     @mode = :load
+    if n >= STAGES.size
+      @next = :end
+      return panel([["", 0], ["", 0], ["", 0], ["...", 0xFF]])
+    end
     @next = STAGES[n]
     panel([["", 0], ["", 0], [@ja ? "ステージ#{n + 1}" : "STAGE #{n + 1}", 0xFC], [@ja ? "準備中..." : "Loading...", 0xFF]])
   end
@@ -385,7 +445,8 @@ class RopeRuinsApp < FmrbApp
       @made = false
       show
       if @next
-        play(@next)
+        @next == :end ? show_end : play(@next)
+        @held.clear            # a key let go meanwhile may not have been told
         @next = nil
         @due = Machine.board_millis
       end
@@ -393,6 +454,7 @@ class RopeRuinsApp < FmrbApp
       return wait_for(@due)
     end
     @tick += 1
+    return end_waits if @mode == :end
     step
     draw
     @made = true
@@ -504,7 +566,7 @@ class RopeRuinsApp < FmrbApp
     vy = @vy
     cave = @theme == "cave"
     @layers[0].set_viewport(vx * FAR_SPEED / 32 % FAR_W, cave ? vy * FAR_SPEED / 32 % H : 0, W, H)
-    show_mid(vx, cave ? RrArt::MID_TOP + (@map.h * 16 - H - vy) * MID_SPEED / 32 : RrArt::MID_TOP)
+    show_mid(vx, @theme != "day" ? RrArt::MID_TOP + (@map.h * 16 - H - vy) * MID_SPEED / 32 : RrArt::MID_TOP)
     show_water(vx, vy)
     @front.present(0, 0) if @stamped
     @front.set_viewport(vx % (RrRing::W * 16), vy % (RrRing::H * 16), W, H)
@@ -582,7 +644,7 @@ class RopeRuinsApp < FmrbApp
       @glow.move(-600, -600)
       @glowing = false
     end
-    @things.show(vx, vy)
+    @things.show(@map, vx, vy)
   end
 
   # The picture for what the explorer is doing.

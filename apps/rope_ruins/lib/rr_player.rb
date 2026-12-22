@@ -28,6 +28,13 @@ class RrPlayer
   ROPE_MAX_V = 2100
   LEAP = 520                 # the jump off the rope
   THROW = 5                  # steps the rope flies before it holds
+  BLOW = 15                  # what wind adds a step; on the ground, on the rope
+  BLOW_GROUND = 10
+  BLOW_ROPE = 6
+  BLOWN = 860                # and the speed it stops at
+  LIFT = 88                  # wind going up
+  LIFT_ROPE = 24
+  LIFTED = 640
   WHIP = 16                  # steps a lash takes
   WHIP_LONG = 46
 
@@ -139,6 +146,7 @@ class RrPlayer
       @throw -= 1
       hold if @throw == 0
     end
+    blow if @map.wind
     if @rope && @throw == 0
       swing(dx, dy)
     else
@@ -212,6 +220,17 @@ class RrPlayer
     @vy += GRAVITY
     @vy = FALL if @vy > FALL
     move(@vx, @vy)
+  end
+
+  # The wind of the square the body is in: 60 <, 62 >, 85 up.
+  def blow
+    c = @map.at(@x / 4096, (@y / 256 - 10) / 16)
+    if c == 60 || c == 62
+      d = c - 61
+      @vx += d * (@rope ? BLOW_ROPE : (@ground ? BLOW_GROUND : BLOW)) if @vx * d < BLOWN
+    elsif c == 85
+      @vy -= @rope ? LIFT_ROPE : LIFT if @vy > -LIFTED
+    end
   end
 
   def slower(v, by)

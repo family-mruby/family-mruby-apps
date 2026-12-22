@@ -181,6 +181,24 @@ add.(:WATER_TOP, top)
 body = ChunkyPNG::Image.new(16, 16, WATER[2])
 [[2, 4, 7], [10, 11, 14]].each { |x0, y, x1| line(body, x0, y, x1, y, 1, WATER[1]) }
 add.(:WATER, body)
+cloud = drawing(%w[
+  ...www....wwww..
+  .wwwwwwwwwwwwww.
+  wwwwwwwwwwwwwwww
+  wwwwwwwwwwwwwwww
+  hwwwwwwhhwwwwwwh
+  hhhhwwhhhhhwwhhh
+  .hhhhhhhhhhhhhh.
+  ..hh...hhhh..h..])
+add.(:CLOUD, blank(16, 16).put(cloud, 0, 0))
+add.(:CLOUD2, blank(16, 16).put(cloud.mirror, 0, 0))
+thin = blank(16, 16).put(cloud, 0, 0)
+16.times { |y| 16.times { |x| thin[x, y] = 0 if (x + y).odd? } }
+add.(:CLOUD_THIN, thin)
+gate = ChunkyPNG::Image.new(16, 16, INK["k"])
+[1, 6, 11].each { |x| line(gate, x, 0, x, 15, 3, INK["g"]); line(gate, x, 0, x, 15, 1, INK["w"]) }
+line(gate, 0, 7, 15, 7, 2, INK["o"])
+add.(:GATE, gate)
 flag = blank(16, 32)
 line(flag, 3, 1, 3, 31, 3, INK["k"])
 line(flag, 4, 2, 4, 31, 1, INK["H"])
@@ -231,13 +249,23 @@ end
 def tinted(c, tint) = C.a(c) < 128 ? c : C.rgb(*tint.(C.r(c), C.g(c), C.b(c)).map { |v| v.to_i.clamp(0, 255) })
 keeps = %i[SPIKES HOOK TRACK TRACK_V WATER WATER_TOP].map { |k| names[k] } +
         %w[F G i s m].flat_map { |c| f, w, h = stand[c]; (f...f + w * h).to_a } + [names[:FLAG_OFF], names[:FLAG_OFF] + 1]
-cave = blank(512, sheet.height)
-tiles.each_with_index do |t, i|
-  t = t.dup
-  t.pixels.map! { |c| tinted(c, CAVE) } unless keeps.include?(i)
-  cave.put(t, i % 32 * 16, i / 32 * 16)
+keeps += %i[CLOUD CLOUD2 CLOUD_THIN GATE].map { |k| names[k] }
+# The temple's: pale stone in the evening sun, leaves gone to gold.
+DUSK = lambda do |r, g, b|
+  l = (r * 3 + g * 5 + b * 2) / 10
+  if g > r + 20 && g > b + 20 then [l * 130 / 100 + 20, l * 85 / 100 + 20, l * 30 / 100]
+  else [l * 125 / 100 + 34, l * 108 / 100 + 16, l * 82 / 100 + 50]
+  end
 end
-save("tiles_cave", cave)
+{ "cave" => CAVE, "dusk" => DUSK }.each do |name, tint|
+  other = blank(512, sheet.height)
+  tiles.each_with_index do |t, i|
+    t = t.dup
+    t.pixels.map! { |c| tinted(c, tint) } unless keeps.include?(i)
+    other.put(t, i % 32 * 16, i / 32 * 16)
+  end
+  save("tiles_#{name}", other)
+end
 
 # --- the scenery, once for each stage's light --------------------------------
 
@@ -282,12 +310,53 @@ def cave_mid
 end
 
 MID_TOP = 86                 # nothing but sky above: not laid over the screen
-LIGHT = { "day" => nil }.freeze
-LIGHT.each do |name, tint|
-  save("far_#{name}", png("#{ART}/back.png"), tint)                          # 384 wide, meets itself
-  mid = blank(528, 240 - MID_TOP)                    # stands on the bottom of the screen
-  3.times { |i| mid.put(png("#{ART}/middle.png"), i * 176, [86, 104, 95][i] - MID_TOP) }
-  save("mid_#{name}", mid, tint)
+save("far_day", png("#{ART}/back.png"))               # 384 wide, meets itself
+mid = blank(528, 240 - MID_TOP)                    # stands on the bottom of the screen
+3.times { |i| mid.put(png("#{ART}/middle.png"), i * 176, [86, 104, 95][i] - MID_TOP) }
+save("mid_day", mid)
+
+def mix(a, b, t) = a.zip(b).map { |x, y| (x + (y - x) * t.clamp(0.0, 1.0)).round }
+
+# The temple's: the day's sky as the sun goes down, over a sea of clouds.
+DUSK_SKY = [[0, [88, 48, 140]], [50, [190, 72, 120]], [90, [250, 128, 80]], [112, [255, 200, 96]]].freeze
+def dusk_far
+  o = png("#{ART}/back.png")
+  o.height.times do |y|
+    a, b = DUSK_SKY.each_cons(2).find { |p, q| y.between?(p[0], q[0]) } || [[112, [255, 176, 96]], [200, [120, 56, 120]]]
+    base = mix(a[1], b[1], (y - a[0]) / (b[0] - a[0]).to_f)
+    o.width.times do |x|
+      c = o[x, y]
+      white = y < 113 ? (C.r(c) - 70) / 170.0 : (C.g(c) - 180) / 140.0
+      # two colours by turns where the screen's few would make bands
+      n = [[0, 8], [12, 4]][y & 1][x & 1] - 6
+      o[x, y] = C.rgb(*mix(base, y < 113 ? [255, 220, 176] : [255, 210, 150], white * 0.85).map { |v| (v + n).clamp(0, 255) })
+    end
+  end
+  o
+end
+
+# Before it islands in the air with what is left of temples on them, and clouds.
+def dusk_mid
+  o = blank(528, 240 - MID_TOP)
+  h = o.height
+  dark = 0x603870ff
+  lit = 0xa05878ff
+  [[20, 70, 92, 3], [176, 44, 60, 2], [292, 92, 100, 4], [450, 58, 64, 2]].each do |x, top, w, n|
+    w.times { |i| d = (Math.sqrt([1 - ((i - w / 2.0) / (w / 2.0))**2, 0].max) * w / 4 + (i * 7 % 5)).round; (0..d).each { |k| o[x + i, top + k] = k < 2 ? lit : dark if top + k < h } }
+    n.times do |k|
+      px = x + 10 + k * 24
+      tall = [40, 26, 38, 18][(k + n) % 4]
+      tall.times { |y| 9.times { |i| o[px + i, top - 1 - y] = i < 2 ? lit : dark if top - 1 - y >= 0 } }
+      13.times { |i| 3.times { |y| o[px - 2 + i, top - tall - y] = y == 2 ? lit : dark if top - tall - y >= 0 } }
+    end
+    line(o, x + 8, top - 43, x + 8 + 34, top - 43, 4, dark) if n > 2
+  end
+  528.times do |x|
+    a = Math::PI * 2 * x / 528
+    t = 22 + ((Math.sin(a * 5).abs * 12) + Math.sin(a * 11).abs * 7).round
+    t.times { |y| o[x, h - 1 - y] = y > t - 4 ? 0xffd8b0ff : (y > t - 12 ? 0xe89090ff : 0xb86890ff) }
+  end
+  o
 end
 
 # --- the creatures and the puff they go up in ---------------------------------
@@ -336,6 +405,16 @@ deep.height.times do |y|
   end
 end
 save("things_cave", deep)
+warm = things.dup                                    # the temple's: frogs in gold, runners in red
+warm.height.times do |y|
+  (first[:EAGLE] * THING_W).times do |x|
+    c = warm[x, y]
+    next if C.a(c) < 128
+    r, g, b = C.r(c), C.g(c), C.b(c)
+    warm[x, y] = x < first[:RUNNER] * THING_W ? C.rgb([g + 30, 255].min, g * 70 / 100 + r * 10 / 100, b * 60 / 100) : C.rgb([b + 50, 255].min, g * 70 / 100, r * 80 / 100)
+  end
+end
+save("things_dusk", warm)
 
 # --- what can be taken, and the marks at the top of the screen; 32x32 each -----
 
@@ -356,6 +435,18 @@ items = { LEDGE: [ledge], RUNNING_HOOK: [blank(32, 32).put(tiles[names[:HOOK]], 
           JEWEL: ["LMWD", "WLWM", "LMLD", "WMWD"].map { |t| drawing(JEWEL.map { |r| r.tr("LMWD", t) }) },
           GLINT: cells("fx/glint", 32, 4), HEART: [drawing(HEART)], NO_HEART: [drawing(HEART.map { |r| r.tr("rRw", "ggg") })],
           NO_JEWEL: [drawing(JEWEL.map { |r| r.tr("LMWD", "gggg") })] }
+WISP = drawing(%w[......wwwwwwwwwwwwwwwww. wwwwwww................w .....................ww.])
+rock = blank(20, 20)
+[[0, 0, 9], [10, 0, 3], [0, 10, 12], [10, 10, 6]].each { |x, y, m| rock.put(tiles[names[:STONE] + m].crop(x.zero? ? 0 : 6, y.zero? ? 0 : 6, 10, 10), x, y) }
+[[0, 0], [1, 0], [0, 1], [19, 0], [18, 0], [19, 1], [0, 19], [1, 19], [0, 18], [19, 19], [18, 19], [19, 18]].each { |x, y| rock[x, y] = 0 }
+WAVES = [%w[......kk...... .....kYYk..... ....kYwwYk.... ..kkYwwwwYkk.. .kyYYwwwwYYyk. kyyYYYwwYYYyyk oyyyYYYYYYyyyo],
+         %w[..............  .....kkkk..... ...kkYwwYkk... .kkYYwwwwYYkk. kyyYYwwwwYYyyk kyyyYYYYYYyyyk oooyyyyyyyyooo]].map { |r| blank(14, 14).put(drawing(r), 0, 7).crop(0, 0, 14, 14) }.freeze
+items[:WISP] = [WISP]
+items[:WISP_UP] = [WISP.rotate_left]
+items[:WAVE] = WAVES
+items[:ROCK] = [rock]
+ORB = drawing(%w[...kkkk... .kkLWWLkk. .kLWWWMMk. kLWWMMMMDk kLWMMMMMDk kLMMMMMDDk kMMMMMDDDk .kMMMDDDk. .kkDDDDkk. ...kkkk...])      # the jewel in the guardian's back
+items[:ORB] = [ORB]
 sheet = blank(32 * items.sum { |_, c| c.size }, 32)
 item_at = {}
 at = 0
@@ -370,7 +461,112 @@ save("items", sheet)
 
 head = png("#{APP}/art/pixel_adventure/spike_head.png")
 blink = png("#{APP}/art/pixel_adventure/spike_head_blink.png")
-save("spikes", blank(108, 52).put(head, 0, 0).put(blink.crop(54, 0, 54, 52), 54, 0))
+# a pillar that sinks: a slab on fluted stone, broken off below
+pillar = blank(32, 96)
+96.times do |y|
+  (4..27).each do |x|
+    next if y > 84 + (x * 5 % 11)
+    v = x < 6 || x > 25 ? 60 : ((x - 4) % 6 < 2 ? 110 : ((x - 4) % 6 < 4 ? 170 : 145))
+    v = v * 7 / 10 if y < 12 || (y % 30) > 27
+    pillar[x, y] = C.rgb(*DUSK.(v, v * 9 / 10, v * 8 / 10).map { |q| q.to_i.clamp(0, 255) })
+  end
+end
+ledge2 = prop("platform-long")
+ledge2.pixels.map! { |c| c == 0 ? 0 : tinted(c, DUSK) }
+pillar.put(ledge2.crop(0, 0, 32, 10), 0, 0)
+save("spikes", blank(140, 96).put(head, 0, 0).put(blink.crop(54, 0, 54, 52), 54, 0).put(pillar, 108, 0))
+
+# --- the guardian: stone blocks, a face, a jewel in its back ------------------
+# boss.png: three bodies (standing, stepping, struck) and three arms (down, up
+# with a ring in the fist, struck out), facing right; below facing left.
+BODY_W = 72
+ARM_W = 56
+BOSS_H = 96
+MOSSY = lambda do |r, g, b|
+  l = (r * 3 + g * 5 + b * 2) / 10
+  [l * 88 / 100 + 10, l * 94 / 100 + 14, l * 105 / 100 + 34]
+end
+def stone(w, h)                                      # a block w by h with carved edges
+  o = blank(w, h)
+  e = edges(240, 112)
+  (0...h).step(8) { |y| (0...w).step(8) { |x|
+    m = (y.zero? ? 1 : 0) | (x + 8 >= w ? 2 : 0) | (y + 8 >= h ? 4 : 0) | (x.zero? ? 8 : 0)
+    o.put(e[m].crop(x + 8 >= w ? 8 : 0, y + 8 >= h ? 8 : 0, 8, 8), x, y) } }
+  line(o, 0, 0, w - 1, 0, 1, INK["k"]); line(o, 0, h - 1, w - 1, h - 1, 1, INK["k"])
+  line(o, 0, 0, 0, h - 1, 1, INK["k"]); line(o, w - 1, 0, w - 1, h - 1, 1, INK["k"])
+  o
+end
+def gray(i) = i.dup.tap { |o| o.pixels.map! { |c| c == INK["k"] ? c : tinted(c, MOSSY) } }
+def guardian(step)
+  o = blank(BODY_W, BOSS_H)
+  o.put(gray(stone(24, 24)), 12, BOSS_H - 24 - (step ? 4 : 0))
+  o.put(gray(stone(24, 24)), 38, BOSS_H - 24)
+  o.put(gray(stone(56, 40)), 8, BOSS_H - 58)
+  o.put(gray(png("#{ART}/props/block-big.png")), 14, BOSS_H - 54)
+  o.put(gray(png("#{ART}/props/face-block.png")), 32, BOSS_H - 80)
+  [[41, 13], [50, 13]].each { |x, y| line(o, x, BOSS_H - 80 + y, x + 2, BOSS_H - 80 + y, 2, INK["Y"]) }
+  [[10, 58, 9], [22, 59, 7], [16, 57, 4], [34, 81, 8], [46, 82, 6]].each { |x, y, n| n.times { |k| (1 + k * 3 % 4).times { |d| o[x + k, BOSS_H - y + d] = 0x58a048ff } } }
+  o.put(ORB, 3, BOSS_H - 46)
+end
+def arm(kind)
+  o = blank(ARM_W, BOSS_H)                           # the shoulder's middle is 16 from the left
+  case kind
+  when :down
+    o.put(gray(stone(16, 24)), 8, BOSS_H - 52)
+    o.put(gray(stone(24, 24)), 6, BOSS_H - 30)
+  when :up
+    o.put(gray(stone(16, 40)), 10, BOSS_H - 52)
+    o.put(gray(stone(24, 24)), 10, BOSS_H - 74)
+    o.put(drawing(%w[..kkkkkk.. .kYYYYyyk. kYykkkkyyk kYk....kyk kYk....kyk kYk....kyk kyykkkkyyk .kyyyyyyk. ..kkkkkk..]), 17, BOSS_H - 83)
+  else
+    o.put(gray(stone(24, 16)), 10, BOSS_H - 44)
+    o.put(gray(stone(24, 24)), 30, BOSS_H - 26)
+  end
+  o
+end
+struck = guardian(false)
+struck.pixels.map! { |c| C.a(c) < 128 || c == INK["k"] ? c : C.rgb(255, [C.g(c) + 90, 255].min, [C.b(c) + 60, 255].min) }
+boss = blank(BODY_W * 3 + ARM_W * 3, BOSS_H * 2)
+x = 0
+[guardian(false), guardian(true), struck, arm(:down), arm(:up), arm(:out)].each do |i|
+  boss.put(i, x, 0)
+  boss.put(i.mirror, x, BOSS_H)
+  x += i.width
+end
+save("boss", boss)
+
+save("far_dusk", dusk_far)
+save("mid_dusk", dusk_mid)
+
+# --- the last picture: the fox on the temple's edge; with every jewel, those too
+def ending(fox, all)
+  o = blank(426, 240)
+  far = dusk_far
+  2.times { |i| o.put(far, i * 384 - 60, 0) }
+  sx, sy = 292, 104
+  (-30..30).each { |y| (-30..30).each { |x| o[sx + x, sy + y] = y > 8 && (y % 5) < 2 ? o[sx + x, sy + y] : 0xffeca0ff if x * x + y * y <= 900 && sy + y < 134 } }
+  clouds = dusk_mid
+  o.put(clouds, -40, 240 - clouds.height + 26)
+  ground = blank(176, 80)
+  e = edges(240, 112)
+  5.times { |y| 11.times { |x| ground.put(e[(y.zero? ? 1 : 0) | (x == 10 ? 2 : 0)], x * 16, y * 16) } }
+  ground.pixels.map! { |c| tinted(c, DUSK) }
+  o.put(ground, 0, 178)
+  [[18, 96], [62, 60]].each { |x, h| b = blank(32, 96).put(PILLAR, 0, 0); o.put(b.crop(0, 0, 32, [h, 84].min), x, 178 - [h, 84].min) }
+  big = fox.resample_nearest_neighbor(fox.width * 2, fox.height * 2)
+  o.put(big, 104, 178 - big.height)
+  if all
+    list = %w[LMWD WLWM LMLD].map { |t| drawing(JEWEL.map { |r| r.tr("LMWD", t) }) }
+    9.times do |i|
+      a = Math::PI * (1.12 + i * 0.095)
+      o.put(list[i % 3], (138 + Math.cos(a) * 98).round - 10, (158 + Math.sin(a) * 92).round - 7)
+    end
+  end
+  o
+end
+PILLAR = pillar
+save("ending", ending(fox(*FRAMES[0]), false))
+save("ending_all", ending(fox(*FRAMES[15]), true))
 
 save("far_cave", cave_far)
 save("mid_cave", cave_mid)
@@ -407,5 +603,9 @@ File.write("#{APP}/lib/rr_art.rb", <<~RUBY)
     MID_TOP = #{MID_TOP}
     # items.png: 32x32 a picture
   #{item_at.map { |k, v| "  #{k} = #{v}" }.join("\n")}
+    # boss.png: bodies, then arms; facing right, below facing left
+    BODY_W = #{BODY_W}
+    ARM_W = #{ARM_W}
+    BOSS_H = #{BOSS_H}
   end
 RUBY

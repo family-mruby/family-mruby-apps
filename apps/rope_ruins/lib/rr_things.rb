@@ -15,8 +15,11 @@ class RrThings
   COINS = 22                 # as many as one screen may show
   OTHERS = 4
 
-  # canvas; things, items, spikes: the sheets' SpriteImages
-  def initialize(canvas, things, items, spikes)
+  WISPS = 12                 # streaks that show the wind
+  PILLAR_R = [108, 0, 32, 96]
+
+  # canvas; things, items, spikes, boss: the sheets' SpriteImages
+  def initialize(canvas, things, items, spikes, boss)
     @c = canvas
     @things = things
     @items = items
@@ -24,7 +27,15 @@ class RrThings
     @ledges = []
     @hooks = []
     @stones = []
+    @pillars = []
     @foes = []
+    @boss = RrBossView.new(canvas, boss, items)
+    @wisps = Array.new(WISPS) { sprite(items, 6) }
+    @wx = Array.new(WISPS, 0)
+    @wy = Array.new(WISPS, 0)
+    @wt = Array.new(WISPS, 0)        # frames left, 0: none
+    @wk = Array.new(WISPS, 0)        # the wind's square: 60 <, 62 >, 85 up
+    @dice = 7
     @coins = Array.new(COINS) { item(COIN_R) }
     @coin_n = 0
     @cherries = Array.new(OTHERS) { item(CHERRY_R) }
@@ -82,6 +93,18 @@ class RrThings
       s.source_rect = [0, 0, 54, 52]
       s
     end
+    grow(@pillars, w.pillars.size) do
+      s = sprite(@spikes, 1)
+      s.source_rect = PILLAR_R
+      s
+    end
+    @boss.hide
+    i = 0
+    while i < WISPS
+      @wt[i] = 0
+      @wisps[i].move(OFF, OFF)
+      i += 1
+    end
     @calm = Array.new(@stones.size, 0)
   end
 
@@ -128,6 +151,55 @@ class RrThings
     end
   end
 
+  def show_pillars(vx, vy)
+    i = 0
+    n = @w.pillars.size
+    while i < n
+      l = @w.pillars[i]
+      s = @pillars[i]
+      x = l.x - 16 - vx
+      y = l.top - vy
+      if x > -32 && x < 426 && y > -96 && y < 240
+        x += (l.t & 2) - 1 if l.t > 0 && l.t < RrWorld::PILLAR_HOLD
+        s.move(x, y)
+      elsif s.x != OFF
+        s.move(OFF, OFF)
+      end
+      i += 1
+    end
+  end
+
+  # Streaks at places of their own choosing, as long as there is wind there.
+  def show_wind(map, vx, vy)
+    i = 0
+    while i < WISPS
+      k = @wk[i]
+      t = @wt[i]
+      if t > 0
+        t -= 1
+        @wx[i] += (k - 61) * 7 if k != 85
+        @wy[i] -= 6 if k == 85
+        t = 0 if map.at(@wx[i] / 16, @wy[i] / 16) != k
+        @wisps[i].move(OFF, OFF) if t == 0
+      else
+        @dice = (@dice * 1103 + 12345) & 0xFFFFF
+        x = vx + (@dice >> 4) % 426
+        y = vy + (@dice >> 9) % 240
+        k = map.at(x / 16, y / 16)
+        if k == 60 || k == 62 || k == 85
+          @wisps[i].source_rect = [(k == 85 ? RrArt::WISP_UP : RrArt::WISP) * 32, 0, 32, 32] if k != @wk[i]
+          @wk[i] = k
+          @wx[i] = x
+          @wy[i] = y
+          t = 16 + (@dice & 7)
+        end
+      end
+      @wt[i] = t
+      @wisps[i].move(@wx[i] - 16 - vx, @wy[i] - 16 - vy) if t > 0
+      i += 1
+    end
+  end
+
   # In sight there, else off the screen.
   def put(s, x, y)
     if x > -56 && x < 430 && y > -54 && y < 244
@@ -137,8 +209,11 @@ class RrThings
     end
   end
 
-  def show(vx, vy)
+  def show(map, vx, vy)
     @tick += 1
+    show_pillars(vx, vy) if @w.pillars.size > 0
+    show_wind(map, vx, vy) if map.wind
+    @boss.show(@w.boss, vx, vy) if @w.boss
     show_movers(vx, vy) if @w.movers.size + @w.stones.size > 0
     show_foes(vx, vy)
     if (@tick & 3) == 0

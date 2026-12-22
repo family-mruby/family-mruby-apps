@@ -5,14 +5,15 @@
 const $ = (id) => document.getElementById(id);
 const THINGS = [
   ["#", "土"], ["%", "石"], ["=", "床"], ["^", "針"], ["o", "掛け具"], ["F", "旗"], ["G", "出口"], ["~", "落ちる床"], ["W", "水"], [":", "動く道"], ["M", "動く床"], ["O", "動く輪"], ["S", "落ちる石"],
+  [">", "右の風"], ["<", "左の風"], ["U", "上の風"], ["I", "沈む柱"], ["n", "雲 1"], ["N", "雲 2"], ["Z", "番人"], ["|", "門"],
   ["f", "かえる"], ["w", "走る獣"], ["e", "ワシ"], ["B", "こうもり"], ["*", "コイン"], ["+", "実"], ["$", "隠し宝"],
   ["K", "石の顔"], ["k", "石の箱"], ["c", "木箱"], ["C", "大木箱"],
   ["T", "木"], ["P", "やし"], ["p", "松"], ["b", "茂み"], ["r", "岩"], ["s", "骨"], ["m", "きのこ"], ["i", "看板"], [".", "消す"],
 ];
-let stand, art, tiles, things, items, spikes, theme = "day";
+let stand, art, tiles, things, items, spikes, boss, theme = "day";
 const looks = {};           // theme -> its tiles and things
 // A square's own picture, for the ones that are a single square.
-const plain = (c) => ({ "#": art.EARTH + 1, "%": art.STONE + 1, "=": art.FLOOR, "~": art.CRUMBLE, "^": art.SPIKES, "o": art.HOOK, "W": art.WATER_TOP, ":": art.TRACK })[c];
+const plain = (c) => ({ "#": art.EARTH + 1, "%": art.STONE + 1, "=": art.FLOOR, "~": art.CRUMBLE, "^": art.SPIKES, "o": art.HOOK, "W": art.WATER_TOP, ":": art.TRACK, "n": art.CLOUD, "N": art.CLOUD, "|": art.GATE })[c];
 // What is laid over the squares: sheet, x, y, w, h of the picture, and where its corner is from the square's.
 function laid(c) {
   const foe = { f: art.FROG, w: art.RUNNER, e: art.EAGLE, B: art.BAT }[c], item = { "*": art.COIN, "+": art.CHERRY, "$": art.JEWEL }[c];
@@ -20,6 +21,8 @@ function laid(c) {
   if (c === "M") return [items, art.LEDGE * 32, 8, 32, 16, -8, 0];
   if (c === "O") return [items, art.RUNNING_HOOK * 32 + 8, 8, 16, 16, 0, 0];
   if (c === "S") return [spikes, 0, 0, 54, 52, -19, 0];
+  if (c === "I") return [spikes, 108, 0, 32, 96, -8, 0];
+  if (c === "Z") return [boss, 0, art.BOSS_H, art.BODY_W, art.BOSS_H, 8 - art.BODY_W / 2, 16 - art.BOSS_H];
   if (item !== undefined) return [items, item * 32, 0, 32, 32, -8, -8];
   return null;
 }
@@ -47,7 +50,7 @@ function draw() {
   const z = +$("zoom").value, S = 16 * z, w = rows[0].length, h = rows.length;
   if (map.width !== w * S || map.height !== h * S) { map.width = w * S; map.height = h * S; }
   cx.imageSmoothingEnabled = false;
-  cx.fillStyle = theme === "cave" ? "#18284a" : "#58b8d8"; cx.fillRect(0, 0, map.width, map.height);
+  cx.fillStyle = { cave: "#18284a", dusk: "#d88070" }[theme] || "#58b8d8"; cx.fillRect(0, 0, map.width, map.height);
   if ($("grid").checked) {
     cx.fillStyle = "#0002";
     for (let x = 0; x <= w; x++) cx.fillRect(x * S, 0, 1, h * S);
@@ -62,11 +65,19 @@ function draw() {
     const p = laid(rows[y][x]);
     if (p) cx.drawImage(p[0], p[1], p[2], p[3], p[4], (x * 16 + p[5]) * z, (y * 16 + p[6]) * z, p[3] * z, p[4] * z);
   }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) mark(cx, rows[y][x], x * S, y * S, S);
   if (reach) drawReach(z, S);
   if (drag?.box) {
     const [x0, y0, x1, y1] = corners(drag.from, over || drag.from);
     cx.strokeStyle = "#f0b040"; cx.lineWidth = 2; cx.strokeRect(x0 * S, y0 * S, (x1 - x0 + 1) * S, (y1 - y0 + 1) * S);
   } else if (over) { cx.strokeStyle = "#fff"; cx.lineWidth = 1; cx.strokeRect(over[0] * S + .5, over[1] * S + .5, S - 1, S - 1); }
+}
+// What has no picture of its own (wind), or one that says too little (which cloud).
+const MARKS = { ">": "→", "<": "←", "U": "↑", "n": "1", "N": "2" };
+function mark(g, c, x, y, S) {
+  if (!MARKS[c]) return;
+  g.fillStyle = "nN".includes(c) ? "#304070" : "#ffffffb0"; g.font = `bold ${S * .7}px sans-serif`; g.textAlign = "center"; g.textBaseline = "middle";
+  g.fillText(MARKS[c], x + S / 2, y + S / 2);
 }
 function drawReach(z, S) {
   cx.fillStyle = "#40e06088";
@@ -277,11 +288,12 @@ function palette() {
     b.dataset.c = c; b.title = c; v.width = v.height = 32; g.imageSmoothingEnabled = false;
     const n = plain(c), p = laid(c);
     if (n) g.drawImage(tiles, n % 32 * 16, (n >> 5) * 16, 16, 16, 0, 0, 32, 32);
-    else if (p) g.drawImage(p[0], p[1], p[2], p[3], p[4], ...(c === "S" ? [0, 0, 32, 31] : [p[3] > 32 ? -4 : (32 - p[3]) / 2, p[4] > 32 ? -10 : (32 - p[4]) / 2, p[3], p[4]]));
+    else if (p) g.drawImage(p[0], p[1], p[2], p[3], p[4], ...("SIZ".includes(c) ? [c === "I" ? 11 : 0, 0, c === "I" ? 11 : 32, 32] : [p[3] > 32 ? -4 : (32 - p[3]) / 2, p[4] > 32 ? -10 : (32 - p[4]) / 2, p[3], p[4]]));
     else if (stand[c]) {
       const [n, w, h] = stand[c], s = Math.min(32 / w, 32 / h, 32);
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = n + y * w + x; g.drawImage(tiles, i % 32 * 16, (i >> 5) * 16, 16, 16, (32 - w * s) / 2 + x * s, 32 - h * s + y * s, s, s); }
-    } else { g.strokeStyle = "#ff8070"; g.lineWidth = 3; g.beginPath(); g.moveTo(8, 8); g.lineTo(24, 24); g.moveTo(24, 8); g.lineTo(8, 24); g.stroke(); }
+    } else if (!MARKS[c]) { g.strokeStyle = "#ff8070"; g.lineWidth = 3; g.beginPath(); g.moveTo(8, 8); g.lineTo(24, 24); g.moveTo(24, 8); g.lineTo(8, 24); g.stroke(); }
+    mark(g, c, 0, 0, 32);
     b.append(v, label);
     b.onclick = () => { thing = c; if (tool !== "box") tool = "pen"; reachAt = reach = null; draw(); buttons(); };
     $("pal").append(b);
@@ -290,7 +302,7 @@ function palette() {
 (async () => {
   try {
     const d = await api("GET", "/api/start"); stand = d.stand; art = d.art;
-    [items, spikes] = await Promise.all(["items", "spikes"].map((n) => image(`/gfx/${n}.png`)));
+    [items, spikes, boss] = await Promise.all(["items", "spikes", "boss"].map((n) => image(`/gfx/${n}.png`)));
     await wear("day"); fill(d.stages); await open(d.stages[0]);
     const m = $("main"); m.scrollTop = m.scrollHeight;
   } catch (e) { tell(e); }

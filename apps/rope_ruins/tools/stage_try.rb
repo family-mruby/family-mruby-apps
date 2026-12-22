@@ -6,6 +6,7 @@
 require_relative "../lib/rr_art"
 require_relative "../lib/rr_map"
 require_relative "../lib/rr_player"
+require_relative "../lib/rr_boss"
 require_relative "../lib/rr_world"
 
 module StageTry
@@ -25,6 +26,11 @@ module StageTry
     goals << [map.goal_x + 8, map.goal_y] if map.goal_x
     rng = Random.new(1)
     goals.each_with_index.map do |g, i|
+      if map.boss && g.equal?(goals.last)
+        got = Array.new(40) { |k| shut(map); fight(at_flag(map, flags[i]), g, Random.new(k)) }.compact
+        shut(map)
+        next { from: flags[i][0] / 16, to: g[0] / 16, tries: 40, got: got.size, best: got.map(&:size).min&./(30.0), way: nil }
+      end
       n = 600
       t = Array.new(n) { random_run(map, flags[i], g, rng) }.compact
       found = t.empty? ? way(at_flag(map, flags[i]), 25) { |st| there?(st[1], g) } : nil
@@ -91,7 +97,7 @@ module StageTry
   def way(state, seconds, rng = Random.new(1), worth: ->(_) { 0 })
     seen = {}
     list = []
-    moves = state[2].movers.size + state[2].stones.size > 0
+    moves = state[2].movers.size + state[2].stones.size + state[0].clouds.size > 0
     keep = lambda do |st, path|
       q = st[1]
       # where things move, when one is there matters as well
@@ -190,6 +196,69 @@ module StageTry
       @hold -= 1
       [(dir < 0 ? 1 : 0) | (dir > 0 ? 2 : 0) | (q.rope ? @dy : 0) | (@hold > 0 ? 16 : 0), ev]
     end
+  end
+
+  # The gates as they are in the file, after a fight that opened them.
+  def shut(map) = map.gates.each_slice(2) { |x, y| map.set_floor(x, y, 124) }
+
+  # Plays the guardian as a careful hand would: keeps away, jumps the waves,
+  # swings past on the ring and strikes its back; then goes for the door.
+  class Fighter
+    def initialize(rng)
+      @r = rng
+      @hold = 0
+    end
+
+    def frame(q, w)
+      b = w.boss
+      d = q.x / 256 - b.x / 16
+      side = d < 0 ? -1 : 1
+      late = @r.rand < 0.5
+      ev = 0
+      if !b.awake?
+        dir = 1
+      elsif q.rope
+        past = d * b.face
+        dir = past > 0 ? -b.face : (q.vx < 0 ? -1 : 1)
+        if q.throw == 0 && past < -14 && q.vx * -b.face > 100
+          ev = 1
+          @hold = 10
+        end
+      else
+        dir, ev = afoot(q, b, d, side, late)
+        b.rocks.each_slice(3) { |x, _, t| dir = q.x / 256 >= x ? 1 : -1 if t >= 0 && (q.x / 256 - x).abs < 22 }
+        if !late && q.ground && b.waves.each_slice(2).any? { |x, v| v != 0 && ((q.x / 256 - x) * v).between?(0, 34) }
+          ev |= 1
+          @hold = 14
+        end
+      end
+      @hold -= 1
+      [(dir < 0 ? 1 : 0) | (dir > 0 ? 2 : 0) | (@hold > 0 ? 16 : 0), ev]
+    end
+
+    private
+
+    def afoot(q, b, d, side, late)
+      if d * b.face < 0 && b.state < RrBoss::HIT       # behind it
+        return [-side, 0] if d.abs > RrBoss::HALF + 38 || q.face != -side
+        return [0, q.whip == 0 && !late ? 2 : 0]
+      end
+      return [0, 2] if b.state == RrBoss::HOLD && q.near >= 0 && !late
+      want = [RrBoss::HOLD, RrBoss::RAISE].include?(b.state) ? 78 : 92
+      return [side, 0] if d.abs < want - 6
+      [d.abs > want + 8 || q.face == side ? -side : 0, 0]
+    end
+  end
+
+  # Fights from the last flag to the door: the frames, or nil when beaten.
+  def fight(state, target, rng)
+    hand = Fighter.new(rng)
+    frames = []
+    until there?(state[1], target)
+      frames << hand.frame(state[1], state[2])
+      return nil if !frame(state, frames.last) || frames.size > 3000
+    end
+    frames
   end
 
   # The state at a flag.

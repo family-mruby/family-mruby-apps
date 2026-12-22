@@ -12,6 +12,9 @@
 #   W  water (deadly)
 #   :  a track; on it  M  a floor that goes from end to end (two squares
 #      wide, along the row if the track goes sideways)  O  a hook that does
+#   > <  U  wind that way, or up       I  a pillar that sinks when stood on (its
+#      top; two squares wide)       n N  clouds, there by turns: n, then N
+#   Z  the guardian (its feet)          |  a gate; it opens when that is beaten
 # These stand on their square, growing right and up. Only to look at:
 #   T tree   P palm   p pine   b bush   r rock   s skulls   m mushrooms   i sign
 # As hard as stone (two squares each way, c one):
@@ -23,8 +26,9 @@
 
 class RrMap
   TILE = 16
+  WIND = "><U"
   PLAIN = " .#%=~^W:"        # what a square is, no thing on it
-  THINGS = "ofweBS*+$MO" + RrArt::STAND.keys.join
+  THINGS = "ofweBS*+$MOInNZ|" + RrArt::STAND.keys.join
   HARD = "KkCc"
   # x, y of each, flat, in pixels: hooks, coins, cherries and jewels the
   # middle, flags, creatures (with their character before) and signs the feet
@@ -33,6 +37,10 @@ class RrMap
   # stones: x, y (the top); tracks: kind (M or O), x, y, the ends x0, y0, x1,
   # y1, and for a hook its place in hooks (else -1), flat
   attr_reader :theme, :rise, :stones, :tracks
+  # wind: is there any; pillars: x, y (the top); clouds: column, row, 0 n 1 N;
+  # gates: column, row, all flat; boss: x, y of its feet, or nil (its ring is
+  # the last of hooks, out of reach at first)
+  attr_reader :wind, :pillars, :clouds, :gates, :boss
 
   # strict false (the editor's, for a stage half made): no flag and any size
   # will do.
@@ -50,12 +58,18 @@ class RrMap
     @rise = nil
     @stones = []
     @tracks = []
+    @wind = false
+    @pillars = []
+    @clouds = []
+    @gates = []
+    @boss = nil
     @words = []                # what the signs say: [Japanese, English]
     @goal_x = nil
     @w = 0
-    kinds = "\0" * 256         # of each byte: 1 plain, 2 a thing, 0 neither
+    kinds = "\0" * 256         # of each byte: 1 plain, 2 a thing, 3 wind, 0 neither
     PLAIN.each_byte { |b| kinds.setbyte(b, 1) }
     THINGS.each_byte { |b| kinds.setbyte(b, 2) }
+    WIND.each_byte { |b| kinds.setbyte(b, 3) }
     found = []                 # x * 4096 + y of each thing
     n = 0
     text.split("\n").each do |l|
@@ -79,6 +93,7 @@ class RrMap
     end
     # column by column, so the flags go left to right
     found.sort.each { |k| place(k >> 12, k & 4095) }
+    @hooks << -10_000 << -10_000 if @boss
     if strict
       raise "smaller than the screen (#{@w}x#{@h}, at least 27x15)" if @w < 27 || @h < 15
       raise "no flag (F) to start from" if @flags.empty?
@@ -101,6 +116,10 @@ class RrMap
     when "$" then @jewels << cx << cy
     when "i" then @signs << x * TILE + 16 << foot
     when "S" then @stones << cx << y * TILE
+    when "I" then @pillars << cx << y * TILE
+    when "n", "N" then @clouds << x << y << (c == "n" ? 0 : 1)
+    when "|" then @gates << x << y
+    when "Z" then @boss = [cx, foot]
     when "M" then add_track(77, x, y, -1)
     when "O"
       add_track(79, x, y, @hooks.size)
@@ -205,7 +224,11 @@ class RrMap
       if b != 46 && b != 35
         k = kinds.getbyte(b)
         raise "line #{n}, column #{i + 1}: what is '#{l[i]}'?" if k == 0
-        found << i * 4096 + y if k == 2
+        if k == 2
+          found << i * 4096 + y
+        elsif k == 3
+          @wind = true
+        end
       end
       i += 1
     end
@@ -220,16 +243,17 @@ class RrMap
 
   def solid?(x, y)
     c = at(x, y)
-    c == 35 || c == 37 || c == 38
+    c == 35 || c == 37 || c == 38 || c == 124
   end
 
   # A floor that holds only from above?
   def ledge?(x, y)
     c = at(x, y)
-    c == 61 || c == 126 || c == 33
+    c == 61 || c == 126 || c == 33 || c == 110 || c == 78 || c == 123
   end
 
-  # A falling floor's square: 126 whole, 33 cracked, 46 gone.
+  # What a square is from now on. A falling floor: 126 whole, 33 cracked, 46
+  # gone. A cloud: 110 there, 123 thin, 125 gone. A gate: 124, 46.
   def set_floor(x, y, code)
     @rows[y].setbyte(x, code)
   end
@@ -258,6 +282,9 @@ class RrMap
     when 126 then RrArt::CRUMBLE
     when 33 then RrArt::CRACKED
     when 94 then RrArt::SPIKES
+    when 110, 78 then RrArt::CLOUD + (x & 1)
+    when 123 then RrArt::CLOUD_THIN
+    when 124 then RrArt::GATE
     when 87 then at(x, y - 1) == 87 || full?(x, y - 1) ? RrArt::WATER : RrArt::WATER_TOP
     when 58, 77, 79
       on_track?(x - 1, y) || on_track?(x + 1, y) ? RrArt::TRACK : RrArt::TRACK_V

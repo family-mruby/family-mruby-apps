@@ -17,23 +17,27 @@ module RrArt
   TRACK_V = 42
   WATER_TOP = 43
   WATER = 44
-  FLAG_OFF = 245
+  CLOUD = 45
+  CLOUD2 = 46
+  CLOUD_THIN = 47
+  GATE = 48
+  FLAG_OFF = 249
   # a character of a stage's file => first square, squares wide, squares high
   STAND = {
-    "F" => [45, 1, 2],
-    "G" => [47, 2, 3],
-    "T" => [53, 8, 7],
-    "P" => [109, 5, 11],
-    "p" => [164, 6, 9],
-    "b" => [218, 3, 2],
-    "r" => [224, 2, 1],
-    "s" => [226, 1, 1],
-    "m" => [227, 1, 1],
-    "i" => [228, 2, 2],
-    "K" => [232, 2, 2],
-    "k" => [236, 2, 2],
-    "c" => [240, 1, 1],
-    "C" => [241, 2, 2]
+    "F" => [49, 1, 2],
+    "G" => [51, 2, 3],
+    "T" => [57, 8, 7],
+    "P" => [113, 5, 11],
+    "p" => [168, 6, 9],
+    "b" => [222, 3, 2],
+    "r" => [228, 2, 1],
+    "s" => [230, 1, 1],
+    "m" => [231, 1, 1],
+    "i" => [232, 2, 2],
+    "K" => [236, 2, 2],
+    "k" => [240, 2, 2],
+    "c" => [244, 1, 1],
+    "C" => [245, 2, 2]
   }
   # hero.png: 34x32 a picture, facing right, below facing left
   HERO_W = 34
@@ -67,4 +71,13 @@ module RrArt
   HEART = 19
   NO_HEART = 20
   NO_JEWEL = 21
+  WISP = 22
+  WISP_UP = 23
+  WAVE = 24
+  ROCK = 26
+  ORB = 27
+  # boss.png: bodies, then arms; facing right, below facing left
+  BODY_W = 72
+  ARM_W = 56
+  BOSS_H = 96
 end

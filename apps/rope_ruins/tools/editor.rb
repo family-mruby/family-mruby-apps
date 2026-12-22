@@ -39,7 +39,7 @@ class StageEditor
     case [req.method, req.path]
     in ["GET", "/"] then file("#{__dir__}/editor/index.html", "text/html; charset=utf-8")
     in ["GET", "/editor.js"] then file("#{__dir__}/editor/editor.js", "text/javascript; charset=utf-8")
-    in ["GET", %r{\A/gfx/((?:tiles|things)_(?:day|cave)|items|spikes)\.png\z}] then file("#{APP}/data#{req.path}", "image/png")
+    in ["GET", %r{\A/gfx/((?:tiles|things)_(?:day|cave|dusk)|items|spikes|boss)\.png\z}] then file("#{APP}/data#{req.path}", "image/png")
     in ["GET", "/api/start"] then json(stages: names, stand: RrArt::STAND, art: RrArt.constants.to_h { |c| [c, RrArt.const_get(c)] })
     in ["GET", %r{\A/api/stage/(\w+)\z}] then json(read($1))
     in ["PUT", %r{\A/api/stage/(\w+)\z}] then json(write($1, body(req)))

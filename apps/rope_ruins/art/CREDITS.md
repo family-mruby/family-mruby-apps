@@ -11,4 +11,6 @@ Checked and downloaded on 2026-12-22. No attribution is required; this note is a
 
 - The bat, the coin, the hook, the fox's hat and arms, the water and the moving floor are ours, drawn in
   `tools/bake_gfx.rb` (the moving floor from SunnyLand's platform).
+- The clouds to stand on, the gate, the wind, the waves and the islands behind stage 3 are ours as well. The guardian, the
+  sinking pillar's slab, stage 3's sky and the last picture are put together from SunnyLand's pieces, recoloured.
 - The game ships copies brought to the screen's colours (RGB332) and cut into sheets.
