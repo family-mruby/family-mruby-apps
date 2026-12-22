@@ -285,9 +285,9 @@ class RrPlayer
 
   # Is there ground at row ty for feet that were at pixel was?
   def floor?(ty, was)
-    a = @map.at((@x / 256 - HALF) / 16, ty)
-    b = @map.at((@x / 256 + HALF) / 16, ty)
-    return true if a == 35 || b == 35
-    (a == 61 || b == 61) && was <= ty * 16
+    l = (@x / 256 - HALF) / 16
+    r = (@x / 256 + HALF) / 16
+    return true if @map.solid?(l, ty) || @map.solid?(r, ty)
+    was <= ty * 16 && (@map.at(l, ty) == 61 || @map.at(r, ty) == 61)
   end
 end

@@ -17,6 +17,7 @@
 
 APP = File.expand_path("..", __dir__)
 ROOT = File.expand_path("../..", APP)
+require "#{APP}/lib/rr_art"
 require "#{APP}/lib/rr_map"
 require "#{APP}/lib/rr_player"
 

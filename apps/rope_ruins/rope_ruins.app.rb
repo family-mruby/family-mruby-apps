@@ -1,9 +1,10 @@
-# Rope and Ruins: a side-scrolling action game (step 1: the feel, in plain
-# boxes). The explorer runs, jumps, and has one rope: it catches a hook and
-# swings, or lashes out where there is none.
+# Rope and Ruins: a side-scrolling action game. The explorer, a fox in a
+# hat, runs, jumps, and has one rope: it catches a hook and swings, or
+# lashes out where there is none.
 #
 # The movement is lib/rr_player.rb (no drawing, 60 steps a second), the
-# stage and its canvas lib/rr_map.rb, the stage data/*.txt.
+# stage and its canvas lib/rr_map.rb, the stage data/*.txt, the pictures
+# data/gfx (made by tools/bake_gfx.rb, which writes lib/rr_art.rb).
 #
 # What is drawn: the map on a see-through ring canvas over the scenery, and
 # the explorer, the rope (a row of dots) and the words as sprites on it.
@@ -16,6 +17,7 @@
 # the next one, L reads the stage's file again, D the timing, Esc quits.
 
 RR_DIR = ((FmrbApp.respond_to?(:app_dir_of) && FmrbApp.app_dir_of("rope_ruins")) || "/app/usr/rope_ruins") + "/"
+require RR_DIR + "lib/rr_art"
 require RR_DIR + "lib/rr_map"
 require RR_DIR + "lib/rr_player"
 
@@ -24,14 +26,13 @@ class RopeRuinsApp < FmrbApp
   W = 426
   H = 240
   KEY = 0x01                 # the see-through colour everywhere
-  LAYER_W = 512              # the scenery repeats after this
+  FAR_W = 768                # the layers' canvases; the scenery repeats after this
+  MID_W = 528
   FAR_SPEED = 6              # of 32: how much of the camera's way a layer goes
   MID_SPEED = 14
-  MID_Y = 90                 # the nearer layer's top on the screen
-  MID_H = 150
   LINKS = 14                 # the rope's dots
   BACK = 120                 # frames until a broken target stands again
-  INFO_W = 260
+  INFO_W = 290
 
   def on_create
     @gfx.clear(FmrbGfx::BLACK)
@@ -39,7 +40,6 @@ class RopeRuinsApp < FmrbApp
     @map = read_map
     @pl = RrPlayer.new(@map)
     set_edges
-    make_scenery
     make_layers
     make_front
     @held = {}
@@ -71,7 +71,11 @@ class RopeRuinsApp < FmrbApp
   # A sprite for each target of the map.
   def stand_foes
     n = @map.targets.size / 2
-    @foes << sprite(@foe, 2) while @foes.size < n
+    while @foes.size < n
+      f = sprite(@frog, 2)
+      f.source_rect = [0, 0, 35, 32]
+      @foes << f
+    end
     i = n
     while i < @foes.size
       @foes[i].move(-600, -600)
@@ -97,110 +101,71 @@ class RopeRuinsApp < FmrbApp
     say(e.message)
   end
 
-  # ---- pictures (plain boxes for now) -------------------------------------
+  # ---- pictures -----------------------------------------------------------
 
-  # Two layers of scenery as pictures LAYER_W wide, edges meeting.
-  def make_scenery
-    @far = SpriteImage.new(@gfx, width: LAYER_W, height: H)
-    @far.draw do |g|
-      sky = [0x4A, 0x4B, 0x6F, 0x93, 0x97]
-      i = 0
-      while i < 5
-        g.fill_rect(0, i * 48, LAYER_W, 48, sky[i])
-        i += 1
-      end
-      i = 0
-      while i < 8
-        x = i * 64
-        t = 70 + (i * 37) % 50
-        g.fill_triangle(x - 30, H, x + 32, t, x + 94, H, 0x4E)
-        i += 1
-      end
-      g.fill_triangle(-30, H, 0, 90, 30, H, 0x4E)
-      g.fill_triangle(LAYER_W - 30, H, LAYER_W, 90, LAYER_W + 30, H, 0x4E)
-    end
-    @mid = SpriteImage.new(@gfx, width: LAYER_W, height: MID_H, transparent_color: KEY, use_transparent: true)
-    @mid.draw do |g|
-      g.fill_rect(0, 0, LAYER_W, MID_H, KEY)
-      g.fill_rect(0, 110, LAYER_W, MID_H - 110, 0x29)
-      i = 0
-      while i < 8
-        x = i * 64 + 10
-        t = (i * 53) % 60
-        g.fill_rect(x, t, 14, MID_H - t, 0x2D)
-        g.fill_rect(x - 4, t, 22, 6, 0x52)
-        i += 1
-      end
-    end
+  # The scenery's two layers on canvases of their own; the map's canvas lies
+  # over them.
+  def make_layers
+    a = create_canvas_gfx(width: FAR_W, height: H, z_offset: 1)
+    lay(a, "far_day", 384, FAR_W)
+    b = create_canvas_gfx(width: MID_W, height: H, z_offset: 2, transparent: true, transparent_color: KEY)
+    lay(b, "mid_day", MID_W, MID_W)
+    @layers = [a, b]
   end
 
-  # The two layers on canvases of their own; the map's canvas lies over them.
-  def make_layers
-    a = create_canvas_gfx(width: LAYER_W, height: H, z_offset: 1)
-    a.draw_tile_raw(@far.id, 0, 0, LAYER_W, H, 0, 0)
-    a.present(0, 0)
-    b = create_canvas_gfx(width: LAYER_W, height: H, z_offset: 2, transparent: true, transparent_color: KEY)
-    b.clear(KEY)
-    b.draw_tile_raw(@mid.id, 0, 0, LAYER_W, MID_H, 0, MID_Y)
-    b.present(0, 0)
-    @layers = [a, b]
-    @far.destroy               # the canvases have them now
-    @mid.destroy
+  # Fills a canvas w wide with a picture pw wide, side by side.
+  def lay(canvas, name, pw, w)
+    img = SpriteImage.new(canvas, width: pw, height: H)
+    img.load_bmp(picture(name))
+    x = 0
+    while x < w
+      canvas.draw_tile_raw(img.id, 0, 0, pw, H, x, 0)
+      x += pw
+    end
+    canvas.present(0, 0)
+    img.destroy                # the canvas has it now
+  end
+
+  # The graphics side's copy of a picture.
+  def picture(name)
+    dest = "/cache/app/rope_ruins/" + name + ".png"
+    @gfx.sync_file(RR_DIR + "data/gfx/" + name + ".png", dest: dest)
+    dest
+  end
+
+  def sheet(name, w, h)
+    i = SpriteImage.new(@front, width: w, height: h, transparent_color: KEY, use_transparent: true)
+    i.load_bmp(picture(name))
+    i
   end
 
   def make_front
     c = create_canvas_gfx(width: RrRing::W * 16, height: RrRing::H * 16, z_offset: 3, transparent: true, transparent_color: KEY)
     @front = c
-    @sheet = SpriteImage.new(c, width: 128, height: 16)
-    @sheet.draw do |g|
-      g.fill_rect(0, 0, 128, 16, KEY)
-      g.fill_rect(16, 0, 32, 16, 0x64)          # stone; the first with grass
-      g.draw_rect(16, 0, 16, 16, 0x40)
-      g.draw_rect(32, 0, 16, 16, 0x40)
-      g.fill_rect(16, 0, 16, 4, 0x34)
-      g.fill_rect(48, 0, 16, 5, 0xCC)           # a floor to jump through
-      g.fill_rect(48, 5, 16, 2, 0x84)
-      g.draw_rect(68, 4, 8, 8, 0xFC)            # a hook
-      g.draw_rect(69, 5, 6, 6, 0xFC)
-      g.fill_triangle(80, 15, 84, 3, 87, 15, 0xB6)     # spikes
-      g.fill_triangle(88, 15, 92, 3, 95, 15, 0xB6)
-      g.fill_rect(99, 0, 2, 16, 0xDB)           # a flag
-      g.fill_rect(101, 1, 9, 6, 0xE0)
-      g.fill_rect(114, 0, 12, 16, 0x1C)         # the goal
-    end
+    # not see-through: a square is stamped whole, its KEY dots included
+    @sheet = SpriteImage.new(c, width: 512, height: 128)
+    @sheet.load_bmp(picture("tiles"))
     @ring = RrRing.new(c, @map, @sheet.id)
-    @man = SpriteImage.new(c, width: 48, height: 22, transparent_color: KEY, use_transparent: true)
-    @man.draw do |g|
-      g.fill_rect(0, 0, 48, 22, KEY)
-      i = 0
-      while i < 2                               # facing left, facing right
-        x = i * 24 + 6
-        g.fill_rect(x + 1, 0, 10, 7, 0xF9)
-        g.fill_rect(x, 0, 12, 3, 0x88)
-        g.fill_rect(x + 1, 7, 10, 9, 0x2B)
-        g.fill_rect(x + 2, 16, 3, 6, 0x64)
-        g.fill_rect(x + 7, 16, 3, 6, 0x64)
-        g.fill_rect(i == 0 ? x + 2 : x + 8, 3, 2, 2, 0x20)
-        i += 1
-      end
+    @man_s = sprite(sheet("hero", 544, 64), 5)
+    @cell = -1
+    @ran = 0                     # how far it ran, for the legs
+    a = SpriteImage.new(c, width: 3, height: 3)
+    a.draw { |g| g.fill_rect(0, 0, 3, 3, 0x64); g.fill_rect(0, 0, 2, 2, 0xF5) }
+    b = SpriteImage.new(c, width: 3, height: 3)
+    b.draw { |g| g.fill_rect(0, 0, 3, 3, 0x64); g.fill_rect(1, 0, 2, 2, 0xD1) }
+    i = 0
+    @dots = Array.new(LINKS) do
+      i += 1
+      sprite(i.odd? ? a : b, 6)
     end
-    @man_s = sprite(@man, 5)
-    dot = SpriteImage.new(c, width: 3, height: 3)
-    dot.draw { |g| g.fill_rect(0, 0, 3, 3, 0xF5) }
-    @dots = Array.new(LINKS) { sprite(dot, 4) }
     glow = SpriteImage.new(c, width: 16, height: 16, transparent_color: KEY, use_transparent: true)
     glow.draw do |g|
       g.fill_rect(0, 0, 16, 16, KEY)
-      g.draw_rect(0, 0, 16, 16, 0xFF)
-      g.draw_rect(1, 1, 14, 14, 0xFC)
+      g.draw_circle(8, 10, 6, 0xFF)
+      g.draw_circle(8, 10, 5, 0xFE)
     end
     @glow = sprite(glow, 3)
-    @foe = SpriteImage.new(c, width: 14, height: 16)
-    @foe.draw do |g|
-      g.fill_rect(0, 0, 14, 16, 0xA0)
-      g.fill_rect(3, 4, 3, 3, 0xFF)
-      g.fill_rect(9, 4, 3, 3, 0xFF)
-    end
+    @frog = sheet("frog", 140, 32)
     @foes = []
     @info = SpriteImage.new(c, width: INFO_W, height: 12)
     @info_s = sprite(@info, 9)
@@ -306,6 +271,10 @@ class RopeRuinsApp < FmrbApp
     while i < f.size
       if (x - f[i]).abs < 10 && (y - f[i + 1]).abs < 48
         @flag = i
+        @map.raise_flag(i) do |fx, fy|
+          @ring.again(fx, fy)
+          @ring.again(fx, fy - 1)
+        end
         return
       end
       i += 2
@@ -318,7 +287,7 @@ class RopeRuinsApp < FmrbApp
     i = 0
     while i < @hits.size
       d = (t[i * 2] - x) * @pl.face
-      if @hits[i] == 0 && d > 0 && d < RrPlayer::WHIP_LONG + 7 && (t[i * 2 + 1] - y).abs < 20
+      if @hits[i] == 0 && d > 0 && d < RrPlayer::WHIP_LONG + 24 && (t[i * 2 + 1] - y).abs < 20
         @hits[i] = BACK
       end
       i += 1
@@ -355,8 +324,8 @@ class RopeRuinsApp < FmrbApp
     vy = @cam_y / 16
     stamped = @ring.look(vx, vy)
     place(vx, vy)
-    @layers[0].set_viewport(vx * FAR_SPEED / 32 % LAYER_W, 0, W, H)
-    @layers[1].set_viewport(vx * MID_SPEED / 32 % LAYER_W, 0, W, H)
+    @layers[0].set_viewport(vx * FAR_SPEED / 32 % FAR_W, 0, W, H)
+    @layers[1].set_viewport(vx * MID_SPEED / 32 % MID_W, 0, W, H)
     @front.present(0, 0) if stamped
     @front.set_viewport(vx % (RrRing::W * 16), vy % (RrRing::H * 16), W, H)
     @gfx.present
@@ -366,27 +335,32 @@ class RopeRuinsApp < FmrbApp
     pl = @pl
     x = pl.x / 256 - vx
     y = pl.y / 256 - vy
-    @man_s.source_rect = [pl.face > 0 ? 24 : 0, 0, 24, 22] if pl.face != @man_face
-    @man_face = pl.face
-    @man_s.move(x - 12, y - 22)
-    hy = y - RrPlayer::HAND
+    show_hero(pl)
+    @man_s.move(x - RrArt::HERO_W / 2, y - RrArt::HERO_H)
+    hx = x + pl.face * 14        # the paw: out ahead, or up on the rope
+    hy = y - 11
     if pl.rope
+      if pl.throw == 0
+        hx = x + pl.face * 9
+        hy = y - 28
+      end
       ex = pl.ax / 256 - vx
       ey = pl.ay / 256 - vy
       sag = 0
       if pl.throw > 0            # still on its way
         k = RrPlayer::THROW - pl.throw + 1
-        ex = x + (ex - x) * k / (RrPlayer::THROW + 1)
+        ex = hx + (ex - hx) * k / (RrPlayer::THROW + 1)
         ey = hy + (ey - hy) * k / (RrPlayer::THROW + 1)
       else
-        d = Math.sqrt((ex - x) * (ex - x) + (ey - hy) * (ey - hy)).to_i
-        sag = (pl.len / 256 - d).clamp(0, 40)
+        dx = ex - x
+        dy = ey - (y - RrPlayer::HAND)
+        sag = (pl.len / 256 - Math.sqrt(dx * dx + dy * dy).to_i).clamp(0, 40)
       end
-      rope(x, hy, ex, ey, sag)
+      rope(hx, hy, ex, ey, sag)
     elsif pl.whip > 0
       t = RrPlayer::WHIP - pl.whip
       n = t < 6 ? t * RrPlayer::WHIP_LONG / 6 : (t < 11 ? RrPlayer::WHIP_LONG : (RrPlayer::WHIP - t) * RrPlayer::WHIP_LONG / 5)
-      rope(x, hy, x + pl.face * n, hy + (t < 6 ? t - 6 : 2), t < 6 ? -10 : 0)
+      rope(hx, hy, hx + pl.face * n, hy + (t < 6 ? t - 6 : 2), t < 6 ? -10 : 0)
     elsif @roped
       i = 0
       while i < LINKS
@@ -407,9 +381,27 @@ class RopeRuinsApp < FmrbApp
     while i < @hits.size
       @hits[i] -= 1 if @hits[i] > 0
       gone = @hits[i] > 10 || (@hits[i] > 0 && (@hits[i] & 2) == 0)
-      @foes[i].move(gone ? -600 : t[i * 2] - 7 - vx, t[i * 2 + 1] - 16 - vy)
+      @foes[i].move(gone ? -600 : t[i * 2] - 17 - vx, t[i * 2 + 1] - 32 - vy)
       i += 1
     end
+  end
+
+  # The picture for what the explorer is doing.
+  def show_hero(pl)
+    n = if pl.whip > 0 || pl.throw > 0 then RrArt::WHIP
+        elsif pl.rope then RrArt::SWING
+        elsif !pl.ground then pl.vy < 0 ? RrArt::UP : RrArt::DOWN
+        elsif pl.vx.abs > 60
+          @ran += pl.vx.abs
+          RrArt::RUN + @ran / 2600 % 6
+        else
+          @ran = 0
+          RrArt::IDLE + @tick / 7 % 4
+        end
+    n += 100 if pl.face < 0
+    return if n == @cell
+    @cell = n
+    @man_s.source_rect = [n % 100 * RrArt::HERO_W, n >= 100 ? RrArt::HERO_H : 0, RrArt::HERO_W, RrArt::HERO_H]
   end
 
   # The dots in a row from the hand to (ex, ey), hanging by sag.
