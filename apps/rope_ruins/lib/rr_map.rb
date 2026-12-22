@@ -16,7 +16,9 @@ class RrMap
   HARD = "KkCc"
   attr_reader :w, :h, :hooks, :flags, :targets, :goal_x
 
-  def initialize(text)
+  # strict false (the editor's, for a stage half made): no flag and any size
+  # will do.
+  def initialize(text, strict = true)
     @flag = -1                 # the flag that is up (its place in flags)
     @rows = []
     @hooks = []                # x, y of each middle, flat
@@ -53,8 +55,10 @@ class RrMap
       end
       x += 1
     end
-    raise "smaller than the screen (#{@w}x#{@h}, at least 27x15)" if @w < 27 || @h < 15
-    raise "no flag (F) to start from" if @flags.empty?
+    if strict
+      raise "smaller than the screen (#{@w}x#{@h}, at least 27x15)" if @w < 27 || @h < 15
+      raise "no flag (F) to start from" if @flags.empty?
+    end
     stand
   end
 

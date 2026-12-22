@@ -37,6 +37,7 @@ class RopeRuinsApp < FmrbApp
   def on_create
     @gfx.clear(FmrbGfx::BLACK)
     @gfx.present
+    @stage = "test"
     @map = read_map
     @pl = RrPlayer.new(@map)
     set_edges
@@ -60,7 +61,7 @@ class RopeRuinsApp < FmrbApp
   end
 
   def read_map
-    RrMap.new(File.open(RR_DIR + "data/test.txt", "r") { |f| f.read })
+    RrMap.new(File.open(RR_DIR + "data/" + @stage + ".txt", "r") { |f| f.read })
   end
 
   def set_edges
@@ -97,6 +98,18 @@ class RopeRuinsApp < FmrbApp
     stand_foes
     say("stage read again: #{m.w}x#{m.h}")
     GC.start
+  rescue => e
+    say(e.message)
+  end
+
+  # For the stage editor (tools/editor.rb), which writes data/start.txt (a
+  # stage's name, a column, a row) and presses K: that stage, from there.
+  def start_from_file
+    a = File.open(RR_DIR + "data/start.txt", "r") { |f| f.read }.split(" ")
+    @stage = a[0]
+    reload_map
+    @pl.put(a[1].to_i * 16 + 8, a[2].to_i * 16 + 16)
+    look_here
   rescue => e
     say(e.message)
   end
@@ -196,6 +209,7 @@ class RopeRuinsApp < FmrbApp
       when FmrbConst::KEY_X then @pl.press_rope
       when FmrbConst::KEY_R then start_at_flag
       when FmrbConst::KEY_L then reload_map
+      when FmrbConst::KEY_K then start_from_file
       when FmrbConst::KEY_N                 # for trying a place: the next flag
         @flag = (@flag + 2) % @map.flags.size
         start_at_flag
@@ -296,6 +310,11 @@ class RopeRuinsApp < FmrbApp
 
   def start_at_flag
     @pl.put(@map.flags[@flag], @map.flags[@flag + 1])
+    look_here
+  end
+
+  # The camera goes to the explorer at once.
+  def look_here
     @look = 40
     @cam_x = (@pl.x / 256 + @look - W / 2).clamp(0, @cam_max_x) * 16
     @cam_y = (@pl.y / 256 - 150).clamp(0, @cam_max_y) * 16

@@ -13,62 +13,19 @@
 #       each time the file is saved checks it, sends it, and has the game
 #       show it from where the explorer stands. Ctrl-C ends it.
 #
-# FILE is data/test.txt when left out.
+# FILE is data/test.txt when left out. A page to draw in: tools/editor.rb.
 
 APP = File.expand_path("..", __dir__)
 ROOT = File.expand_path("../..", APP)
-require "#{APP}/lib/rr_art"
-require "#{APP}/lib/rr_map"
-require "#{APP}/lib/rr_player"
-
-def read(file)
-  RrMap.new(File.read(file))
-end
-
-# One random run from a flag; the frame it got to the target, or nil.
-def try_run(map, from, target, rng)
-  q = RrPlayer.new(map)
-  q.put(*from)
-  hold = 0
-  back = 0
-  900.times do |s|
-    q.look_for_hook if s.even?
-    if q.rope
-      q.press_jump if q.throw == 0 && q.vx > 200 && q.x > q.ax && rng.rand < 0.08
-    else
-      if q.ground && rng.rand < 0.06
-        q.press_jump
-        hold = 25
-      end
-      q.press_rope if q.near >= 0 && !q.ground && rng.rand < 0.12
-      back = 20 if rng.rand < 0.004
-    end
-    back -= 1
-    hold -= 1
-    dx = q.rope && q.vx.negative? ? -1 : (back.positive? ? -1 : 1)
-    q.step(dx, q.rope && rng.rand < 0.3 ? -1 : 0, hold.positive?)
-    x = q.x / 256
-    y = q.y / 256
-    return nil if y > map.h * 16 + 40 || map.at(x / 16, (y - 4) / 16) == 94
-    return s / 60.0 if x >= target && q.ground
-  end
-  nil
-end
+require_relative "stage_try"
 
 def check(file)
-  map = read(file)
-  puts "#{file}: #{map.w}x#{map.h}, #{map.flags.size / 2} flags, #{map.hooks.size / 2} hooks, #{map.targets.size / 2} targets"
+  map = RrMap.new(File.read(file))
+  puts "#{file}: #{map.w}x#{map.h}, #{map.flags.size / 2} flags, #{map.hooks.size / 2} hooks, #{map.targets.size / 2} creatures"
   warn "  no goal (G)" unless map.goal_x
-  flags = map.flags.each_slice(2).to_a
-  goals = flags.drop(1).map(&:first)
-  goals << map.goal_x if map.goal_x
-  rng = Random.new(1)
-  goals.each_with_index do |g, i|
-    n = 600
-    t = Array.new(n) { try_run(map, flags[i], g, rng) }.compact
-    n = 4000 and t = Array.new(n) { try_run(map, flags[i], g, rng) }.compact if t.empty?
-    say = t.empty? ? "NOBODY got through (of #{n})" : format("%5.1f %% got through, the fastest in %.1f s", t.size * 100.0 / n, t.min)
-    puts format("  column %3d to %3d: %s", flags[i][0] / 16, g / 16, say)
+  StageTry.sections(map).each do |s|
+    say = s[:got].zero? ? "NOBODY got through (of #{s[:tries]})" : format("%5.1f %% got through, the fastest in %.1f s", s[:got] * 100.0 / s[:tries], s[:best])
+    puts format("  column %3d to %3d: %s", s[:from], s[:to], say)
   end
 end
 
