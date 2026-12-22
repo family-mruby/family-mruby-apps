@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <meta charset="utf-8">
-<title>面エディタ - ロープと遺跡</title>
+<title>ステージエディタ - ロープと遺跡</title>
 <style>
   :root { color-scheme: dark; --bg: #1d2530; --panel: #28323f; --line: #3c4a5a; --ink: #e8edf2; --dim: #9fb0c0; --hot: #f0b040; }
   * { box-sizing: border-box; }
@@ -36,8 +36,8 @@
   p.help { margin: 4px 0; font-size: 12px; color: var(--dim); }
 </style>
 <header>
-  <select id="stage" aria-label="面"></select>
-  <button id="new">新しい面</button>
+  <select id="stage" aria-label="ステージ"></select>
+  <button id="new">新しいステージ</button>
   <button id="save" title="Ctrl+S">保存</button>
   <span class="gap"></span>
   <button id="undo" title="Ctrl+Z">元に戻す</button>
@@ -64,7 +64,8 @@
   <p class="help">最後に触った升の所で。右側がずれます。</p>
   <h2>使い方</h2>
   <p class="help">右ドラッグで消す。Alt を押しながらクリックで、その升の物を選ぶ。</p>
-  <p class="help">看板の言葉は、面のファイルに「;i 日本語 | English」の行で、左の看板から順に書きます。</p>
+  <p class="help">看板の言葉は、ステージのファイルに「;i 日本語 | English」の行で、左の看板から順に書きます。「;t cave」で地下の見た目、「;w 列 行 上端」で上がる水です。</p>
+  <p class="help">動く床と動く輪は「動く道」の上に置くと、道の端から端まで行き来します。</p>
   <p class="help">「届く範囲」: 立つ所をクリックすると、跳ぶ道（白）、縄で飛ぶ道（橙）、降りられる升（緑）が出ます。描き直すとついてきます。</p>
 </aside>
 <main id="main"><div id="sections"></div><canvas id="map"></canvas></main>

@@ -31,11 +31,14 @@ class RrPlayer
   WHIP = 16                  # steps a lash takes
   WHIP_LONG = 46
 
-  attr_reader :x, :y, :vx, :vy, :face, :ground, :rope, :ax, :ay, :len, :whip, :throw, :near
+  attr_reader :x, :y, :vx, :vy, :face, :ground, :rope, :ax, :ay, :len, :whip, :throw, :near, :hook
+  # floors that move, set by the world: each has x, top (pixels) and half
+  attr_accessor :floors, :on
 
   def initialize(map)
     @map = map
     @hooks = map.hooks
+    @floors = []
     put(0, 0)
   end
 
@@ -64,6 +67,9 @@ class RrPlayer
     @whip = 0
     @taut = false
     @reel_in = 0
+    @hook = -1               # the hook the rope is on
+    @carry = 0               # what that hook moved by, the last frame
+    @on = nil                # the moving floor they stand on
     @near = -1               # the hook the rope would catch (its place in hooks)
   end
 
@@ -79,6 +85,8 @@ class RrPlayer
       @ax = @hooks[@near] * 256
       @ay = @hooks[@near + 1] * 256
       @rope = true
+      @hook = @near
+      @carry = 0
       @throw = THROW
       @taut = false
       @whip = 0
@@ -97,7 +105,28 @@ class RrPlayer
     @whip = 0
   end
 
+  # The floor or the hook they are on moved by (dx, dy) pixels / 256. On a
+  # hook they swing as if it stood still, and are off with its speed added.
+  def carried(dx, dy)
+    if @rope
+      @ax += dx
+      @ay += dy
+      @carry = dx / 2          # a frame is two steps
+      move(dx, dy) if @throw == 0
+    else
+      vy = @vy
+      on = @on
+      move(dx, 0) if dx != 0 && !wall?((@x + dx + (dx > 0 ? HALF : -HALF) * 256) / 4096)
+      @y += dy
+      @vy = vy
+      @on = on
+      @ground = true
+    end
+  end
+
   def drop
+    @vx += @carry if @rope
+    @carry = 0
     @rope = false
     @throw = 0
   end
@@ -252,6 +281,7 @@ class RrPlayer
   # Moves by (mx, my), sideways first; stone stops it. No more than a square
   # at a time, so nothing is jumped through.
   def move(mx, my)
+    @on = nil
     was = @y / 256
     if mx != 0
       nx = @x + mx
@@ -275,6 +305,7 @@ class RrPlayer
         @ground = true
       else
         @y = ny
+        land_on_moving(feet, was) if @floors.size > 0
       end
     else
       ty = (ny / 256 - TALL) / 16
@@ -284,6 +315,22 @@ class RrPlayer
       else
         @y = ny
       end
+    end
+  end
+
+  def land_on_moving(feet, was)
+    x = @x / 256
+    i = 0
+    while i < @floors.size
+      f = @floors[i]
+      if (x - f.x).abs < f.half + HALF && feet >= f.top && was <= f.top + 4
+        @y = f.top * 256
+        @vy = 0
+        @ground = true
+        @on = f
+        return
+      end
+      i += 1
     end
   end
 

@@ -7,6 +7,17 @@ class RrFoe
   attr_accessor :kind, :x, :y, :vx, :vy, :face, :state, :t, :home_x, :home_y, :on, :to_x, :to_y
 end
 
+# A floor or a hook that goes to and fro between the ends of its track; x and
+# top in pixels, the rest 16 to a pixel.
+class RrMover
+  attr_accessor :x, :top, :half, :px, :py, :x0, :y0, :x1, :y1, :to, :wait, :hook, :home_x, :home_y
+end
+
+# A spiked stone: hangs, trembles, falls, lies, goes up again.
+class RrStone
+  attr_accessor :x, :y, :home, :low, :t, :vy
+end
+
 class RrWorld
   HEALTH = 3
   SAFE = 60                  # frames nothing hurts after a hurt
@@ -18,11 +29,23 @@ class RrWorld
   FROG = 0
   RUNNER = 1
   EAGLE = 2
-  WIDE = [11, 13, 12]        # half the width that hurts
-  TALL = [18, 17, 24]
+  BAT = 3
+  WIDE = [11, 13, 12, 9]     # half the width that hurts
+  TALL = [18, 17, 24, 16]
+  FLOOR_SPEED = 24           # 16 to a pixel, a frame
+  HOOK_SPEED = 22
+  REST = 14                  # frames at the end of a track
+  STONE_H = 52
+  STONE_W = 24               # half its width
+  STONE_HANG = 46            # frames
+  RISE = 100                 # how fast the water rises: 256 to a pixel, a frame
+  RISE_FAR = 240             # this far under the explorer it comes twice as fast
+  HEAD_START = 140           # how far under a flag it begins
 
   attr_reader :foes, :coins, :cherries, :jewels, :health, :safe, :got_coins, :got_jewels, :beaten
   attr_reader :fx_kind, :fx_x, :fx_y, :fx_t, :changed
+  # movers; stones; water: the rising water's height in pixels, nil: none yet
+  attr_reader :movers, :stones, :water
 
   # changed: squares of falling floors whose look changed, x, y flat; the one
   # who shows them empties it.
@@ -43,6 +66,36 @@ class RrWorld
     @fx_y = Array.new(FX, 0)
     @fx_t = Array.new(FX, -1)
     @fx_n = 0
+    @water = nil
+    @wet = 0                         # the same, 256 to a pixel
+    @movers = []
+    @floors_moving = []
+    t = map.tracks
+    i = 0
+    while i < t.size
+      m = RrMover.new
+      m.home_x = t[i + 1] * 16
+      m.home_y = t[i + 2] * 16
+      m.x0 = t[i + 3] * 16
+      m.y0 = t[i + 4] * 16
+      m.x1 = t[i + 5] * 16
+      m.y1 = t[i + 6] * 16
+      m.hook = t[i + 7]
+      m.half = 16
+      @movers << m
+      @floors_moving << m if m.hook < 0
+      i += 8
+    end
+    @stones = []
+    i = 0
+    while i < map.stones.size
+      s = RrStone.new
+      s.x = map.stones[i]
+      s.home = map.stones[i + 1]
+      s.low = stone_floor(s.x, s.home)
+      @stones << s
+      i += 2
+    end
     @foes = []
     i = 0
     while i < map.foes.size
@@ -52,14 +105,36 @@ class RrWorld
     again
   end
 
-  # Starting from a flag: everyone is back, whole; what was taken stays taken.
-  def again
+  # Starting from a flag (at height y): everyone is back, whole; what was
+  # taken stays taken. The rising water waits again, below the flag.
+  def again(y = nil)
+    @water = nil
+    @wet = @map.rise ? @map.rise[1] * 256 : 0
+    @wet = (y + HEAD_START) * 256 if y && @map.rise && (y + HEAD_START) * 256 < @wet
+    i = 0
+    while i < @movers.size
+      m = @movers[i]
+      m.px = m.home_x
+      m.py = m.home_y
+      m.to = 1
+      m.wait = 0
+      place(m)
+      i += 1
+    end
+    i = 0
+    while i < @stones.size
+      s = @stones[i]
+      s.y = s.home * 16
+      s.t = -(i * 17 % 40)
+      s.vy = 0
+      i += 1
+    end
     f = @map.foes
     i = 0
     while i < @foes.size
       e = @foes[i]
       c = f[i * 3]
-      e.kind = c == "f" ? FROG : (c == "w" ? RUNNER : EAGLE)
+      e.kind = c == "f" ? FROG : (c == "w" ? RUNNER : (c == "e" ? EAGLE : BAT))
       e.home_x = e.x = f[i * 3 + 1] * 16
       e.home_y = e.y = f[i * 3 + 2] * 16
       e.vx = 0
@@ -87,6 +162,10 @@ class RrWorld
     px = pl.x / 256
     py = pl.y / 256
     @safe -= 1 if @safe > 0
+    pl.floors = @floors_moving
+    return true if drown?(px, py)
+    move_floors(pl)
+    drop_stones(pl, px, py)
     lash(pl, px, py) if pl.whip > 4 && pl.whip < RrPlayer::WHIP - 3
     i = 0
     n = @foes.size
@@ -95,13 +174,15 @@ class RrWorld
       i += 1
       next unless e.on
       far = (e.x / 16 - px).abs
-      next if far > 420
+      next if far > 420 || (e.y / 16 - py).abs > 320
       if e.kind == FROG
         frog(e, px, py)
       elsif e.kind == RUNNER
         runner(e)
-      else
+      elsif e.kind == EAGLE
         eagle(e, px, py)
+      else
+        bat(e, px, py)
       end
       if @safe == 0 && far < WIDE[e.kind] + 5
         d = py - e.y / 16              # the feet over (-) or under the creature's
@@ -128,6 +209,101 @@ class RrWorld
     @health -= 1
     @safe = SAFE
     pl.knock(dir, up)
+  end
+
+  # ---- the water ----
+
+  # The rising water a frame on. True when the explorer is in water.
+  def drown?(px, py)
+    r = @map.rise
+    if r && (@water || px > r[0])
+      far = @wet / 256 - py
+      @wet -= far > RISE_FAR ? RISE * 2 : RISE if @wet > r[2] * 256
+      @water = @wet / 256
+      return true if py - 6 > @water
+    end
+    @map.at(px / 16, (py - 7) / 16) == 87
+  end
+
+  # ---- floors and hooks on a track ----
+
+  def move_floors(pl)
+    i = 0
+    n = @movers.size
+    while i < n
+      m = @movers[i]
+      i += 1
+      if m.wait > 0
+        m.wait -= 1
+        next
+      end
+      v = (m.hook < 0 ? FLOOR_SPEED : HOOK_SPEED) * m.to
+      x = m.px
+      y = m.py
+      if m.x1 > m.x0
+        m.px = (x + v).clamp(m.x0, m.x1)
+        turn(m) if m.px == (m.to > 0 ? m.x1 : m.x0)
+      else
+        m.py = (y - v).clamp(m.y0, m.y1)           # up first
+        turn(m) if m.py == (m.to > 0 ? m.y0 : m.y1)
+      end
+      place(m)
+      if m.hook < 0
+        pl.carried(m.px / 16 * 256 - x / 16 * 256, m.py / 16 * 256 - y / 16 * 256) if pl.on == m && !pl.rope
+      elsif pl.rope && pl.hook == m.hook
+        pl.carried(m.px / 16 * 256 - x / 16 * 256, m.py / 16 * 256 - y / 16 * 256)
+      end
+    end
+  end
+
+  def turn(m)
+    m.to = -m.to
+    m.wait = REST
+  end
+
+  def place(m)
+    m.x = m.px / 16
+    m.top = m.py / 16 - 8
+    return if m.hook < 0
+    @map.hooks[m.hook] = m.x
+    @map.hooks[m.hook + 1] = m.py / 16
+  end
+
+  # ---- the spiked stones ----
+
+  # How low the top of a stone hung at (x, y) comes: until it meets ground.
+  def stone_floor(x, y)
+    row = (y + STONE_H) / 16
+    row += 1 until row >= @map.h || ground?((x - 20) / 16, row) || ground?(x / 16, row) || ground?((x + 20) / 16, row)
+    row * 16 - STONE_H
+  end
+
+  def drop_stones(pl, px, py)
+    i = 0
+    while i < @stones.size
+      s = @stones[i]
+      i += 1
+      s.t += 1
+      if s.t == STONE_HANG
+        s.vy = 24
+      elsif s.t > STONE_HANG && s.vy > 0
+        s.y += s.vy
+        s.vy += 14
+        if s.y >= s.low * 16
+          s.y = s.low * 16
+          s.vy = 0
+        end
+      elsif s.t > STONE_HANG + 34
+        s.y -= 24
+        if s.y <= s.home * 16
+          s.y = s.home * 16
+          s.t = 0
+        end
+      end
+      next if @safe > 0 || (px - s.x).abs >= STONE_W + 4
+      y = s.y / 16
+      hurt(pl, px < s.x ? -1 : 1, 600) if py > y + 6 && py - 22 < y + STONE_H - 4
+    end
   end
 
   # What stands in the whip's way goes up in a puff.
@@ -280,6 +456,41 @@ class RrWorld
       e.face = -e.face
     else
       e.x = nx
+    end
+  end
+
+  # Hangs from the ceiling; when the explorer comes near it flutters after
+  # them for a while, then goes home. Its place is its feet's, as for all.
+  def bat(e, px, py)
+    e.t += 1
+    x = e.x / 16
+    y = e.y / 16
+    if e.state == 0
+      return if (px - x).abs > 105 || py < y - 10 || py > y + 170 || e.t < 20
+      e.state = 1
+      e.t = 0
+      e.vx = 0
+      e.vy = 30
+    elsif e.state == 1
+      e.vx = (e.vx + (px > x ? 2 : -2)).clamp(-27, 27)
+      e.vy = (e.vy + (py - 6 > y ? 2 : -2)).clamp(-22, 22)
+      e.face = e.vx > 0 ? 1 : -1
+      e.x += e.vx
+      e.y += e.vy + (e.t % 20 < 10 ? 10 : -10)
+      if e.t > 200
+        e.state = 2
+        e.t = 0
+      end
+    else
+      dx = e.home_x - e.x
+      dy = e.home_y - e.y
+      e.face = dx > 0 ? 1 : -1
+      e.x += dx.clamp(-26, 26)
+      e.y += dy.clamp(-26, 26)
+      if dx == 0 && dy == 0
+        e.state = 0
+        e.t = 0
+      end
     end
   end
 

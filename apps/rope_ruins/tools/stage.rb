@@ -19,17 +19,22 @@ APP = File.expand_path("..", __dir__)
 ROOT = File.expand_path("../..", APP)
 require_relative "stage_try"
 
+# What to say of a stretch random play did not manage.
+def found(way, where)
+  way ? format("hard: a way %s was found, %.1f s", where, way) : "NO WAY #{where} was found"
+end
+
 def check(file)
   map = RrMap.new(File.read(file))
   puts "#{file}: #{map.w}x#{map.h}, #{map.flags.size / 2} flags, #{map.hooks.size / 2} hooks, #{map.foes.size / 3} creatures, " \
        "#{map.coins.size / 2} coins, #{map.cherries.size / 2} cherries, #{map.jewels.size / 2} jewels"
   warn "  no goal (G)" unless map.goal_x
   StageTry.sections(map).each do |s|
-    say = s[:got].zero? ? "NOBODY got through (of #{s[:tries]})" : format("%5.1f %% got through, the fastest in %.1f s", s[:got] * 100.0 / s[:tries], s[:best])
+    say = s[:got].zero? ? found(s[:way], "through") : format("%5.1f %% got through, the fastest in %.1f s", s[:got] * 100.0 / s[:tries], s[:best])
     puts format("  column %3d to %3d: %s", s[:from], s[:to], say)
   end
   StageTry.jewels(map).each do |j|
-    puts format("  jewel at %d,%d: %s from the flag at %d", *j[:at], j[:got].zero? ? "NOBODY took it" : format("%.1f %% took it, the fastest in %.1f s", j[:got] * 100.0 / j[:tries], j[:best]), j[:from])
+    puts format("  jewel at %d,%d: %s from the flag at %d", *j[:at], j[:got].zero? ? found(j[:way], "to it") : format("%.1f %% took it, the fastest in %.1f s", j[:got] * 100.0 / j[:tries], j[:best]), j[:from])
   end
 end
 

@@ -85,7 +85,7 @@ CELL_W = 34
 CELL_H = 32
 
 def line(i, x0, y0, x1, y1, thick, color)
-  n = [(x1 - x0).abs, (y1 - y0).abs].max
+  n = [(x1 - x0).abs, (y1 - y0).abs, 1].max
   (0..n).each do |k|
     x = x0 + (x1 - x0) * k / n
     y = y0 + (y1 - y0) * k / n
@@ -123,6 +123,7 @@ save("hero", hero)
 # (1 up, 2 right, 4 down, 8 left); then floors, spikes, the hook; then the
 # things that stand about, cut into squares.
 
+WATER = [0xd0ffffff, 0x38b0d8ff, 0x186890ff].freeze      # foam, light, deep
 SHEET = png("#{ART}/tileset.png")
 def square(x, y) = SHEET.crop(x, y, 16, 16)
 def prop(name) = png("#{ART}/props/#{name}.png")
@@ -169,6 +170,17 @@ add.(:HOOK, blank(16, 16).put(square(16, 320), 0, -5).put(drawing(%w[
   kyykkyyk
   .kyyyyk.
   ..kkkk..]), 4, 7))
+track = blank(16, 16)
+4.times { |i| line(track, i * 4 + 1, 7, i * 4 + 1, 7, 2, INK["g"]) }
+add.(:TRACK, track)
+add.(:TRACK_V, track.rotate_right)
+wave = [2, 1, 0, 0, 1, 2, 3, 3, 2, 1, 0, 0, 1, 2, 3, 3]
+top = blank(16, 16)
+16.times { |x| 16.times { |y| d = y - wave[x] - 1; top[x, y] = d.negative? ? 0 : (d.zero? ? WATER[0] : (d < 3 ? WATER[1] : WATER[2])) } }
+add.(:WATER_TOP, top)
+body = ChunkyPNG::Image.new(16, 16, WATER[2])
+[[2, 4, 7], [10, 11, 14]].each { |x0, y, x1| line(body, x0, y, x1, y, 1, WATER[1]) }
+add.(:WATER, body)
 flag = blank(16, 32)
 line(flag, 3, 1, 3, 31, 3, INK["k"])
 line(flag, 4, 2, 4, 31, 1, INK["H"])
@@ -206,9 +218,68 @@ abort "#{tiles.size} squares; a byte holds 255" if tiles.size > 255
 
 sheet = blank(512, (tiles.size + 31) / 32 * 16)
 tiles.each_with_index { |t, i| sheet.put(t, i % 32 * 16, i / 32 * 16) }
-save("tiles", sheet)
+save("tiles_day", sheet)
+
+# The cave's squares are the same with earth, stone and wood in blue; what
+# must be seen (the hook, spikes, flags, the door, a sign) keeps its colours.
+CAVE = lambda do |r, g, b|
+  l = (r * 3 + g * 5 + b * 2) / 10
+  if g > r + 20 && g > b + 20 then [l * 45 / 100, l * 95 / 100, l * 80 / 100]          # leaves: moss
+  else [l * 62 / 100 + 6, l * 82 / 100 + 14, l * 105 / 100 + 34]
+  end
+end
+def tinted(c, tint) = C.a(c) < 128 ? c : C.rgb(*tint.(C.r(c), C.g(c), C.b(c)).map { |v| v.to_i.clamp(0, 255) })
+keeps = %i[SPIKES HOOK TRACK TRACK_V WATER WATER_TOP].map { |k| names[k] } +
+        %w[F G i s m].flat_map { |c| f, w, h = stand[c]; (f...f + w * h).to_a } + [names[:FLAG_OFF], names[:FLAG_OFF] + 1]
+cave = blank(512, sheet.height)
+tiles.each_with_index do |t, i|
+  t = t.dup
+  t.pixels.map! { |c| tinted(c, CAVE) } unless keeps.include?(i)
+  cave.put(t, i % 32 * 16, i / 32 * 16)
+end
+save("tiles_cave", cave)
 
 # --- the scenery, once for each stage's light --------------------------------
+
+
+# The cave's: a wall of old bricks that also meets itself up and down (384x240,
+# slid both ways), with torches; before it roots and pillars.
+def cave_far
+  o = ChunkyPNG::Image.new(384, 240, 0x141c38ff)
+  rng = Random.new(4)
+  15.times { |y| 24.times { |x| o.put(square(304, 288), x * 16, y * 16) if rng.rand < 0.16 } }
+  14.times { o.put(SHEET.crop(272, 256, 48, 16), rng.rand(21) * 16, rng.rand(15) * 16) }
+  [40, 168, 296].each_with_index do |x, i|
+    15.times { |y| o.put(square(176, 256), x, y * 16) }
+    2.times { |k| o.put(SHEET.crop(176, 272, 16, 32), x, (k * 7 + i * 3) % 13 * 16) }
+  end
+  o.pixels.map! { |c| C.rgb(C.r(c) * 50 / 100, C.g(c) * 70 / 100 + 6, C.b(c) * 85 / 100 + 10) }
+  [[104, 56], [232, 168], [350, 88]].each do |tx, ty|
+    52.downto(1) do |d|
+      next unless [52, 36, 20].include?(d)
+      glow = { 52 => [8, 8, 2], 36 => [20, 12, 4], 20 => [36, 20, 4] }[d]
+      (-d..d).each { |y| (-d..d).each { |x| next if x * x + y * y > d * d; px = (tx + x) % 384; py = (ty + y) % 240; c = o[px, py]; o[px, py] = C.rgb(*[C.r(c) + glow[0], C.g(c) + glow[1], C.b(c) + glow[2]].map { |v| [v, 255].min }) } }
+    end
+    flame = square(272, 320)
+    16.times { |y| 16.times { |x| c = flame[x, y]; o[(tx - 8 + x) % 384, (ty - 8 + y) % 240] = c if C.r(c) > 110 } }
+    line(o, tx - 2, ty + 7, tx + 1, ty + 7, 2, INK["g"])
+  end
+  o
+end
+
+def cave_mid
+  o = blank(528, 240 - MID_TOP)
+  h = o.height
+  dark = 0x20405cff
+  lit = 0x305c78ff
+  [[30, 96], [142, 60], [250, 120], [318, 74], [430, 104]].each do |x, tall|       # broken pillars
+    tall.times { |y| 26.times { |i| o[x + i, h - 1 - y] = i < 3 || (y % 18).zero? && i < 22 ? lit : dark } }
+    [[-5, 0, 36, 6]].each { |a, b, w, k| k.times { |y| w.times { |i| o[(x + a + i) % 528, h - tall + b + y] = y.zero? || i < 3 ? lit : dark } } }
+    26.times { |i| (i * 7 % 5 + (i % 6 == 0 ? 3 : 0)).times { |y| o[x + i, h - tall - 1 - y] = dark } }
+  end
+  528.times { |x| t = 26 + (Math.sin(x * Math::PI * 2 / 132) * 9 + Math.sin(x * Math::PI * 2 / 44) * 5).round; t.times { |y| o[x, h - 1 - y] = y > t - 3 ? lit : dark } }
+  o
+end
 
 MID_TOP = 86                 # nothing but sky above: not laid over the screen
 LIGHT = { "day" => nil }.freeze
@@ -223,10 +294,23 @@ end
 # 40x42 a picture, standing on the bottom; facing left, below facing right.
 
 def cells(file, w, n) = Array.new(n) { |i| s = png("#{ART}/#{file}.png"); s.crop(i * w, 0, w, s.height) }
+BAT_INK = { "k" => 0x241c3cff, "p" => 0x9070d8ff, "P" => 0xc8a8ffff, "d" => 0x6848a8ff, "e" => 0xffe070ff, "w" => 0xffffffff, "." => 0 }.freeze
+def bat(rows, up)                                  # half a bat, the other half its mirror; up: how far off the ground
+  h = rows.map { |r| r + r.reverse[1..] }
+  i = blank(h[0].size, h.size + up)
+  h.each_with_index { |r, y| r.each_char.with_index { |c, x| i[x, y] = BAT_INK.fetch(c) } }
+  i
+end
+BATS = [
+  bat(%w[.....k..... ....kkk.... ...kpdk.kkk ..kpddkkpPp ..kpddkpPPP .kppddkpkek .kppddkpPPw .kpppddkkpp .kpppddkkkk ..kppddk... ..kppdk.... ...kpk..... ....k......].map { |r| r[1..] }, 3),
+  bat(%w[.kk........... kppkk......... kpPppkk....kk. kdpPpppkk.kppk .kdppPpppkkpPP ..kdkdppPpkekP ....k.kdppkPPw .......kkdkpPP .........kkkpp ............kk], 10),
+  bat(%w[..............  ...........kk. ...kkkkk..kppk .kkpPPPpkkkpPP kppppppppPkekP kddkdppkdpkPPw .kk.kdk.kdkpPP .....k...kkkpp ............kk], 10),
+  bat(%w[...........kk. ..........kppk .........kkpPP .......kkPkekP .....kkpPpkPPw ....kpPppdkpPP ...kpPpdkdkkpp ..kpPpdk.k..kk ..kppdk....... ..kdkk........ ...k..........], 8)
+].freeze
 THING_W = 40
 THING_H = 42
 kinds = { FROG: cells("foes/frog-idle", 35, 4), FROG_HOP: cells("foes/frog-jump", 35, 3).drop(1),
-          RUNNER: cells("foes/opossum", 36, 6), EAGLE: cells("foes/eagle", 40, 4), PUFF: cells("fx/puff", 40, 6) }
+          RUNNER: cells("foes/opossum", 36, 6), EAGLE: cells("foes/eagle", 40, 4), PUFF: cells("fx/puff", 40, 6), BAT: BATS }
 things = blank(THING_W * kinds.sum { |_, c| c.size }, THING_H * 2)
 thing_at = {}
 at = 0
@@ -239,7 +323,19 @@ kinds.each do |k, list|
     at += 1
   end
 end
-save("things", things)
+save("things_day", things)
+# the cave's: frogs in blue-violet, runners in grey-green; eagles, puffs and bats as they are
+first = { FROG: 0, RUNNER: thing_at[:RUNNER], EAGLE: thing_at[:EAGLE] }
+deep = things.dup
+deep.height.times do |y|
+  (first[:EAGLE] * THING_W).times do |x|
+    c = deep[x, y]
+    next if C.a(c) < 128
+    r, g, b = C.r(c), C.g(c), C.b(c)
+    deep[x, y] = x < first[:RUNNER] * THING_W ? C.rgb(g * 70 / 100 + r * 30 / 100, r * 60 / 100 + g * 20 / 100, [g + 40, 255].min) : C.rgb(b * 75 / 100 + 20, b * 80 / 100 + 30, r * 60 / 100 + 40)
+  end
+end
+save("things_cave", deep)
 
 # --- what can be taken, and the marks at the top of the screen; 32x32 each -----
 
@@ -253,7 +349,10 @@ JEWEL = %w[
   .kDDMMLLLLLLLLMMDDk. ..kDDMMLLLLLLMMDDk.. ...kDDMLLLLLLMDDk... ....kDDMLLLLMDDk.... .....kDMLLLLMDk.....
   ......kDMLLMDk...... .......kDLLDk....... ........kDDk........ .........kk.........].freeze
 HEART = %w[..kkk..kkk.. .krrrkkrrrk. krwwrrrrrrRk krwrrrrrrrRk krrrrrrrrrRk krrrrrrrrRRk .krrrrrrRRk. ..krrrrRRk.. ...krrRRk... ....kRRk.... .....kk.....].freeze
-items = { COIN: [COINS[0], COINS[1], COINS[2], COINS[1].mirror], CHERRY: cells("fx/cherry", 21, 5),
+ledge = prop("platform-long")
+ledge.pixels.map! { |c| c == 0 ? 0 : tinted(c, ->(r, g, b) { l = (r + g + b) / 3; [l * 80 / 100 + 34, l * 88 / 100 + 34, l * 90 / 100 + 26] }) }
+2.times { |i| line(ledge, 5 + i * 20, 11, 5 + i * 20, 11, 2, INK["y"]) }
+items = { LEDGE: [ledge], RUNNING_HOOK: [blank(32, 32).put(tiles[names[:HOOK]], 8, 8)], COIN: [COINS[0], COINS[1], COINS[2], COINS[1].mirror], CHERRY: cells("fx/cherry", 21, 5),
           JEWEL: ["LMWD", "WLWM", "LMLD", "WMWD"].map { |t| drawing(JEWEL.map { |r| r.tr("LMWD", t) }) },
           GLINT: cells("fx/glint", 32, 4), HEART: [drawing(HEART)], NO_HEART: [drawing(HEART.map { |r| r.tr("rRw", "ggg") })],
           NO_JEWEL: [drawing(JEWEL.map { |r| r.tr("LMWD", "gggg") })] }
@@ -268,6 +367,22 @@ items.each do |k, list|
   end
 end
 save("items", sheet)
+
+head = png("#{APP}/art/pixel_adventure/spike_head.png")
+blink = png("#{APP}/art/pixel_adventure/spike_head_blink.png")
+save("spikes", blank(108, 52).put(head, 0, 0).put(blink.crop(54, 0, 54, 52), 54, 0))
+
+save("far_cave", cave_far)
+save("mid_cave", cave_mid)
+# The water that rises: a strip that meets itself sideways, as high as the screen.
+rise = ChunkyPNG::Image.new(512, 240, WATER[2])
+512.times do |x|
+  w = 3 + (Math.sin(x * Math::PI * 2 / 64) * 2 + Math.sin(x * Math::PI * 2 / 512 * 21) * 1.2).round
+  240.times { |y| d = y - w; rise[x, y] = d.negative? ? 0 : (d < 2 ? WATER[0] : (d < 6 ? WATER[1] : WATER[2])) }
+end
+rng = Random.new(2)
+90.times { x = rng.rand(500); y = 12 + rng.rand(225); line(rise, x, y, [x + 4 + rng.rand(12), 511].min, y, 1, WATER[1]) }
+save("water", rise)
 
 File.write("#{APP}/lib/rr_art.rb", <<~RUBY)
   # Rope and Ruins: where the pictures are in data/gfx. Made by

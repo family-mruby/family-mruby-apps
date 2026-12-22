@@ -15,11 +15,15 @@ class RrThings
   COINS = 22                 # as many as one screen may show
   OTHERS = 4
 
-  # canvas; things, items: the sheets' SpriteImages
-  def initialize(canvas, things, items)
+  # canvas; things, items, spikes: the sheets' SpriteImages
+  def initialize(canvas, things, items, spikes)
     @c = canvas
     @things = things
     @items = items
+    @spikes = spikes
+    @ledges = []
+    @hooks = []
+    @stones = []
     @foes = []
     @coins = Array.new(COINS) { item(COIN_R) }
     @coin_n = 0
@@ -55,6 +59,9 @@ class RrThings
     s
   end
 
+  LEDGE_R = [0, 8, 32, 16]
+  HOOK_R = [8, 8, 16, 16]
+
   # Another world: a sprite for each creature.
   def world=(w)
     @w = w
@@ -66,10 +73,73 @@ class RrThings
     end
     @cells = Array.new(@foes.size, -1)
     @seen = Array.new(@foes.size, true)
+    n = 0                            # moving floors, and the hooks after them
+    w.movers.each { |m| n += 1 if m.hook < 0 }
+    grow(@ledges, n) { cut(@items, 3, RrArt::LEDGE, LEDGE_R) }
+    grow(@hooks, w.movers.size - n) { cut(@items, 1, RrArt::RUNNING_HOOK, HOOK_R) }
+    grow(@stones, w.stones.size) do
+      s = sprite(@spikes, 4)
+      s.source_rect = [0, 0, 54, 52]
+      s
+    end
+    @calm = Array.new(@stones.size, 0)
+  end
+
+  # At least n sprites in a list; the ones over n wait off the screen.
+  def grow(list, n)
+    list << yield while list.size < n
+    list.each_with_index { |s, i| s.move(OFF, OFF) if i >= n }
+  end
+
+  def cut(image, z, n, r)
+    s = sprite(image, z)
+    s.source_rect = [n * 32 + r[0], r[1], r[2], r[3]]
+    s
+  end
+
+  def show_movers(vx, vy)
+    a = 0
+    b = 0
+    i = 0
+    n = @w.movers.size
+    while i < n
+      m = @w.movers[i]
+      if m.hook < 0
+        put(@ledges[a], m.x - 16 - vx, m.top - vy)
+        a += 1
+      else
+        put(@hooks[b], m.x - 8 - vx, m.top - vy)
+        b += 1
+      end
+      i += 1
+    end
+    i = 0
+    n = @w.stones.size
+    while i < n
+      s = @w.stones[i]
+      shake = s.t > RrWorld::STONE_HANG - 14 && s.t < RrWorld::STONE_HANG ? (s.t & 2) - 1 : 0
+      put(@stones[i], s.x - 27 - vx + shake, s.y / 16 - vy)
+      c = s.t > RrWorld::STONE_HANG - 14 && s.t < RrWorld::STONE_HANG + 34 ? 0 : 54      # awake, asleep
+      if c != @calm[i]
+        @calm[i] = c
+        @stones[i].source_rect = [c, 0, 54, 52]
+      end
+      i += 1
+    end
+  end
+
+  # In sight there, else off the screen.
+  def put(s, x, y)
+    if x > -56 && x < 430 && y > -54 && y < 244
+      s.move(x, y)
+    elsif s.x != OFF
+      s.move(OFF, OFF)
+    end
   end
 
   def show(vx, vy)
     @tick += 1
+    show_movers(vx, vy) if @w.movers.size + @w.stones.size > 0
     show_foes(vx, vy)
     if (@tick & 3) == 0
       f = @tick >> 2
@@ -153,6 +223,8 @@ class RrThings
       k > 60 && k < 84 ? RrArt::FROG + [1, 2, 3][(k - 60) / 8] : RrArt::FROG
     elsif e.kind == RrWorld::RUNNER
       RrArt::RUNNER + e.t / 3 % 6
+    elsif e.kind == RrWorld::BAT
+      e.state == 0 ? RrArt::BAT : RrArt::BAT + 1 + [0, 1, 2, 1][e.t / 3 & 3]
     elsif e.state == 1
       RrArt::EAGLE + (e.t > 8 ? 2 : 3)
     else
@@ -168,10 +240,10 @@ class RrThings
         x = @w.fx_x[i] - vx
         y = @w.fx_y[i] - vy
         if @w.fx_kind[i] == 0
-          @puffs[i].source_rect = [(RrArt::PUFF + t / 3) * W, 0, W, H] if t % 3 == 0
+          @puffs[i].source_rect = [(RrArt::PUFF + t / 3) * W, 0, W, H] if t == 1 || t % 3 == 0
           @puffs[i].move(x - W / 2, y - H + 6)
         else
-          @glints[i].source_rect = [(RrArt::GLINT + t / 3) * 32, 0, 32, 32] if t % 3 == 0
+          @glints[i].source_rect = [(RrArt::GLINT + t / 3) * 32, 0, 32, 32] if t == 1 || t % 3 == 0
           @glints[i].move(x - 16, y - 16)
         end
         @fx_on = true

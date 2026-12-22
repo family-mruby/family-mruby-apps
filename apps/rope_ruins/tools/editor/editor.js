@@ -4,18 +4,22 @@
 
 const $ = (id) => document.getElementById(id);
 const THINGS = [
-  ["#", "土"], ["%", "石"], ["=", "床"], ["^", "針"], ["o", "掛け具"], ["F", "旗"], ["G", "出口"], ["~", "落ちる床"],
-  ["f", "かえる"], ["w", "走る獣"], ["e", "ワシ"], ["*", "コイン"], ["+", "実"], ["$", "隠し宝"],
+  ["#", "土"], ["%", "石"], ["=", "床"], ["^", "針"], ["o", "掛け具"], ["F", "旗"], ["G", "出口"], ["~", "落ちる床"], ["W", "水"], [":", "動く道"], ["M", "動く床"], ["O", "動く輪"], ["S", "落ちる石"],
+  ["f", "かえる"], ["w", "走る獣"], ["e", "ワシ"], ["B", "こうもり"], ["*", "コイン"], ["+", "実"], ["$", "隠し宝"],
   ["K", "石の顔"], ["k", "石の箱"], ["c", "木箱"], ["C", "大木箱"],
   ["T", "木"], ["P", "やし"], ["p", "松"], ["b", "茂み"], ["r", "岩"], ["s", "骨"], ["m", "きのこ"], ["i", "看板"], [".", "消す"],
 ];
-let stand, art, tiles, things, items;
+let stand, art, tiles, things, items, spikes, theme = "day";
+const looks = {};           // theme -> its tiles and things
 // A square's own picture, for the ones that are a single square.
-const plain = (c) => ({ "#": art.EARTH + 1, "%": art.STONE + 1, "=": art.FLOOR, "~": art.CRUMBLE, "^": art.SPIKES, "o": art.HOOK })[c];
+const plain = (c) => ({ "#": art.EARTH + 1, "%": art.STONE + 1, "=": art.FLOOR, "~": art.CRUMBLE, "^": art.SPIKES, "o": art.HOOK, "W": art.WATER_TOP, ":": art.TRACK })[c];
 // What is laid over the squares: sheet, x, y, w, h of the picture, and where its corner is from the square's.
 function laid(c) {
-  const foe = { f: art.FROG, w: art.RUNNER, e: art.EAGLE }[c], item = { "*": art.COIN, "+": art.CHERRY, "$": art.JEWEL }[c];
+  const foe = { f: art.FROG, w: art.RUNNER, e: art.EAGLE, B: art.BAT }[c], item = { "*": art.COIN, "+": art.CHERRY, "$": art.JEWEL }[c];
   if (foe !== undefined) return [things, foe * art.THING_W, 0, art.THING_W, art.THING_H, 8 - art.THING_W / 2, 16 - art.THING_H];
+  if (c === "M") return [items, art.LEDGE * 32, 8, 32, 16, -8, 0];
+  if (c === "O") return [items, art.RUNNING_HOOK * 32 + 8, 8, 16, 16, 0, 0];
+  if (c === "S") return [spikes, 0, 0, 54, 52, -19, 0];
   if (item !== undefined) return [items, item * 32, 0, 32, 32, -8, -8];
   return null;
 }
@@ -32,6 +36,7 @@ async function api(method, path, body) {
 }
 const image = (src) => new Promise((ok, ng) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ng; i.src = src; });
 const text = () => rows.join("\n") + "\n";
+const whole = () => remarks.map((r) => r + "\n").join("") + text();      // with the settings
 const note = (s) => { $("note").textContent = s; };
 const tell = (e) => { $("problem").textContent = e.message || e; };
 
@@ -42,7 +47,7 @@ function draw() {
   const z = +$("zoom").value, S = 16 * z, w = rows[0].length, h = rows.length;
   if (map.width !== w * S || map.height !== h * S) { map.width = w * S; map.height = h * S; }
   cx.imageSmoothingEnabled = false;
-  cx.fillStyle = "#58b8d8"; cx.fillRect(0, 0, map.width, map.height);
+  cx.fillStyle = theme === "cave" ? "#18284a" : "#58b8d8"; cx.fillRect(0, 0, map.width, map.height);
   if ($("grid").checked) {
     cx.fillStyle = "#0002";
     for (let x = 0; x <= w; x++) cx.fillRect(x * S, 0, 1, h * S);
@@ -80,8 +85,8 @@ function drawSections() {
     const e = document.createElement("div"), p = s.got * 100 / s.tries;
     e.className = "sec";
     e.style.left = s.from * S + "px"; e.style.width = (s.to - s.from) * S - 2 + "px";
-    e.style.background = s.got === 0 ? "#ff7060" : p < 5 ? "#f0b040" : "#70d880";
-    e.textContent = s.got === 0 ? "誰も通れない" : `${p < 1 ? p.toFixed(1) : Math.round(p)}% 通れた・最速 ${s.best.toFixed(1)} 秒`;
+    e.style.background = s.got === 0 && !s.way ? "#ff7060" : p < 5 ? "#f0b040" : "#70d880";
+    e.textContent = s.got === 0 ? (s.way ? `難しい・道はある（${s.way.toFixed(1)} 秒）` : "道が見つからない") : `${p < 1 ? p.toFixed(1) : Math.round(p)}% 通れた・最速 ${s.best.toFixed(1)} 秒`;
     e.title = `でたらめな操作 ${s.tries} 回のうち ${s.got} 回が通れた`;
     box.append(e);
   }
@@ -95,18 +100,22 @@ async function refresh() {
   try {
     do {
       dirty = false;
-      const t = text(), d = await api("POST", "/api/render", { text: t });
-      pics = d.pics; tell(d.problem || "");
-      if (reachAt) reach = await api("POST", "/api/reach", { text: t, x: reachAt[0], y: reachAt[1] });
+      const t = text(), d = await api("POST", "/api/render", { text: whole() });
+      pics = d.pics; await wear(d.theme); tell(d.problem || "");
+      if (reachAt) reach = await api("POST", "/api/reach", { text: whole(), x: reachAt[0], y: reachAt[1] });
       draw();
     } while (dirty);
   } catch (e) { tell(e); } finally { asking = false; }
   buttons();
 }
+async function wear(t) {
+  if (!looks[t]) looks[t] = await Promise.all([image(`/gfx/tiles_${t}.png`), image(`/gfx/things_${t}.png`)]);
+  if (t !== theme || !tiles) { theme = t; [tiles, things] = looks[t]; palette(); }
+}
 function buttons() {
   $("undo").disabled = !undo.length; $("redo").disabled = !redo.length;
   const m = text() !== saved;
-  $("save").textContent = m ? "保存 *" : "保存"; document.title = (m ? "* " : "") + name + " - 面エディタ";
+  $("save").textContent = m ? "保存 *" : "保存"; document.title = (m ? "* " : "") + name + " - ステージエディタ";
   document.querySelectorAll("[data-tool]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.tool === tool));
   document.querySelectorAll("#pal button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.c === thing));
   $("w").value = rows[0].length; $("h").value = rows.length;
@@ -175,7 +184,7 @@ $("grid").onchange = draw;
 document.querySelectorAll("[data-tool]").forEach((b) => { b.onclick = () => { tool = b.dataset.tool; if (tool !== "reach") { reachAt = reach = null; draw(); } buttons(); }; });
 $("check").onclick = async () => {
   $("check").disabled = true; note("調べています…");
-  try { const t = text(), d = await api("POST", "/api/check", { text: t }); if (t === text()) { checked = d.sections; drawSections(); note("旗から旗まで、でたらめな操作で試した結果です"); } }
+  try { const t = text(), d = await api("POST", "/api/check", { text: whole() }); if (t === text()) { checked = d.sections; drawSections(); note("旗から旗まで、でたらめな操作で試した結果です"); } }
   catch (e) { tell(e); note(""); } finally { $("check").disabled = false; }
 };
 
@@ -195,12 +204,12 @@ async function save() {
 }
 $("save").onclick = save;
 $("stage").onchange = async () => {
-  if (text() !== saved && !confirm("保存していない変更があります。捨てて別の面を開きますか？")) { $("stage").value = name; return; }
+  if (text() !== saved && !confirm("保存していない変更があります。捨てて別のステージを開きますか？")) { $("stage").value = name; return; }
   try { await open($("stage").value); } catch (e) { tell(e); }
 };
 $("new").onclick = () => {
-  if (text() !== saved && !confirm("保存していない変更があります。捨てて新しい面を作りますか？")) return;
-  const n = prompt("面の名前（a〜z、0〜9、_）");
+  if (text() !== saved && !confirm("保存していない変更があります。捨てて新しいステージを作りますか？")) return;
+  const n = prompt("ステージの名前（a〜z、0〜9、_）");
   if (!n) return;
   if (!/^[a-z0-9_]{1,20}$/.test(n) || n === "start") return tell("名前に使えるのは a〜z、0〜9、_ です");
   if ([...$("stage").options].some((o) => o.value === n)) return tell(`${n} はもうあります`);
@@ -220,7 +229,7 @@ let sending = Promise.resolve();
 const send = (words) => { sending = sending.then(() => api("POST", "/api/keys", { words })).catch(tell); };
 async function tryFrom(at) {
   tryAt = at; note("実行環境で始めています…（初めは数秒かかります）");
-  try { await api("POST", "/api/try", { name, text: text(), x: at[0], y: at[1] }); } catch (e) { note(""); return tell(e); }
+  try { await api("POST", "/api/try", { name, text: whole(), x: at[0], y: at[1] }); } catch (e) { note(""); return tell(e); }
   note("");
   if (!$("play").open) { $("play").showModal(); document.activeElement.blur(); show(); }
 }
@@ -262,12 +271,13 @@ addEventListener("blur", () => { for (const k of down) send(["keyup", k]); down.
 // ---- the start ----
 
 function palette() {
+  $("pal").replaceChildren();
   for (const [c, label] of THINGS) {
     const b = document.createElement("button"), v = document.createElement("canvas"), g = v.getContext("2d");
     b.dataset.c = c; b.title = c; v.width = v.height = 32; g.imageSmoothingEnabled = false;
     const n = plain(c), p = laid(c);
     if (n) g.drawImage(tiles, n % 32 * 16, (n >> 5) * 16, 16, 16, 0, 0, 32, 32);
-    else if (p) g.drawImage(p[0], p[1], p[2], p[3], p[4], p[3] > 32 ? -4 : 0, p[4] > 32 ? -10 : 0, p[3], p[4]);
+    else if (p) g.drawImage(p[0], p[1], p[2], p[3], p[4], ...(c === "S" ? [0, 0, 32, 31] : [p[3] > 32 ? -4 : (32 - p[3]) / 2, p[4] > 32 ? -10 : (32 - p[4]) / 2, p[3], p[4]]));
     else if (stand[c]) {
       const [n, w, h] = stand[c], s = Math.min(32 / w, 32 / h, 32);
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = n + y * w + x; g.drawImage(tiles, i % 32 * 16, (i >> 5) * 16, 16, 16, (32 - w * s) / 2 + x * s, 32 - h * s + y * s, s, s); }
@@ -280,8 +290,8 @@ function palette() {
 (async () => {
   try {
     const d = await api("GET", "/api/start"); stand = d.stand; art = d.art;
-    [tiles, things, items] = await Promise.all(["tiles", "things", "items"].map((n) => image(`/gfx/${n}.png`)));
-    palette(); fill(d.stages); await open(d.stages[0]);
+    [items, spikes] = await Promise.all(["items", "spikes"].map((n) => image(`/gfx/${n}.png`)));
+    await wear("day"); fill(d.stages); await open(d.stages[0]);
     const m = $("main"); m.scrollTop = m.scrollHeight;
   } catch (e) { tell(e); }
 })();

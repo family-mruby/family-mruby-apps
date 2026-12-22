@@ -17,27 +17,32 @@ module StageTry
   end
 
   # From each flag to the next (and to the goal), random play: columns, how
-  # many of the tries got there, the fastest in seconds.
+  # many of the tries got there, the fastest in seconds. Where none does, a way
+  # is looked for (way: its seconds, or nil).
   def sections(map)
     flags = map.flags.each_slice(2).to_a
-    goals = flags.drop(1).map(&:first)
-    goals << map.goal_x if map.goal_x
+    goals = flags.drop(1)
+    goals << [map.goal_x + 8, map.goal_y] if map.goal_x
     rng = Random.new(1)
     goals.each_with_index.map do |g, i|
       n = 600
       t = Array.new(n) { random_run(map, flags[i], g, rng) }.compact
-      if t.empty?
-        n = 4000
-        t = Array.new(n) { random_run(map, flags[i], g, rng) }.compact
-      end
-      { from: flags[i][0] / 16, to: g / 16, tries: n, got: t.size, best: t.min }
+      found = t.empty? ? way(at_flag(map, flags[i]), 25) { |st| there?(st[1], g) } : nil
+      { from: flags[i][0] / 16, to: g[0] / 16, tries: n, got: t.size, best: t.min, way: found && found[0].size / 30.0 }
     end
   end
 
   # One random run, with the creatures and three hearts as in the game; the
   # seconds it took, or nil.
   def random_run(map, from, target, rng)
-    play(map, from, rng, 450) { |q, _| q.x / 256 >= target && q.ground }
+    play(map, from, rng, 450) { |q, _| there?(q, target) }
+  end
+
+  # At a flag or the door, or past it on the ground.
+  def there?(q, to)
+    dx = q.x / 256 - to[0]
+    dy = (q.y / 256 - to[1]).abs
+    (dx.abs < 10 && dy < 48) || (dx >= 0 && dx < 200 && dy < 64 && q.ground)
   end
 
   # Plays on from a flag at random, two steps of the explorer a frame as the
@@ -46,6 +51,7 @@ module StageTry
     q = RrPlayer.new(map)
     q.put(*from)
     w = RrWorld.new(map)
+    w.again(from[1])
     hold = 0
     back = 0
     n = (1..frames).find do |_|
@@ -76,15 +82,136 @@ module StageTry
     n && n / 30.0
   end
 
+  # Looks for a way: keeps the soonest state met in each part of the stage
+  # (3 squares by 3, on the rope or not, by the beat of what moves), and goes on from a random one of
+  # them, seconds long. The block says when it is there. A way is an Array of
+  # frames [keys held, keys pressed] (held 1 left 2 right 4 up 8 down 16 jump;
+  # pressed 1 jump 2 rope), nil when none is found. state: [map, player,
+  # world], not changed; the state at the end comes back as well.
+  def way(state, seconds, rng = Random.new(1), worth: ->(_) { 0 })
+    seen = {}
+    list = []
+    moves = state[2].movers.size + state[2].stones.size > 0
+    keep = lambda do |st, path|
+      q = st[1]
+      # where things move, when one is there matters as well
+      beat = moves && !q.rope ? path[1] / 25 % 7 : 0
+      k = [q.x / 12_288, q.y / 12_288, q.rope, st[2].got_jewels, beat]
+      cost = path[1] - worth.(st)
+      old = seen[k]
+      return if old && old[2] <= cost
+      e = [Marshal.dump(st), path, cost, 0]
+      old ? list[old[4]] = e << old[4] : (e << list.size; list << e)
+      seen[k] = e
+    end
+    keep.(state, [nil, 0])
+    best = nil
+    stop = Process.clock_gettime(Process::CLOCK_MONOTONIC) + seconds
+    while Process.clock_gettime(Process::CLOCK_MONOTONIC) < stop
+      e = Array.new(3) { list[rng.rand(list.size)] }.min_by { |x| x[3] }
+      e[3] += 1
+      next if best && e[2] >= best[2]
+      st = Marshal.load(e[0])
+      path = e[1]
+      hand = Hand.new(rng)
+      70.times do |n|
+        f = hand.frame(st[1], st[2])
+        break unless frame(st, f)
+        path = [path, path[1] + 1, f]
+        if yield(st)
+          c = path[1] - worth.(st)
+          best = [path, Marshal.load(Marshal.dump(st)), c] if best.nil? || c < best[2]
+          break
+        end
+        keep.(st, path) if n % 3 == 2
+      end
+    end
+    return nil unless best
+    frames = []
+    path = best[0]
+    while path[2]
+      frames.unshift(path[2])
+      path = path[0]
+    end
+    [frames, best[1]]
+  end
+
+  # One frame of the game with these keys; false when it cost the try.
+  def frame(state, keys)
+    map, q, w = state
+    k, e = keys
+    q.press_jump if e & 1 > 0
+    q.press_rope if e & 2 > 0
+    dx = (k >> 1 & 1) - (k & 1)
+    dy = (k >> 3 & 1) - (k >> 2 & 1)
+    2.times { q.step(dx, dy, k & 16 > 0) }
+    q.look_for_hook
+    !(w.step(q) || q.y / 256 > map.h * 16 + 40)
+  end
+
+  # Presses keys at random, but keeps to a thing for a while as a hand does.
+  class Hand
+    def initialize(rng)
+      @r = rng
+      @dir = rng.rand < 0.72 ? 1 : -1
+      @hold = 0
+      @dy = 0
+      @for = 0
+      @jumpy = 0.02 + rng.rand * 0.1
+    end
+
+    def frame(q, w)
+      ev = 0
+      if (@for -= 1) < 0
+        @for = 8 + @r.rand(40)
+        x = @r.rand
+        @dir = x < 0.55 ? 1 : (x < 0.85 ? -1 : 0)
+        @dy = @r.rand < 0.5 ? 0 : (@r.rand < 0.75 ? 4 : 8)
+      end
+      dir = @dir
+      if q.rope
+        dir = q.vx.negative? ? -1 : 1
+        if q.throw == 0 && q.vx.abs > 150 && @r.rand < 0.07
+          ev |= 1
+          @hold = 14
+          @dir = dir
+        end
+      else
+        foe = w.foes.any? { |f| f.on && ((f.x / 16 - q.x / 256) * q.face).between?(0, 74) && (f.y / 16 - q.y / 256).abs < 26 }
+        if foe && q.near < 0 && @r.rand < 0.5
+          ev |= 2
+        elsif q.ground && @r.rand < @jumpy
+          ev |= 1
+          @hold = 2 + @r.rand(14)
+        elsif q.near >= 0 && !q.ground && @r.rand < 0.2
+          ev |= 2
+        end
+      end
+      @hold -= 1
+      [(dir < 0 ? 1 : 0) | (dir > 0 ? 2 : 0) | (q.rope ? @dy : 0) | (@hold > 0 ? 16 : 0), ev]
+    end
+  end
+
+  # The state at a flag.
+  def at_flag(map, flag)
+    q = RrPlayer.new(map)
+    q.put(*flag)
+    w = RrWorld.new(map)
+    w.again(flag[1])
+    [map, q, w]
+  end
+
   # For each jewel: from the flag before it, how many of the wandering tries
   # took it.
-  def jewels(map, tries = 1500)
+  def jewels(map, tries = 600)
     flags = map.flags.each_slice(2).to_a
     map.jewels.each_slice(2).map do |x, y|
       from = flags.select { |f| f[0] <= x }.last || flags.first
       rng = Random.new(1)
       got = Array.new(tries) { play(map, from, rng, 600, wander: true) { |q, _| (q.x / 256 - x).abs < 17 && (q.y / 256 - 13 - y).abs < 22 } }.compact
-      { at: [x / 16, y / 16], from: from[0] / 16, tries: tries, got: got.size, best: got.min }
+      n = map.jewels.each_slice(2).to_a.index([x, y]) * 2
+      found = got.empty? ? way(at_flag(map, from), 25) { |st| st[2].jewels[n + 1] < 0 } : nil
+      { at: [x / 16, y / 16], from: from[0] / 16, tries: tries, got: got.size, best: got.min, way: found && found[0].size / 30.0 }
     end
   end
 

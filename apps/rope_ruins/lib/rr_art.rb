@@ -13,23 +13,27 @@ module RrArt
   CRACKED = 38
   SPIKES = 39
   HOOK = 40
-  FLAG_OFF = 241
+  TRACK = 41
+  TRACK_V = 42
+  WATER_TOP = 43
+  WATER = 44
+  FLAG_OFF = 245
   # a character of a stage's file => first square, squares wide, squares high
   STAND = {
-    "F" => [41, 1, 2],
-    "G" => [43, 2, 3],
-    "T" => [49, 8, 7],
-    "P" => [105, 5, 11],
-    "p" => [160, 6, 9],
-    "b" => [214, 3, 2],
-    "r" => [220, 2, 1],
-    "s" => [222, 1, 1],
-    "m" => [223, 1, 1],
-    "i" => [224, 2, 2],
-    "K" => [228, 2, 2],
-    "k" => [232, 2, 2],
-    "c" => [236, 1, 1],
-    "C" => [237, 2, 2]
+    "F" => [45, 1, 2],
+    "G" => [47, 2, 3],
+    "T" => [53, 8, 7],
+    "P" => [109, 5, 11],
+    "p" => [164, 6, 9],
+    "b" => [218, 3, 2],
+    "r" => [224, 2, 1],
+    "s" => [226, 1, 1],
+    "m" => [227, 1, 1],
+    "i" => [228, 2, 2],
+    "K" => [232, 2, 2],
+    "k" => [236, 2, 2],
+    "c" => [240, 1, 1],
+    "C" => [241, 2, 2]
   }
   # hero.png: 34x32 a picture, facing right, below facing left
   HERO_W = 34
@@ -50,14 +54,17 @@ module RrArt
   RUNNER = 6
   EAGLE = 12
   PUFF = 16
+  BAT = 22
   # the nearer scenery begins this far down the screen
   MID_TOP = 86
   # items.png: 32x32 a picture
-  COIN = 0
-  CHERRY = 4
-  JEWEL = 9
-  GLINT = 13
-  HEART = 17
-  NO_HEART = 18
-  NO_JEWEL = 19
+  LEDGE = 0
+  RUNNING_HOOK = 1
+  COIN = 2
+  CHERRY = 6
+  JEWEL = 11
+  GLINT = 15
+  HEART = 19
+  NO_HEART = 20
+  NO_JEWEL = 21
 end

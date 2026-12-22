@@ -38,6 +38,8 @@ class RopeRuinsApp < FmrbApp
   MID_H = H - RrArt::MID_TOP
   FAR_SPEED = 6              # of 32: how much of the camera's way a layer goes
   MID_SPEED = 14
+  WATER_W = 512
+  STAGES = ["stage1", "stage2"]
   LINKS = 14                 # the rope's dots
   PANEL_W = 240
   PANEL_H = 120
@@ -48,7 +50,8 @@ class RopeRuinsApp < FmrbApp
   def on_create
     @gfx.clear(FmrbGfx::BLACK)
     @gfx.present
-    @stage = "stage1"
+    @stage = STAGES[0]
+    @theme = nil
     @ja = FmrbI18n.lang == "ja"
     @map = read_map
     @pl = RrPlayer.new(@map)
@@ -56,13 +59,15 @@ class RopeRuinsApp < FmrbApp
     @cam.size(@map.w * 16, @map.h * 16)
     make_layers
     make_front
+    look_like(@map.theme)
     @held = {}
     @debug = false
     @tick = 0
     @falls = 0
     @flag = 0
     new_world
-    @mode = :play              # :pause, :clear
+    @mode = :play              # :pause, :clear, :load
+    @next = nil                # the stage to go to
     @began = Machine.board_millis
     @frames = 0
     @sum = 0
@@ -89,6 +94,7 @@ class RopeRuinsApp < FmrbApp
   # one stays.
   def reload_map
     m = read_map
+    look_like(m.theme)
     @map = m
     @pl.map = m
     @ring.map = m
@@ -121,14 +127,16 @@ class RopeRuinsApp < FmrbApp
 
   # ---- pictures -----------------------------------------------------------
 
-  # The scenery's two layers on canvases of their own; the map's canvas lies
-  # over them.
+  # The scenery's two layers and the rising water on canvases of their own;
+  # the map's canvas lies over them, so stone hides the water.
   def make_layers
     a = create_canvas_gfx(width: FAR_W, height: H, z_offset: 1)
-    lay(a, "far_day", 384, FAR_W, H, 0)
     b = create_canvas_gfx(width: MID_W, height: MID_H, z_offset: 2, transparent: true, transparent_color: KEY)
-    lay(b, "mid_day", MID_W, MID_W, MID_H, RrArt::MID_TOP)
     @layers = [a, b]
+    @water_c = create_canvas_gfx(width: WATER_W, height: H, z_offset: 3, transparent: true, transparent_color: KEY)
+    lay(@water_c, "water", WATER_W, WATER_W, H, H)
+    @water_c.set_visible(false)
+    @flood = false               # is it in sight
   end
 
   # Fills a canvas w wide with a picture pw wide and h high, side by side, and
@@ -136,6 +144,7 @@ class RopeRuinsApp < FmrbApp
   def lay(canvas, name, pw, w, h, y)
     img = SpriteImage.new(canvas, width: pw, height: h)
     img.load_bmp(picture(name))
+    canvas.clear(KEY)
     x = 0
     while x < w
       canvas.draw_tile_raw(img.id, 0, 0, pw, h, x, 0)
@@ -143,6 +152,17 @@ class RopeRuinsApp < FmrbApp
     end
     canvas.present(0, y)
     img.destroy                # the canvas has it now
+  end
+
+  # The pictures for a stage's look ("day", "cave"), if others are there now.
+  def look_like(theme)
+    return if theme == @theme
+    @theme = theme
+    lay(@layers[0], "far_" + theme, 384, FAR_W, H, 0)
+    lay(@layers[1], "mid_" + theme, MID_W, MID_W, MID_H, RrArt::MID_TOP)
+    @mid_y = RrArt::MID_TOP
+    @sheet.load_bmp(picture("tiles_" + theme))
+    @living.load_bmp(picture("things_" + theme))
   end
 
   # The graphics side's copy of a picture.
@@ -159,11 +179,10 @@ class RopeRuinsApp < FmrbApp
   end
 
   def make_front
-    c = create_canvas_gfx(width: RrRing::W * 16, height: RrRing::H * 16, z_offset: 3, transparent: true, transparent_color: KEY)
+    c = create_canvas_gfx(width: RrRing::W * 16, height: RrRing::H * 16, z_offset: 4, transparent: true, transparent_color: KEY)
     @front = c
     # not see-through: a square is stamped whole, its KEY dots included
     @sheet = SpriteImage.new(c, width: 512, height: 128)
-    @sheet.load_bmp(picture("tiles"))
     @ring = RrRing.new(c, @map, @sheet.id)
     @man_s = sprite(sheet("hero", 544, 64), 5)
     @cell = -1
@@ -184,7 +203,8 @@ class RopeRuinsApp < FmrbApp
       g.draw_circle(8, 10, 5, 0xFE)
     end
     @glow = sprite(glow, 3)
-    @things = RrThings.new(c, sheet("things", 880, 84), sheet("items", 640, 32))
+    @living = SpriteImage.new(c, width: 1040, height: 84, transparent_color: KEY, use_transparent: true)
+    @things = RrThings.new(c, @living, sheet("items", 704, 32), sheet("spikes", 108, 52))
     @info = SpriteImage.new(c, width: INFO_W, height: 12)
     @info_s = sprite(@info, 30)
     @sign = SpriteImage.new(c, width: SIGN_W, height: 18)
@@ -304,8 +324,8 @@ class RopeRuinsApp < FmrbApp
         @began += Machine.board_millis - @paused_at
         @mode = :play
         @panel_s.move(-600, -600)
-      elsif @tick - @cleared > 20
-        play_again
+      elsif @mode == :clear && @tick - @cleared > 20
+        go_to((STAGES.index(@stage) || -1) + 1)
       end
     end
   end
@@ -317,20 +337,34 @@ class RopeRuinsApp < FmrbApp
     s = (Machine.board_millis - @began) / 1000
     w = @world
     sec = s % 60
-    lines = [[@ja ? "面 1 クリア" : "STAGE 1 CLEAR", 0xFC],
+    n = (STAGES.index(@stage) || -1) + 1
+    lines = [[@ja ? "ステージ#{n} クリア" : "STAGE #{n} CLEAR", 0xFC],
              [(@ja ? "時間  " : "Time  ") + "#{s / 60}:#{sec < 10 ? "0" : ""}#{sec}", 0xFF],
              [(@ja ? "コイン  " : "Coins  ") + "#{w.got_coins} / #{@map.coins.size / 2}", 0xFF],
              [(@ja ? "隠し宝  " : "Jewels  ") + "#{w.got_jewels} / #{@map.jewels.size / 2}", 0xFF],
              [(@ja ? "やられた回数  " : "Falls  ") + @falls.to_s, 0xFF],
-             [@ja ? "Enter  もう一度" : "Enter  again", 0xB6]]
+             [n < STAGES.size ? (@ja ? "Enter  次のステージへ" : "Enter  next stage") : (@ja ? "Enter  ステージ1 から" : "Enter  from stage 1"), 0xB6]]
     panel(lines)
     GC.start
   end
 
-  def play_again
+  # Tells which stage is next; on_update begins it once that is on the
+  # screen, as a new look's pictures take seconds on a board.
+  def go_to(n)
+    n = n % STAGES.size
+    @mode = :load
+    @next = STAGES[n]
+    panel([["", 0], ["", 0], [@ja ? "ステージ#{n + 1}" : "STAGE #{n + 1}", 0xFC], [@ja ? "準備中..." : "Loading...", 0xFF]])
+  end
+
+  # A stage from its beginning.
+  def play(stage)
+    @stage = stage
     @map = read_map
+    look_like(@map.theme)
     @pl.map = @map
     @ring.map = @map
+    @cam.size(@map.w * 16, @map.h * 16)
     @mode = :play
     @panel_s.move(-600, -600)
     @flag = 0
@@ -350,6 +384,11 @@ class RopeRuinsApp < FmrbApp
     if @made
       @made = false
       show
+      if @next
+        play(@next)
+        @next = nil
+        @due = Machine.board_millis
+      end
       @due += FRAME_MS
       return wait_for(@due)
     end
@@ -443,7 +482,7 @@ class RopeRuinsApp < FmrbApp
 
   def start_at_flag
     @pl.put(@map.flags[@flag], @map.flags[@flag + 1])
-    @world.again
+    @world.again(@map.flags[@flag + 1])
     look_here
     GC.start
   end
@@ -463,11 +502,38 @@ class RopeRuinsApp < FmrbApp
   def show
     vx = @vx
     vy = @vy
-    @layers[0].set_viewport(vx * FAR_SPEED / 32 % FAR_W, 0, W, H)
-    @layers[1].set_viewport(vx * MID_SPEED / 32 % MID_W, 0, W, MID_H)
+    cave = @theme == "cave"
+    @layers[0].set_viewport(vx * FAR_SPEED / 32 % FAR_W, cave ? vy * FAR_SPEED / 32 % H : 0, W, H)
+    show_mid(vx, cave ? RrArt::MID_TOP + (@map.h * 16 - H - vy) * MID_SPEED / 32 : RrArt::MID_TOP)
+    show_water(vx, vy)
     @front.present(0, 0) if @stamped
     @front.set_viewport(vx % (RrRing::W * 16), vy % (RrRing::H * 16), W, H)
     @gfx.present
+  end
+
+  # The nearer scenery, its top y down the screen: in a cave it stays below as
+  # the explorer climbs.
+  def show_mid(vx, y)
+    c = @layers[1]
+    if y != @mid_y
+      c.set_visible(y < H) if (y < H) != (@mid_y < H)
+      c.present(0, y) if y < H
+      @mid_y = y
+    end
+    c.set_viewport(vx * MID_SPEED / 32 % MID_W, 0, W, (H - y).clamp(1, MID_H)) if y < H
+  end
+
+  # The rising water, as much of it as is in sight.
+  def show_water(vx, vy)
+    y = @world.water ? @world.water - 4 - vy : H
+    y = 0 if y < 0
+    if (y < H) != @flood
+      @flood = y < H
+      @water_c.set_visible(@flood)
+    end
+    return unless @flood
+    @water_c.set_viewport((vx + @tick / 2) % WATER_W, 0, W, H - y)
+    @water_c.present(0, y)
   end
 
   def place(vx, vy)

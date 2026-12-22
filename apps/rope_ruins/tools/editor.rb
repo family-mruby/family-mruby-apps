@@ -39,7 +39,7 @@ class StageEditor
     case [req.method, req.path]
     in ["GET", "/"] then file("#{__dir__}/editor/index.html", "text/html; charset=utf-8")
     in ["GET", "/editor.js"] then file("#{__dir__}/editor/editor.js", "text/javascript; charset=utf-8")
-    in ["GET", %r{\A/gfx/(tiles|things|items)\.png\z}] then file("#{APP}/data#{req.path}", "image/png")
+    in ["GET", %r{\A/gfx/((?:tiles|things)_(?:day|cave)|items|spikes)\.png\z}] then file("#{APP}/data#{req.path}", "image/png")
     in ["GET", "/api/start"] then json(stages: names, stand: RrArt::STAND, art: RrArt.constants.to_h { |c| [c, RrArt.const_get(c)] })
     in ["GET", %r{\A/api/stage/(\w+)\z}] then json(read($1))
     in ["PUT", %r{\A/api/stage/(\w+)\z}] then json(write($1, body(req)))
@@ -74,7 +74,8 @@ class StageEditor
 
   def version(text) = Digest::SHA256.hexdigest(text)
 
-  # The remarks (; lines) come apart from the rows; they are kept on top.
+  # The remarks and settings (; lines) come apart from the rows; they are kept
+  # on top.
   def read(name)
     t = File.exist?(path(name)) ? File.read(path(name)) : raise(Refused, "no stage #{name}")
     lines = t.split("\n").map { |l| l.chomp("\r") }
@@ -103,7 +104,7 @@ class StageEditor
     rescue RuntimeError => e
       e.message
     end
-    { pics: pics, problem: problem }
+    { pics: pics, problem: problem, theme: m.theme }
   end
 
   # The game in the runtime, on the page's own text of the stage.

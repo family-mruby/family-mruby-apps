@@ -6,21 +6,33 @@
 #   ^  spikes                     o  a hook for the rope
 #   F  a flag (start again here)  G  the door out
 #   f  a frog   w  a runner   e  an eagle (where it hangs in the air)
+#   B  a bat (hangs under the square above)   S  the middle of a spiked stone
+#      that falls, its top at this square's
 #   *  a coin   +  a cherry   $  a hidden jewel
+#   W  water (deadly)
+#   :  a track; on it  M  a floor that goes from end to end (two squares
+#      wide, along the row if the track goes sideways)  O  a hook that does
 # These stand on their square, growing right and up. Only to look at:
 #   T tree   P palm   p pine   b bush   r rock   s skulls   m mushrooms   i sign
 # As hard as stone (two squares each way, c one):
 #   K stone face   k stone block   C big crate   c crate
 # A line that starts with ; is a remark; one with ;i is what a sign says, from
-# the left on: ";i Japanese | English". A short line is filled up with nothing.
+# the left on: ";i Japanese | English"; ";t cave" gives the stage the cave's
+# look; ";w COLUMN ROW TOP" is water that rises from ROW to TOP once the
+# explorer is past COLUMN. A short line is filled up with nothing.
 
 class RrMap
   TILE = 16
-  MARKS = " .#%=~o^fwe*+$" + RrArt::STAND.keys.join
+  PLAIN = " .#%=~^W:"        # what a square is, no thing on it
+  THINGS = "ofweBS*+$MO" + RrArt::STAND.keys.join
   HARD = "KkCc"
   # x, y of each, flat, in pixels: hooks, coins, cherries and jewels the
   # middle, flags, creatures (with their character before) and signs the feet
   attr_reader :w, :h, :hooks, :flags, :foes, :coins, :cherries, :jewels, :signs, :words, :goal_x, :goal_y
+  # theme: "day" or "cave"; rise: [column, row, top] in pixels, or nil;
+  # stones: x, y (the top); tracks: kind (M or O), x, y, the ends x0, y0, x1,
+  # y1, and for a hook its place in hooks (else -1), flat
+  attr_reader :theme, :rise, :stones, :tracks
 
   # strict false (the editor's, for a stage half made): no flag and any size
   # will do.
@@ -34,74 +46,110 @@ class RrMap
     @cherries = []
     @jewels = []
     @signs = []
+    @theme = "day"
+    @rise = nil
+    @stones = []
+    @tracks = []
     @words = []                # what the signs say: [Japanese, English]
     @goal_x = nil
     @w = 0
+    kinds = "\0" * 256         # of each byte: 1 plain, 2 a thing, 0 neither
+    PLAIN.each_byte { |b| kinds.setbyte(b, 1) }
+    THINGS.each_byte { |b| kinds.setbyte(b, 2) }
+    found = []                 # x * 4096 + y of each thing
     n = 0
     text.split("\n").each do |l|
       n += 1
       l = l.chomp("\r")
       if l.start_with?(";")
         @words << l[2..-1].split("|").map { |t| t.strip } if l.start_with?(";i")
+        @theme = l[2..-1].strip if l.start_with?(";t ")
+        @rise = l[2..-1].split(" ").map { |t| t.to_i * TILE } if l.start_with?(";w ")
         next
       end
-      check_line(l, n)
+      read_line(l, n, kinds, found)
       @rows << l
-      @w = l.size if l.size > @w
+      @w = l.bytesize if l.bytesize > @w
     end
     @h = @rows.size
     y = 0
     while y < @h
-      @rows[y] += "." * (@w - @rows[y].size) if @rows[y].size < @w
+      @rows[y] += "." * (@w - @rows[y].bytesize) if @rows[y].bytesize < @w
       y += 1
     end
-    x = 0                      # column by column, so the flags go left to right
-    while x < @w
-      y = 0
-      while y < @h
-        case @rows[y][x]
-        when "o" then @hooks << x * TILE + 8 << y * TILE + 8
-        when "F" then @flags << x * TILE + 8 << (y + 1) * TILE
-        when "f", "w", "e" then @foes << @rows[y][x] << x * TILE + 8 << (y + 1) * TILE
-        when "*" then @coins << x * TILE + 8 << y * TILE + 8
-        when "+" then @cherries << x * TILE + 8 << y * TILE + 8
-        when "$" then @jewels << x * TILE + 8 << y * TILE + 8
-        when "i" then @signs << x * TILE + 16 << (y + 1) * TILE
-        when "G"
-          @goal_x = x * TILE
-          @goal_y = (y + 1) * TILE
-        end
-        y += 1
-      end
-      x += 1
-    end
+    # column by column, so the flags go left to right
+    found.sort.each { |k| place(k >> 12, k & 4095) }
     if strict
       raise "smaller than the screen (#{@w}x#{@h}, at least 27x15)" if @w < 27 || @h < 15
       raise "no flag (F) to start from" if @flags.empty?
     end
-    stand
+    stand(found)
+  end
+
+  # Notes the thing on a square.
+  def place(x, y)
+    cx = x * TILE + 8
+    cy = y * TILE + 8
+    foot = (y + 1) * TILE
+    c = at(x, y).chr
+    case c
+    when "o" then @hooks << cx << cy
+    when "F" then @flags << cx << foot
+    when "f", "w", "e", "B" then @foes << c << cx << foot
+    when "*" then @coins << cx << cy
+    when "+" then @cherries << cx << cy
+    when "$" then @jewels << cx << cy
+    when "i" then @signs << x * TILE + 16 << foot
+    when "S" then @stones << cx << y * TILE
+    when "M" then add_track(77, x, y, -1)
+    when "O"
+      add_track(79, x, y, @hooks.size)
+      @hooks << cx << cy
+    when "G"
+      @goal_x = x * TILE
+      @goal_y = foot
+    end
+  end
+
+  # What M and O at (x, y) go along: sideways if there is track beside them.
+  def add_track(kind, x, y, hook)
+    x0 = x1 = x
+    y0 = y1 = y
+    if track?(x - 1, y) || track?(x + 1, y)
+      x0 -= 1 while track?(x0 - 1, y)
+      x1 += 1 while track?(x1 + 1, y)
+    else
+      y0 -= 1 while track?(x, y0 - 1)
+      y1 += 1 while track?(x, y1 + 1)
+    end
+    @tracks << kind << x * TILE + 8 << y * TILE + 8
+    @tracks << x0 * TILE + 8 << y0 * TILE + 8 << x1 * TILE + 8 << y1 * TILE + 8 << hook
+  end
+
+  def track?(x, y) = at(x, y) == 58
+
+  def on_track?(x, y)
+    c = at(x, y)
+    c == 58 || c == 77 || c == 79
   end
 
   # The squares of the things that stand about, a byte each beside @rows.
-  def stand
+  # things: as initialize found them, row by row.
+  def stand(things)
     @over = []
     y = 0
     while y < @h
       @over << "\0" * @w
       y += 1
     end
-    y = 0
-    while y < @h
-      x = 0
-      while x < @w
-        s = RrArt::STAND[@rows[y][x]]
-        if s
-          put_squares(x, y, @rows[y][x] == "F" ? RrArt::FLAG_OFF : s[0], s[1], s[2])
-          harden(x, y, s[1], s[2]) if HARD.include?(@rows[y][x])
-        end
-        x += 1
-      end
-      y += 1
+    things.each do |k|
+      x = k >> 12
+      y = k & 4095
+      c = at(x, y).chr         # & if a hard thing has covered it
+      a = RrArt::STAND[c]
+      next unless a
+      put_squares(x, y, c == "F" ? RrArt::FLAG_OFF : a[0], a[1], a[2])
+      harden(x, y, a[1], a[2]) if HARD.include?(c)
     end
   end
 
@@ -146,10 +194,19 @@ class RrMap
     end
   end
 
-  def check_line(l, n)
+  # Looks through line n for things and mistakes. By the byte: l[i] counts from
+  # the line's start each time, and a stage took a P4-Nano 6 seconds with it.
+  def read_line(l, n, kinds, found)
+    y = @rows.size
+    size = l.bytesize
     i = 0
-    while i < l.size
-      raise "line #{n}, column #{i + 1}: what is '#{l[i]}'?" unless MARKS.include?(l[i])
+    while i < size
+      b = l.getbyte(i)
+      if b != 46 && b != 35
+        k = kinds.getbyte(b)
+        raise "line #{n}, column #{i + 1}: what is '#{l[i]}'?" if k == 0
+        found << i * 4096 + y if k == 2
+      end
       i += 1
     end
   end
@@ -201,6 +258,9 @@ class RrMap
     when 126 then RrArt::CRUMBLE
     when 33 then RrArt::CRACKED
     when 94 then RrArt::SPIKES
+    when 87 then at(x, y - 1) == 87 || full?(x, y - 1) ? RrArt::WATER : RrArt::WATER_TOP
+    when 58, 77, 79
+      on_track?(x - 1, y) || on_track?(x + 1, y) ? RrArt::TRACK : RrArt::TRACK_V
     else y < @h && x < @w ? @over[y].getbyte(x) : 0
     end
   end
