@@ -23,6 +23,7 @@ require "uri"
 ENV["FMRB_CONFIG_DIR"] = File.join(Dir.mktmpdir("fmrb-device-test"), "conf")
 require_relative "fmrb_dev/runtime"
 require_relative "fmrb_dev/device"
+require_relative "fmrb_dev/record"
 
 class FakeBoard
   TOKEN = "0123456789abcdef0123456789abcdef"
@@ -69,6 +70,7 @@ class FakeBoard
     tok = headers["x-fmrb-token"] || q["token"]
     @hits << [method, path, q["path"]]
     return websocket(c) if path == "/ws" && authorized?(tok)
+    return video(c) if path == "/ws_video" && authorized?(tok)
     status, out = route(method, path, q, body, tok)
     if path == "/stream" && status == 200
       c.write("HTTP/1.1 200 OK\r\nContent-Type: multipart/x-mixed-replace;boundary=f\r\n\r\n" \
@@ -81,6 +83,18 @@ class FakeBoard
     nil
   ensure
     c.close rescue nil
+  end
+
+  # /ws_video: a picture before the first key frame, then three with the
+  # 14-byte header (432 encoded, 426x240 to show), the last over 64 KB.
+  def video(c)
+    c.write("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\n\r\n")
+    [[0, 900, 10], [1, 1000, 10], [0, 1066, 300], [0, 1200, 70_000]].each do |flags, ms, size|
+      m = [1, flags, 432, ms, 426, 240, 240].pack("CCvVvvv") + "\0\0\0\1".b + "x".b * size
+      len = m.bytesize
+      c.write([0x82].pack("C") + (len < 126 ? [len].pack("C") : len < 65_536 ? [126, len].pack("Cn") : [127, len].pack("CQ>")) + m)
+    end
+    c.write([0x88, 0].pack("C2"))
   end
 
   def authorized?(tok) = @guard.nil? || (@guard == :open && tok == TOKEN)
@@ -416,6 +430,25 @@ class DeviceToolsTest < Minitest::Test
     r = @dev.screenshot
     assert_equal FakeBoard::JPEG, r[:jpeg]
     assert_equal "426x240", r[:size]
+  end
+
+  def test_record_takes_the_h264_pictures_from_the_first_key_frame
+    @board.guard = :open
+    add(pair_code: "042137")
+    t = FmrbDev::Recorder.new(@dev.send(:link, nil)[1]).take(5)
+    assert_equal [1.0, 1.066, 1.2], t.times
+    assert_equal [14, 304, 70_004], t.pictures.map(&:bytesize)
+    assert(t.pictures.all? { |p| p.start_with?("\0\0\0\1".b) })
+    assert_equal [426, 240], t.size
+    assert_equal "the board closed the stream", t.note
+    assert_equal "file '0.png'\nduration 0.0660\nfile '1.png'\nduration 0.1340\nfile '2.png'\nduration 0.0660\n",
+                 FmrbDev::Recorder.concat_list(t.times, "png")
+  end
+
+  def test_record_with_too_few_pictures_is_an_error
+    add
+    e = assert_raises(FmrbDev::Error) { FmrbDev::Recorder.new(@dev.send(:link, nil)[1]).take(5, mode: :mjpeg) }
+    assert_match(/closed the stream/, e.message)
   end
 
   def test_input_messages

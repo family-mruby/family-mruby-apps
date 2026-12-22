@@ -44,6 +44,11 @@
 #   ruby tools/fmrb_dev.rb device kill PID|APP | remove APP [--force]
 #                                           (remove refuses an app the App Store installed unless --force)
 #   ruby tools/fmrb_dev.rb device shot [OUT.jpg]
+#   ruby tools/fmrb_dev.rb device record SECONDS [OUT.mp4] [--mjpeg] [--scale N]
+#                                           the screen as a video, without sound (default
+#                                           .work/device.mp4; Ctrl-C ends it early). Needs ffmpeg.
+#                                           --mjpeg: for a board that does not send H.264; it slows
+#                                           a game more. --scale: 1 to 8, default 3
 #   ruby tools/fmrb_dev.rb device input CMD...
 #
 # Devices and tokens are kept per user in ~/.config/fmrb/ (FMRB_CONFIG_DIR),
@@ -57,6 +62,7 @@ require "json"
 require_relative "fmrb_dev/runtime"
 require_relative "fmrb_dev/crop"
 require_relative "fmrb_dev/device"
+require_relative "fmrb_dev/record"
 require_relative "fmrb_dev/table"
 
 def usage
@@ -160,8 +166,15 @@ def device(rt, args)
           file = args.shift || File.join(rt.config.work, "device_screen.jpg")
           File.binwrite(file, r[:jpeg])
           { device: r[:device], screen: r[:size], file: file }
+        when "record"
+          mode = args.delete("--mjpeg") ? :mjpeg : :h264
+          scale = (i = args.index("--scale")) ? args.slice!(i, 2)[1].to_i : 3
+          secs = args.shift.to_f
+          file = args.shift || File.join(rt.config.work, "device.mp4")
+          warn "fmrb_dev: recording #{secs} s" if secs.positive?
+          dev.record(secs, file, device: name, mode: mode, scale: scale)
         when "input" then dev.input(args, device: name)
-        else abort "device add|list|forget|push|run|ps|info|kill|remove|shot|input (see --help)"
+        else abort "device add|list|forget|push|run|ps|info|kill|remove|shot|record|input (see --help)"
         end
   puts JSON.pretty_generate(out)
 end

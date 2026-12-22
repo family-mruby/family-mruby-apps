@@ -161,6 +161,7 @@ ruby tools/fmrb_dev.rb device add myboard <address> [<pair number>]
 ruby tools/fmrb_dev.rb device push hello_store
 ruby tools/fmrb_dev.rb device run hello_store
 ruby tools/fmrb_dev.rb device shot           # .work/device_screen.jpg
+ruby tools/fmrb_dev.rb device record 30      # 30 s of video, .work/device.mp4
 ruby tools/fmrb_dev.rb device ps             # each app's pool (used/peak/total KB) and free stack
 ruby tools/fmrb_dev.rb device info           # memory, storage, versions, apps of the slots
 ruby tools/fmrb_dev.rb device kill hello_store
@@ -169,6 +170,12 @@ ruby tools/fmrb_dev.rb device kill hello_store
 The board's name, address and token are kept on your PC in
 `~/.config/fmrb/` (`devices.json`, `remote_tokens.json`; `FMRB_CONFIG_DIR`
 moves them), never in the checkout.
+
+`device record SECONDS [OUT.mp4]` records the board's screen while you play
+(Ctrl-C ends it early). It needs `ffmpeg` on the PC, has no sound, and shows
+about 15 pictures a second, the most the board sends as it is set
+(`fps_cap` in its `system_conf.toml`). A game slows a little meanwhile; with
+`--mjpeg`, for a board that does not send H.264, it slows more.
 
 `device ps` and `device info` read the numbers the board's serial log prints
 every ten seconds, over Wi-Fi, so an app can be judged on the board without a

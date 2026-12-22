@@ -340,7 +340,11 @@ runtime.
    PSRAM free and lowest free, storage free, apps of the slots). No serial
    cable or log is needed for either. An older firmware leaves these out
    (`info` is null): say so and judge from the runtime's `app_ps`.
-6. `device_run` `action: "kill"` when done. `action: "remove"` deletes
+6. **A video** (when the user asks for one): `ruby tools/fmrb_dev.rb device
+   record SECONDS [OUT.mp4]` in the background, with `device_input` playing
+   meanwhile. It has no sound and about 15 pictures a second, and needs
+   ffmpeg on the PC. Look at a few of its pictures before saying it is good.
+7. `device_run` `action: "kill"` when done. `action: "remove"` deletes
    `/app/usr/<id>/` from the board -- only for a copy the user does not want
    to keep; it refuses when that directory holds files the app did not send,
    and refuses a copy installed from the App Store (no `.fmrb_dev_push`

@@ -187,23 +187,37 @@ module FmrbDev
     # Opens /ws (asking /auth first: a refused WebSocket cannot say why),
     # yields a sender, closes.
     def websocket
-      http(Net::HTTP::Get, "/auth", timeout: 5) # raises with the steps on a 401
-      tok = token
-      s = TCPSocket.new(@ip, @port, connect_timeout: 5)
-      key = Base64.strict_encode64(SecureRandom.random_bytes(16))
-      # The token goes in the query as well: the firmware's handler runs after
-      # the handshake, when the headers can no longer be read.
-      path = tok ? "/ws?token=#{tok}" : "/ws"
-      auth = tok ? "#{DeviceStore::TOKEN_HEADER}: #{tok}\r\n" : ""
-      s.write("GET #{path} HTTP/1.1\r\nHost: #{@ip}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n" \
-              "Sec-WebSocket-Key: #{key}\r\nSec-WebSocket-Version: 13\r\n#{auth}\r\n")
-      raise Error, "/ws: no answer" unless IO.select([s], nil, nil, 5)
-      line = s.gets.to_s
-      raise Error, "/ws handshake failed: #{line.strip}" unless line.include?(" 101")
-      loop { break if s.gets.to_s.strip.empty? }
+      s = open_stream("/ws", websocket: true)
       yield(->(payload) { ws_send(s, payload) })
     ensure
       s&.close
+    end
+
+    # A socket on a route that goes on sending (/ws, /ws_video, /stream),
+    # its answer's headers read; the caller closes it. Asks /auth first.
+    def open_stream(route, websocket:)
+      http(Net::HTTP::Get, "/auth", timeout: 5) # raises with the steps on a 401
+      tok = token
+      s = TCPSocket.new(@ip, @port, connect_timeout: 5)
+      head = "Host: #{@ip}\r\n"
+      head += "#{DeviceStore::TOKEN_HEADER}: #{tok}\r\n" if tok
+      path = route
+      if websocket
+        # The token goes in the query as well: the firmware's handler runs
+        # after the handshake, when the headers can no longer be read.
+        path += "?token=#{tok}" if tok
+        head += "Upgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\n" \
+                "Sec-WebSocket-Key: #{Base64.strict_encode64(SecureRandom.random_bytes(16))}\r\n"
+      end
+      s.write("GET #{path} HTTP/1.1\r\n#{head}\r\n")
+      raise Error, "#{route}: no answer" unless IO.select([s], nil, nil, 5)
+      line = s.gets.to_s
+      raise Error, "#{route} refused: #{line.strip}" unless line.include?(websocket ? " 101" : " 200")
+      loop { break if s.gets.to_s.strip.empty? }
+      s
+    rescue StandardError
+      s&.close
+      raise
     end
 
     # A GET answered as it comes, for a route an older firmware may not have
