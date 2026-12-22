@@ -1,0 +1,284 @@
+# Rope and Ruins: the explorer's movement. No drawing here, so it can be
+# tried on the PC.
+#
+# Places and speeds are 256 to a pixel; one step is 1/60 s (the app takes
+# two a frame). (x, y) is the middle of the feet. The rope is held at the
+# hand, HAND above the feet. On the rope the body moves freely and is then
+# put back on the circle round the hook, its speed turned along it: no
+# angles, and reeling in, walls and slack need nothing special.
+
+class RrPlayer
+  HALF = 5                   # half the body's width, in pixels
+  TALL = 22
+  HAND = 16
+  RUN = 512                  # 2 pixels a step
+  ACC = 40
+  STOP = 52
+  AIR = 26
+  AIR_DRAG = 3               # over running speed in the air: what the wind takes
+  GRAVITY = 56
+  JUMP = 1250                # a little over 3 squares high
+  FALL = 1700
+  COYOTE = 6                 # steps one may still jump after a ledge
+  BUFFER = 8                 # steps a jump pressed too early waits
+  REACH = 120                # how far the rope goes, in pixels
+  ROPE_MIN = 28
+  REEL = 300                 # rope taken in or let out a step
+  PUSH = 15                  # what left and right add on the rope
+  ROPE_MAX_V = 2100
+  LEAP = 520                 # the jump off the rope
+  THROW = 5                  # steps the rope flies before it holds
+  WHIP = 16                  # steps a lash takes
+  WHIP_LONG = 46
+
+  attr_reader :x, :y, :vx, :vy, :face, :ground, :rope, :ax, :ay, :len, :whip, :throw, :near
+
+  def initialize(map)
+    @map = map
+    @hooks = map.hooks
+    put(0, 0)
+  end
+
+  # Stand at pixel (x, y), feet down, at rest.
+  def put(x, y)
+    @x = x * 256
+    @y = y * 256
+    @vx = 0
+    @vy = 0
+    @face = 1
+    @ground = false
+    @coyote = 0
+    @buffer = 0
+    @held = false
+    @rope = false
+    @throw = 0
+    @whip = 0
+    @taut = false
+    @reel_in = 0
+    @near = -1               # the hook the rope would catch (its place in hooks)
+  end
+
+  def press_jump
+    @buffer = BUFFER
+  end
+
+  # The rope key: let go, or catch the hook in reach, or lash out.
+  def press_rope
+    if @rope
+      drop
+    elsif @near >= 0
+      @ax = @hooks[@near] * 256
+      @ay = @hooks[@near + 1] * 256
+      @rope = true
+      @throw = THROW
+      @taut = false
+      @whip = 0
+    elsif @whip == 0
+      @whip = WHIP
+    end
+  end
+
+  def drop
+    @rope = false
+    @throw = 0
+  end
+
+  # dx, dy: -1, 0, 1 (dy 1 is down); jump: whether the jump key is down.
+  def step(dx, dy, jump)
+    @buffer -= 1 if @buffer > 0
+    @whip -= 1 if @whip > 0
+    if @throw > 0
+      @throw -= 1
+      hold if @throw == 0
+    end
+    if @rope && @throw == 0
+      swing(dx, dy)
+    else
+      run(dx, jump)
+    end
+  end
+
+  # The hook to catch from here: in reach, higher than the hand, not behind,
+  # nothing in between; of those the one most ahead and up. Once a frame.
+  def look_for_hook
+    return @near if @rope
+    hx = @x / 256
+    hy = @y / 256 - HAND
+    best = -1
+    score = 0
+    i = 0
+    n = @hooks.size
+    while i < n
+      dx = (@hooks[i] - hx) * @face
+      dy = hy - @hooks[i + 1]
+      if dx > -20 && dx < REACH && dy > 12 && dy < REACH && dx * dx + dy * dy <= REACH * REACH
+        s = 1000 + dx * 2 - (dx - dy).abs
+        if s > score && clear?(hx, hy, @hooks[i], @hooks[i + 1])
+          best = i
+          score = s
+        end
+      end
+      i += 2
+    end
+    @near = best
+  end
+
+  private
+
+  def clear?(x0, y0, x1, y1)
+    k = 1
+    while k < 12
+      return false if @map.solid?((x0 + (x1 - x0) * k / 12) / 16, (y0 + (y1 - y0) * k / 12) / 16)
+      k += 1
+    end
+    true
+  end
+
+  def run(dx, jump)
+    if dx != 0
+      @face = dx if @whip == 0
+      a = @ground ? ACC : AIR
+      if @vx * dx < RUN          # faster than running (off the rope): keep it
+        @vx += dx * a
+        @vx += dx * a if @vx * dx < 0
+        @vx = dx * RUN if @vx * dx > RUN
+      end
+    elsif @ground
+      @vx = slower(@vx, STOP)
+    end
+    if @vx.abs > RUN
+      @vx = slower(@vx, @ground ? STOP : AIR_DRAG)
+    end
+    @coyote = @ground ? COYOTE : (@coyote > 0 ? @coyote - 1 : 0)
+    if @buffer > 0 && @coyote > 0
+      @vy = -JUMP
+      @buffer = 0
+      @coyote = 0
+      @held = true
+    end
+    if @held && !jump
+      @vy = @vy * 2 / 5 if @vy < -300      # let go early: a low jump
+      @held = false
+    end
+    @held = false if @vy >= 0
+    @vy += GRAVITY
+    @vy = FALL if @vy > FALL
+    move(@vx, @vy)
+  end
+
+  def slower(v, by)
+    return 0 if v.abs <= by
+    v > 0 ? v - by : v + by
+  end
+
+  # The rope is on the hook: it is as long as the way there, and taken in a
+  # little if that lifts the feet off the ground.
+  def hold
+    dx = @x - @ax
+    dy = @y - HAND * 256 - @ay
+    @len = Math.sqrt(dx.to_f * dx + dy.to_f * dy).to_i
+    @len = ROPE_MIN * 256 if @len < ROPE_MIN * 256
+    @reel_in = @ground ? 16 : 0
+  end
+
+  def swing(dx, dy)
+    if @buffer > 0
+      @buffer = 0
+      drop
+      @vy -= LEAP
+      @vy = -JUMP - 200 if @vy < -JUMP - 200
+      @held = false
+      move(@vx, @vy)
+      return
+    end
+    @face = dx if dx != 0
+    if @reel_in > 0
+      @reel_in -= 1
+      dy = -1
+    end
+    @len -= REEL if dy < 0 && @len > ROPE_MIN * 256 + REEL
+    @len += REEL if dy > 0 && @len < REACH * 256 && !@ground
+    # the push works along the swing: none at the ends, all at the bottom
+    @vx += dx * PUSH if @y - HAND * 256 > @ay
+    @vy += GRAVITY
+    nx = @x + @vx
+    ny = @y + @vy
+    rx = nx - @ax
+    ry = ny - HAND * 256 - @ay
+    d = Math.sqrt(rx.to_f * rx + ry.to_f * ry).to_i
+    if d > @len
+      ux = rx * 1024 / d
+      uy = ry * 1024 / d
+      nx = @ax + ux * @len / 1024
+      ny = @ay + HAND * 256 + uy * @len / 1024
+      out = (@vx * ux + @vy * uy) / 1024
+      if out > 0
+        along = (@vy * ux - @vx * uy) / 1024
+        unless @taut
+          # the rope goes tight: the fall is turned into the swing
+          v = Math.sqrt(@vx.to_f * @vx + @vy.to_f * @vy).to_i * 15 / 16
+          along = along < 0 || (along == 0 && @face > 0) ? -v : v
+          @taut = true
+        end
+        along = along.clamp(-ROPE_MAX_V, ROPE_MAX_V)
+        @vx = -along * uy / 1024
+        @vy = along * ux / 1024
+      end
+    elsif d < @len - 512
+      @taut = false
+    end
+    move(nx - @x, ny - @y)
+  end
+
+  # Moves by (mx, my), sideways first; stone stops it. No more than a square
+  # at a time, so nothing is jumped through.
+  def move(mx, my)
+    was = @y / 256
+    if mx != 0
+      nx = @x + mx
+      edge = mx > 0 ? nx / 256 + HALF : nx / 256 - HALF
+      tx = edge / 16
+      if wall?(tx)
+        @x = (mx > 0 ? tx * 16 - HALF - 1 : tx * 16 + 16 + HALF) * 256
+        @vx = @rope && @throw == 0 ? -@vx / 3 : 0
+      else
+        @x = nx
+      end
+    end
+    @ground = false
+    ny = @y + my
+    if my >= 0
+      feet = ny / 256
+      ty = feet / 16
+      if floor?(ty, was)
+        @y = ty * 16 * 256
+        @vy = 0
+        @ground = true
+      else
+        @y = ny
+      end
+    else
+      ty = (ny / 256 - TALL) / 16
+      if @map.solid?((@x / 256 - HALF) / 16, ty) || @map.solid?((@x / 256 + HALF) / 16, ty)
+        @y = (ty * 16 + 16 + TALL) * 256
+        @vy = 0 if @vy < 0
+      else
+        @y = ny
+      end
+    end
+  end
+
+  # Is stone in column tx where the body is?
+  def wall?(tx)
+    y = @y / 256 - 1
+    @map.solid?(tx, y / 16) || @map.solid?(tx, (y - 10) / 16) || @map.solid?(tx, (y - TALL + 2) / 16)
+  end
+
+  # Is there ground at row ty for feet that were at pixel was?
+  def floor?(ty, was)
+    a = @map.at((@x / 256 - HALF) / 16, ty)
+    b = @map.at((@x / 256 + HALF) / 16, ty)
+    return true if a == 35 || b == 35
+    (a == 61 || b == 61) && was <= ty * 16
+  end
+end
