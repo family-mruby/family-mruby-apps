@@ -5,6 +5,9 @@
 # game puts them on the ground); the others are centred on their middle.
 
 module VwData
+  # the edges of a box: its front four points, then the back four
+  BOX = [0, 1, 1, 2, 2, 3, 3, 0, 4, 5, 5, 6, 6, 7, 7, 4, 0, 4, 1, 5, 2, 6, 3, 7]
+
   # a lumpy rock; the small one is the same at half the size
   ROCK = [
     [-34, 4, -6,  -12, 30, -10,  20, 26, 6,  36, -2, -8,  14, -30, 4,  -20, -26, -4,
@@ -17,7 +20,7 @@ module VwData
     [0, 1, 0, 2, 0, 3, 0, 4, 1, 5, 2, 6, 5, 3, 6, 3, 5, 4, 6, 4, 1, 3, 2, 3]
   ]
 
-  # enemies, by kind (DART, WOBBLE, GUNNER, WING, ROCK, PEBBLE, CHASER)
+  # enemies, by kind (DART, WOBBLE, GUNNER, WING, ROCK, PEBBLE, CHASER, CANNON)
   ENEMY = [
     # dart: a pyramid pointing at the player
     [[0, 0, -30,  -18, -12, 15,  18, -12, 15,  18, 12, 15,  -18, 12, 15],
@@ -36,10 +39,14 @@ module VwData
     [ROCK[0].map { |v| v / 2 }, ROCK[1]],
     # chaser: three claws round a spike
     [[0, 0, -30,  0, 24, 4,  -21, -12, 4,  21, -12, 4,  0, 0, 16],
-     [0, 1, 0, 2, 0, 3, 4, 1, 4, 2, 4, 3, 1, 2, 2, 3, 3, 1]]
+     [0, 1, 0, 2, 0, 3, 4, 1, 4, 2, 4, 3, 1, 2, 2, 3, 3, 1]],
+    # cannon: a pyramid on the ground with a barrel
+    [[-24, -20, -24,  24, -20, -24,  24, -20, 24,  -24, -20, 24,  0, 16, 0,  0, 8, -8,  0, 20, -44],
+     [0, 1, 1, 2, 2, 3, 3, 0, 0, 4, 1, 4, 2, 4, 3, 4, 5, 6]]
   ]
 
-  # scenery and items, by kind (MOUNTAIN, TALL, SHORT, GATE, RING)
+  # scenery and items, by kind (MOUNTAIN, TALL, SHORT, GATE, RING,
+  # BEAM, SLAB_L, SLAB_R, BLOCK)
   PROP = [
     # mountain: a peak and a shoulder over a square foot
     [[-80, 0, -60,  80, 0, -60,  80, 0, 60,  -80, 0, 60,  0, 120, -10,  45, 70, 25],
@@ -58,7 +65,22 @@ module VwData
      [0, 1, 2, 3, 4, 5, 6, 7, 4, 6, 5, 7]],
     # ring: an octagon standing up, with a star inside
     [[16, 0, 0,  11, 11, 0,  0, 16, 0,  -11, 11, 0,  -16, 0, 0,  -11, -11, 0,  0, -16, 0,  11, -11, 0],
-     [0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 0, 0, 4, 2, 6]]
+     [0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 0, 0, 4, 2, 6]],
+    # beam: from wall to wall of the trench
+    [[-180, 0, -10,  180, 0, -10,  180, 18, -10,  -180, 18, -10,
+      -180, 0, 10,  180, 0, 10,  180, 18, 10,  -180, 18, 10],
+     BOX + [0, 2, 1, 3]],
+    # slabs: from the left wall, from the right wall, to past the middle
+    [[-180, 0, -10,  20, 0, -10,  20, 170, -10,  -180, 170, -10,
+      -180, 0, 10,  20, 0, 10,  20, 170, 10,  -180, 170, 10],
+     BOX + [0, 2, 1, 3]],
+    [[-20, 0, -10,  180, 0, -10,  180, 170, -10,  -20, 170, -10,
+      -20, 0, 10,  180, 0, 10,  180, 170, 10,  -20, 170, 10],
+     BOX + [0, 2, 1, 3]],
+    # block: a building of the fortress
+    [[-60, 0, -50,  60, 0, -50,  60, 70, -50,  -60, 70, -50,
+      -60, 0, 50,  60, 0, 50,  60, 70, 50,  -60, 70, 50,  0, 70, 0,  0, 110, 0],
+     BOX + [8, 9]]
   ]
 
   # the boss tank's parts: hull (on the ground), turret (on the hull), gun
@@ -89,10 +111,36 @@ module VwData
      8, 0, 8, 1, 8, 2, 8, 3, 9, 4, 9, 7, 10, 5, 10, 6, 9, 10, 11, 12]
   ]
 
+  # the last boss: the wheel of blades, and what holds it to the walls
+  WHEEL = [
+    [0, 0, 0,  92, 0, 0,  82, 41, 0,  56, 73, 0,  0, 92, 0,  -41, 82, 0,
+     -73, 56, 0,  -92, 0, 0,  -82, -41, 0,  -56, -73, 0,  0, -92, 0,  41, -82, 0,
+     73, -56, 0],
+    [0, 1, 1, 2, 2, 3, 3, 0, 0, 4, 4, 5, 5, 6, 6, 0, 0, 7, 7, 8, 8, 9, 9, 0,
+     0, 10, 10, 11, 11, 12, 12, 0]
+  ]
+  FRAME = [
+    [106, 44, 0,  44, 106, 0,  -44, 106, 0,  -106, 44, 0,  -106, -44, 0,  -44, -106, 0,
+     44, -106, 0,  106, -44, 0,  180, 45, 0,  -180, 45, 0,  -180, -45, 0,  180, -45, 0],
+    [0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 0, 0, 8, 3, 9, 4, 10, 7, 11]
+  ]
+
+  # the fortress from outside, for the end
+  FORTRESS = [
+    [170, 22, 0,  85, 22, 147,  -85, 22, 147,  -170, 22, 0,  -85, 22, -147,  85, 22, -147,
+     170, -22, 0,  85, -22, 147,  -85, -22, 147,  -170, -22, 0,  -85, -22, -147,  85, -22, -147,
+     0, 110, 0,  0, -90, 0],
+    [0, 1, 6, 7, 0, 6, 0, 12, 6, 13, 1, 2, 7, 8, 1, 7, 1, 12, 7, 13, 2, 3, 8, 9,
+     2, 8, 2, 12, 8, 13, 3, 4, 9, 10, 3, 9, 3, 12, 9, 13, 4, 5, 10, 11, 4, 10, 4, 12,
+     10, 13, 5, 0, 11, 6, 5, 11, 5, 12, 11, 13]
+  ]
+
   # Stage 1, the ground: [frame, word, a, b] by frame (30 frames a second).
   #   :dart x y / :wobble x y phase / :gunner x y / :wings x  -- enemies
   #   :tall x / :short x / :gate x                              -- on the ground
   #   :rock x y / :chaser x y / :ring x y                   -- in space
+  #   :cannon x                                              -- on the fortress
+  #   :trench -- its mouth comes; in it :beam y / :slab side (-1 left, 1 right)
   #   :warn  -- WARNING; :boss -- the stage's boss comes
   STAGE1 = [
     [120, :dart, -90, 20], [135, :dart, 90, 20], [150, :dart, -80, -10],
@@ -159,10 +207,47 @@ module VwData
     [3600, :boss]
   ]
 
-  # The stages in order: name, place, over the ground or in space, script.
+  # Stage 3, over the fortress and down its trench
+  STAGE3 = [
+    [110, :cannon, -60], [130, :cannon, 60], [170, :dart, -70, 20], [185, :dart, 70, 20],
+    [250, :tall, 0], [290, :cannon, -90], [300, :cannon, 90],
+    [360, :wings, 0],
+    [480, :tall, -70], [480, :tall, 70], [500, :cannon, 0],
+    [560, :gunner, 0, 50], [590, :chaser, -100, 40], [605, :chaser, 100, 40],
+    [700, :gate, 0],
+    [760, :cannon, -80], [775, :cannon, 0], [790, :cannon, 80],
+    [860, :short, -60], [860, :short, 60], [900, :tall, 0],
+    [960, :wings, 40],
+    [1080, :gunner, -70, 30], [1080, :gunner, 70, 50], [1140, :dart, 0, 0],
+    [1200, :tall, -100], [1220, :tall, -30], [1260, :tall, 30], [1280, :tall, 100],
+    [1340, :gate, -60],
+    [1390, :chaser, 0, 60], [1410, :cannon, -50], [1420, :cannon, 50],
+    [1500, :wobble, -50, 10, 0], [1510, :wobble, 50, 40, 128],
+    [1600, :trench],
+    [1680, :beam, -40], [1750, :beam, 40], [1810, :dart, -40, 10], [1820, :dart, 40, 10],
+    [1880, :slab, 1], [1950, :slab, -1],
+    [2010, :ring, 60, 10],
+    [2040, :chaser, -80, 30], [2060, :chaser, 80, 0],
+    [2140, :beam, 0], [2200, :slab, -1], [2250, :slab, 1],
+    [2320, :wings, 0],
+    [2440, :beam, -40], [2440, :beam, 46], [2500, :cannon, -90], [2510, :cannon, 90],
+    [2560, :slab, 1], [2605, :beam, 40], [2660, :slab, -1],
+    [2720, :gunner, 0, 30], [2760, :dart, -80, 20], [2770, :dart, 80, 20],
+    [2850, :beam, -36], [2895, :beam, 36], [2940, :beam, -36],
+    [3000, :ring, -50, 20],
+    [3040, :chaser, 0, 50], [3055, :chaser, -90, -10], [3070, :chaser, 90, -10],
+    [3150, :slab, 1], [3195, :slab, -1], [3240, :slab, 1], [3285, :beam, 0],
+    [3350, :wings, 0],
+    [3480, :ring, 0, 10],
+    [3520, :warn],
+    [3640, :boss]
+  ]
+
+  # The stages in order: name, place, where (:ground, :space, :fort), script.
   # The boss of stage n is the app's @bosses[n].
   STAGES = [
-    ["STAGE 1", "THE PLAINS", true, STAGE1],
-    ["STAGE 2", "THE ROCK BELT", false, STAGE2]
+    ["STAGE 1", "THE PLAINS", :ground, STAGE1],
+    ["STAGE 2", "THE ROCK BELT", :space, STAGE2],
+    ["STAGE 3", "THE FORTRESS", :fort, STAGE3]
   ]
 end

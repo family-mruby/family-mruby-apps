@@ -1,4 +1,4 @@
-# Vector Wing: a wireframe 3D rail shooter (step 4: two stages and their bosses).
+# Vector Wing: a wireframe 3D rail shooter (step 5: three stages and the end).
 #
 # The 3D work is the firmware's: shapes are FmrbGfx::Mesh (points and edges
 # held in C), the view is an FmrbGfx::Camera3D, and @gfx.draw_mesh /
@@ -8,16 +8,20 @@
 # The world: the camera looks down +z, the ship flies at a fixed z and moves
 # in x and y; enemies and scenery come from the far fog toward the camera.
 # The shapes and the stage scripts are lib/vw_data.rb, the bosses
-# lib/vw_boss.rb and lib/vw_boss2.rb.
+# lib/vw_boss.rb (and 2, 3), stage 3's walls lib/vw_trench.rb, the end
+# lib/vw_ending.rb.
 #
 # Keys: arrows move, Z or Space shoots (hold for more), Enter goes on after
 # a stage or the game is over, D shows the frame timing (and then B jumps
-# to the boss and N to the next stage, for trying them), Esc quits.
+# to the boss and N to the next stage or the end, for trying them), Esc quits.
 
 VW_DIR = ((FmrbApp.respond_to?(:app_dir_of) && FmrbApp.app_dir_of("vector_wing")) || "/app/usr/vector_wing") + "/"
 require VW_DIR + "lib/vw_data"
 require VW_DIR + "lib/vw_boss"
 require VW_DIR + "lib/vw_boss2"
+require VW_DIR + "lib/vw_boss3"
+require VW_DIR + "lib/vw_trench"
+require VW_DIR + "lib/vw_ending"
 
 # One enemy: its kind, where it is, where it started (bx, by), and its clock
 # (t counts frames; below 0 it is waiting its turn in a formation). vx and vy
@@ -74,6 +78,7 @@ class VectorWingApp < FmrbApp
   RESPAWN_INV = 150          # frames a new ship cannot be hurt
   SHIELD_MAX = 4
   LIVES = 3
+  SHIP_BONUS = 2000          # for each ship left at the end
   RETICLE_C = 0x10           # a dim green, not to outshine what it aims at
   PARKED = -1000             # a line with both ends here lies behind the camera
 
@@ -85,10 +90,11 @@ class VectorWingApp < FmrbApp
   ROCK = 4                   # breaks into three small ones
   PEBBLE = 5                 # a small rock, drifting
   CHASER = 6                 # bends toward the ship
-  RADIUS = [22, 26, 28, 22, 34, 17, 22]
-  HP = [1, 1, 3, 1, 3, 1, 1]
-  SCORE = [100, 150, 300, 200, 100, 50, 250]
-  COLOR = [0xE0, 0xF0, 0xE3, 0xFC, 0xB1, 0xB1, 0xEB]
+  CANNON = 7                 # stands on the ground and shoots
+  RADIUS = [22, 26, 28, 22, 34, 17, 22, 26]
+  HP = [1, 1, 3, 1, 3, 1, 1, 2]
+  SCORE = [100, 150, 300, 200, 100, 50, 250, 200]
+  COLOR = [0xE0, 0xF0, 0xE3, 0xFC, 0xB1, 0xB1, 0xEB, 0xE3]
 
   # scenery and items
   MOUNTAIN = 0               # beside the way, only to look at
@@ -96,7 +102,11 @@ class VectorWingApp < FmrbApp
   SHORT = 2                  # a tower to fly over
   GATE = 3                   # fly through for a bonus and a ring
   RING = 4                   # gives back a shield
-  PROP_COLOR = [0x88, 0xB6, 0xB6, 0x5B, 0x7E]
+  BEAM = 5                   # across the trench: over or under it
+  SLAB_L = 6                 # from a wall past the middle: round it
+  SLAB_R = 7
+  BLOCK = 8                  # a building, only to look at
+  PROP_COLOR = [0x88, 0xB6, 0xB6, 0x5B, 0x7E, 0xD4, 0xD4, 0xD4, 0x6E]
   TOWER_TOP = [0, GROUND + 140, GROUND + 80]
 
   def on_create
@@ -124,7 +134,9 @@ class VectorWingApp < FmrbApp
       @sin[i] = (Math.sin(i * 3.14159265 / 128) * 256).round
       i += 1
     end
-    @bosses = [VwBoss.new(self, @sin), VwBattleship.new(self, @sin)]
+    @bosses = [VwBoss.new(self, @sin), VwBattleship.new(self, @sin), VwCore.new(self, @sin)]
+    @trench = VwTrench.new
+    @ending = VwEnding.new(self, @ship)
     @stars = Array.new(STARS * 6, 0)
     @star_c = Array.new(STARS, 0xFF)
     i = 0
@@ -134,7 +146,6 @@ class VectorWingApp < FmrbApp
       i += 1
     end
     @grid = Array.new((CROSS + LONG) * 6, 0)
-    fill_long_lines
     @enemies = Array.new(ENEMIES) { VwEnemy.new }
     @live = Array.new(ENEMIES, nil)
     @live_n = 0
@@ -185,11 +196,26 @@ class VectorWingApp < FmrbApp
   # ---- the game and the stage ---------------------------------------------
 
   def reset_game
+    @continued = false
+    @losses = 0                  # ships lost, enemies met and broken in all
+    @all_appeared = 0
+    @all_killed = 0
+    new_ships
+    start_stage(0)
+  end
+
+  # From the start of the stage the ships ran out in; the score is the price.
+  def continue_game
+    @continued = true
+    new_ships
+    start_stage(@stage)
+  end
+
+  def new_ships
     @score = 0
     @lives = LIVES
     @shield = SHIELD_MAX
     @over = false
-    start_stage(0)
   end
 
   # Stage n (from 0); the score, the ships and the shield stay.
@@ -198,7 +224,11 @@ class VectorWingApp < FmrbApp
     s = VwData::STAGES[n]
     @name = s[0]
     @place = s[1]
-    @ground = s[2]
+    @ground = s[2] != :space
+    @fort = s[2] == :fort
+    @trench.stop
+    @ending.stop
+    fill_long_lines(FAR)
     @script = s[3]
     @boss = @bosses[n]
     @gates_all = 0
@@ -229,6 +259,12 @@ class VectorWingApp < FmrbApp
     @gates = 0
     @wing_hits = 0
     @boss.stop
+    sweep
+    GC.start
+  end
+
+  # Nothing in the air any more: enemies, shots, bullets, scenery.
+  def sweep
     i = 0
     while i < ENEMIES
       @enemies[i].on = false
@@ -249,7 +285,6 @@ class VectorWingApp < FmrbApp
       @pon[i] = false
       i += 1
     end
-    GC.start
   end
 
   def run_script
@@ -268,6 +303,10 @@ class VectorWingApp < FmrbApp
       when :rock then spawn(ROCK, ev[2], ev[3], SPAWN_Z, 0)
       when :chaser then spawn(CHASER, ev[2], ev[3], SPAWN_Z, 0)
       when :ring then prop(RING, ev[2], ev[3], SPAWN_Z, 256)
+      when :cannon then spawn(CANNON, ev[2], GROUND + 20, SPAWN_Z, 0)
+      when :trench then @trench.start(SPAWN_Z)
+      when :beam then prop(BEAM, 0, ev[2], SPAWN_Z, 256)
+      when :slab then prop(ev[2] < 0 ? SLAB_L : SLAB_R, 0, GROUND, SPAWN_Z, 256)
       when :warn then @warn = 100
       when :boss then @boss.start
       end
@@ -275,11 +314,18 @@ class VectorWingApp < FmrbApp
     @st += 1
   end
 
-  # For trying the boss (D, then B): the script jumps to its WARNING.
+  # For trying the next stage, or after the last the end (D, then N).
+  def skip_stage
+    @boss.stop
+    last_stage? ? boss_done : start_stage(@stage + 1)
+  end
+
+  # For trying the boss (D, then B): the script jumps to its WARNING, or in
+  # stage 3 to the trench first.
   def skip_to_boss
     s = @script
-    i = 0
-    i += 1 while i < s.size && s[i][1] != :warn
+    i = @si
+    i += 1 while i < s.size && s[i][1] != :warn && s[i][1] != :trench
     return if i >= s.size
     @si = i
     @st = s[i][0]
@@ -287,10 +333,43 @@ class VectorWingApp < FmrbApp
 
   # called by the boss when its last piece has blown up
   def boss_done
-    @clear = true
-    @shield += 2
-    @shield = SHIELD_MAX if @shield > SHIELD_MAX
+    @all_appeared += @appeared
+    @all_killed += @killed
+    if last_stage?
+      sweep
+      @score += @lives * SHIP_BONUS
+      @ending.start(@x, @y, SHIP_Z)
+    else
+      @clear = true
+      @shield += 2
+      @shield = SHIELD_MAX if @shield > SHIELD_MAX
+    end
     GC.start
+  end
+
+  # called by the ending: the view is outside now, in space
+  def leave_trench
+    sweep
+    @ground = false
+    @fort = false
+    @trench.stop
+    @x = 0
+    @y = 0
+  end
+
+  # called by the ending when it is over
+  def ending_done
+    @clear = true
+    GC.start
+  end
+
+  # S to C: how many of the enemies were broken, ships lost, no continue.
+  def rank
+    pct = @all_appeared == 0 ? 0 : @all_killed * 100 / @all_appeared
+    return "S" if pct >= 90 && @losses <= 1 && !@continued
+    return "A" if pct >= 75 && !@continued
+    return "B" if pct >= 50
+    "C"
   end
 
   # called by the battleship
@@ -307,7 +386,7 @@ class VectorWingApp < FmrbApp
   end
 
   def alive?
-    @dead == 0 && !@over && !@clear
+    @dead == 0 && !@over && !@clear && !@ending.on
   end
 
   def message(text)
@@ -322,10 +401,14 @@ class VectorWingApp < FmrbApp
       @held[sc] = true
       @debug = !@debug if sc == FmrbConst::KEY_D
       skip_to_boss if sc == FmrbConst::KEY_B && @debug && alive? && !@boss.on
-      start_stage(@stage + 1) if sc == FmrbConst::KEY_N && @debug && alive? && !last_stage?
+      skip_stage if sc == FmrbConst::KEY_N && @debug && alive?
       if sc == FmrbConst::KEY_ENTER
-        if @over
-          reset_game
+        if @ending.on
+          @ending.stop
+          leave_trench
+          ending_done
+        elsif @over
+          continue_game
         elsif @clear
           last_stage? ? reset_game : start_stage(@stage + 1)
         end
@@ -373,13 +456,18 @@ class VectorWingApp < FmrbApp
     @banner -= 1 if @banner > 0
     @warn -= 1 if @warn > 0
     @msg_t -= 1 if @msg_t > 0
-    move_ship
-    move_shots
-    run_script unless @over || @clear
-    move_props
-    move_enemies
-    @boss.step
-    move_bullets
+    fill_long_lines(@trench.z) if @trench.step(SPEED)
+    if @ending.on
+      @ending.step
+    else
+      move_ship
+      move_shots
+      run_script unless @over || @clear
+      move_props
+      move_enemies
+      @boss.step
+      move_bullets
+    end
     move_debris
     # the camera follows the ship halfway, so the ship moves on the screen
     # too; it rides high enough that the ship sits below what it aims at
@@ -605,6 +693,13 @@ class VectorWingApp < FmrbApp
             e.z -= SPEED
             e.x += e.vx if t < 40
             e.y += e.vy if t < 20
+          when CANNON
+            e.z -= SPEED
+            e.fire -= 1
+            if e.fire <= 0 && e.z > 350 && alive?
+              shoot_from(e.x, e.y + 20, e.z - 44, 0)
+              e.fire = 50
+            end
           when CHASER
             e.z -= 13
             if e.z > SHIP_Z + 120 && alive?     # past that it flies on straight
@@ -650,14 +745,15 @@ class VectorWingApp < FmrbApp
     end
   end
 
-  # Mountains come by themselves, one side then the other. Everything
+  # Mountains (over the fortress, buildings) come by themselves, one side
+  # then the other, until the trench. Everything
   # flows with the ground; what crosses the ship's depth is checked.
   def move_props
-    @mtn_t -= 1 if @ground
-    if @ground && @mtn_t <= 0
+    @mtn_t -= 1
+    if @ground && !@trench.on && @mtn_t <= 0
       @mtn_t = 22
       @mtn_side = -@mtn_side
-      prop(MOUNTAIN, @mtn_side * (260 + rand(160)), GROUND, SPAWN_Z, 256 + rand(200))
+      prop(@fort ? BLOCK : MOUNTAIN, @mtn_side * (260 + rand(160)), GROUND, SPAWN_Z, 256 + rand(200))
     end
     live = alive?
     i = 0
@@ -667,7 +763,7 @@ class VectorWingApp < FmrbApp
         @pz[i] = z
         if z < 20
           @pon[i] = false
-        elsif live && z <= SHIP_Z && z + SPEED > SHIP_Z && @pk[i] != MOUNTAIN
+        elsif live && z <= SHIP_Z && z + SPEED > SHIP_Z 
           cross_prop(i, @pk[i])
         end
       end
@@ -677,14 +773,15 @@ class VectorWingApp < FmrbApp
 
   def cross_prop(i, k)
     dx = (@px[i] - @x).abs
-    if k == GATE
+    case k
+    when GATE
       if dx < 46 && @y < GROUND + 105
         @score += 500
         @gates += 1
         message("GATE +500")
         prop(RING, @px[i], 10, SHIP_Z + 900, 256)
       end
-    elsif k == RING
+    when RING
       if dx < 30 && (@py[i] - @y).abs < 30
         @pon[i] = false
         @score += 200
@@ -693,8 +790,14 @@ class VectorWingApp < FmrbApp
           message("SHIELD UP")
         end
       end
-    elsif dx < 40 && @y < TOWER_TOP[k] + 8
-      damage(1)
+    when TALL, SHORT
+      damage(1) if dx < 40 && @y < TOWER_TOP[k] + 8
+    when BEAM
+      damage(1) if @y > @py[i] - 12 && @y < @py[i] + 26
+    when SLAB_L
+      damage(1) if @x < 44
+    when SLAB_R
+      damage(1) if @x > -44
     end
   end
 
@@ -747,6 +850,7 @@ class VectorWingApp < FmrbApp
     return if @shield > 0
     @shield = 0
     @lives -= 1
+    @losses += 1
     explode(VwData::SHIP[0], VwData::SHIP[1], @x, @y, SHIP_Z, 0x1F)
     @dead = 60
   end
@@ -824,12 +928,13 @@ class VectorWingApp < FmrbApp
   # ---- drawing ------------------------------------------------------------
 
   def draw
-    clear_user_area(FmrbGfx::BLACK)
+    clear_user_area(@ending.white? ? 0xFF : FmrbGfx::BLACK)
     g = @gfx
     cam = @cam
     n = @ground ? draw_grid(g, cam) : draw_stars(g, cam)
+    n += @trench.draw(g, cam)
     n += draw_props(g, cam)
-    n += @boss.draw(g, cam)
+    n += @ending.on ? @ending.draw(g, cam) : @boss.draw(g, cam)
     n += draw_enemies(g, cam)
     n += draw_fx(g, cam)
     if alive? && (@inv == 0 || (@tick & 2) == 0)
@@ -837,22 +942,25 @@ class VectorWingApp < FmrbApp
                        color: @flash > 0 ? 0xFF : nil)
     end
     draw_reticle(g, cam) if alive?
-    draw_hud(g, n)
+    draw_hud(g, n) unless @ending.on
     g.present
   end
 
-  # The lines into the distance stay where they are: written once.
-  def fill_long_lines
+  # The lines into the distance stay where they are: written once a stage,
+  # and while the trench comes (out: where those outside its walls end).
+  def fill_long_lines(out)
     a = @grid
     k = CROSS * 6
     x = -GRID_X
     while x <= GRID_X
+      z = x.abs > VwTrench::WALL_X ? out : FAR
+      z = PARKED if z <= VwTrench::NEAR
       a[k] = x
       a[k + 1] = GROUND
-      a[k + 2] = 12
+      a[k + 2] = z == PARKED ? z : 12
       a[k + 3] = x
       a[k + 4] = GROUND
-      a[k + 5] = FAR
+      a[k + 5] = z
       k += 6
       x += GRID
     end
@@ -864,16 +972,17 @@ class VectorWingApp < FmrbApp
     z = GRID - @scroll
     k = 0
     while k < CROSS * 6
-      a[k] = -GRID_X
+      w = z < @trench.z ? GRID_X : VwTrench::WALL_X
+      a[k] = -w
       a[k + 1] = GROUND
       a[k + 2] = z
-      a[k + 3] = GRID_X
+      a[k + 3] = w
       a[k + 4] = GROUND
       a[k + 5] = z
       z += GRID
       k += 6
     end
-    g.draw_lines3d(a, cam, 0x14)
+    g.draw_lines3d(a, cam, @fort ? 0x2A : 0x14)
   end
 
   # A star is a short line along the way, k its first number in @stars.
@@ -935,8 +1044,8 @@ class VectorWingApp < FmrbApp
           n += g.draw_mesh(ms[DART], cam, e.x, e.y, e.z, roll: t * 24, color: c)
         when WOBBLE
           n += g.draw_mesh(ms[WOBBLE], cam, e.x, e.y, e.z, yaw: t * 16, color: c)
-        when GUNNER
-          n += g.draw_mesh(ms[GUNNER], cam, e.x, e.y, e.z, color: c)
+        when GUNNER, CANNON
+          n += g.draw_mesh(ms[e.kind], cam, e.x, e.y, e.z, color: c)
         when ROCK, PEBBLE
           n += g.draw_mesh(ms[e.kind], cam, e.x, e.y, e.z, yaw: t * 10, roll: t * 6, color: c)
         when CHASER
@@ -1107,6 +1216,19 @@ class VectorWingApp < FmrbApp
     g.draw_text((@w - text.size * 6) / 2, y, text, color)
   end
 
+  # The result of the whole game.
+  def draw_final(g)
+    g.fill_rect(@w / 2 - 80, 50, 160, 130, 0)
+    g.draw_rect(@w / 2 - 80, 50, 160, 130, 0xFC)
+    center(g, 60, "ALL STAGES CLEAR", 0xFC)
+    center(g, 82, "SCORE #{@score}", 0xFF)
+    center(g, 96, "ENEMIES #{@all_killed} / #{@all_appeared}", 0xB6)
+    center(g, 110, "SHIPS #{@lives} x #{SHIP_BONUS}", 0xB6)
+    center(g, 124, "CONTINUED", 0x6D) if @continued
+    center(g, 142, "RANK  #{rank}", 0x1F)
+    center(g, 162, "ENTER: PLAY AGAIN", 0x9B)
+  end
+
   def draw_hud(g, n)
     g.draw_text(4, 4, "SCORE #{@score}", 0xFF)
     g.draw_text(@w / 2 - 20, 4, "SHIP #{@lives}", 0xFF)
@@ -1134,7 +1256,9 @@ class VectorWingApp < FmrbApp
     end
     center(g, 44, "WARNING", 0xE0) if @warn > 0 && (@tick & 8) == 0
     center(g, 24, @msg, 0x7E) if @msg_t > 0 && @msg
-    if @clear
+    if @clear && last_stage?
+      draw_final(g)
+    elsif @clear
       g.fill_rect(@w / 2 - 80, 50, 160, 116, 0)
       g.draw_rect(@w / 2 - 80, 50, 160, 116, 0x5B)
       center(g, 60, "#{@name} CLEAR", 0xFF)
@@ -1142,11 +1266,12 @@ class VectorWingApp < FmrbApp
       center(g, 98, "ENEMIES #{@killed} / #{@appeared}", 0xB6)
       center(g, 112, @gates_all > 0 ? "GATES #{@gates} / #{@gates_all}" : "ROCKS #{@rocks}", 0xB6)
       center(g, 126, "SHIELD +2", 0x7E)
-      center(g, 150, last_stage? ? "ENTER: PLAY AGAIN" : "ENTER: NEXT STAGE", 0x9B)
+      center(g, 150, "ENTER: NEXT STAGE", 0x9B)
     end
     if @over
       center(g, @h / 2 - 12, "GAME OVER", 0xFF)
-      center(g, @h / 2 + 4, "ENTER: PLAY AGAIN", 0xB6)
+      center(g, @h / 2 + 4, "ENTER: CONTINUE", 0xB6)
+      center(g, @h / 2 + 18, "(SCORE GOES BACK TO 0)", 0x6D)
     end
     if @debug
       g.draw_text(4, @h - 26, "fps #{@fps}  ms #{@avg} max #{@top}  lines #{n}  t #{@st}", 0xB6)
