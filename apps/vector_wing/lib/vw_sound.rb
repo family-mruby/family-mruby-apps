@@ -83,7 +83,8 @@ class VwSound
     end
   end
 
-  # FmrbAudio#pause does not hold an FMSQ tune (3.7.0), so it goes on unheard.
+  # FmrbAudio#pause does not hold an FMSQ tune (seen 2026-12-22,
+  # doc/core_request_audio_pause.md), so it goes on unheard.
   def pause
     return unless @audio && @on
     quiet_effects
