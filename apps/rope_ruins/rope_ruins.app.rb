@@ -3,8 +3,9 @@
 # lashes out where there is none.
 #
 # The movement is lib/rr_player.rb (no drawing, 60 steps a second), the
-# stage and its canvas lib/rr_map.rb, the stage data/*.txt, the pictures
-# data/gfx (made by tools/bake_gfx.rb, which writes lib/rr_art.rb).
+# camera lib/rr_camera.rb, the stage and its canvas lib/rr_map.rb, the stage
+# data/*.txt, the pictures data/gfx (made by tools/bake_gfx.rb, which writes
+# lib/rr_art.rb).
 #
 # What is drawn: the map on a see-through ring canvas over the scenery, and
 # the explorer, the rope (a row of dots) and the words as sprites on it.
@@ -20,6 +21,7 @@ RR_DIR = ((FmrbApp.respond_to?(:app_dir_of) && FmrbApp.app_dir_of("rope_ruins"))
 require RR_DIR + "lib/rr_art"
 require RR_DIR + "lib/rr_map"
 require RR_DIR + "lib/rr_player"
+require RR_DIR + "lib/rr_camera"
 
 class RopeRuinsApp < FmrbApp
   FRAME_MS = 33
@@ -40,7 +42,8 @@ class RopeRuinsApp < FmrbApp
     @stage = "test"
     @map = read_map
     @pl = RrPlayer.new(@map)
-    set_edges
+    @cam = RrCamera.new
+    @cam.size(@map.w * 16, @map.h * 16)
     make_layers
     make_front
     @held = {}
@@ -62,11 +65,6 @@ class RopeRuinsApp < FmrbApp
 
   def read_map
     RrMap.new(File.open(RR_DIR + "data/" + @stage + ".txt", "r") { |f| f.read })
-  end
-
-  def set_edges
-    @cam_max_x = @map.w * 16 - W
-    @cam_max_y = @map.h * 16 - H
   end
 
   # A sprite for each target of the map.
@@ -94,7 +92,7 @@ class RopeRuinsApp < FmrbApp
     @pl.map = m
     @ring.map = m
     @flag = 0 if @flag >= m.flags.size
-    set_edges
+    @cam.size(m.w * 16, m.h * 16)
     stand_foes
     say("stage read again: #{m.w}x#{m.h}")
     GC.start
@@ -276,7 +274,7 @@ class RopeRuinsApp < FmrbApp
       @falls += 1
       start_at_flag
     end
-    follow
+    @cam.follow(pl.x / 256, pl.y / 256, pl.ground, pl.rope)
   end
 
   def touch_flags(x, y)
@@ -315,32 +313,12 @@ class RopeRuinsApp < FmrbApp
 
   # The camera goes to the explorer at once.
   def look_here
-    @look = 40
-    @cam_x = (@pl.x / 256 + @look - W / 2).clamp(0, @cam_max_x) * 16
-    @cam_y = (@pl.y / 256 - 150).clamp(0, @cam_max_y) * 16
-  end
-
-  # The camera (16 to a pixel) looks a little ahead, and up and down only
-  # when there is need.
-  def follow
-    pl = @pl
-    want = pl.face * 40 + pl.vx / 20
-    @look += (want - @look).clamp(-3, 3)
-    tx = (pl.x / 256 + @look - W / 2).clamp(0, @cam_max_x) * 16
-    @cam_x += (tx - @cam_x) / 5
-    y = pl.y / 256
-    cy = @cam_y / 16
-    ty = if pl.ground then y - 160
-         elsif y - cy < 80 then y - 80
-         elsif y - cy > 190 then y - 190
-         else cy
-         end
-    @cam_y += (ty.clamp(0, @cam_max_y) * 16 - @cam_y) / (y - cy > 190 ? 2 : 6)
+    @cam.jump_to(@pl.x / 256, @pl.y / 256, @pl.face)
   end
 
   def draw
-    vx = @cam_x / 16
-    vy = @cam_y / 16
+    vx = @cam.x
+    vy = @cam.y
     stamped = @ring.look(vx, vy)
     place(vx, vy)
     @layers[0].set_viewport(vx * FAR_SPEED / 32 % FAR_W, 0, W, H)
