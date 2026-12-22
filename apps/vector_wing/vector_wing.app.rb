@@ -1,140 +1,12 @@
 # Vector Wing: a wireframe 3D rail shooter (step 1: the drawing).
 #
-# The world is drawn with draw_line only. Everything 3D is integer maths here:
-# a point is (x, y, z) in world units, the camera looks down +z, and a point
-# projects to (CX + x * FOCAL / z, CY - y * FOCAL / z). Lines whose ends both
-# lie behind the near plane are skipped; a line crossing it is cut there.
+# The 3D work is the firmware's: shapes are FmrbGfx::Mesh (points and edges
+# held in C), the view is an FmrbGfx::Camera3D, and @gfx.draw_mesh /
+# draw_lines3d turn, cut, project, fog and draw in one call each. Ruby only
+# keeps where things are. Angles are 1024 a turn, scale 256 is 1x.
 #
-# Keys: arrows move, S adds test cubes (to find how many lines a frame
+# Keys: arrows move, S adds test cubes (to see how many lines a frame
 # affords), Esc quits.
-
-# A wireframe shape: points [x, y, z, ...] and edges [a, b, ...] (point
-# numbers), one colour.
-class VwModel
-  attr_reader :pts, :edges, :color
-
-  def initialize(pts, edges, color)
-    @pts = pts
-    @edges = edges
-    @color = color
-  end
-end
-
-# Projects and draws. Holds the screen buffers for one model's points so a
-# point is projected once a frame however many edges use it.
-class VwView
-  FOCAL = 220
-  NEAR = 12
-  attr_accessor :cam_x, :cam_y, :dry
-  attr_reader :lines
-
-  def initialize(gfx, cx, cy)
-    @gfx = gfx
-    @cx = cx
-    @cy = cy
-    @cam_x = 0
-    @cam_y = 0
-    @lines = 0
-    @wx = Array.new(64, 0)        # world (camera-relative) coordinates of a model's points
-    @wy = Array.new(64, 0)
-    @wz = Array.new(64, 0)
-    @sx = Array.new(64, 0)        # their screen positions (when in front of the near plane)
-    @sy = Array.new(64, 0)
-  end
-
-  def start_frame
-    @lines = 0
-  end
-
-  # A line between two camera-relative points, cut at the near plane.
-  def line3(x0, y0, z0, x1, y1, z1, color)
-    if z0 < NEAR
-      return if z1 < NEAR
-      t = (NEAR - z0) * 256 / (z1 - z0)
-      x0 += (x1 - x0) * t / 256
-      y0 += (y1 - y0) * t / 256
-      z0 = NEAR
-    elsif z1 < NEAR
-      t = (NEAR - z1) * 256 / (z0 - z1)
-      x1 += (x0 - x1) * t / 256
-      y1 += (y0 - y1) * t / 256
-      z1 = NEAR
-    end
-    sx0 = @cx + x0 * FOCAL / z0
-    sy0 = @cy - y0 * FOCAL / z0
-    sx1 = @cx + x1 * FOCAL / z1
-    sy1 = @cy - y1 * FOCAL / z1
-    @gfx.draw_line(sx0, sy0, sx1, sy1, color) unless @dry
-    @lines += 1
-  end
-
-  # A world line (camera offset applied).
-  def wline(x0, y0, z0, x1, y1, z1, color)
-    line3(x0 - @cam_x, y0 - @cam_y, z0, x1 - @cam_x, y1 - @cam_y, z1, color)
-  end
-
-  # A level line across the view at depth z (the ground grid's cross lines).
-  def hline(x0, x1, y, z, color)
-    return if z < NEAR
-    sy = @cy - (y - @cam_y) * FOCAL / z
-    @gfx.draw_line(@cx + (x0 - @cam_x) * FOCAL / z, sy, @cx + (x1 - @cam_x) * FOCAL / z, sy, color) unless @dry
-    @lines += 1
-  end
-
-  # A model at (ox, oy, oz), rolled by (rc, rs) = cos, sin * 256 about z.
-  # Each point is moved and projected once; an edge with both ends in front
-  # is drawn from those, and only one crossing the near plane is cut.
-  def model(m, ox, oy, oz, rc = 256, rs = 0)
-    pts = m.pts
-    n = pts.size
-    wx = @wx
-    wy = @wy
-    wz = @wz
-    sx = @sx
-    sy = @sy
-    cx = @cx
-    cy = @cy
-    ox -= @cam_x
-    oy -= @cam_y
-    i = 0
-    k = 0
-    while k < n
-      x = pts[k]
-      y = pts[k + 1]
-      px = (x * rc - y * rs) / 256 + ox
-      py = (x * rs + y * rc) / 256 + oy
-      pz = pts[k + 2] + oz
-      wx[i] = px
-      wy[i] = py
-      wz[i] = pz
-      if pz >= NEAR
-        sx[i] = cx + px * FOCAL / pz
-        sy[i] = cy - py * FOCAL / pz
-      end
-      i += 1
-      k += 3
-    end
-    e = m.edges
-    c = m.color
-    g = @gfx
-    dry = @dry
-    drawn = 0
-    i = 0
-    n = e.size
-    while i < n
-      a = e[i]
-      b = e[i + 1]
-      if wz[a] >= NEAR && wz[b] >= NEAR
-        g.draw_line(sx[a], sy[a], sx[b], sy[b], c) unless dry
-        drawn += 1
-      else
-        line3(wx[a], wy[a], wz[a], wx[b], wy[b], wz[b], c)
-      end
-      i += 2
-    end
-    @lines += drawn
-  end
-end
 
 class VectorWingApp < FmrbApp
   FRAME_MS = 33
@@ -142,30 +14,36 @@ class VectorWingApp < FmrbApp
   GRID = 60                  # grid spacing
   FAR = 1500                 # how far the grid reaches
   GRID_X = 480               # the grid's half width
+  CROSS = 25                 # FAR / GRID: cross lines on the ground
+  LONG = 17                  # 2 * GRID_X / GRID + 1: lines into the distance
   SHIP_Z = 130               # the ship's distance ahead of the camera
   SPEED = 12                 # how far the world moves a frame
   LIMIT_X = 120              # how far the ship may go
   LIMIT_Y_LO = -40
   LIMIT_Y_HI = 60
-  # cos, sin * 256 for the ship's roll: -2..2 steps of 10 degrees
-  ROLL = [241, -88, 252, -44, 256, 0, 252, 44, 241, 88]
+  ROLL_STEP = 28             # about 10 degrees of roll a step (1024 a turn)
+  CUBES_MAX = 128
 
   def on_create
     @w = @user_area_width
     @h = @user_area_height
-    @view = VwView.new(@gfx, @w / 2, @h * 2 / 5)
-    @ship = VwModel.new(
+    @cam = FmrbGfx::Camera3D.new(focal: 220, cx: @w / 2, cy: @h * 2 / 5,
+                                 near: 12, far: 2000,
+                                 fog_near: 500, fog_far: FAR, fog_color: 0)
+    @ship = FmrbGfx::Mesh.new(
       [0, 0, 34,  -32, -4, -8,  32, -4, -8,  0, 9, -6,  0, -5, -10,  -12, -2, -8,  12, -2, -8],
       [0, 1, 0, 2, 0, 3, 0, 4, 1, 5, 2, 6, 5, 3, 6, 3, 5, 4, 6, 4, 1, 3, 2, 3],
       0x1F)
-    @cube = VwModel.new(
+    @cube = FmrbGfx::Mesh.new(
       [-20, -20, -20, 20, -20, -20, 20, 20, -20, -20, 20, -20,
        -20, -20, 20, 20, -20, 20, 20, 20, 20, -20, 20, 20],
       [0, 1, 1, 2, 2, 3, 3, 0, 4, 5, 5, 6, 6, 7, 7, 4, 0, 4, 1, 5, 2, 6, 3, 7],
       0xE8)
+    @grid = Array.new((CROSS + LONG) * 6, 0)
+    fill_long_lines
     @x = 0
     @y = 0
-    @roll = 0                  # -2..2
+    @roll = 0                  # -2..2 steps
     @scroll = 0
     @held = {}
     @cubes = 0
@@ -186,8 +64,7 @@ class VectorWingApp < FmrbApp
     when :key_down
       sc = ev[:scancode]
       @held[sc] = true
-      @cubes = (@cubes + 8) % 64 if sc == FmrbConst::KEY_S
-      @view.dry = !@view.dry if sc == FmrbConst::KEY_D
+      @cubes = (@cubes + 16) % (CUBES_MAX + 16) if sc == FmrbConst::KEY_S
       stop if sc == FmrbConst::KEY_ESC
     when :key_up
       @held[ev[:scancode]] = false
@@ -237,44 +114,66 @@ class VectorWingApp < FmrbApp
     @roll -= 1 if @roll > target
     @scroll = (@scroll + SPEED) % GRID
     # the camera follows the ship halfway, so the ship moves on the screen too
-    @view.cam_x = @x / 2
-    @view.cam_y = @y / 2 + 20
+    @cam.move_to(@x / 2, @y / 2 + 20, 0)
   end
 
   def draw
     clear_user_area(FmrbGfx::BLACK)
-    v = @view
-    v.start_frame
-    draw_grid(v)
-    draw_cubes(v)
-    r = (@roll + 2) * 2
-    v.model(@ship, @x, @y, SHIP_Z, ROLL[r], ROLL[r + 1])
-    @gfx.draw_text(4, 4, "fps #{@fps}  ms #{@avg} max #{@top}  lines #{v.lines}  cubes #{@cubes}#{@view.dry ? " dry" : ""}", 0xFF)
-    @gfx.present
+    g = @gfx
+    cam = @cam
+    n = draw_grid(g, cam)
+    n += draw_cubes(g, cam)
+    n += g.draw_mesh(@ship, cam, @x, @y, SHIP_Z, roll: -@roll * ROLL_STEP)
+    g.draw_text(4, 4, "fps #{@fps}  ms #{@avg} max #{@top}  lines #{n}  cubes #{@cubes}", 0xFF)
+    g.present
   end
 
-  # Cross lines flow toward the camera; long lines run into the distance.
-  def draw_grid(v)
-    z = GRID - @scroll
-    while z < FAR
-      v.hline(-GRID_X, GRID_X, GROUND, z, z < FAR / 3 ? 0x14 : 0x0C)
-      z += GRID
-    end
+  # The lines into the distance stay where they are: written once.
+  def fill_long_lines
+    a = @grid
+    k = CROSS * 6
     x = -GRID_X
     while x <= GRID_X
-      v.wline(x, GROUND, VwView::NEAR, x, GROUND, FAR, 0x0C)
+      a[k] = x
+      a[k + 1] = GROUND
+      a[k + 2] = 12
+      a[k + 3] = x
+      a[k + 4] = GROUND
+      a[k + 5] = FAR
+      k += 6
       x += GRID
     end
   end
 
+  # Cross lines flow toward the camera; the fog dims the far ones.
+  def draw_grid(g, cam)
+    a = @grid
+    z = GRID - @scroll
+    k = 0
+    while k < CROSS * 6
+      a[k] = -GRID_X
+      a[k + 1] = GROUND
+      a[k + 2] = z
+      a[k + 3] = GRID_X
+      a[k + 4] = GROUND
+      a[k + 5] = z
+      z += GRID
+      k += 6
+    end
+    g.draw_lines3d(a, cam, 0x14)
+    CROSS + LONG               # lines handed over (some may fall outside the view)
+  end
+
   # Test load: cubes standing on the grid, flowing with it.
-  def draw_cubes(v)
+  def draw_cubes(g, cam)
+    n = 0
     i = 0
     while i < @cubes
       x = (i % 8 - 4) * 70 + 35
-      z = (i / 8) * 180 + 200 - (@scroll * 3) % 180
-      v.model(@cube, x, GROUND + 20, z)
+      z = (i / 8) * 120 + 200 - (@scroll * 3) % 120
+      n += g.draw_mesh(@cube, cam, x, GROUND + 20, z, yaw: i * 64)
       i += 1
     end
+    n
   end
 end
