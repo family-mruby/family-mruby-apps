@@ -1,4 +1,4 @@
-# Vector Wing: a wireframe 3D rail shooter (step 5: three stages and the end).
+# Vector Wing: a wireframe 3D rail shooter of three stages.
 #
 # The 3D work is the firmware's: shapes are FmrbGfx::Mesh (points and edges
 # held in C), the view is an FmrbGfx::Camera3D, and @gfx.draw_mesh /
@@ -11,9 +11,15 @@
 # lib/vw_boss.rb (and 2, 3), stage 3's walls lib/vw_trench.rb, the end
 # lib/vw_ending.rb.
 #
-# Keys: arrows move, Z or Space shoots (hold for more), Enter goes on after
-# a stage or the game is over, D shows the frame timing (and then B jumps
-# to the boss and N to the next stage or the end, for trying them), Esc quits.
+# The title is lib/vw_title.rb, the music and the effects lib/vw_sound.rb.
+#
+# Keys: arrows move, Z or Space shoots (hold for more), X drops a bomb, P or
+# Esc pauses, Enter goes on after a stage or the game is over.
+#
+# For work on the game only, with debug = true in its settings file
+# (/home/vector_wing.toml): D shows the frame timing, and then B jumps to the
+# boss and N to the next stage or the end (such a game's score is not kept).
+# Without that line these keys do nothing.
 
 VW_DIR = ((FmrbApp.respond_to?(:app_dir_of) && FmrbApp.app_dir_of("vector_wing")) || "/app/usr/vector_wing") + "/"
 require VW_DIR + "lib/vw_data"
@@ -22,6 +28,8 @@ require VW_DIR + "lib/vw_boss2"
 require VW_DIR + "lib/vw_boss3"
 require VW_DIR + "lib/vw_trench"
 require VW_DIR + "lib/vw_ending"
+require VW_DIR + "lib/vw_sound"
+require VW_DIR + "lib/vw_title"
 
 # One enemy: its kind, where it is, where it started (bx, by), and its clock
 # (t counts frames; below 0 it is waiting its turn in a formation). vx and vy
@@ -78,6 +86,9 @@ class VectorWingApp < FmrbApp
   RESPAWN_INV = 150          # frames a new ship cannot be hurt
   SHIELD_MAX = 4
   LIVES = 3
+  BOMBS = 2                  # to each ship
+  BOMB_HITS = 8              # shots' worth on a boss
+  WAVE_T = 24                # how long a bomb's light goes on
   SHIP_BONUS = 2000          # for each ship left at the end
   RETICLE_C = 0x10           # a dim green, not to outshine what it aims at
   PARKED = -1000             # a line with both ends here lies behind the camera
@@ -135,6 +146,7 @@ class VectorWingApp < FmrbApp
       i += 1
     end
     @bosses = [VwBoss.new(self, @sin), VwBattleship.new(self, @sin), VwCore.new(self, @sin)]
+    @wave_mesh = FmrbGfx::Mesh.new(VwData::WAVE[0], VwData::WAVE[1], 0xFF)
     @trench = VwTrench.new
     @ending = VwEnding.new(self, @ship)
     @stars = Array.new(STARS * 6, 0)
@@ -189,11 +201,76 @@ class VectorWingApp < FmrbApp
     @avg = 0
     @top = 0
     @due = Machine.board_millis
-    reset_game
     @gfx.set_font(:default)
+    saved = app_settings
+    @testing = saved["debug"] == true
+    @best = saved["best"].to_i
+    @best_rank = saved["best_rank"].to_s
+    @sound = VwSound.new(self, @gfx, VW_DIR, saved["sound"] != false)
+    @title = VwTitle.new(self, @ship)
+    reset_game
+    open_title
   end
 
   # ---- the game and the stage ---------------------------------------------
+
+  # ---- the title, the sound, the best score -------------------------------
+
+  def open_title
+    @mode = :title
+    @paused = false
+    sweep
+    @boss.stop
+    @ending.stop
+    @cam.move_to(0, 0, 0)
+    @title.open
+    @sound.tune("title")
+    GC.start
+  end
+
+  def start_game
+    @mode = :play
+    @tested = false
+    reset_game
+  end
+
+  def on_destroy
+    @sound.silence if @sound
+  end
+
+  def sound_on?
+    @sound.on
+  end
+
+  def toggle_sound
+    @sound.on = !@sound.on
+    save_app_settings({ "sound" => @sound.on })
+  end
+
+  def se(name)
+    @sound.se(name)
+  end
+
+  # Keeps the score if it is the best, with the rank, or how far it got.
+  def keep_score(how)
+    return if @tested || @score <= @best
+    @best = @score
+    @best_rank = how
+    save_app_settings({ "best" => @best, "best_rank" => @best_rank })
+  end
+
+  def pause(on)
+    @paused = on
+    if on
+      @sound.pause
+    else
+      @held.clear
+      @sound.resume
+      @due = Machine.board_millis
+    end
+  end
+
+  # ---- the game -----------------------------------------------------------
 
   def reset_game
     @continued = false
@@ -213,6 +290,7 @@ class VectorWingApp < FmrbApp
 
   def new_ships
     @score = 0
+    @bombs = BOMBS
     @lives = LIVES
     @shield = SHIELD_MAX
     @over = false
@@ -229,6 +307,8 @@ class VectorWingApp < FmrbApp
     @trench.stop
     @ending.stop
     fill_long_lines(FAR)
+    @wave_f = 0                  # frames left of a bomb's light
+    @sound.tune("stage#{n + 1}") if @mode == :play
     @script = s[3]
     @boss = @bosses[n]
     @gates_all = 0
@@ -307,8 +387,13 @@ class VectorWingApp < FmrbApp
       when :trench then @trench.start(SPAWN_Z)
       when :beam then prop(BEAM, 0, ev[2], SPAWN_Z, 256)
       when :slab then prop(ev[2] < 0 ? SLAB_L : SLAB_R, 0, GROUND, SPAWN_Z, 256)
-      when :warn then @warn = 100
-      when :boss then @boss.start
+      when :warn
+        @warn = 100
+        @sound.tune(nil)
+        @sound.se(:warn)
+      when :boss
+        @boss.start
+        @sound.tune("boss")
       end
     end
     @st += 1
@@ -316,6 +401,7 @@ class VectorWingApp < FmrbApp
 
   # For trying the next stage, or after the last the end (D, then N).
   def skip_stage
+    @tested = true
     @boss.stop
     last_stage? ? boss_done : start_stage(@stage + 1)
   end
@@ -327,6 +413,7 @@ class VectorWingApp < FmrbApp
     i = @si
     i += 1 while i < s.size && s[i][1] != :warn && s[i][1] != :trench
     return if i >= s.size
+    @tested = true
     @si = i
     @st = s[i][0]
   end
@@ -339,8 +426,10 @@ class VectorWingApp < FmrbApp
       sweep
       @score += @lives * SHIP_BONUS
       @ending.start(@x, @y, SHIP_Z)
+      @sound.tune("ending")
     else
       @clear = true
+      @sound.tune("clear")
       @shield += 2
       @shield = SHIELD_MAX if @shield > SHIELD_MAX
     end
@@ -360,6 +449,7 @@ class VectorWingApp < FmrbApp
   # called by the ending when it is over
   def ending_done
     @clear = true
+    keep_score("RANK #{rank}")
     GC.start
   end
 
@@ -398,8 +488,16 @@ class VectorWingApp < FmrbApp
     case ev[:type]
     when :key_down
       sc = ev[:scancode]
+      return @title.key(sc) if @mode == :title
+      return paused_key(sc) if @paused
       @held[sc] = true
-      @debug = !@debug if sc == FmrbConst::KEY_D
+      if (sc == FmrbConst::KEY_P || sc == FmrbConst::KEY_ESC) && !@over && !@clear && !@ending.on
+        pause(true)
+        return
+      end
+      open_title if sc == FmrbConst::KEY_ESC
+      drop_bomb if sc == FmrbConst::KEY_X
+      @debug = !@debug if sc == FmrbConst::KEY_D && @testing
       skip_to_boss if sc == FmrbConst::KEY_B && @debug && alive? && !@boss.on
       skip_stage if sc == FmrbConst::KEY_N && @debug && alive?
       if sc == FmrbConst::KEY_ENTER
@@ -410,19 +508,33 @@ class VectorWingApp < FmrbApp
         elsif @over
           continue_game
         elsif @clear
-          last_stage? ? reset_game : start_stage(@stage + 1)
+          last_stage? ? open_title : start_stage(@stage + 1)
         end
       end
-      stop if sc == FmrbConst::KEY_ESC
     when :key_up
       @held[ev[:scancode]] = false
     end
   end
 
+  def paused_key(sc)
+    case sc
+    when FmrbConst::KEY_P, FmrbConst::KEY_ENTER then pause(false)
+    when FmrbConst::KEY_ESC
+      keep_score(@name)
+      @sound.resume
+      open_title
+    end
+  end
+
   def on_update
     t0 = Machine.board_millis
-    step
-    draw
+    if @mode == :title
+      draw_title
+    else
+      step unless @paused
+      draw
+    end
+    @sound.tick
     t1 = Machine.board_millis
     spent = t1 - t0
     @sum += spent
@@ -455,6 +567,8 @@ class VectorWingApp < FmrbApp
     @scroll = (@scroll + SPEED) % GRID
     @banner -= 1 if @banner > 0
     @warn -= 1 if @warn > 0
+    @sound.se(:warn) if @warn == 50
+    @wave_f -= 1 if @wave_f > 0
     @msg_t -= 1 if @msg_t > 0
     fill_long_lines(@trench.z) if @trench.step(SPEED)
     if @ending.on
@@ -499,15 +613,40 @@ class VectorWingApp < FmrbApp
       fire(@x - 12)
       fire(@x + 12)
       @gap = SHOT_GAP
+      @sound.se(:shot)
     end
+  end
+
+  # Everything in sight breaks, the bullets go, a boss is hurt.
+  def drop_bomb
+    return if @bombs == 0 || !alive? || @boss.dying?
+    @bombs -= 1
+    @wave_f = WAVE_T
+    @inv = 45 if @inv < 45
+    i = 0
+    while i < BULLETS
+      @bon[i] = false
+      i += 1
+    end
+    i = 0
+    while i < ENEMIES
+      e = @enemies[i]
+      enemy_down(e, false) if e.on && e.t >= 0 && e.z < FAR
+      i += 1
+    end
+    @boss.bomb(BOMB_HITS)
+    @sound.se(:bomb)
   end
 
   def respawn
     if @lives <= 0
       @over = true
       @boss.stop
+      @sound.tune("over")
+      keep_score(@name)
     else
       @shield = SHIELD_MAX
+      @bombs = BOMBS
       @inv = RESPAWN_INV
       @x = 0
       @y = 0
@@ -583,30 +722,35 @@ class VectorWingApp < FmrbApp
           @shon[i] = false
           e.hp -= 1
           if e.hp <= 0
-            @score += SCORE[e.kind]
-            if e.kind == ROCK
-              @rocks += 1
-              split_rock(e)
-            elsif e.kind != PEBBLE
-              @killed += 1
-            end
-            if e.kind == WING
-              @wing_hits += 1
-              if @wing_hits == 5        # the whole formation: a ring
-                prop(RING, e.x, e.y, e.z, 256)
-                message("FORMATION +1000")
-                @score += 1000
-              end
-            end
-            kill_enemy(e)
+            enemy_down(e, true)
           else
             e.flash = 3
+            @sound.se(:hit)
           end
           return
         end
       end
       k += 1
     end
+  end
+
+  # An enemy is broken by the player: the points, and what comes of it.
+  def enemy_down(e, split)
+    @score += SCORE[e.kind]
+    if e.kind == ROCK
+      @rocks += 1
+      split_rock(e) if split
+    elsif e.kind != PEBBLE
+      @killed += 1
+    end
+    kill_enemy(e)
+    return if e.kind != WING
+    @wing_hits += 1
+    return if @wing_hits != 5         # the whole formation: a ring
+    prop(RING, e.x, e.y, e.z, 256)
+    message("FORMATION +1000")
+    @score += 1000
+    @sound.se(:bonus)
   end
 
   # Three small rocks drift apart from where a big one was.
@@ -779,12 +923,14 @@ class VectorWingApp < FmrbApp
         @score += 500
         @gates += 1
         message("GATE +500")
+        @sound.se(:gate)
         prop(RING, @px[i], 10, SHIP_Z + 900, 256)
       end
     when RING
       if dx < 30 && (@py[i] - @y).abs < 30
         @pon[i] = false
         @score += 200
+        @sound.se(:ring)
         if @shield < SHIELD_MAX
           @shield += 1
           message("SHIELD UP")
@@ -847,16 +993,19 @@ class VectorWingApp < FmrbApp
     @shield -= n
     @flash = 6
     @inv = 20
+    @sound.se(:hurt)
     return if @shield > 0
     @shield = 0
     @lives -= 1
     @losses += 1
     explode(VwData::SHIP[0], VwData::SHIP[1], @x, @y, SHIP_Z, 0x1F)
     @dead = 60
+    @sound.se(:lose)
   end
 
   # Every edge of the shape becomes a loose line flying out from the middle.
   def explode(pts, edges, ox, oy, oz, color)
+    @sound.se(:boom)
     d = @d
     n = edges.size
     i = 0
@@ -927,6 +1076,22 @@ class VectorWingApp < FmrbApp
 
   # ---- drawing ------------------------------------------------------------
 
+  def draw_title
+    clear_user_area(FmrbGfx::BLACK)
+    draw_stars(@gfx, @cam)
+    @title.draw(@gfx, @cam, @sin, @w, @best, @best_rank)
+    @gfx.present
+  end
+
+  # A bomb's light: two rings going out and away from the ship.
+  def draw_wave(g, cam)
+    t = WAVE_T - @wave_f
+    c = @wave_f > 14 ? 0xFF : (@wave_f > 7 ? 0xFC : 0xE8)
+    n = g.draw_mesh(@wave_mesh, cam, @x, @y, SHIP_Z + t * 30, scale: 40 + t * 110, color: c)
+    return n if t < 5
+    n + g.draw_mesh(@wave_mesh, cam, @x, @y, SHIP_Z + (t - 5) * 30, scale: 40 + (t - 5) * 110, color: c)
+  end
+
   def draw
     clear_user_area(@ending.white? ? 0xFF : FmrbGfx::BLACK)
     g = @gfx
@@ -937,6 +1102,7 @@ class VectorWingApp < FmrbApp
     n += @ending.on ? @ending.draw(g, cam) : @boss.draw(g, cam)
     n += draw_enemies(g, cam)
     n += draw_fx(g, cam)
+    n += draw_wave(g, cam) if @wave_f > 0
     if alive? && (@inv == 0 || (@tick & 2) == 0)
       n += g.draw_mesh(@ship, cam, @x, @y, SHIP_Z, roll: -@roll * ROLL_STEP,
                        color: @flash > 0 ? 0xFF : nil)
@@ -996,9 +1162,10 @@ class VectorWingApp < FmrbApp
 
   def draw_stars(g, cam)
     a = @stars
+    v = @paused ? 0 : 16
     k = 0
     while k < STARS * 6
-      z = a[k + 2] - 16
+      z = a[k + 2] - v
       if z < 20
         place_star(k, z + FAR)
       else
@@ -1226,12 +1393,22 @@ class VectorWingApp < FmrbApp
     center(g, 110, "SHIPS #{@lives} x #{SHIP_BONUS}", 0xB6)
     center(g, 124, "CONTINUED", 0x6D) if @continued
     center(g, 142, "RANK  #{rank}", 0x1F)
-    center(g, 162, "ENTER: PLAY AGAIN", 0x9B)
+    center(g, 162, "ENTER: TITLE", 0x9B)
   end
 
   def draw_hud(g, n)
     g.draw_text(4, 4, "SCORE #{@score}", 0xFF)
     g.draw_text(@w / 2 - 20, 4, "SHIP #{@lives}", 0xFF)
+    g.draw_text(4, 16, "BOMB", 0xB6)
+    i = 0
+    while i < BOMBS
+      if i < @bombs
+        g.fill_rect(32 + i * 9, 17, 6, 6, 0xFC)
+      else
+        g.draw_rect(32 + i * 9, 17, 6, 6, 0x49)
+      end
+      i += 1
+    end
     x = @w - 4 - SHIELD_MAX * 14
     g.draw_text(x - 50, 4, "SHIELD", 0xFF)
     i = 0
@@ -1272,6 +1449,14 @@ class VectorWingApp < FmrbApp
       center(g, @h / 2 - 12, "GAME OVER", 0xFF)
       center(g, @h / 2 + 4, "ENTER: CONTINUE", 0xB6)
       center(g, @h / 2 + 18, "(SCORE GOES BACK TO 0)", 0x6D)
+      center(g, @h / 2 + 32, "ESC: TITLE", 0xB6)
+    end
+    if @paused
+      g.fill_rect(@w / 2 - 70, 84, 140, 62, 0)
+      g.draw_rect(@w / 2 - 70, 84, 140, 62, 0x9B)
+      center(g, 94, "PAUSE", 0xFF)
+      center(g, 112, "ENTER: GO ON", 0xB6)
+      center(g, 126, "ESC: TITLE", 0xB6)
     end
     if @debug
       g.draw_text(4, @h - 26, "fps #{@fps}  ms #{@avg} max #{@top}  lines #{n}  t #{@st}", 0xB6)

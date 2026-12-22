@@ -107,6 +107,7 @@ class VwCore < VwBoss
     r2 = dx * dx + dy * dy
     if @phase < 2 && r2 < WHEEL_R * WHEEL_R && blade?(dx, dy)
       @blocked = 3
+      @app.se(:armour)
       return true
     end
     return false if r2 > CORE_R * CORE_R
@@ -121,8 +122,13 @@ class VwCore < VwBoss
     ((a * 4) & 1023) < BLADE
   end
 
+  def bomb_hit
+    take_hit
+  end
+
   def take_hit
     @life -= 1
+    @app.se(:hit)
     @flash = 3
     return if @life > 0
     if @phase == 2

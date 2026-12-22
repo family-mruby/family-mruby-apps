@@ -243,6 +243,12 @@ module VwData
     [3640, :boss]
   ]
 
+  # the bomb's ring of light, radius 100
+  WAVE = [
+    (0...24).flat_map { |i| [(Math.cos(i * 0.2618) * 100).round, (Math.sin(i * 0.2618) * 100).round, 0] },
+    (0...24).flat_map { |i| [i, (i + 1) % 24] }
+  ]
+
   # The stages in order: name, place, where (:ground, :space, :fort), script.
   # The boss of stage n is the app's @bosses[n].
   STAGES = [

@@ -106,6 +106,7 @@ class VwBattleship < VwBoss
           take_hit
         else
           @armour = 3
+          @app.se(:armour)
         end
         return true
       end
@@ -116,14 +117,20 @@ class VwBattleship < VwBoss
         take_hit
       else
         @armour = 3
+        @app.se(:armour)
       end
       return true
     end
     sx > @x - 190 && sx < @x + 185 && sy > @y - 20 && sy < @y + 16
   end
 
+  def bomb_hit
+    take_hit
+  end
+
   def take_hit
     @life -= 1
+    @app.se(:hit)
     @flash = 3
     return if @life > 0
     if @next == 4

@@ -6,7 +6,7 @@
 # at a time; when it breaks the tank blows up piece by piece.
 # Its shapes (lib/vw_data.rb) are drawn 1.5 times their size; the numbers
 # here are the drawn ones.
-# The app gives it: shoot_from, explode, add_score, alive? and boss_done.
+# The app gives it: shoot_from, explode, add_score, alive?, se and boss_done.
 
 class VwBoss
   GROUND = -60
@@ -133,6 +133,46 @@ class VwBoss
     @app.boss_done
   end
 
+  # A bomb went off: n shots' worth, on what can be hurt now. Not while the
+  # boss is still coming.
+  def bomb(n)
+    return unless @on && @hold >= 0
+    while n > 0 && @dying == 0
+      bomb_hit
+      n -= 1
+    end
+  end
+
+  def bomb_hit
+    if @gun_hp[0] > 0
+      hit_gun(0)
+    elsif @gun_hp[1] > 0
+      hit_gun(1)
+    else
+      hit_turret
+    end
+  end
+
+  def hit_gun(s)
+    @gun_hp[s] -= 1
+    @gun_flash[s] = 3
+    @app.se(:hit)
+    return if @gun_hp[s] > 0
+    @app.explode(VwData::GUN[0], VwData::GUN[1], gun_x(s), GUN_Y, @z + GUN_Z, GUN_C)
+    @app.add_score(1000)
+  end
+
+  def hit_turret
+    @tflash = 3
+    @armour_hit = false
+    @turret_hp -= 1
+    @app.se(:hit)
+    return if @turret_hp > 0
+    @app.explode(VwData::TURRET[0], VwData::TURRET[1], @x, TURRET_Y, @z + 15, TURRET_C)
+    @app.add_score(5000)
+    @dying = 90
+  end
+
   # A shot at (sx, sy) reaching depth sz this frame (swept back by reach).
   # True when the tank took it (a part, or the hull, which only stops it).
   def hit(sx, sy, sz, reach)
@@ -141,28 +181,18 @@ class VwBoss
     s = 0
     while s < 2
       if @gun_hp[s] > 0 && (sx - gun_x(s)).abs < 22 && (sy - GUN_Y).abs < 22
-        @gun_hp[s] -= 1
-        @gun_flash[s] = 3
-        if @gun_hp[s] == 0
-          @app.explode(VwData::GUN[0], VwData::GUN[1], gun_x(s), GUN_Y, @z + GUN_Z, GUN_C)
-          @app.add_score(1000)
-        end
+        hit_gun(s)
         return true
       end
       s += 1
     end
     if (sx - @x).abs < 50 && (sy - TURRET_Y).abs < 24
-      @tflash = 3
       if armoured?
+        @tflash = 3
         @armour_hit = true
+        @app.se(:armour)
       else
-        @armour_hit = false
-        @turret_hp -= 1
-        if @turret_hp == 0
-          @app.explode(VwData::TURRET[0], VwData::TURRET[1], @x, TURRET_Y, @z + 15, TURRET_C)
-          @app.add_score(5000)
-          @dying = 90
-        end
+        hit_turret
       end
       return true
     end
