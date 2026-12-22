@@ -521,7 +521,6 @@ class VectorWingApp < FmrbApp
     when FmrbConst::KEY_P, FmrbConst::KEY_ENTER then pause(false)
     when FmrbConst::KEY_ESC
       keep_score(@name)
-      @sound.resume
       open_title
     end
   end

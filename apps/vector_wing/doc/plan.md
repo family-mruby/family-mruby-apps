@@ -129,6 +129,6 @@ apps/vector_wing/
 
 ## 公開に残っていること
 
-- 3D 命令の入った本体が正式にリリースされたら: `app_min_os` をその番号に、`app_version` を 1.0.0 に、`stage = "dev"` を外す
+- 3D 命令と pause の直しの入った本体が正式にリリースされたら: `app_min_os` をその番号に、`app_version` を 1.0.0 に、`stage = "dev"` を外す
 - 遊んだ感想で難しさを直す
 - `rake registry`、公開の PR（頼まれてから、下書きを見せて）
