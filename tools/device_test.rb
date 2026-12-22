@@ -439,7 +439,10 @@ class DeviceToolsTest < Minitest::Test
     assert_equal [1.0, 1.066, 1.2], t.times
     assert_equal [14, 304, 70_004], t.pictures.map(&:bytesize)
     assert(t.pictures.all? { |p| p.start_with?("\0\0\0\1".b) })
-    assert_equal [426, 240], t.size
+    assert_equal [[426, 240]] * 3, t.sizes
+    a = [640, 360]
+    b = [426, 240]
+    assert_equal [[0, 2, a], [2, 3, b], [5, 1, a]], FmrbDev::Recorder.runs([a, a, b, b, b, a])
     assert_equal "the board closed the stream", t.note
     assert_equal "file '0.png'\nduration 0.0660\nfile '1.png'\nduration 0.1340\nfile '2.png'\nduration 0.0660\n",
                  FmrbDev::Recorder.concat_list(t.times, "png")

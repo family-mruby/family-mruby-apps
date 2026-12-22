@@ -23,8 +23,9 @@ module FmrbDev
     EOI = "\xFF\xD9".b
 
     # pictures: the JPEGs, or the H.264 access units; times in seconds;
-    # size: [w, h] to show of a wider encoded picture, or nil.
-    Take = Struct.new(:mode, :pictures, :times, :size, :note)
+    # sizes: of each H.264 picture, [w, h] to show of a wider encoded one (nil:
+    # not told). It changes when a fullscreen app starts or ends.
+    Take = Struct.new(:mode, :pictures, :times, :sizes, :note)
 
     def initialize(link)
       @link = link
@@ -33,7 +34,7 @@ module FmrbDev
     # Takes seconds' worth of pictures. Ctrl-C, or the board going away,
     # ends it early with what came.
     def take(seconds, mode: :h264)
-      t = Take.new(mode, [], [], nil, nil)
+      t = Take.new(mode, [], [], [], nil)
       s = @link.open_stream(mode == :h264 ? "/ws_video" : "/stream", websocket: mode == :h264)
       @s = s
       @buf = "".b
@@ -57,26 +58,49 @@ module FmrbDev
     # Writes a take to out, each dot scale dots wide.
     def write(take, out, scale: 3)
       Dir.mktmpdir do |dir|
-        ext = "jpg"
+        ext = take.mode == :h264 ? "png" : "jpg"
         if take.mode == :h264
-          ext = "png"
-          raw = File.join(dir, "v.h264")
-          File.binwrite(raw, take.pictures.join)
-          # -vsync: the name every ffmpeg knows (-fps_mode is 5.1 and later)
-          # and it grumbles about the times of pictures it only counts: fatal
-          ffmpeg("-v", "fatal", "-f", "h264", "-i", raw, "-vsync", "0", "-start_number", "0", File.join(dir, "%d.png"))
+          decode(take, dir)
         else
           take.pictures.each_with_index { |j, i| File.binwrite(File.join(dir, "#{i}.jpg"), j) }
         end
         n = Dir[File.join(dir, "*.#{ext}")].size
         list = File.join(dir, "list")
         File.write(list, self.class.concat_list(take.times.first(n), ext))
-        crop = take.size ? "crop=#{take.size[0]}:#{take.size[1]}:0:0," : ""
         ffmpeg("-f", "concat", "-i", list, "-vf",
-               "#{crop}scale=iw*#{scale}:ih*#{scale}:flags=neighbor,crop=trunc(iw/2)*2:trunc(ih/2)*2,fps=30,format=yuv420p",
+               "scale=iw*#{scale}:ih*#{scale}:flags=neighbor,crop=trunc(iw/2)*2:trunc(ih/2)*2,fps=30,format=yuv420p",
                "-c:v", "libx264", "-crf", "18", "-movflags", "+faststart", out)
       end
       out
+    end
+
+    # The runs of pictures of one size: [first, how many, size].
+    def self.runs(sizes)
+      at = 0
+      sizes.chunk_while { |a, b| a == b }.map do |r|
+        at += r.size
+        [at - r.size, r.size, r[0]]
+      end
+    end
+
+    # The H.264 pictures as 0.png, 1.png, ... all of one size: the one most of
+    # them have. Each run of a size is a stream of its own (the encoder starts
+    # anew); one of another size is brought to it, black round it.
+    def decode(take, dir)
+      runs = self.class.runs(take.sizes)
+      w, h = runs.group_by(&:last).max_by { |_, r| r.sum { |x| x[1] } }[0]
+      runs.each do |first, n, size|
+        raw = File.join(dir, "v.h264")
+        File.binwrite(raw, take.pictures[first, n].join)
+        vf = size ? ["crop=#{size[0]}:#{size[1]}:0:0"] : []
+        if w && size != [w, h]
+          vf << "scale=#{w}:#{h}:force_original_aspect_ratio=decrease" << "pad=#{w}:#{h}:(ow-iw)/2:(oh-ih)/2"
+        end
+        # -vsync: the name every ffmpeg knows (-fps_mode is 5.1 and later),
+        # and it grumbles about the times of pictures it only counts: fatal
+        ffmpeg("-v", "fatal", "-f", "h264", "-i", raw, *(vf.empty? ? [] : ["-vf", vf.join(",")]), "-vsync", "0",
+               "-start_number", first.to_s, File.join(dir, "%d.png"))
+      end
     end
 
     def self.concat_list(times, ext)
@@ -104,7 +128,7 @@ module FmrbDev
       at = m.index(START_CODE, 8)
       return if type != 1 || at.nil?
       return if t.times.empty? && flags & 1 == 0     # begin at a key frame
-      t.size ||= m.unpack("x8vv") if at >= 14
+      t.sizes << (at >= 14 ? m.unpack("x8vv") : nil)
       t.pictures << m.byteslice(at..)
       t.times << ms / 1000.0
     end
