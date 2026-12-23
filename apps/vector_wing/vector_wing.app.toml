@@ -5,16 +5,14 @@ default_window_mode = "fullscreen"
 
 # Keys the store reads.
 app_id = "vector_wing"
-app_version = "0.1.0"
+app_version = "1.0.0"
 app_author = "Family mruby"
 app_description = "A wireframe 3D rail shooter: fly over the plains, through a belt of rocks and down the fortress's trench. Three stages, three bosses, about 10 minutes"
 app_description_ja = "線で描いた立体シューティング。平原、岩の帯、要塞の溝を飛ぶ全3ステージ、ボス3体、通して約10分"
 app_category = "game"
-app_env = ["modern"]
-app_min_os = "3.7.0"
+app_env = ["modern", "web"]
+app_min_os = "3.8.0"
 app_license = "MIT"
 app_files = ["lib/", "sounds/"]
 app_source = "https://github.com/family-mruby/family-mruby-apps"
-# Draws with FmrbGfx::Mesh and Camera3D, which came after 3.7.0: on the release
-# that has them, app_min_os to it, app_version to 1.0.0, and this line out.
-stage = "dev"
+# Draws with FmrbGfx::Mesh and Camera3D, which came with 3.8.0.
