@@ -91,6 +91,28 @@ app_license = "MIT"
   entry ending in `/` (`"assets/"`) installs every file under that directory;
   an app with files in directories needs `app_min_os = "3.4.0"` or later.
 
+## The C stack (an overflow reboots the board)
+
+An app's task has 16 KB of C stack and a plain app already uses about 9.
+What is left holds **two** nested calls from C back into Ruby (about 3.4 KB
+each). An overflow is not an exception: the board restarts, and `rescue` does
+not help. The runtime and the browser build have a larger stack and do not
+show it.
+
+- Free, however deep: method calls and recursion, `each`, `times`, `map`,
+  `sort_by`, `new`, `send`, `instance_eval`, string interpolation.
+- About 3.4 KB per level: the block of `sort { }`, the block of
+  `Hash.new { }`, your own `inspect` or `==` called through an Array or Hash.
+  Keep these short and do not nest them. Write `sort_by { |a| a.x }` instead
+  of `sort { |a, b| a.x <=> b.x }`; walk trees with your own methods.
+- A library sets itself up where its name is first used (JSON, Net, Regexp,
+  Asterism, MIDI, Fmrb::Fft): use it first somewhere shallow, such as the top
+  of `on_create`, not inside one of the blocks above.
+- After exercising the app on a board, read `stack_free` in `device_run`
+  `ps`. Under 2,000 bytes: restructure. Raise `task_stack_kb` only when the
+  design is deep by nature; it takes internal RAM, and a busy board then
+  refuses to start the app.
+
 ## Coordinates and the window
 
 - `@gfx` and mouse events (`ev[:x]`, `ev[:y]`) both measure from the top
