@@ -11,7 +11,7 @@ single_instance = true
 
 # Keys the store reads.
 app_id = "board"
-app_version = "1.0.0"
+app_version = "1.0.1"
 app_author = "Family mruby"
 app_description = "Draw together on a shared board on a game host (Asterism)"
 app_description_ja = "ゲームホストの卓でいっしょに絵を描く (Asterism)"

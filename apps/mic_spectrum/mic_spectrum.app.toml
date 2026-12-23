@@ -12,7 +12,7 @@ exclusive_group = "fft"
 
 # Keys the store reads.
 app_id = "mic_spectrum"
-app_version = "1.0.0"
+app_version = "1.0.1"
 app_author = "Family mruby"
 app_description = "Shows the microphone's sound as a spectrum"
 app_description_ja = "マイクの音をスペクトルで見る"
