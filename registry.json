@@ -273,7 +273,7 @@
     },
     {
       "id": "board",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "name": "Board",
       "name_ja": "お絵かき",
       "description": "Draw together on a shared board on a game host (Asterism)",
@@ -289,7 +289,7 @@
       "min_os": "3.5.2",
       "sd_ok": true,
       "base": "apps/board/",
-      "sha256": "8694c9aca43fc88595f0c6ad9bf8c2fb1609962329d6434019fe7e78abaf0086",
+      "sha256": "dddcfcc3a15cc3b37b93a01f14ab961fb80ca41c547df794820f329430d7b698",
       "images": [
         {
           "path": "board.png",
@@ -303,7 +303,7 @@
         },
         {
           "path": "board.app.rb",
-          "size": 32045
+          "size": 33438
         },
         {
           "path": "board_icon.icon",
@@ -411,7 +411,7 @@
     },
     {
       "id": "dungeon_tale",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "name": "Dungeon Tale",
       "name_ja": "Dungeon Tale",
       "description": "A first-person dungeon RPG: lead a party of four through a stone maze, fight monsters, and grow stronger in town",
@@ -428,7 +428,7 @@
       "stage": "dev",
       "sd_ok": true,
       "base": "apps/dungeon_tale/",
-      "sha256": "93a8afcee86d46801173d768a0a43af2816086b7e73bd60acd36ddd3d7a2c503",
+      "sha256": "7a3fa857ff7607a8c7fcbc5cf6b42c63f9c973c27e2004568b99912224f62330",
       "images": [
         {
           "path": "dungeon_tale.png",
@@ -442,7 +442,7 @@
         },
         {
           "path": "dungeon_tale.app.rb",
-          "size": 8877
+          "size": 9005
         },
         {
           "path": "engine/battle.rb",
@@ -957,7 +957,7 @@
     },
     {
       "id": "mic_spectrum",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "name": "Mic Spectrum",
       "name_ja": "マイクの音を見る",
       "description": "Shows the microphone's sound as a spectrum",
@@ -972,7 +972,7 @@
       "min_os": "3.5.2",
       "sd_ok": true,
       "base": "apps/mic_spectrum/",
-      "sha256": "d55c509db22741bed8a0f4b2161413717699e938ca9b4e488e32c7bd62d2e609",
+      "sha256": "fd1c0ad10dc2b3d90001683499c6f644417ad920841d300e2dfbd56e14f05190",
       "images": [
         {
           "path": "mic_spectrum.png",
@@ -986,7 +986,7 @@
         },
         {
           "path": "mic_spectrum.app.rb",
-          "size": 7649
+          "size": 7842
         }
       ]
     },
@@ -1044,7 +1044,7 @@
     },
     {
       "id": "nova_front",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "name": "Nova Front",
       "name_ja": "ノヴァ戦線",
       "description": "A turn-based tactics game of a future army: take bases, earn funds, build units and break the enemy's headquarters",
@@ -1061,7 +1061,7 @@
       "stage": "dev",
       "sd_ok": true,
       "base": "apps/nova_front/",
-      "sha256": "58887783a2972d3a13613030dddfcd9c0a14f06d2d6ad77f6487c92bc3067cd8",
+      "sha256": "9dca4e8088ac54af19ed539ab203048e786a891f14e0a9bd9278414f08f090b6",
       "images": [
         {
           "path": "nova_front.png",
@@ -1075,15 +1075,15 @@
         },
         {
           "path": "nova_front.app.rb",
-          "size": 46721
+          "size": 49366
         },
         {
           "path": "engine/ai.rb",
-          "size": 11689
+          "size": 12138
         },
         {
           "path": "engine/board.rb",
-          "size": 9584
+          "size": 10510
         },
         {
           "path": "engine/json.rb",
@@ -1091,7 +1091,7 @@
         },
         {
           "path": "engine/rules.rb",
-          "size": 12355
+          "size": 13914
         },
         {
           "path": "ui/net.rb",
@@ -1271,7 +1271,7 @@
     },
     {
       "id": "raycaster",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "name": "Raycaster",
       "name_ja": "迷路",
       "description": "Walk a 3D maze (a raycaster, compiled with Spinel)",
@@ -1287,7 +1287,7 @@
       "min_os": "3.5.2",
       "sd_ok": true,
       "base": "apps/raycaster/",
-      "sha256": "e8e517515215aa171cbe2d78137b6bb84ebf9c5c390f8f1a1c700486ab569e55",
+      "sha256": "cd56966d96c4abb9ed7a090f1d419ff4a7fc11a954428687bd2056ff288c34ba",
       "images": [
         {
           "path": "raycaster.png",
@@ -1301,13 +1301,13 @@
         },
         {
           "path": "raycaster.app.rb",
-          "size": 23589
+          "size": 27476
         }
       ]
     },
     {
       "id": "rd_engine",
-      "version": "1.3.5",
+      "version": "1.3.6",
       "name": "RPG Engine",
       "name_ja": "RPGエンジン",
       "description": "The engine the RPG games made with the RPG editor run on (RPG Demo and others). Installed with them; opened by itself it only says what it is",
@@ -1323,7 +1323,7 @@
       "stage": "dev",
       "sd_ok": true,
       "base": "apps/rd_engine/",
-      "sha256": "6178e7ec28cd57a382fa1cbb04d31386dbd570f97b3566f7447bef4ca8517d2b",
+      "sha256": "ee055e4c514ab1c9d2a5f101b234dbfac0fc8e50d3ff92bb879f0e5b78c8d3b6",
       "images": [
         {
           "path": "rd_engine.png",
@@ -1341,7 +1341,7 @@
         },
         {
           "path": "rd_engine.rb",
-          "size": 3711
+          "size": 3839
         },
         {
           "path": "engine/battle.rb",
@@ -1511,7 +1511,7 @@
     },
     {
       "id": "rpg_demo",
-      "version": "2.0.1",
+      "version": "2.0.2",
       "name": "RPG Demo",
       "name_ja": "RPGデモ",
       "description": "The Waking Dragon: a short original RPG. Travel the field, a town, a castle and two caves with up to four companions, and seal the dragon (30-60 min)",
@@ -1535,7 +1535,7 @@
       "stage": "dev",
       "sd_ok": true,
       "base": "apps/rpg_demo/",
-      "sha256": "9805417799872d6a903387aa54262aa46aef8e9cd718aace5d56ba3c204f9d6d",
+      "sha256": "28a1bb87f2dbc5e6c09a94c065a7b2fa3c16818930938e277624c0a7182292bf",
       "images": [
         {
           "path": "rpg_demo.png",
@@ -2180,6 +2180,214 @@
       ]
     },
     {
+      "id": "swing_adventure",
+      "version": "1.0.0",
+      "name": "Swing Adventure",
+      "name_ja": "スイングアドベンチャー",
+      "description": "A side-scrolling action game: a fox in a hat swings through ruins on a rope. Three stages, hidden jewels and a stone guardian at the end",
+      "description_ja": "帽子の狐が縄で振れて遺跡を進む横スクロールアクション。全3ステージ、隠し宝と、最後に石の番人",
+      "category": "game",
+      "author": "Family mruby",
+      "license": "MIT",
+      "source": "https://github.com/family-mruby/family-mruby-apps",
+      "env": [
+        "modern",
+        "web"
+      ],
+      "min_os": "3.8.0",
+      "sd_ok": true,
+      "base": "apps/swing_adventure/",
+      "sha256": "b48bc803ea35b1dda80338a9d46cf9bfa86ba7bfdbb115aae1300c65ad91e121",
+      "images": [
+        {
+          "path": "swing_adventure.png",
+          "size": 12489
+        }
+      ],
+      "files": [
+        {
+          "path": "swing_adventure.app.toml",
+          "size": 780
+        },
+        {
+          "path": "swing_adventure.app.rb",
+          "size": 25162
+        },
+        {
+          "path": "lib/rr_art.rb",
+          "size": 1608
+        },
+        {
+          "path": "lib/rr_boss.rb",
+          "size": 6783
+        },
+        {
+          "path": "lib/rr_boss_view.rb",
+          "size": 2778
+        },
+        {
+          "path": "lib/rr_camera.rb",
+          "size": 3815
+        },
+        {
+          "path": "lib/rr_map.rb",
+          "size": 12498
+        },
+        {
+          "path": "lib/rr_player.rb",
+          "size": 12635
+        },
+        {
+          "path": "lib/rr_records.rb",
+          "size": 1619
+        },
+        {
+          "path": "lib/rr_sound.rb",
+          "size": 5613
+        },
+        {
+          "path": "lib/rr_things.rb",
+          "size": 10051
+        },
+        {
+          "path": "lib/rr_title.rb",
+          "size": 3723
+        },
+        {
+          "path": "lib/rr_world.rb",
+          "size": 17524
+        },
+        {
+          "path": "data/gfx/boss.png",
+          "size": 6440
+        },
+        {
+          "path": "data/gfx/ending.png",
+          "size": 10826
+        },
+        {
+          "path": "data/gfx/ending_all.png",
+          "size": 11418
+        },
+        {
+          "path": "data/gfx/far_cave.png",
+          "size": 3922
+        },
+        {
+          "path": "data/gfx/far_day.png",
+          "size": 6083
+        },
+        {
+          "path": "data/gfx/far_dusk.png",
+          "size": 8000
+        },
+        {
+          "path": "data/gfx/hero.png",
+          "size": 3832
+        },
+        {
+          "path": "data/gfx/items.png",
+          "size": 2557
+        },
+        {
+          "path": "data/gfx/mid_cave.png",
+          "size": 1387
+        },
+        {
+          "path": "data/gfx/mid_day.png",
+          "size": 4737
+        },
+        {
+          "path": "data/gfx/mid_dusk.png",
+          "size": 2074
+        },
+        {
+          "path": "data/gfx/spikes.png",
+          "size": 1196
+        },
+        {
+          "path": "data/gfx/things_cave.png",
+          "size": 10033
+        },
+        {
+          "path": "data/gfx/things_day.png",
+          "size": 10002
+        },
+        {
+          "path": "data/gfx/things_dusk.png",
+          "size": 10133
+        },
+        {
+          "path": "data/gfx/tiles_cave.png",
+          "size": 9620
+        },
+        {
+          "path": "data/gfx/tiles_day.png",
+          "size": 12203
+        },
+        {
+          "path": "data/gfx/tiles_dusk.png",
+          "size": 11782
+        },
+        {
+          "path": "data/gfx/title_en.png",
+          "size": 11580
+        },
+        {
+          "path": "data/gfx/title_ja.png",
+          "size": 12205
+        },
+        {
+          "path": "data/gfx/water.png",
+          "size": 1993
+        },
+        {
+          "path": "data/stage1.txt",
+          "size": 10211
+        },
+        {
+          "path": "data/stage2.txt",
+          "size": 15775
+        },
+        {
+          "path": "data/stage3.txt",
+          "size": 11279
+        },
+        {
+          "path": "data/test.txt",
+          "size": 4248
+        },
+        {
+          "path": "sounds/boss.fmsq",
+          "size": 9528
+        },
+        {
+          "path": "sounds/clear.fmsq",
+          "size": 1882
+        },
+        {
+          "path": "sounds/ending.fmsq",
+          "size": 7147
+        },
+        {
+          "path": "sounds/stage1.fmsq",
+          "size": 8186
+        },
+        {
+          "path": "sounds/stage2.fmsq",
+          "size": 6093
+        },
+        {
+          "path": "sounds/stage3.fmsq",
+          "size": 8019
+        },
+        {
+          "path": "sounds/title.fmsq",
+          "size": 8151
+        }
+      ]
+    },
+    {
       "id": "talk_board",
       "version": "1.0.1",
       "name": "Talk Board",
@@ -2248,6 +2456,106 @@
         {
           "path": "talk_client.app.rb",
           "size": 2619
+        }
+      ]
+    },
+    {
+      "id": "vector_wing",
+      "version": "1.0.0",
+      "name": "Vector Wing",
+      "name_ja": "ベクターウイング",
+      "description": "A wireframe 3D rail shooter: fly over the plains, through a belt of rocks and down the fortress's trench. Three stages, three bosses, about 10 minutes",
+      "description_ja": "線で描いた立体シューティング。平原、岩の帯、要塞の溝を飛ぶ全3ステージ、ボス3体、通して約10分",
+      "category": "game",
+      "author": "Family mruby",
+      "license": "MIT",
+      "source": "https://github.com/family-mruby/family-mruby-apps",
+      "env": [
+        "modern",
+        "web"
+      ],
+      "min_os": "3.8.0",
+      "sd_ok": true,
+      "base": "apps/vector_wing/",
+      "sha256": "a55eb868404dbc454b92736a5bee6c422cbebd7ade4924f464092afd21101a4d",
+      "images": [
+        {
+          "path": "vector_wing.png",
+          "size": 4058
+        }
+      ],
+      "files": [
+        {
+          "path": "vector_wing.app.toml",
+          "size": 828
+        },
+        {
+          "path": "vector_wing.app.rb",
+          "size": 38784
+        },
+        {
+          "path": "lib/vw_boss.rb",
+          "size": 5768
+        },
+        {
+          "path": "lib/vw_boss2.rb",
+          "size": 4551
+        },
+        {
+          "path": "lib/vw_boss3.rb",
+          "size": 4216
+        },
+        {
+          "path": "lib/vw_data.rb",
+          "size": 12989
+        },
+        {
+          "path": "lib/vw_ending.rb",
+          "size": 2045
+        },
+        {
+          "path": "lib/vw_sound.rb",
+          "size": 5229
+        },
+        {
+          "path": "lib/vw_title.rb",
+          "size": 4929
+        },
+        {
+          "path": "lib/vw_trench.rb",
+          "size": 1759
+        },
+        {
+          "path": "sounds/boss.fmsq",
+          "size": 10329
+        },
+        {
+          "path": "sounds/clear.fmsq",
+          "size": 1802
+        },
+        {
+          "path": "sounds/ending.fmsq",
+          "size": 6994
+        },
+        {
+          "path": "sounds/over.fmsq",
+          "size": 606
+        },
+        {
+          "path": "sounds/stage1.fmsq",
+          "size": 8280
+        },
+        {
+          "path": "sounds/stage2.fmsq",
+          "size": 6339
+        },
+        {
+          "path": "sounds/stage3.fmsq",
+          "size": 8969
+        },
+        {
+          "path": "sounds/title.fmsq",
+          "size": 8459
         }
       ]
     },

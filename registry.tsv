@@ -41,9 +41,9 @@ A	basic_shoot	1.0.0	Shoot	シュート	A small shooting game in Family BASIC	Fam
 F	basic_shoot.app.toml	603
 F	basic_shoot.app.bas	3077
 I	basic_shoot.png	502
-A	board	1.0.0	Board	お絵かき	Draw together on a shared board on a game host (Asterism)	ゲームホストの卓でいっしょに絵を描く (Asterism)	game	Family mruby	retro,modern					8694c9aca43fc88595f0c6ad9bf8c2fb1609962329d6434019fe7e78abaf0086	apps/board/				3.5.2			1
+A	board	1.0.1	Board	お絵かき	Draw together on a shared board on a game host (Asterism)	ゲームホストの卓でいっしょに絵を描く (Asterism)	game	Family mruby	retro,modern					dddcfcc3a15cc3b37b93a01f14ab961fb80ca41c547df794820f329430d7b698	apps/board/				3.5.2			1
 F	board.app.toml	763
-F	board.app.rb	32045
+F	board.app.rb	33438
 F	board_icon.icon	183
 F	board_icon.png	127
 I	board.png	1909
@@ -61,9 +61,9 @@ F	stamps.rb	16207
 F	chat_icon.icon	182
 F	chat_icon.png	123
 I	chat.png	3901
-A	dungeon_tale	0.1.1	Dungeon Tale	Dungeon Tale	A first-person dungeon RPG: lead a party of four through a stone maze, fight monsters, and grow stronger in town	4人のパーティで石の迷宮を一人称で探索し、魔物と戦い、町で鍛えるダンジョン RPG	game	kishima	modern	426	240			93a8afcee86d46801173d768a0a43af2816086b7e73bd60acd36ddd3d7a2c503	apps/dungeon_tale/				3.5.0	dev		1
+A	dungeon_tale	0.1.2	Dungeon Tale	Dungeon Tale	A first-person dungeon RPG: lead a party of four through a stone maze, fight monsters, and grow stronger in town	4人のパーティで石の迷宮を一人称で探索し、魔物と戦い、町で鍛えるダンジョン RPG	game	kishima	modern	426	240			7a3fa857ff7607a8c7fcbc5cf6b42c63f9c973c27e2004568b99912224f62330	apps/dungeon_tale/				3.5.0	dev		1
 F	dungeon_tale.app.toml	1057
-F	dungeon_tale.app.rb	8877
+F	dungeon_tale.app.rb	9005
 F	engine/battle.rb	10249
 F	engine/camp.rb	3088
 F	engine/dsl.rb	6088
@@ -148,9 +148,9 @@ F	voice/tsumo.wav	7228
 F	mahjong_icon.icon	187
 F	mahjong_icon.png	116
 I	mahjong.png	1995
-A	mic_spectrum	1.0.0	Mic Spectrum	マイクの音を見る	Shows the microphone's sound as a spectrum	マイクの音をスペクトルで見る	media	Family mruby	modern					d55c509db22741bed8a0f4b2161413717699e938ca9b4e488e32c7bd62d2e609	apps/mic_spectrum/				3.5.2			1
+A	mic_spectrum	1.0.1	Mic Spectrum	マイクの音を見る	Shows the microphone's sound as a spectrum	マイクの音をスペクトルで見る	media	Family mruby	modern					fd1c0ad10dc2b3d90001683499c6f644417ad920841d300e2dfbd56e14f05190	apps/mic_spectrum/				3.5.2			1
 F	mic_spectrum.app.toml	765
-F	mic_spectrum.app.rb	7649
+F	mic_spectrum.app.rb	7842
 I	mic_spectrum.png	1105
 A	midi_apu	1.0.1	MIDI APU	MIDI音源	Scales, chords, drums and a song through the MIDI sound module, built-in or external	音階・和音・ドラム・曲を MIDI の音源 (内蔵か外部) で鳴らす	media	Family mruby	retro,modern					c3b6075ba0712bc0614408c152b627b97109aade46efa1d174643f6ac13f219b	apps/midi_apu/				3.5.2			1
 F	midi_apu.app.toml	773
@@ -160,13 +160,13 @@ F	joplin_entertainer.mid	22084
 F	scale.mid	105
 F	CREDITS.md	406
 I	midi_apu.png	1515
-A	nova_front	0.1.1	Nova Front	ノヴァ戦線	A turn-based tactics game of a future army: take bases, earn funds, build units and break the enemy's headquarters	未来の軍隊のターン制戦術シミュレーション。拠点を取り、資金で部隊を生産し、敵の司令部を落とす	game	kishima	modern	426	240			58887783a2972d3a13613030dddfcd9c0a14f06d2d6ad77f6487c92bc3067cd8	apps/nova_front/				3.5.0	dev		1
+A	nova_front	0.1.2	Nova Front	ノヴァ戦線	A turn-based tactics game of a future army: take bases, earn funds, build units and break the enemy's headquarters	未来の軍隊のターン制戦術シミュレーション。拠点を取り、資金で部隊を生産し、敵の司令部を落とす	game	kishima	modern	426	240			9dca4e8088ac54af19ed539ab203048e786a891f14e0a9bd9278414f08f090b6	apps/nova_front/				3.5.0	dev		1
 F	nova_front.app.toml	976
-F	nova_front.app.rb	46721
-F	engine/ai.rb	11689
-F	engine/board.rb	9584
+F	nova_front.app.rb	49366
+F	engine/ai.rb	12138
+F	engine/board.rb	10510
 F	engine/json.rb	5003
-F	engine/rules.rb	12355
+F	engine/rules.rb	13914
 F	ui/net.rb	9361
 F	ui/sound.rb	4053
 F	data/terrain.json	1730
@@ -196,14 +196,14 @@ A	piano	1.0.0	Piano	ピアノ	A small keyboard to play with the mouse or the key
 F	piano.app.toml	612
 F	piano.app.rb	6650
 I	piano.png	1210
-A	raycaster	1.0.0	Raycaster	迷路	Walk a 3D maze (a raycaster, compiled with Spinel)	3D の迷路を歩く (レイキャスタ。Spinel で速くした見本)	game	Family mruby	retro,modern					e8e517515215aa171cbe2d78137b6bb84ebf9c5c390f8f1a1c700486ab569e55	apps/raycaster/				3.5.2			1
+A	raycaster	1.0.1	Raycaster	迷路	Walk a 3D maze (a raycaster, compiled with Spinel)	3D の迷路を歩く (レイキャスタ。Spinel で速くした見本)	game	Family mruby	retro,modern					cd56966d96c4abb9ed7a090f1d419ff4a7fc11a954428687bd2056ff288c34ba	apps/raycaster/				3.5.2			1
 F	raycaster.app.toml	564
-F	raycaster.app.rb	23589
+F	raycaster.app.rb	27476
 I	raycaster.png	1897
-A	rd_engine	1.3.5	RPG Engine	RPGエンジン	The engine the RPG games made with the RPG editor run on (RPG Demo and others). Installed with them; opened by itself it only says what it is	RPG エディタで作った RPG (RPGデモなど) が動くエンジン。ゲームと一緒に入る。これだけを開くと何かを言うだけ	development	Family mruby	modern					6178e7ec28cd57a382fa1cbb04d31386dbd570f97b3566f7447bef4ca8517d2b	apps/rd_engine/				3.5.2	dev		1
+A	rd_engine	1.3.6	RPG Engine	RPGエンジン	The engine the RPG games made with the RPG editor run on (RPG Demo and others). Installed with them; opened by itself it only says what it is	RPG エディタで作った RPG (RPGデモなど) が動くエンジン。ゲームと一緒に入る。これだけを開くと何かを言うだけ	development	Family mruby	modern					ee055e4c514ab1c9d2a5f101b234dbfac0fc8e50d3ff92bb879f0e5b78c8d3b6	apps/rd_engine/				3.5.2	dev		1
 F	rd_engine.app.toml	1208
 F	rd_engine.app.rb	2264
-F	rd_engine.rb	3711
+F	rd_engine.rb	3839
 F	engine/battle.rb	16308
 F	engine/bin.rb	1425
 F	engine/effects.rb	3177
@@ -241,7 +241,7 @@ F	my_pilot.py	3224
 F	README.md	1114
 F	README.ja.md	2682
 I	robo_explorer.png	4431
-A	rpg_demo	2.0.1	RPG Demo	RPGデモ	The Waking Dragon: a short original RPG. Travel the field, a town, a castle and two caves with up to four companions, and seal the dragon (30-60 min)	竜の封印: フィールド・町・城・洞穴2つを4人までの仲間と旅して、竜を封じる短いRPG (30〜60分)	development	Family mruby	modern	426	240			9805417799872d6a903387aa54262aa46aef8e9cd718aace5d56ba3c204f9d6d	apps/rpg_demo/			rd_engine	3.5.2	dev		1
+A	rpg_demo	2.0.2	RPG Demo	RPGデモ	The Waking Dragon: a short original RPG. Travel the field, a town, a castle and two caves with up to four companions, and seal the dragon (30-60 min)	竜の封印: フィールド・町・城・洞穴2つを4人までの仲間と旅して、竜を封じる短いRPG (30〜60分)	development	Family mruby	modern	426	240			28a1bb87f2dbc5e6c09a94c065a7b2fa3c16818930938e277624c0a7182292bf	apps/rpg_demo/			rd_engine	3.5.2	dev		1
 F	rpg_demo.app.toml	1630
 F	rpg_demo.app.rb	539
 F	scenario/game.json	1330
@@ -371,6 +371,53 @@ F	scenario/sounds/town.fmsq	822
 F	scenario/sounds/win.fmsq	235
 I	star_well.png	6431
 Q	rd_engine	1.2.0
+A	swing_adventure	1.0.0	Swing Adventure	スイングアドベンチャー	A side-scrolling action game: a fox in a hat swings through ruins on a rope. Three stages, hidden jewels and a stone guardian at the end	帽子の狐が縄で振れて遺跡を進む横スクロールアクション。全3ステージ、隠し宝と、最後に石の番人	game	Family mruby	modern,web					b48bc803ea35b1dda80338a9d46cf9bfa86ba7bfdbb115aae1300c65ad91e121	apps/swing_adventure/				3.8.0			1
+F	swing_adventure.app.toml	780
+F	swing_adventure.app.rb	25162
+F	lib/rr_art.rb	1608
+F	lib/rr_boss.rb	6783
+F	lib/rr_boss_view.rb	2778
+F	lib/rr_camera.rb	3815
+F	lib/rr_map.rb	12498
+F	lib/rr_player.rb	12635
+F	lib/rr_records.rb	1619
+F	lib/rr_sound.rb	5613
+F	lib/rr_things.rb	10051
+F	lib/rr_title.rb	3723
+F	lib/rr_world.rb	17524
+F	data/gfx/boss.png	6440
+F	data/gfx/ending.png	10826
+F	data/gfx/ending_all.png	11418
+F	data/gfx/far_cave.png	3922
+F	data/gfx/far_day.png	6083
+F	data/gfx/far_dusk.png	8000
+F	data/gfx/hero.png	3832
+F	data/gfx/items.png	2557
+F	data/gfx/mid_cave.png	1387
+F	data/gfx/mid_day.png	4737
+F	data/gfx/mid_dusk.png	2074
+F	data/gfx/spikes.png	1196
+F	data/gfx/things_cave.png	10033
+F	data/gfx/things_day.png	10002
+F	data/gfx/things_dusk.png	10133
+F	data/gfx/tiles_cave.png	9620
+F	data/gfx/tiles_day.png	12203
+F	data/gfx/tiles_dusk.png	11782
+F	data/gfx/title_en.png	11580
+F	data/gfx/title_ja.png	12205
+F	data/gfx/water.png	1993
+F	data/stage1.txt	10211
+F	data/stage2.txt	15775
+F	data/stage3.txt	11279
+F	data/test.txt	4248
+F	sounds/boss.fmsq	9528
+F	sounds/clear.fmsq	1882
+F	sounds/ending.fmsq	7147
+F	sounds/stage1.fmsq	8186
+F	sounds/stage2.fmsq	6093
+F	sounds/stage3.fmsq	8019
+F	sounds/title.fmsq	8151
+I	swing_adventure.png	12489
 A	talk_board	1.0.1	Talk Board	伝言板	A message board other machines post to over Asterism. Needs a second board running Talk	ほかの端末から Asterism で書き込める伝言板。伝言を動かすもう 1 台の端末が要る	tool	Family mruby	retro,modern					637e68b4beedc729f0f0d1b6e7cbc5f68e0dacdbf9e662956b57cfcbf653c1f5	apps/talk_board/				3.5.2			1
 F	talk_board.app.toml	646
 F	talk_board.app.rb	1858
@@ -379,6 +426,26 @@ A	talk_client	1.0.1	Talk	伝言	Sends messages to a Talk Board on another machin
 F	talk_client.app.toml	652
 F	talk_client.app.rb	2619
 I	talk_client.png	1282
+A	vector_wing	1.0.0	Vector Wing	ベクターウイング	A wireframe 3D rail shooter: fly over the plains, through a belt of rocks and down the fortress's trench. Three stages, three bosses, about 10 minutes	線で描いた立体シューティング。平原、岩の帯、要塞の溝を飛ぶ全3ステージ、ボス3体、通して約10分	game	Family mruby	modern,web					a55eb868404dbc454b92736a5bee6c422cbebd7ade4924f464092afd21101a4d	apps/vector_wing/				3.8.0			1
+F	vector_wing.app.toml	828
+F	vector_wing.app.rb	38784
+F	lib/vw_boss.rb	5768
+F	lib/vw_boss2.rb	4551
+F	lib/vw_boss3.rb	4216
+F	lib/vw_data.rb	12989
+F	lib/vw_ending.rb	2045
+F	lib/vw_sound.rb	5229
+F	lib/vw_title.rb	4929
+F	lib/vw_trench.rb	1759
+F	sounds/boss.fmsq	10329
+F	sounds/clear.fmsq	1802
+F	sounds/ending.fmsq	6994
+F	sounds/over.fmsq	606
+F	sounds/stage1.fmsq	8280
+F	sounds/stage2.fmsq	6339
+F	sounds/stage3.fmsq	8969
+F	sounds/title.fmsq	8459
+I	vector_wing.png	4058
 A	video_play	1.0.0	VideoPlay	動画再生	Plays a video file (bring your own)	動画のファイルを再生する (動画は自分で用意する)	media	Family mruby	modern					c161a781dbedb3e4635c533ab33a061324ad51de5c18601750a590b2f42a9030	apps/video_play/				3.5.2			1
 F	video_play.app.toml	655
 F	video_play.app.rb	6221
