@@ -300,6 +300,23 @@ class RrWorld
     @fx_t[k] = 0
   end
 
+  # Where the first of a list (x, y, flat, left to right) at x or beyond is.
+  # @native
+  #: (Array[int32], int32) -> int32
+  def first(list, x)
+    a = 0
+    b = list.size / 2
+    while a < b
+      m = (a + b) / 2
+      if list[m * 2] < x
+        a = m + 1
+      else
+        b = m
+      end
+    end
+    a * 2
+  end
+
   private
 
   def hurt(pl, dir, up)
@@ -497,25 +514,12 @@ class RrWorld
     end
   end
 
-  # Where the first of a list (x, y, flat, left to right) at x or beyond is.
-  def self.first(list, x)
-    a = 0
-    b = list.size / 2
-    while a < b
-      m = (a + b) / 2
-      if list[m * 2] < x
-        a = m + 1
-      else
-        b = m
-      end
-    end
-    a * 2
-  end
-
   # The one of a list within r of the explorer's middle, or -1.
+  # @native
+  #: (Array[int32], int32, int32, int32) -> int32
   def touch(list, px, py, r)
     y = py - 13
-    i = RrWorld.first(list, px - r)
+    i = first(list, px - r)
     n = list.size
     while i < n && list[i] < px + r
       return i if (list[i] - px).abs < r && (list[i + 1] - y).abs < r + 5

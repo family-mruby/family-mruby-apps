@@ -30,6 +30,16 @@ class RrCamera
 
   attr_reader :x, :y
 
+  # @rbs @x: int32
+  # @rbs @y: int32
+  # @rbs @left: int32
+  # @rbs @right: int32
+  # @rbs @lead: int32
+  # @rbs @steady: int32
+  # @rbs @was: int32
+  # @rbs @max_x: int32
+  # @rbs @max_y: int32
+
   def initialize
     @x = 0
     @y = 0
@@ -58,6 +68,8 @@ class RrCamera
   end
 
   # A frame on: the feet, on the ground or not, on the rope or not.
+  # @native
+  #: (int32, int32, bool, bool) -> void
   def follow(px, py, ground, rope)
     moved = px - @was
     @was = px
@@ -88,7 +100,8 @@ class RrCamera
     elsif s > @right
       @x = px - @right
     end
-    @x = @x.clamp(0, @max_x)
+    @x = @max_x if @x > @max_x
+    @x = 0 if @x < 0
     s = py - @y
     if s < TOP
       @y = py - TOP
@@ -96,13 +109,20 @@ class RrCamera
       @y = py - BOTTOM
     elsif ground
       d = s < LAND_TOP ? s - LAND_TOP : (s > LAND_BOTTOM ? s - LAND_BOTTOM : 0)
-      @y += d.abs < 6 ? d.clamp(-1, 1) : (d / 6).clamp(-RISE, RISE) if d != 0
+      most = d.abs < 6 ? 1 : RISE
+      d /= 6 if d.abs >= 6
+      d = most if d > most
+      d = -most if d < -most
+      @y += d
     end
-    @y = @y.clamp(0, @max_y)
+    @y = @max_y if @y > @max_y
+    @y = 0 if @y < 0
   end
 
   private
 
+  # @native
+  #: (int32) -> void
   def lead(moved)
     if moved > 0
       @steady = @steady < 0 ? 1 : @steady + 1

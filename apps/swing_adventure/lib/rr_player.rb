@@ -45,17 +45,47 @@ class RrPlayer
   # the ears; who looks sets it to nil
   attr_accessor :did
 
+  # @rbs @cells: String
+  # @rbs @w: int32
+  # @rbs @h: int32
+  # @rbs @windy: bool
+  # @rbs @hooks: Array[int32]
+  # @rbs @x: int32
+  # @rbs @y: int32
+  # @rbs @vx: int32
+  # @rbs @vy: int32
+  # @rbs @face: int32
+  # @rbs @ground: bool
+  # @rbs @coyote: int32
+  # @rbs @buffer: int32
+  # @rbs @held: bool
+  # @rbs @rope: bool
+  # @rbs @throw: int32
+  # @rbs @whip: int32
+  # @rbs @taut: bool
+  # @rbs @reel_in: int32
+  # @rbs @carry: int32
+  # @rbs @near: int32
+  # @rbs @ax: int32
+  # @rbs @ay: int32
+  # @rbs @len: int32
+  # @rbs @feet: int32
+  # @rbs @was: int32
+
   def initialize(map)
-    @map = map
-    @hooks = map.hooks
     @floors = []
+    @ax = 0
+    @ay = 0
+    @len = 0
+    @feet = 0                # after a shift: the feet's pixel row, and before it
+    @was = 0
+    look_at(map)
     put(0, 0)
   end
 
   # The stage was changed under the feet: stay, but not inside stone.
   def map=(map)
-    @map = map
-    @hooks = map.hooks
+    look_at(map)
     drop
     @near = -1
     @y -= 16 * 256 while @y > 0 && (wall?((@x / 256 - HALF) / 16) || wall?((@x / 256 + HALF) / 16))
@@ -136,6 +166,8 @@ class RrPlayer
     end
   end
 
+  # @native
+  #: () -> void
   def drop
     @vx += @carry if @rope
     @carry = 0
@@ -145,13 +177,26 @@ class RrPlayer
 
   # dx, dy: -1, 0, 1 (dy 1 is down); jump: whether the jump key is down.
   def step(dx, dy, jump)
+    told = go(dx, dy, jump ? true : false)
+    @on = nil
+    return if told == 0
+    @did = :jump if told & 1 != 0
+    @did = :leap if told & 2 != 0
+    land_on_moving if told & 4 != 0 && @floors.size > 0
+  end
+
+  # step, but for what only Ruby can do. Gives what it did: 1 a jump, 2 a leap
+  # off the rope, 4 as shift.
+  # @native
+  #: (int32, int32, bool) -> int32
+  def go(dx, dy, jump)
     @buffer -= 1 if @buffer > 0
     @whip -= 1 if @whip > 0
     if @throw > 0
       @throw -= 1
       hold if @throw == 0
     end
-    blow if @map.wind
+    blow if @windy
     if @rope && @throw == 0
       swing(dx, dy)
     else
@@ -161,6 +206,8 @@ class RrPlayer
 
   # The hook to catch from here: in reach, higher than the hand, not behind,
   # nothing in between; of those the one most ahead and up. Once a frame.
+  # @native
+  #: () -> int32
   def look_for_hook
     return @near if @rope
     hx = @x / 256
@@ -186,16 +233,53 @@ class RrPlayer
 
   private
 
+  def look_at(map)
+    @hooks = map.hooks
+    @windy = map.wind
+    @cells = map.cells
+    @w = map.w
+    @h = map.h
+  end
+
+  # at, solid? and ledge? are RrMap's, on the same String: a marked method
+  # calls only those of its own class.
+  # @native
+  #: (int32, int32) -> int32
+  def at(x, y)
+    return 35 if x < 0 || x >= @w
+    return 32 if y < 0 || y >= @h
+    @cells.getbyte(y * @w + x)
+  end
+
+  # @native
+  #: (int32, int32) -> bool
+  def solid?(x, y)
+    c = at(x, y)
+    c == 35 || c == 37 || c == 38 || c == 124
+  end
+
+  # @native
+  #: (int32, int32) -> bool
+  def ledge?(x, y)
+    c = at(x, y)
+    c == 61 || c == 126 || c == 33 || c == 110 || c == 78 || c == 123
+  end
+
+  # @native
+  #: (int32, int32, int32, int32) -> bool
   def clear?(x0, y0, x1, y1)
     k = 1
     while k < 12
-      return false if @map.solid?((x0 + (x1 - x0) * k / 12) / 16, (y0 + (y1 - y0) * k / 12) / 16)
+      return false if solid?((x0 + (x1 - x0) * k / 12) / 16, (y0 + (y1 - y0) * k / 12) / 16)
       k += 1
     end
     true
   end
 
+  # @native
+  #: (int32, bool) -> int32
   def run(dx, jump)
+    told = 0
     if dx != 0
       @face = dx if @whip == 0
       a = @ground ? ACC : AIR
@@ -213,7 +297,7 @@ class RrPlayer
     @coyote = @ground ? COYOTE : (@coyote > 0 ? @coyote - 1 : 0)
     if @buffer > 0 && @coyote > 0
       @vy = -JUMP
-      @did = :jump
+      told = 1
       @buffer = 0
       @coyote = 0
       @held = true
@@ -225,12 +309,14 @@ class RrPlayer
     @held = false if @vy >= 0
     @vy += GRAVITY
     @vy = FALL if @vy > FALL
-    move(@vx, @vy)
+    told | shift(@vx, @vy)
   end
 
   # The wind of the square the body is in: 60 <, 62 >, 85 up.
+  # @native
+  #: () -> void
   def blow
-    c = @map.at(@x / 4096, (@y / 256 - 10) / 16)
+    c = at(@x / 4096, (@y / 256 - 10) / 16)
     if c == 60 || c == 62
       d = c - 61
       @vx += d * (@rope ? BLOW_ROPE : (@ground ? BLOW_GROUND : BLOW)) if @vx * d < BLOWN
@@ -239,6 +325,8 @@ class RrPlayer
     end
   end
 
+  # @native
+  #: (int32, int32) -> int32
   def slower(v, by)
     return 0 if v.abs <= by
     v > 0 ? v - by : v + by
@@ -246,24 +334,35 @@ class RrPlayer
 
   # The rope is on the hook: it is as long as the way there, and taken in a
   # little if that lifts the feet off the ground.
+  # @native
+  #: () -> void
   def hold
-    dx = @x - @ax
-    dy = @y - HAND * 256 - @ay
-    @len = Math.sqrt(dx.to_f * dx + dy.to_f * dy).to_i
+    @len = length(@x - @ax, @y - HAND * 256 - @ay)
     @len = ROPE_MIN * 256 if @len < ROPE_MIN * 256
     @reel_in = @ground ? 16 : 0
   end
 
+  # Math.sqrt(x * x + y * y).to_i, the same with a float32's few digits.
+  # @native
+  #: (int32, int32) -> int32
+  def length(x, y)
+    n = x * x + y * y #: int64
+    r = Math.sqrt(n.to_f).to_i
+    r -= 1 while r * r > n
+    r += 1 while (r + 1) * (r + 1) <= n
+    r
+  end
+
+  # @native
+  #: (int32, int32) -> int32
   def swing(dx, dy)
     if @buffer > 0
       @buffer = 0
       drop
-      @did = :leap
       @vy -= LEAP
       @vy = -JUMP - 200 if @vy < -JUMP - 200
       @held = false
-      move(@vx, @vy)
-      return
+      return 2 | shift(@vx, @vy)
     end
     @face = dx if dx != 0
     if @reel_in > 0
@@ -279,7 +378,7 @@ class RrPlayer
     ny = @y + @vy
     rx = nx - @ax
     ry = ny - HAND * 256 - @ay
-    d = Math.sqrt(rx.to_f * rx + ry.to_f * ry).to_i
+    d = length(rx, ry)
     if d > @len
       ux = rx * 1024 / d
       uy = ry * 1024 / d
@@ -290,25 +389,35 @@ class RrPlayer
         along = (@vy * ux - @vx * uy) / 1024
         unless @taut
           # the rope goes tight: the fall is turned into the swing
-          v = Math.sqrt(@vx.to_f * @vx + @vy.to_f * @vy).to_i * 15 / 16
+          v = length(@vx, @vy) * 15 / 16
           along = along < 0 || (along == 0 && @face > 0) ? -v : v
           @taut = true
         end
-        along = along.clamp(-ROPE_MAX_V, ROPE_MAX_V)
+        along = -ROPE_MAX_V if along < -ROPE_MAX_V
+        along = ROPE_MAX_V if along > ROPE_MAX_V
         @vx = -along * uy / 1024
         @vy = along * ux / 1024
       end
     elsif d < @len - 512
       @taut = false
     end
-    move(nx - @x, ny - @y)
+    shift(nx - @x, ny - @y)
   end
 
   # Moves by (mx, my), sideways first; stone stops it. No more than a square
   # at a time, so nothing is jumped through.
   def move(mx, my)
+    held = shift(mx, my) == 0
     @on = nil
-    was = @y / 256
+    land_on_moving unless held || @floors.size == 0
+  end
+
+  # move, but for the floors that move: 4 when nothing held the feet, so one of
+  # those may.
+  # @native
+  #: (int32, int32) -> int32
+  def shift(mx, my)
+    @was = @y / 256
     if mx != 0
       nx = @x + mx
       edge = mx > 0 ? nx / 256 + HALF : nx / 256 - HALF
@@ -323,33 +432,34 @@ class RrPlayer
     @ground = false
     ny = @y + my
     if my >= 0
-      feet = ny / 256
-      ty = feet / 16
-      if floor?(ty, was)
+      @feet = ny / 256
+      ty = @feet / 16
+      if floor?(ty, @was)
         @y = ty * 16 * 256
         @vy = 0
         @ground = true
       else
         @y = ny
-        land_on_moving(feet, was) if @floors.size > 0
+        return 4
       end
     else
       ty = (ny / 256 - TALL) / 16
-      if @map.solid?((@x / 256 - HALF) / 16, ty) || @map.solid?((@x / 256 + HALF) / 16, ty)
+      if solid?((@x / 256 - HALF) / 16, ty) || solid?((@x / 256 + HALF) / 16, ty)
         @y = (ty * 16 + 16 + TALL) * 256
         @vy = 0 if @vy < 0
       else
         @y = ny
       end
     end
+    0
   end
 
-  def land_on_moving(feet, was)
+  def land_on_moving
     x = @x / 256
     i = 0
     while i < @floors.size
       f = @floors[i]
-      if (x - f.x).abs < f.half + HALF && feet >= f.top && was <= f.top + 4
+      if (x - f.x).abs < f.half + HALF && @feet >= f.top && @was <= f.top + 4
         @y = f.top * 256
         @vy = 0
         @ground = true
@@ -361,16 +471,20 @@ class RrPlayer
   end
 
   # Is stone in column tx where the body is?
+  # @native
+  #: (int32) -> bool
   def wall?(tx)
     y = @y / 256 - 1
-    @map.solid?(tx, y / 16) || @map.solid?(tx, (y - 10) / 16) || @map.solid?(tx, (y - TALL + 2) / 16)
+    solid?(tx, y / 16) || solid?(tx, (y - 10) / 16) || solid?(tx, (y - TALL + 2) / 16)
   end
 
   # Is there ground at row ty for feet that were at pixel was?
+  # @native
+  #: (int32, int32) -> bool
   def floor?(ty, was)
     l = (@x / 256 - HALF) / 16
     r = (@x / 256 + HALF) / 16
-    return true if @map.solid?(l, ty) || @map.solid?(r, ty)
-    was <= ty * 16 && (@map.ledge?(l, ty) || @map.ledge?(r, ty))
+    return true if solid?(l, ty) || solid?(r, ty)
+    was <= ty * 16 && (ledge?(l, ty) || ledge?(r, ty))
   end
 end

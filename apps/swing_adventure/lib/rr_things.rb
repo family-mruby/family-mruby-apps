@@ -246,7 +246,7 @@ class RrThings
     dy = r[3] / 2
     n = 0
     m = list.size
-    i = RrWorld.first(list, vx - 16)
+    i = @w.first(list, vx - 16)
     while i < m
       x = list[i] - vx
       break if x >= 442               # they lie left to right

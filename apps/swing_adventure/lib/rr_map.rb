@@ -42,11 +42,19 @@ class RrMap
   # the last of hooks, out of reach at first)
   attr_reader :wind, :pillars, :clouds, :gates, :boss
 
+  # The squares' characters, row by row in one String; shared with RrPlayer.
+  attr_reader :cells
+
+  # @rbs @cells: String
+  # @rbs @over: String
+  # @rbs @w: int32
+  # @rbs @h: int32
+
   # strict false (the editor's, for a stage half made): no flag and any size
   # will do.
   def initialize(text, strict = true)
     @flag = -1                 # the flag that is up (its place in flags)
-    @rows = []
+    rows = []
     @hooks = []                # x, y of each middle, flat
     @flags = []
     @foes = []
@@ -81,16 +89,17 @@ class RrMap
         @rise = l[2..-1].split(" ").map { |t| t.to_i * TILE } if l.start_with?(";w ")
         next
       end
-      read_line(l, n, kinds, found)
-      @rows << l
+      read_line(l, n, rows.size, kinds, found)
+      rows << l
       @w = l.bytesize if l.bytesize > @w
     end
-    @h = @rows.size
+    @h = rows.size
     y = 0
     while y < @h
-      @rows[y] += "." * (@w - @rows[y].bytesize) if @rows[y].bytesize < @w
+      rows[y] += "." * (@w - rows[y].bytesize) if rows[y].bytesize < @w
       y += 1
     end
+    @cells = rows.join
     # column by column, so the flags go left to right
     found.sort.each { |k| place(k >> 12, k & 4095) }
     @hooks << -10_000 << -10_000 if @boss
@@ -147,20 +156,17 @@ class RrMap
 
   def track?(x, y) = at(x, y) == 58
 
+  # @native
+  #: (int32, int32) -> bool
   def on_track?(x, y)
     c = at(x, y)
     c == 58 || c == 77 || c == 79
   end
 
-  # The squares of the things that stand about, a byte each beside @rows.
+  # The squares of the things that stand about, a byte each beside @cells.
   # things: as initialize found them, row by row.
   def stand(things)
-    @over = []
-    y = 0
-    while y < @h
-      @over << "\0" * @w
-      y += 1
-    end
+    @over = "\0" * (@w * @h)
     things.each do |k|
       x = k >> 12
       y = k & 4095
@@ -178,7 +184,7 @@ class RrMap
     while j <= y
       i = x
       while i < x + w
-        @rows[j].setbyte(i, 38) if j >= 0 && i < @w
+        @cells.setbyte(j * @w + i, 38) if j >= 0 && i < @w
         i += 1
       end
       j += 1
@@ -191,7 +197,7 @@ class RrMap
     while j < h
       i = 0
       while i < w
-        @over[y + j].setbyte(x + i, first + j * w + i) if y + j >= 0 && x + i < @w
+        @over.setbyte((y + j) * @w + x + i, first + j * w + i) if y + j >= 0 && x + i < @w
         i += 1
       end
       j += 1
@@ -215,8 +221,7 @@ class RrMap
 
   # Looks through line n for things and mistakes. By the byte: l[i] counts from
   # the line's start each time, and a stage took a P4-Nano 6 seconds with it.
-  def read_line(l, n, kinds, found)
-    y = @rows.size
+  def read_line(l, n, y, kinds, found)
     size = l.bytesize
     i = 0
     while i < size
@@ -235,10 +240,12 @@ class RrMap
   end
 
   # The square's character code; stone beside the map, nothing over and under.
+  # @native
+  #: (int32, int32) -> int32
   def at(x, y)
     return 35 if x < 0 || x >= @w
     return 32 if y < 0 || y >= @h
-    @rows[y].getbyte(x)
+    @cells.getbyte(y * @w + x)
   end
 
   def solid?(x, y)
@@ -255,20 +262,25 @@ class RrMap
   # What a square is from now on. A falling floor: 126 whole, 33 cracked, 46
   # gone. A cloud: 110 there, 123 thin, 125 gone. A gate: 124, 46.
   def set_floor(x, y, code)
-    @rows[y].setbyte(x, code)
+    @cells.setbyte(y * @w + x, code)
   end
 
   # Earth or stone, for the looks: it goes on past the top and the bottom.
+  # @native
+  #: (int32, int32) -> bool
   def full?(x, y)
-    c = at(x, y.clamp(0, @h - 1))
+    y = @h - 1 if y >= @h
+    y = 0 if y < 0
+    c = at(x, y)
     c == 35 || c == 37
   end
 
   # Which picture of the sheet a square shows.
+  # @native
+  #: (int32, int32) -> int32
   def picture(x, y)
     c = at(x, y)
-    case c
-    when 35, 37
+    if c == 35 || c == 37
       open = 0
       open += 1 unless full?(x, y - 1)
       open += 2 unless full?(x + 1, y)
@@ -276,20 +288,19 @@ class RrMap
       open += 8 unless full?(x - 1, y)
       return RrArt::STONE + open if c == 37
       return RrArt::PEBBLE + (x & 1) if open == 0 && (x * 7 + y * 5) % 11 == 0
-      RrArt::EARTH + open
-    when 61 then RrArt::FLOOR + (x & 1)
-    when 111 then RrArt::HOOK
-    when 126 then RrArt::CRUMBLE
-    when 33 then RrArt::CRACKED
-    when 94 then RrArt::SPIKES
-    when 110, 78 then RrArt::CLOUD + (x & 1)
-    when 123 then RrArt::CLOUD_THIN
-    when 124 then RrArt::GATE
-    when 87 then at(x, y - 1) == 87 || full?(x, y - 1) ? RrArt::WATER : RrArt::WATER_TOP
-    when 58, 77, 79
-      on_track?(x - 1, y) || on_track?(x + 1, y) ? RrArt::TRACK : RrArt::TRACK_V
-    else y < @h && x < @w ? @over[y].getbyte(x) : 0
+      return RrArt::EARTH + open
     end
+    return RrArt::FLOOR + (x & 1) if c == 61
+    return RrArt::HOOK if c == 111
+    return RrArt::CRUMBLE if c == 126
+    return RrArt::CRACKED if c == 33
+    return RrArt::SPIKES if c == 94
+    return RrArt::CLOUD + (x & 1) if c == 110 || c == 78
+    return RrArt::CLOUD_THIN if c == 123
+    return RrArt::GATE if c == 124
+    return at(x, y - 1) == 87 || full?(x, y - 1) ? RrArt::WATER : RrArt::WATER_TOP if c == 87
+    return on_track?(x - 1, y) || on_track?(x + 1, y) ? RrArt::TRACK : RrArt::TRACK_V if c == 58 || c == 77 || c == 79
+    y < @h && x < @w ? @over.getbyte(y * @w + x) : 0
   end
 end
 
