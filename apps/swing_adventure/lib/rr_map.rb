@@ -240,6 +240,7 @@ class RrMap
   end
 
   # The square's character code; stone beside the map, nothing over and under.
+  # RrPlayer has at, solid? and ledge? too: change both.
   # @native
   #: (int32, int32) -> int32
   def at(x, y)
