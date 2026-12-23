@@ -15,8 +15,6 @@
 # In the fog it knows only the enemies its side sees (NfRules#sees?); with
 # none in sight its fighters head for the enemy's bases.
 class NfAi
-  DX = [0, 1, 0, -1]
-  DY = [-1, 0, 1, 0]
   FAR = 999                 # "no way there" in a goal map
   STEP_VALUE = 100          # a move's worth per step nearer the goal
   CAPTURE_VALUE = 2000
@@ -25,11 +23,26 @@ class NfAi
   KILL_VALUE = 1000         # extra for a kill, on top of the price
   NONE = [].freeze
 
+  # @rbs @score: Array[int32]
+  # @rbs @ground: Array[int32]
+  # @rbs @foe_x: Array[int32]
+  # @rbs @foe_y: Array[int32]
+
   def initialize(rules)
     @rules = rules
     @board = rules.board
     @maps = {}        # goal maps, kept while @maps_key stays the same
     @maps_key = nil
+    b = @board
+    n = b.w * b.h
+    @score = Array.new(n, 0)      # what place_scores gave
+    # of each cell: the worth of its cover * 2, + 1 for a factory
+    @ground = Array.new(n) do |c|
+      t = b.terrain(c % b.w, c / b.w)
+      t.defense * 40 + (t.factory ? 1 : 0)
+    end
+    @foe_x = []                   # where the enemies are that foe_goals saw
+    @foe_y = []
   end
 
   # The next command for the side whose turn it is.
@@ -58,7 +71,7 @@ class NfAi
       u = us[i]
       if u.owner == side && !u.done
         return u if u.kind.indirect && !@rules.targets(u, u.x, u.y).empty?
-        d = nearest_enemy(side, u.x, u.y)
+        d = nearest_enemy(u.x, u.y)
         if d < best_d
           best = u
           best_d = d
@@ -75,7 +88,6 @@ class NfAi
     w = b.w
     reach = @rules.reach(u)
     goal = goal_map(u, maps)
-    here = goal[u.y * w + u.x]
     best = [:move, u.id, u.x, u.y]
     best_score = -FAR * STEP_VALUE
     shoots = foe_within?(u, u.kind.move + u.kind.far)   # else no cell has a target
@@ -84,11 +96,13 @@ class NfAi
     x1 = u.x + m >= w ? w - 1 : u.x + m
     y1 = u.y + m >= b.h ? b.h - 1 : u.y + m
     y = u.y - m < 0 ? 0 : u.y - m
+    place_scores(reach, goal, b.owner_at, w, x0, x1, y, y1, goal[u.y * w + u.x], u.owner,
+                 u.kind.indirect ? u.kind.near : -1, u.kind.far, keeps_away?(u))
     x = x0
     while y <= y1
       c = y * w + x
       if reach[c] >= 0 && @rules.can_stop?(u, reach, x, y)
-        score = place_score(u, x, y, here, goal[c])
+        score = @score[c]
         if score > best_score
           best_score = score
           best = [:move, u.id, x, y]
@@ -104,8 +118,8 @@ class NfAi
         j = 0
         while j < ts.size
           s = attack_score(u, x, y, ts[j])
-          if s > 0 && s + place_score(u, x, y, here, goal[c]) / 4 > best_score
-            best_score = s + place_score(u, x, y, here, goal[c]) / 4
+          if s > 0 && s + score / 4 > best_score
+            best_score = s + score / 4
             best = [:attack, u.id, x, y, ts[j].id]
           end
           j += 1
@@ -120,25 +134,37 @@ class NfAi
     [best_score, best]
   end
 
-  # What standing at x, y is worth for u (goal_here, goal_there: the goal
-  # map at u's cell and at x, y).
-  def place_score(u, x, y, goal_here, goal_there)
-    b = @board
-    score = 0
-    if goal_there < FAR && goal_here < FAR
-      score += (goal_here - goal_there) * STEP_VALUE
-    elsif goal_there < FAR
-      score += STEP_VALUE
+  # What standing there is worth, for every cell in reach from (x0, y0) to
+  # (x1, y1), in @score. here: the goal map at the unit's own cell; side: its
+  # owner; near, far: what it shoots at when it is indirect (near -1: it is
+  # not); shy: keeps_away?
+  # @native
+  #: (Array[int32], Array[int32], Array[int32], int32, int32, int32, int32, int32, int32, int32, int32, int32, bool) -> void
+  def place_scores(reach, goal, owner, w, x0, x1, y0, y1, here, side, near, far, shy)
+    y = y0
+    while y <= y1
+      x = x0
+      while x <= x1
+        c = y * w + x
+        if reach[c] >= 0
+          score = @ground[c] >> 1
+          if goal[c] < FAR && here < FAR
+            score += (here - goal[c]) * STEP_VALUE
+          elsif goal[c] < FAR
+            score += STEP_VALUE
+          end
+          score -= 300 if @ground[c] & 1 != 0 && owner[c] == side     # keep factories free
+          if near >= 0 || shy
+            d = nearest_enemy(x, y)
+            score += 600 if near >= 0 && d >= near && d <= far     # in range, not nearer
+            score -= 600 if shy && d <= 1
+          end
+          @score[c] = score
+        end
+        x += 1
+      end
+      y += 1
     end
-    score += b.terrain(x, y).defense * 20
-    t = b.terrain(x, y)
-    score -= 300 if t.factory && b.owner(x, y) == u.owner     # keep factories free
-    if u.kind.indirect            # stop where an enemy is in range, not nearer
-      d = nearest_enemy(u.owner, x, y)
-      score += 600 if d >= u.kind.near && d <= u.kind.far
-    end
-    score -= 600 if keeps_away?(u) && nearest_enemy(u.owner, x, y) <= 1
-    score
   end
 
   def capture_score(u, x, y)
@@ -185,17 +211,17 @@ class NfAi
     false
   end
 
-  # Steps (as the crow flies) from x, y to the nearest enemy unit.
-  def nearest_enemy(side, x, y)
+  # Steps (as the crow flies) from x, y to the nearest enemy unit that
+  # foe_goals saw.
+  # @native
+  #: (int32, int32) -> int32
+  def nearest_enemy(x, y)
     best = FAR
-    us = @board.units
     i = 0
-    while i < us.size
-      e = us[i]
-      if e.owner != side && @rules.sees?(side, e.x, e.y)
-        d = (e.x - x).abs + (e.y - y).abs
-        best = d if d < best
-      end
+    n = @foe_x.size
+    while i < n
+      d = (@foe_x[i] - x).abs + (@foe_y[i] - y).abs
+      best = d if d < best
       i += 1
     end
     best
@@ -223,7 +249,7 @@ class NfAi
   def base_goals(side)
     b = @board
     found = []
-    cells = base_cells
+    cells = @board.base_cells
     i = 0
     while i < cells.size
       c = cells[i]
@@ -233,32 +259,25 @@ class NfAi
     found
   end
 
-  # Every base's cell (y * w + x), found once: the bases never move.
-  def base_cells
-    return @base_cells if @base_cells
-    b = @board
-    @base_cells = []
-    c = 0
-    while c < b.w * b.h
-      @base_cells << c if b.base?(c % b.w, c / b.w)
-      c += 1
-    end
-    @base_cells
-  end
-
   # The enemies the side sees; with none in sight, the enemy's bases.
   def foe_goals(side)
     b = @board
     found = []
+    @foe_x.clear
+    @foe_y.clear
     us = b.units
     i = 0
     while i < us.size
       e = us[i]
-      found << e.y * b.w + e.x if e.owner != side && @rules.sees?(side, e.x, e.y)
+      if e.owner != side && @rules.sees?(side, e.x, e.y)
+        found << e.y * b.w + e.x
+        @foe_x << e.x
+        @foe_y << e.y
+      end
       i += 1
     end
     return found unless found.empty?
-    cells = base_cells
+    cells = @board.base_cells
     i = 0
     while i < cells.size
       c = cells[i]
@@ -270,69 +289,55 @@ class NfAi
 
   # Cost from every cell to the nearest goal for one way of moving (units
   # are not in the way: this is where to head, not where to go this turn).
-  # Goals are taken in order of cost, one bucket per cost, so each cell is
-  # settled once.
   def distances(way, goals)
-    w = @board.w
-    h = @board.h
-    steps = step_costs(way)
-    dist = Array.new(w * h, FAR)
-    buckets = [goals.dup]
-    i = 0
-    while i < goals.size
-      dist[goals[i]] = 0
-      i += 1
-    end
-    d = 0
-    while d < buckets.size
-      list = buckets[d]
-      if list
-        k = 0
-        while k < list.size
-          c = list[k]
-          k += 1
-          next if dist[c] != d
-          nd = d + steps[c]         # stepping onto c from a neighbour
-          cx = c % w
-          if cx > 0
-            n = c - 1
-            reach_out(dist, buckets, steps, n, nd)
-          end
-          if cx < w - 1
-            n = c + 1
-            reach_out(dist, buckets, steps, n, nd)
-          end
-          reach_out(dist, buckets, steps, c - w, nd) if c >= w
-          reach_out(dist, buckets, steps, c + w, nd) if c + w < w * h
-        end
-        buckets[d] = nil
-      end
-      d += 1
-    end
+    dist = Array.new(@board.w * @board.h, FAR)
+    flood(dist, goals, @board.step_costs(way), @rules.queue, @rules.waits, @board.w)
     dist
   end
 
-  def reach_out(dist, buckets, steps, n, nd)
-    return if steps[n] == 0 || nd >= dist[n]
-    dist[n] = nd
-    (buckets[nd] ||= []) << n
-  end
-
-  # For one way of moving, the price of stepping onto each cell (0: cannot).
-  # The ground never changes, so it is made once.
-  def step_costs(way)
-    @steps ||= {}
-    s = @steps[way]
-    return s if s
-    b = @board
-    s = Array.new(b.w * b.h, 0)
-    c = 0
-    while c < s.size
-      s[c] = b.terrain(c % b.w, c / b.w).move[way] || 0
-      c += 1
+  # As NfRules#spread, but from all goals at once and backwards: a step costs
+  # what the cell it leaves for does.
+  # @native
+  #: (Array[int32], Array[int32], Array[int32], Array[int32], Array[bool], int32) -> void
+  def flood(dist, goals, steps, queue, waits, w)
+    n = dist.size
+    head = 0
+    len = 0
+    while len < goals.size
+      dist[goals[len]] = 0
+      queue[len] = goals[len]
+      waits[goals[len]] = true
+      len += 1
     end
-    @steps[way] = s
-    s
+    while len > 0
+      c = queue[head]
+      head += 1
+      head = 0 if head == n
+      len -= 1
+      waits[c] = false
+      nd = dist[c] + steps[c]         # stepping onto c from a neighbour
+      x = c % w
+      d = 0
+      while d < 4
+        m = -1
+        if d == 0
+          m = c - w if c >= w
+        elsif d == 1
+          m = c + 1 if x < w - 1
+        elsif d == 2
+          m = c + w if c + w < n
+        elsif x > 0
+          m = c - 1
+        end
+        d += 1
+        next if m < 0 || nd >= dist[m] || steps[m] == 0
+        dist[m] = nd
+        next if waits[m]
+        waits[m] = true
+        queue[(head + len) % n] = m
+        len += 1
+      end
+    end
   end
 
   # A unit for an empty factory of ours, or nil. Units that capture while

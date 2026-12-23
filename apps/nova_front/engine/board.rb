@@ -29,6 +29,9 @@ FULL_HOLD = 100    # a base's hold against capture
 
 class NfBoard
   attr_reader :w, :h, :name, :units, :kinds
+  # The board by the cell, for loops over all of it (owner, tile and corners
+  # ask for one): corner_at is what corners gives + the first corner tile * 16.
+  attr_reader :owner_at, :tile_at, :corner_at
 
   # terrain_doc, units_doc, map_doc: the parsed data/terrain.json,
   # data/units.json and maps/*.json.
@@ -66,7 +69,7 @@ class NfBoard
     @h = rows.size
     @w = rows[0].size
     @ground = Array.new(@w * @h, 0)
-    @owner = Array.new(@w * @h, 0)
+    @owner_at = Array.new(@w * @h, 0)
     @hold = Array.new(@w * @h, FULL_HOLD)
     @unit_at = Array.new(@w * @h)
     y = 0
@@ -86,16 +89,17 @@ class NfBoard
     i = 0
     while i < owners.size
       x, y, o = owners[i]
-      @owner[y * @w + x] = o
+      @owner_at[y * @w + x] = o
       i += 1
     end
 
-    @tile = Array.new(@w * @h, 0)
-    @corner = Array.new(@w * @h, 0)
+    @steps = {}
+    @tile_at = Array.new(@w * @h, 0)
+    @corner_at = Array.new(@w * @h, 0)
     i = 0
-    while i < @tile.size
-      @tile[i] = pick_tile(i % @w, i / @w)
-      @corner[i] = pick_corners(i % @w, i / @w)
+    while i < @tile_at.size
+      @tile_at[i] = pick_tile(i % @w, i / @w)
+      @corner_at[i] = pick_corners(i % @w, i / @w)
       i += 1
     end
 
@@ -118,29 +122,56 @@ class NfBoard
   end
 
   def owner(x, y)
-    @owner[y * @w + x]
+    @owner_at[y * @w + x]
   end
 
   # The tile number to draw at x, y (in gfx/tiles.png).
   def tile(x, y)
-    @tile[y * @w + x]
+    @tile_at[y * @w + x]
   end
 
   # The corners to fill at x, y: bit i set = draw tile terrain.corners + i.
   def corners(x, y)
-    @corner[y * @w + x]
+    @corner_at[y * @w + x] & 15
   end
 
   def base?(x, y)
     terrain(x, y).base
   end
 
+  # Every base's cell (y * w + x), found once: the bases never move.
+  def base_cells
+    return @base_cells if @base_cells
+    @base_cells = []
+    c = 0
+    while c < @ground.size
+      @base_cells << c if @grounds[@ground[c]].base
+      c += 1
+    end
+    @base_cells
+  end
+
+  # For one way of moving, the price of stepping onto each cell (0: cannot).
+  # The ground never changes, so it is made once.
+  def step_costs(way)
+    s = @steps[way]
+    return s if s
+    s = Array.new(@ground.size, 0)
+    c = 0
+    while c < s.size
+      s[c] = @grounds[@ground[c]].move[way] || 0
+      c += 1
+    end
+    @steps[way] = s
+    s
+  end
+
   # A base changes hands: its picture follows and its hold is full again.
   def set_owner(x, y, o)
     i = y * @w + x
-    @owner[i] = o
+    @owner_at[i] = o
     @hold[i] = FULL_HOLD
-    @tile[i] = pick_tile(x, y)
+    @tile_at[i] = pick_tile(x, y)
   end
 
   # How much is left before the base at x, y falls (FULL_HOLD untouched).
@@ -204,7 +235,7 @@ class NfBoard
   def hq_of(owner)
     i = 0
     while i < @ground.size
-      return [i % @w, i / @w] if @grounds[@ground[i]].hq && @owner[i] == owner
+      return [i % @w, i / @w] if @grounds[@ground[i]].hq && @owner_at[i] == owner
       i += 1
     end
     nil
@@ -215,7 +246,7 @@ class NfBoard
     sum = 0
     i = 0
     while i < @ground.size
-      sum += @grounds[@ground[i]].income if @owner[i] == owner
+      sum += @grounds[@ground[i]].income if @owner_at[i] == owner
       i += 1
     end
     sum
@@ -238,7 +269,7 @@ class NfBoard
     bases = []
     i = 0
     while i < @ground.size
-      bases.push(@owner[i], @hold[i]) if @grounds[@ground[i]].base
+      bases.push(@owner_at[i], @hold[i]) if @grounds[@ground[i]].base
       i += 1
     end
     us = []
@@ -260,9 +291,9 @@ class NfBoard
     i = 0
     while i < @ground.size
       if @grounds[@ground[i]].base
-        @owner[i] = bases[j]
+        @owner_at[i] = bases[j]
         @hold[i] = bases[j + 1]
-        @tile[i] = pick_tile(i % @w, i / @w)
+        @tile_at[i] = pick_tile(i % @w, i / @w)
         j += 2
       end
       @unit_at[i] = nil
@@ -306,7 +337,7 @@ class NfBoard
     c |= 2 if down && right && joins?(k, x + 1, y + 1)
     c |= 4 if down && left && joins?(k, x - 1, y + 1)
     c |= 8 if up && left && joins?(k, x - 1, y - 1)
-    c
+    k.corners * 16 + c
   end
 
   def joins?(k, x, y)

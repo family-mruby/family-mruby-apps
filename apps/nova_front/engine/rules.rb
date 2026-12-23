@@ -33,8 +33,12 @@ class NfRules
   DY = [-1, 0, 1, 0]
   WOBBLE = 5        # the damage's wobble is 0 .. WOBBLE - 1
   SEEDS = 65535     # the seeds that work: 1 .. SEEDS
+  SHUT = -2         # in spread: a cell with an enemy on it
 
   attr_reader :board, :turn, :day, :last, :winner, :fog
+  # What a search over the board works with (spread here, NfAi#flood): a ring
+  # of cells to look at, and which cells wait in it. Empty between searches.
+  attr_reader :queue, :waits
 
   def initialize(board, seed = 1, fog = false)
     @board = board
@@ -50,6 +54,8 @@ class NfRules
     @taken = [0, 0, 0]
     @fog = fog
     n = board.w * board.h
+    @queue = Array.new(n, 0)
+    @waits = Array.new(n, false)
     @sight = fog ? [nil, Array.new(n, false), Array.new(n, false)] : nil
     update_sight
   end
@@ -57,6 +63,11 @@ class NfRules
   # Does side see the cell x, y? (Always, without fog.)
   def sees?(side, x, y)
     !@fog || @sight[side][y * @board.w + x]
+  end
+
+  # What side sees in the fog, by the cell.
+  def sight_of(side)
+    @sight[side]
   end
 
   def funds(side)
@@ -88,37 +99,69 @@ class NfRules
     b = @board
     w = b.w
     cost = Array.new(w * b.h, -1)
-    start = u.y * w + u.x
-    cost[start] = 0
-    way = u.kind.way
-    limit = u.kind.move
-    queue = [start]
-    qi = 0
-    while qi < queue.size
-      c = queue[qi]
-      qi += 1
-      cx = c % w
-      cy = c / w
-      d = 0
-      while d < 4
-        nx = cx + DX[d]
-        ny = cy + DY[d]
-        if b.inside?(nx, ny)
-          step = b.terrain(nx, ny).move[way]
-          other = b.unit_at(nx, ny)
-          if step && (other.nil? || other.owner == u.owner || !sees?(u.owner, nx, ny))
-            n = ny * w + nx
-            nc = cost[c] + step
-            if nc <= limit && (cost[n] < 0 || nc < cost[n])
-              cost[n] = nc
-              queue << n
-            end
-          end
-        end
-        d += 1
+    shut = []
+    us = b.units
+    i = 0
+    while i < us.size
+      e = us[i]
+      if e.owner != u.owner && sees?(u.owner, e.x, e.y)
+        c = e.y * w + e.x
+        shut << c
+        cost[c] = SHUT
       end
+      i += 1
+    end
+    spread(cost, b.step_costs(u.kind.way), @queue, @waits, u.y * w + u.x, u.kind.move, w)
+    i = 0
+    while i < shut.size
+      cost[shut[i]] = -1
+      i += 1
     end
     cost
+  end
+
+  # From start to all cells no dearer than limit, in cost (-1: not reached,
+  # SHUT: no way through). A cell waits once at most, so the ring is as long
+  # as the board.
+  # @native
+  #: (Array[int32], Array[int32], Array[int32], Array[bool], int32, int32, int32) -> void
+  def spread(cost, steps, queue, waits, start, limit, w)
+    n = cost.size
+    cost[start] = 0
+    queue[0] = start
+    head = 0
+    len = 1
+    while len > 0
+      c = queue[head]
+      head += 1
+      head = 0 if head == n
+      len -= 1
+      waits[c] = false
+      x = c % w
+      d = 0
+      while d < 4
+        m = -1
+        if d == 0
+          m = c - w if c >= w
+        elsif d == 1
+          m = c + 1 if x < w - 1
+        elsif d == 2
+          m = c + w if c + w < n
+        elsif x > 0
+          m = c - 1
+        end
+        d += 1
+        next if m < 0 || steps[m] == 0
+        old = cost[m]
+        nc = cost[c] + steps[m]
+        next if old == SHUT || nc > limit || (old >= 0 && nc >= old)
+        cost[m] = nc
+        next if waits[m]
+        waits[m] = true
+        queue[(head + len) % n] = m
+        len += 1
+      end
+    end
   end
 
   # The cells u goes through to x, y, from where it stands: [x0, y0, x1, y1,
@@ -247,43 +290,53 @@ class NfRules
   def update_sight
     return unless @fog
     b = @board
-    w = b.w
-    side = 1
-    while side <= 2
-      s = @sight[side]
-      i = 0
-      while i < s.size
-        s[i] = false
-        i += 1
-      end
-      side += 1
-    end
-    y = 0
-    while y < b.h
-      x = 0
-      while x < w
-        o = b.base?(x, y) ? b.owner(x, y) : 0
-        see_around(@sight[o], x, y, 1) if o > 0
-        x += 1
-      end
-      y += 1
-    end
+    see_none(@sight[1])
+    see_none(@sight[2])
+    see_bases(@sight[1], @sight[2], b.base_cells, b.owner_at, b.w, b.h)
     us = b.units
     i = 0
     while i < us.size
       u = us[i]
-      see_around(@sight[u.owner], u.x, u.y, u.kind.vision)
+      see_around(@sight[u.owner], b.w, b.h, u.x, u.y, u.kind.vision)
       i += 1
     end
   end
 
-  def see_around(s, cx, cy, r)
-    b = @board
-    w = b.w
+  # @native
+  #: (Array[bool]) -> void
+  def see_none(s)
+    i = 0
+    n = s.size
+    while i < n
+      s[i] = false
+      i += 1
+    end
+  end
+
+  # @native
+  #: (Array[bool], Array[bool], Array[int32], Array[int32], int32, int32) -> void
+  def see_bases(red, blue, bases, owner, w, h)
+    i = 0
+    n = bases.size
+    while i < n
+      c = bases[i]
+      if owner[c] == 1
+        see_around(red, w, h, c % w, c / w, 1)
+      elsif owner[c] == 2
+        see_around(blue, w, h, c % w, c / w, 1)
+      end
+      i += 1
+    end
+  end
+
+  # w, h: the board's size
+  # @native
+  #: (Array[bool], int32, int32, int32, int32, int32) -> void
+  def see_around(s, w, h, cx, cy, r)
     dy = -r
     while dy <= r
       y = cy + dy
-      if y >= 0 && y < b.h
+      if y >= 0 && y < h
         span = r - dy.abs
         x = cx - span
         x = 0 if x < 0

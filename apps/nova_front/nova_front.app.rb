@@ -20,6 +20,9 @@ require NF_ROOT + "ui/sound"
 require NF_ROOT + "ui/net"
 
 class NovaFrontApp < FmrbApp
+  # @rbs @list: Array[int32]
+  # @rbs @busy: Array[bool]
+
   TILE = 16
   SHEET_COLS = 16
   CURSOR_TILE = 12
@@ -103,6 +106,8 @@ class NovaFrontApp < FmrbApp
     @arrow_keys = [FmrbConst::KEY_UP, FmrbConst::KEY_RIGHT, FmrbConst::KEY_DOWN, FmrbConst::KEY_LEFT]
     @ok_keys = [FmrbConst::KEY_ENTER, FmrbConst::KEY_SPACE, FmrbConst::KEY_Z]
     @back_keys = [FmrbConst::KEY_ESC, FmrbConst::KEY_X, FmrbConst::KEY_BACKSPACE]
+    @list = Array.new(VIEW_COLS * 8, 0)    # list_row's: 8 a cell at most
+    @busy = Array.new(VIEW_COLS * VIEW_ROWS, false)
     @held = [false, false, false, false]
     @tapped = [false, false, false, false]
     @ok_tap = false
@@ -1217,19 +1222,99 @@ class NovaFrontApp < FmrbApp
 
   # Every cell the view shows.
   def draw_view
-    y = 0
-    while y < VIEW_ROWS
-      x = 0
-      while x < VIEW_COLS
-        draw_cell(@cam.x + x, @cam.y + y)
-        x += 1
-      end
-      y += 1
-    end
+    draw_cells
     return unless @demo
     t = "デモ（ボタンでタイトルへ）"
     @gfx.fill_rect(VIEW_X + 2, 2, @gfx.text_width(t) + 12, 17, FmrbGfx::BLACK)
     @gfx.draw_text(VIEW_X + 8, 5, t, C_STAR)
+  end
+
+  # draw_cell for all of the view, a row at a time.
+  def draw_cells
+    b = @board
+    w = b.w
+    note_busy
+    fog = @rules.fog
+    marks = @range && (@state == :move || @state == :cpu) ? true : false
+    vy = 0
+    while vy < VIEW_ROWS && @cam.y + vy < b.h
+      n = list_row(vy, (@cam.y + vy) * w + @cam.x, w - @cam.x, b.tile_at, b.corner_at,
+                   fog, fog ? @rules.sight_of(viewer) : @busy, marks, marks ? @range : b.tile_at)
+      i = 0
+      while i < n
+        k = @list[i]
+        if k < 0
+          draw_things(@cam.x - 1 - k, @cam.y + vy, -1 - k, vy)
+        else
+          stamp(k >> 5, k & 31, vy)
+        end
+        i += 1
+      end
+      vy += 1
+    end
+  end
+
+  # Which cells of the view may have more on them than ground and marks, in
+  # @busy.
+  def note_busy
+    us = @board.units
+    i = 0
+    while i < us.size
+      busy(us[i].x, us[i].y)
+      i += 1
+    end
+    i = 0
+    while i < @flash.size
+      busy(@flash[i], @flash[i + 1])
+      i += 2
+    end
+    busy(@cx, @cy)
+    busy(@dest_x, @dest_y) if @state == :act_menu || @state == :aim
+  end
+
+  def busy(bx, by)
+    @busy[(by - @cam.y) * VIEW_COLS + bx - @cam.x] = true if @cam.shows?(bx, by)
+  end
+
+  # What to draw of row vy of the view, in @list, in order: a stamp as tile *
+  # 32 + column, a busy cell's things as -1 - column. Gives how many. first:
+  # the row's first cell; cols: the board's columns from there on.
+  # @native
+  #: (int32, int32, int32, Array[int32], Array[int32], bool, Array[bool], bool, Array[int32]) -> int32
+  def list_row(vy, first, cols, tile, corner, fog, sight, marks, range)
+    n = 0
+    vx = 0
+    while vx < VIEW_COLS && vx < cols
+      c = first + vx
+      @list[n] = tile[c] << 5 | vx
+      n += 1
+      k = corner[c]
+      if k & 15 != 0                 # a lava lake's inner corners
+        i = 0
+        while i < 4
+          if k & (1 << i) != 0
+            @list[n] = ((k >> 4) + i) << 5 | vx
+            n += 1
+          end
+          i += 1
+        end
+      end
+      if fog && !sight[c]
+        @list[n] = FOG_MARK << 5 | vx
+        n += 1
+      end
+      if marks && range[c] >= 0
+        @list[n] = MOVE_MARK << 5 | vx
+        n += 1
+      end
+      if @busy[vy * VIEW_COLS + vx]
+        @busy[vy * VIEW_COLS + vx] = false
+        @list[n] = -1 - vx
+        n += 1
+      end
+      vx += 1
+    end
+    n
   end
 
   # A sky of fixed stars over black.
@@ -1296,6 +1381,11 @@ class NovaFrontApp < FmrbApp
     end
     stamp(FOG_MARK, vx, vy) if @rules.fog && !seen?(bx, by)
     stamp(MOVE_MARK, vx, vy) if @range && (@state == :move || @state == :cpu) && @range[by * @board.w + bx] >= 0
+    draw_things(bx, by, vx, vy)
+  end
+
+  # What is on a cell: the unit and its health, a hit's flash, the cursor.
+  def draw_things(bx, by, vx, vy)
     u = unit_shown(bx, by)
     stamp(AIM_MARK, vx, vy) if @state == :aim && u && aimed?(u)
     draw_unit(u, VIEW_X + vx * TILE, vy * TILE) if u
