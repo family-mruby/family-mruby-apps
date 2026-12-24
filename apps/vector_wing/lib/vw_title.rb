@@ -23,6 +23,7 @@ class VwTitle
              ["Z / Space", "撃つ（押し続けで連射）"],
              ["X", "ボム（1機に2発、敵と弾を一掃）"],
              ["P / Esc", "一時停止"],
+             ["パッド", "×＝撃つ  ○＝ボム  Start＝一時停止"],
              nil,
              "門をくぐるか、編隊を5機とも倒すと、",
              "シールドを戻すリングが出ます。",
@@ -31,6 +32,7 @@ class VwTitle
              ["Z / Space", "shoot (hold for more)"],
              ["X", "bomb (2 a ship: clears the sky)"],
              ["P / Esc", "pause"],
+             ["Gamepad", "CROSS shoot  CIRCLE bomb  START pause"],
              nil,
              "Fly through a gate, or down all five of a",
              "formation, for a ring that gives back a shield.",
@@ -160,6 +162,6 @@ class VwTitle
       i += 1
     end
     g.set_font(:default) if @ja
-    @app.center(g, 212, "ENTER: BACK", 0x9B)
+    @app.center(g, 212, "#{@app.ok_name}: BACK", 0x9B)
   end
 end

@@ -14,10 +14,10 @@
 #
 # What a game may count on (the files, the event words, the save) is
 # doc/contract.md; RD_ENGINE_VERSION is this app's app_version.
-RD_ENGINE_VERSION = "1.3.6"
+RD_ENGINE_VERSION = "1.3.7"
 # where this engine is (FmrbApp.app_dir_of; firmware before it has none: /app/usr)
 RD_ENGINE_DIR = ((FmrbApp.respond_to?(:app_dir_of) && FmrbApp.app_dir_of("rd_engine")) || "/app/usr/rd_engine") + "/"
-%w[json bin items spells scenario party game save map view window panes walk people script_view event effects battle stage menu shop sound title world].each do |name|
+%w[json bin items spells scenario party game save map view window panes walk people script_view event effects battle stage menu shop sound title world pad_keys].each do |name|
   require RD_ENGINE_DIR + "engine/" + name
 end
 
@@ -32,6 +32,7 @@ class RdGameApp < FmrbApp
     @ok_keys = [FmrbConst::KEY_ENTER, FmrbConst::KEY_KP_ENTER, FmrbConst::KEY_SPACE, FmrbConst::KEY_Z]
     @cancel_keys = [FmrbConst::KEY_ESC, FmrbConst::KEY_X]
     @held = [false, false, false, false]
+    @pad = PadKeys.new(self)
     @last_dir = nil      # the arrow pressed last
     @tap = nil           # an arrow pressed since the last call
     @ok = false
@@ -54,7 +55,7 @@ class RdGameApp < FmrbApp
 
   def on_event(ev)
     t = ev[:type]
-    return unless t == :key_down || t == :key_up
+    return @pad.event(ev) unless t == :key_down || t == :key_up
     code = ev[:scancode]
     d = @arrow_keys.index(code)
     if d
@@ -67,6 +68,14 @@ class RdGameApp < FmrbApp
     elsif t == :key_down
       @ok = true if @ok_keys.index(code)
       @cancel = true if @cancel_keys.index(code)
+    end
+  end
+
+  # The key a gamepad's button is (PadKeys asks).
+  def pad_key(b)
+    case b
+    when FmrbConst::GP_CIRCLE, FmrbConst::GP_START then FmrbConst::KEY_ENTER
+    when FmrbConst::GP_CROSS, FmrbConst::GP_TRIANGLE then FmrbConst::KEY_ESC
     end
   end
 

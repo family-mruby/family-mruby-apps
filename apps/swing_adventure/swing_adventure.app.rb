@@ -35,6 +35,7 @@ require RR_DIR + "lib/rr_things"
 require RR_DIR + "lib/rr_records"
 require RR_DIR + "lib/rr_title"
 require RR_DIR + "lib/rr_sound"
+require RR_DIR + "lib/pad_keys"
 
 class SwingAdventureApp < FmrbApp
   FRAME_MS = 33
@@ -72,6 +73,8 @@ class SwingAdventureApp < FmrbApp
     make_layers
     make_front
     @held = {}
+    @pad = PadKeys.new(self)
+    @by_pad = false             # the last press was the gamepad's: which names the screens show
     @debug = false
     set = app_settings
     @testing = set["debug"] == true
@@ -294,12 +297,22 @@ class SwingAdventureApp < FmrbApp
     w = n >= 0 ? @map.words[n] : nil
     return @sign_s.move(-600, -600) if w.nil?
     t = @ja ? w[0] : (w[1] || w[0])
+    t = pad_words(t) if @by_pad
     @sign.draw do |g|
       g.fill_rect(0, 0, SIGN_W, 18, 0x44)
       g.draw_rect(0, 0, SIGN_W, 18, 0xD1)
       write(g, SIGN_W, 3, t, 0xFF)
     end
     @sign_s.move((W - SIGN_W) / 2, 32)
+  end
+
+  # A sign's words with the gamepad's names in place of the keys'.
+  def pad_words(t)
+    # split and join: String#sub puts the new text at the wrong place after
+    # Japanese (firmware 3.8.0)
+    t = t.split("Z").join(@ja ? "×" : "Cross")
+    t = t.split("X").join(@ja ? "○" : "Circle")
+    @ja ? t.split("矢印").join("十字キー") : t
   end
 
   # A line of Japanese or English in the middle of w dots, from x on.
@@ -342,6 +355,11 @@ class SwingAdventureApp < FmrbApp
     when :key_down
       sc = ev[:scancode]
       return if @held[sc]
+      if @by_pad != (ev[:pad] == true)
+        @by_pad = !@by_pad
+        @sign_n = -2                       # a sign in view is written again
+        @title.words(@sound.on) if @mode == :title
+      end
       @held[sc] = true
       return key_in_title(sc) if @mode == :title
       return key_in_panel(sc) if @mode != :play
@@ -363,14 +381,36 @@ class SwingAdventureApp < FmrbApp
       end
     when :key_up
       @held[ev[:scancode]] = false
+    else
+      @pad.event(ev)
     end
   end
+
+  # The key a gamepad's button is (PadKeys asks).
+  def pad_key(b)
+    case b
+    when FmrbConst::GP_CROSS then @mode == :play || @mode == :title ? FmrbConst::KEY_Z : nil
+    when FmrbConst::GP_CIRCLE then @mode == :play ? FmrbConst::KEY_X : FmrbConst::KEY_ENTER
+    when FmrbConst::GP_SQUARE
+      if @mode == :play then FmrbConst::KEY_X
+      elsif @mode == :title then FmrbConst::KEY_S
+      end
+    when FmrbConst::GP_R1 then @mode == :play ? FmrbConst::KEY_X : nil
+    when FmrbConst::GP_START then @mode == :play ? FmrbConst::KEY_P : FmrbConst::KEY_ENTER
+    when FmrbConst::GP_SELECT then @mode == :play ? FmrbConst::KEY_R : FmrbConst::KEY_ESC
+    end
+  end
+
+  # What the screens call the keys that go on, go back and turn the sound.
+  def ok_name = @by_pad ? "Start" : "Enter"
+  def back_name = @by_pad ? "Select" : "Esc"
+  def sound_name = @by_pad ? (@ja ? "□" : "Square") : "S"
 
   def pause
     @mode = :pause
     @paused_at = Machine.board_millis
     @sound.pause
-    panel([[@ja ? "一時停止" : "PAUSE", 0xFC], ["", 0], [@ja ? "Enter  つづける" : "Enter  go on", 0xFF], [@ja ? "Esc  タイトルへ" : "Esc  to the title", 0xFF]])
+    panel([[@ja ? "一時停止" : "PAUSE", 0xFC], ["", 0], ["#{ok_name}  #{@ja ? "つづける" : "go on"}", 0xFF], ["#{back_name}  #{@ja ? "タイトルへ" : "to the title"}", 0xFF]])
   end
 
   def key_in_title(sc)
@@ -433,7 +473,7 @@ class SwingAdventureApp < FmrbApp
              [(@ja ? "コイン  " : "Coins  ") + "#{w.got_coins} / #{@map.coins.size / 2}", 0xFF],
              [(@ja ? "隠し宝  " : "Jewels  ") + "#{w.got_jewels} / #{@map.jewels.size / 2}", 0xFF],
              [(@ja ? "やられた回数  " : "Falls  ") + @falls.to_s, 0xFF],
-             [n < STAGES.size ? (@ja ? "Enter  次のステージへ" : "Enter  next stage") : (@ja ? "Enter  つぎへ" : "Enter  go on"), 0xB6]]
+             ["#{ok_name}  " + (n < STAGES.size ? (@ja ? "次のステージへ" : "next stage") : (@ja ? "つぎへ" : "go on")), 0xB6]]
     panel(lines)
     GC.start
   end
@@ -458,7 +498,7 @@ class SwingAdventureApp < FmrbApp
              [(@ja ? "コイン  " : "Coins  ") + "#{coins} / #{all}", 0xFF],
              [(@ja ? "隠し宝  " : "Jewels  ") + "#{jewels} / #{STAGES.size * 3}", 0xFF],
              [(@ja ? "今回やられた回数  " : "Falls this time  ") + @all_falls.to_s, 0xFF],
-             [@ja ? "Enter  タイトルへ" : "Enter  to the title", 0xDB]]
+             ["#{ok_name}  #{@ja ? "タイトルへ" : "to the title"}", 0xDB]]
     i = 0
     while i < lines.size
       t = lines[i][0]

@@ -51,6 +51,8 @@
     "help_turn": {"ja": "←→|向きを変える", "en": "←→|turn"},
     "help_act": {"ja": "C  F|呪文・探す", "en": "C  F|spell, search"},
     "help_panel": {"ja": "Tab|地図・仲間", "en": "Tab|map / party"},
+    "help_act_pad": {"ja": "△  ○|呪文・探す", "en": "△  ○|spell, search"},
+    "help_panel_pad": {"ja": "□|地図・仲間", "en": "□|map / party"},
     "found_nothing": {"ja": "辺りを探したが、何も見つからない。", "en": "You search, but find nothing."},
     "dark": {"ja": "真っ暗で何も見えない。", "en": "It is pitch dark."},
     "quiet": {"ja": "空気が重い。呪文が封じられた。", "en": "The air is heavy. No spells here."},

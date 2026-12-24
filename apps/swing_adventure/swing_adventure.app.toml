@@ -5,7 +5,7 @@ default_window_mode = "fullscreen"
 
 # Keys the store reads.
 app_id = "swing_adventure"
-app_version = "1.0.0"
+app_version = "1.1.0"
 app_author = "Family mruby"
 app_description = "A side-scrolling action game: a fox in a hat swings through ruins on a rope. Three stages, hidden jewels and a stone guardian at the end"
 app_description_ja = "帽子の狐が縄で振れて遺跡を進む横スクロールアクション。全3ステージ、隠し宝と、最後に石の番人"

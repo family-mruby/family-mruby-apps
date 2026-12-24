@@ -89,7 +89,7 @@ class RrTitle
         row(g, i, 22 + i * 16)
         i += 1
       end
-      put(g, 10, 74, "Enter 始める   S 音 #{sound ? "あり" : "なし"}   Esc やめる", "Enter start  S sound #{sound ? "on" : "off"}  Esc quit", 0xDB)
+      put(g, 10, 74, "#{@app.ok_name} 始める   #{@app.sound_name} 音 #{sound ? "あり" : "なし"}   #{@app.back_name} やめる", "#{@app.ok_name} play  #{@app.sound_name} sound #{sound ? "on" : "off"}  #{@app.back_name} quit", 0xDB)
     end
   end
 

@@ -411,7 +411,7 @@
     },
     {
       "id": "dungeon_tale",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "name": "Dungeon Tale",
       "name_ja": "Dungeon Tale",
       "description": "A first-person dungeon RPG: lead a party of four through a stone maze, fight monsters, and grow stronger in town",
@@ -428,7 +428,7 @@
       "stage": "dev",
       "sd_ok": true,
       "base": "apps/dungeon_tale/",
-      "sha256": "7a3fa857ff7607a8c7fcbc5cf6b42c63f9c973c27e2004568b99912224f62330",
+      "sha256": "b1591a72a7406e2b61cd15cb200a52c7305ed4eb253cdeeec970a4a707f63ea9",
       "images": [
         {
           "path": "dungeon_tale.png",
@@ -442,7 +442,7 @@
         },
         {
           "path": "dungeon_tale.app.rb",
-          "size": 9005
+          "size": 9672
         },
         {
           "path": "engine/battle.rb",
@@ -475,6 +475,10 @@
         {
           "path": "engine/layout.rb",
           "size": 3552
+        },
+        {
+          "path": "engine/pad_keys.rb",
+          "size": 2182
         },
         {
           "path": "engine/party.rb",
@@ -538,7 +542,7 @@
         },
         {
           "path": "scenario/scenario.json",
-          "size": 8609
+          "size": 8775
         }
       ]
     },
@@ -1044,7 +1048,7 @@
     },
     {
       "id": "nova_front",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "name": "Nova Front",
       "name_ja": "ノヴァ戦線",
       "description": "A turn-based tactics game of a future army: take bases, earn funds, build units and break the enemy's headquarters",
@@ -1061,7 +1065,7 @@
       "stage": "dev",
       "sd_ok": true,
       "base": "apps/nova_front/",
-      "sha256": "9dca4e8088ac54af19ed539ab203048e786a891f14e0a9bd9278414f08f090b6",
+      "sha256": "4e1ec5a0e1196e9fdd0248a77504d1eb894a706c1b71aff6f87c69a92c5f2bd5",
       "images": [
         {
           "path": "nova_front.png",
@@ -1075,7 +1079,7 @@
         },
         {
           "path": "nova_front.app.rb",
-          "size": 49366
+          "size": 49981
         },
         {
           "path": "engine/ai.rb",
@@ -1096,6 +1100,10 @@
         {
           "path": "ui/net.rb",
           "size": 9361
+        },
+        {
+          "path": "ui/pad_keys.rb",
+          "size": 2182
         },
         {
           "path": "ui/sound.rb",
@@ -1307,7 +1315,7 @@
     },
     {
       "id": "rd_engine",
-      "version": "1.3.6",
+      "version": "1.3.7",
       "name": "RPG Engine",
       "name_ja": "RPGエンジン",
       "description": "The engine the RPG games made with the RPG editor run on (RPG Demo and others). Installed with them; opened by itself it only says what it is",
@@ -1323,7 +1331,7 @@
       "stage": "dev",
       "sd_ok": true,
       "base": "apps/rd_engine/",
-      "sha256": "ee055e4c514ab1c9d2a5f101b234dbfac0fc8e50d3ff92bb879f0e5b78c8d3b6",
+      "sha256": "41abc0b5c99008dcec29761a0067e90920853765b9eb04264f093fb44630c770",
       "images": [
         {
           "path": "rd_engine.png",
@@ -1341,7 +1349,7 @@
         },
         {
           "path": "rd_engine.rb",
-          "size": 3839
+          "size": 4139
         },
         {
           "path": "engine/battle.rb",
@@ -1378,6 +1386,10 @@
         {
           "path": "engine/menu.rb",
           "size": 8723
+        },
+        {
+          "path": "engine/pad_keys.rb",
+          "size": 2182
         },
         {
           "path": "engine/panes.rb",
@@ -2181,7 +2193,7 @@
     },
     {
       "id": "swing_adventure",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "name": "Swing Adventure",
       "name_ja": "スイングアドベンチャー",
       "description": "A side-scrolling action game: a fox in a hat swings through ruins on a rope. Three stages, hidden jewels and a stone guardian at the end",
@@ -2197,7 +2209,7 @@
       "min_os": "3.8.0",
       "sd_ok": true,
       "base": "apps/swing_adventure/",
-      "sha256": "b48bc803ea35b1dda80338a9d46cf9bfa86ba7bfdbb115aae1300c65ad91e121",
+      "sha256": "189f80145ee51312a9afd0f45c54c14e5d9460e63b70dc96145f248202c84460",
       "images": [
         {
           "path": "swing_adventure.png",
@@ -2211,7 +2223,11 @@
         },
         {
           "path": "swing_adventure.app.rb",
-          "size": 25162
+          "size": 26835
+        },
+        {
+          "path": "lib/pad_keys.rb",
+          "size": 2182
         },
         {
           "path": "lib/rr_art.rb",
@@ -2251,7 +2267,7 @@
         },
         {
           "path": "lib/rr_title.rb",
-          "size": 3723
+          "size": 3804
         },
         {
           "path": "lib/rr_world.rb",
@@ -2343,7 +2359,7 @@
         },
         {
           "path": "data/stage1.txt",
-          "size": 10211
+          "size": 10198
         },
         {
           "path": "data/stage2.txt",
@@ -2461,7 +2477,7 @@
     },
     {
       "id": "vector_wing",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "name": "Vector Wing",
       "name_ja": "ベクターウイング",
       "description": "A wireframe 3D rail shooter: fly over the plains, through a belt of rocks and down the fortress's trench. Three stages, three bosses, about 10 minutes",
@@ -2477,7 +2493,7 @@
       "min_os": "3.8.0",
       "sd_ok": true,
       "base": "apps/vector_wing/",
-      "sha256": "a55eb868404dbc454b92736a5bee6c422cbebd7ade4924f464092afd21101a4d",
+      "sha256": "8a4d4504ddeea8b8a7b77be93e05bfd195c3ce0adacba6441f6743538521db6b",
       "images": [
         {
           "path": "vector_wing.png",
@@ -2491,7 +2507,11 @@
         },
         {
           "path": "vector_wing.app.rb",
-          "size": 38784
+          "size": 39768
+        },
+        {
+          "path": "lib/pad_keys.rb",
+          "size": 2182
         },
         {
           "path": "lib/vw_boss.rb",
@@ -2519,7 +2539,7 @@
         },
         {
           "path": "lib/vw_title.rb",
-          "size": 4929
+          "size": 5085
         },
         {
           "path": "lib/vw_trench.rb",

@@ -30,6 +30,7 @@ require VW_DIR + "lib/vw_trench"
 require VW_DIR + "lib/vw_ending"
 require VW_DIR + "lib/vw_sound"
 require VW_DIR + "lib/vw_title"
+require VW_DIR + "lib/pad_keys"
 
 # One enemy: its kind, where it is, where it started (bx, by), and its clock
 # (t counts frames; below 0 it is waiting its turn in a formation). vx and vy
@@ -191,6 +192,8 @@ class VectorWingApp < FmrbApp
     @fxp = 0
     @ret = Array.new(32, 0)
     @held = {}
+    @pad = PadKeys.new(self)
+    @by_pad = false             # the last press was the gamepad's: which names the screens show
     @debug = false
     @tick = 0
     @scroll = 0
@@ -490,6 +493,7 @@ class VectorWingApp < FmrbApp
     case ev[:type]
     when :key_down
       sc = ev[:scancode]
+      @by_pad = ev[:pad] == true
       return @title.key(sc) if @mode == :title
       return paused_key(sc) if @paused
       @held[sc] = true
@@ -515,8 +519,26 @@ class VectorWingApp < FmrbApp
       end
     when :key_up
       @held[ev[:scancode]] = false
+    else
+      @pad.event(ev)
     end
   end
+
+  # The key a gamepad's button is (PadKeys asks).
+  def pad_key(b)
+    flying = @mode != :title && !@paused && !@over && !@clear && !@ending.on
+    case b
+    when FmrbConst::GP_CROSS, FmrbConst::GP_R1 then flying || @mode == :title ? FmrbConst::KEY_Z : nil
+    when FmrbConst::GP_SQUARE then flying ? FmrbConst::KEY_X : nil
+    when FmrbConst::GP_CIRCLE then flying ? FmrbConst::KEY_X : FmrbConst::KEY_ENTER
+    when FmrbConst::GP_START then flying ? FmrbConst::KEY_P : FmrbConst::KEY_ENTER
+    when FmrbConst::GP_SELECT then flying ? nil : FmrbConst::KEY_ESC
+    end
+  end
+
+  # What the screens call the keys that go on and go back.
+  def ok_name = @by_pad ? "START" : "ENTER"
+  def back_name = @by_pad ? "SELECT" : "ESC"
 
   def paused_key(sc)
     case sc
@@ -1394,7 +1416,7 @@ class VectorWingApp < FmrbApp
     center(g, 110, "SHIPS #{@lives} x #{SHIP_BONUS}", 0xB6)
     center(g, 124, "CONTINUED", 0x6D) if @continued
     center(g, 142, "RANK  #{rank}", 0x1F)
-    center(g, 162, "ENTER: TITLE", 0x9B)
+    center(g, 162, "#{ok_name}: TITLE", 0x9B)
   end
 
   def draw_hud(g, n)
@@ -1444,20 +1466,20 @@ class VectorWingApp < FmrbApp
       center(g, 98, "ENEMIES #{@killed} / #{@appeared}", 0xB6)
       center(g, 112, @gates_all > 0 ? "GATES #{@gates} / #{@gates_all}" : "ROCKS #{@rocks}", 0xB6)
       center(g, 126, "SHIELD +2", 0x7E)
-      center(g, 150, "ENTER: NEXT STAGE", 0x9B)
+      center(g, 150, "#{ok_name}: NEXT STAGE", 0x9B)
     end
     if @over
       center(g, @h / 2 - 12, "GAME OVER", 0xFF)
-      center(g, @h / 2 + 4, "ENTER: CONTINUE", 0xB6)
+      center(g, @h / 2 + 4, "#{ok_name}: CONTINUE", 0xB6)
       center(g, @h / 2 + 18, "(SCORE GOES BACK TO 0)", 0x6D)
-      center(g, @h / 2 + 32, "ESC: TITLE", 0xB6)
+      center(g, @h / 2 + 32, "#{back_name}: TITLE", 0xB6)
     end
     if @paused
       g.fill_rect(@w / 2 - 70, 84, 140, 62, 0)
       g.draw_rect(@w / 2 - 70, 84, 140, 62, 0x9B)
       center(g, 94, "PAUSE", 0xFF)
-      center(g, 112, "ENTER: GO ON", 0xB6)
-      center(g, 126, "ESC: TITLE", 0xB6)
+      center(g, 112, "#{ok_name}: GO ON", 0xB6)
+      center(g, 126, "#{back_name}: TITLE", 0xB6)
     end
     if @debug
       g.draw_text(4, @h - 26, "fps #{@fps}  ms #{@avg} max #{@top}  lines #{n}  t #{@st}", 0xB6)

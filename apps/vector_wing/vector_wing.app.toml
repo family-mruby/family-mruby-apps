@@ -5,7 +5,7 @@ default_window_mode = "fullscreen"
 
 # Keys the store reads.
 app_id = "vector_wing"
-app_version = "1.0.0"
+app_version = "1.1.0"
 app_author = "Family mruby"
 app_description = "A wireframe 3D rail shooter: fly over the plains, through a belt of rocks and down the fortress's trench. Three stages, three bosses, about 10 minutes"
 app_description_ja = "線で描いた立体シューティング。平原、岩の帯、要塞の溝を飛ぶ全3ステージ、ボス3体、通して約10分"

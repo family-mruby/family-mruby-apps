@@ -18,6 +18,7 @@ NF_ROOT = (FmrbApp.respond_to?(:app_dir) ? FmrbApp.app_dir : "/app/usr/nova_fron
 %w[json board rules ai].each { |n| require NF_ROOT + "engine/" + n }
 require NF_ROOT + "ui/sound"
 require NF_ROOT + "ui/net"
+require NF_ROOT + "ui/pad_keys"
 
 class NovaFrontApp < FmrbApp
   # @rbs @list: Array[int32]
@@ -110,6 +111,8 @@ class NovaFrontApp < FmrbApp
     @busy = Array.new(VIEW_COLS * VIEW_ROWS, false)
     @held = [false, false, false, false]
     @tapped = [false, false, false, false]
+    @pad = PadKeys.new(self)
+    @by_pad = false             # the last press was the gamepad's: which names the screens show
     @ok_tap = false
     @back_tap = false
     @repeat_at = 0
@@ -221,7 +224,7 @@ class NovaFrontApp < FmrbApp
     @cursor_on = false
     @gfx.clear(FmrbGfx::BLACK)
     draw_view
-    draw_panel("マップを選ぶ", "Esc で戻る", @map_items, @map_i)
+    draw_panel("マップを選ぶ", "#{back_name} で戻る", @map_items, @map_i)
     @gfx.present
     tidy                           # the board shown before
   end
@@ -279,7 +282,7 @@ class NovaFrontApp < FmrbApp
     sub = if @net_note
             @net_note
           elsif @net.connected?
-            "つながっています（Esc で戻る）"
+            "つながっています（#{back_name} で戻る）"
           else
             r = @net.reason
             r.empty? ? "つないでいます…" : "つながりません: #{r}"
@@ -319,7 +322,7 @@ class NovaFrontApp < FmrbApp
     @cursor_on = false
     draw_view
     draw_bar
-    band(text, C_DIM, "Enter でタイトルへ")
+    band(text, C_DIM, "#{ok_name} でタイトルへ")
     @gfx.present
   end
 
@@ -379,8 +382,9 @@ class NovaFrontApp < FmrbApp
   # Only notes the keys; on_update acts (on_event runs on a smaller stack).
   def on_event(ev)
     t = ev[:type]
-    return unless t == :key_down || t == :key_up
+    return @pad.event(ev) unless t == :key_down || t == :key_up
     down = t == :key_down
+    @by_pad = ev[:pad] == true if down
     code = ev[:scancode]
     i = 0
     while i < 4
@@ -394,6 +398,18 @@ class NovaFrontApp < FmrbApp
     @ok_tap = true if @ok_keys.include?(code)
     @back_tap = true if @back_keys.include?(code)
   end
+
+  # The key a gamepad's button is (PadKeys asks).
+  def pad_key(b)
+    case b
+    when FmrbConst::GP_CIRCLE, FmrbConst::GP_START then FmrbConst::KEY_ENTER
+    when FmrbConst::GP_CROSS then FmrbConst::KEY_ESC
+    end
+  end
+
+  # What the screens call the keys that go on and go back.
+  def ok_name = @by_pad ? "○" : "Enter"
+  def back_name = @by_pad ? "×" : "Esc"
 
   # The Link (ui/net.rb) calls this after every connect.
   def link_up(link)
@@ -803,7 +819,7 @@ class NovaFrontApp < FmrbApp
     if @net.quiet?(now) && !@net_waiting
       @net_waiting = true
       draw_view
-      band("相手を待っています", C_DIM, "Esc でやめる")
+      band("相手を待っています", C_DIM, "#{back_name} でやめる")
       @gfx.present
     end
     @cpu_next = now + FRAME_MS * 5
@@ -1181,7 +1197,7 @@ class NovaFrontApp < FmrbApp
       end
       r += 1
     end
-    t = "Enter でタイトルへ"
+    t = "#{ok_name} でタイトルへ"
     @gfx.draw_text(213 - @gfx.text_width(t) / 2, y + 132, t, C_DIM)
     @gfx.present
   end

@@ -11,7 +11,7 @@ task_stack_kb = 32
 
 # Keys the store reads.
 app_id = "dungeon_tale"
-app_version = "0.1.2"
+app_version = "0.1.3"
 app_author = "kishima"
 app_description = "A first-person dungeon RPG: lead a party of four through a stone maze, fight monsters, and grow stronger in town"
 app_description_ja = "4人のパーティで石の迷宮を一人称で探索し、魔物と戦い、町で鍛えるダンジョン RPG"

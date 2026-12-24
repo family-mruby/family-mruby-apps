@@ -5,7 +5,7 @@
 # scenario/.
 # (where this app is: FmrbApp.app_dir; firmware before it has none: /app/usr/dungeon_tale)
 DT_ROOT = (FmrbApp.respond_to?(:app_dir) ? FmrbApp.app_dir : "/app/usr/dungeon_tale") + "/"
-%w[json layout floor party battle camp town shop save dsl event game scenario view ui].each do |name|
+%w[json layout floor party battle camp town shop save dsl event game scenario view ui pad_keys].each do |name|
   require DT_ROOT + "engine/" + name
 end
 
@@ -42,6 +42,7 @@ class DungeonTaleApp < FmrbApp
   # Played with the keyboard alone, as the old dungeon games were. While
   # walking, the keys are listed where a menu would be.
   HELP = ["help_walk", "help_turn", "help_act", "help_panel"]
+  PAD_HELP = ["help_walk", "help_turn", "help_act_pad", "help_panel_pad"]
 
   def on_create
     FmrbApp.set_cursor_visible(false)      # played with keys only
@@ -60,11 +61,13 @@ class DungeonTaleApp < FmrbApp
     @party_panel = DtPartyPanel.new(@gfx, PANEL_X, PANEL_Y, PANEL_W, tags)
     @show_party = false
     @menu_pad = DtMenuPad.new(@gfx, PANEL_X, PAD_Y, PANEL_W, PAD_H)
+    @pad = PadKeys.new(self)
+    @by_pad = false                       # the last press was the gamepad's
     @menu_labels = nil                    # the menu the cursor belongs to
     @next_step = 0
     @cursor = 0
     @words = {}
-    (["yes", "no", "next", "back", "over"] + HELP).each { |k| @words[k] = sc.text(k) }
+    (["yes", "no", "next", "back", "over"] + HELP + PAD_HELP).each { |k| @words[k] = sc.text(k) }
     @game.start
     clear_user_area(FmrbGfx::BLACK)
     draw_all
@@ -87,7 +90,25 @@ class DungeonTaleApp < FmrbApp
   end
 
   def on_event(ev)
-    key(ev[:scancode]) if ev[:type] == :key_down
+    case ev[:type]
+    when :key_down
+      @by_pad = ev[:pad] == true
+      key(ev[:scancode])
+    when :key_up
+      return
+    else
+      @pad.event(ev)
+    end
+  end
+
+  # The key a gamepad's button is (PadKeys asks).
+  def pad_key(b)
+    case b
+    when FmrbConst::GP_CIRCLE, FmrbConst::GP_START then FmrbConst::KEY_ENTER
+    when FmrbConst::GP_CROSS then FmrbConst::KEY_ESC
+    when FmrbConst::GP_TRIANGLE then FmrbConst::KEY_C
+    when FmrbConst::GP_SQUARE then FmrbConst::KEY_P
+    end
   end
 
   private
@@ -267,7 +288,7 @@ class DungeonTaleApp < FmrbApp
   # The walking keys, one line each: "keys|what they do".
   def draw_keys
     @gfx.draw_rect(PANEL_X, PAD_Y, PANEL_W, PAD_H, C_BOX)
-    HELP.each_with_index do |k, i|
+    (@by_pad ? PAD_HELP : HELP).each_with_index do |k, i|
       keys, what = @words[k].split("|")
       y = PAD_Y + 5 + i * LINE_H
       @gfx.draw_text(PANEL_X + 8, y, keys, C_TEXT)
