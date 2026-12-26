@@ -178,7 +178,7 @@ class VideoPlayApp < FmrbApp
     if hit == BTN_OPEN
       @message = "pick a file (SD is under /mnt/sd)"
       draw_status
-      request_file_select("open")
+      ask_file
       return
     end
 
@@ -194,6 +194,14 @@ class VideoPlayApp < FmrbApp
       return
     end
     draw_status
+  end
+
+  # The file dialog, with only the movies listed where it can do that (after
+  # Family mruby 3.8.0); the older ones know no types: and list every file.
+  def ask_file
+    request_file_select("open", types: ["mjpg", "mjpeg"])
+  rescue ArgumentError
+    request_file_select("open")
   end
 
   # The picture arrives on its own; this only refreshes the counters, and

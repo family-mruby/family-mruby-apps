@@ -451,9 +451,9 @@ F	sounds/stage2.fmsq	6339
 F	sounds/stage3.fmsq	8969
 F	sounds/title.fmsq	8459
 I	vector_wing.png	4058
-A	video_play	1.0.0	VideoPlay	動画再生	Plays a video file (bring your own)	動画のファイルを再生する (動画は自分で用意する)	media	Family mruby	modern					c161a781dbedb3e4635c533ab33a061324ad51de5c18601750a590b2f42a9030	apps/video_play/				3.5.2			1
+A	video_play	1.0.1	VideoPlay	動画再生	Plays a video file (bring your own)	動画のファイルを再生する (動画は自分で用意する)	media	Family mruby	modern					320cf0fdeb9fdec4ca62444016928a132b898dcf43ffed14be7f07cbc2d14a57	apps/video_play/				3.5.2			1
 F	video_play.app.toml	655
-F	video_play.app.rb	6221
+F	video_play.app.rb	6490
 I	video_play.png	1579
 A	walk_scroller	1.0.1	Walk Scroller	歩いて進む	Scenery that scrolls with each step of a step sensor (Asterism)	歩数センサの一歩ごとに景色が進む (Asterism)	iot	Family mruby	modern					ad60754ee372ac58e2ed19e7911349a25eb541a120044adbd48ca2519331c015	apps/walk_scroller/				3.5.2			1
 F	walk_scroller.app.toml	732

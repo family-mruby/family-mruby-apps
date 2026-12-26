@@ -2581,7 +2581,7 @@
     },
     {
       "id": "video_play",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "name": "VideoPlay",
       "name_ja": "動画再生",
       "description": "Plays a video file (bring your own)",
@@ -2596,7 +2596,7 @@
       "min_os": "3.5.2",
       "sd_ok": true,
       "base": "apps/video_play/",
-      "sha256": "c161a781dbedb3e4635c533ab33a061324ad51de5c18601750a590b2f42a9030",
+      "sha256": "320cf0fdeb9fdec4ca62444016928a132b898dcf43ffed14be7f07cbc2d14a57",
       "images": [
         {
           "path": "video_play.png",
@@ -2610,7 +2610,7 @@
         },
         {
           "path": "video_play.app.rb",
-          "size": 6221
+          "size": 6490
         }
       ]
     },
