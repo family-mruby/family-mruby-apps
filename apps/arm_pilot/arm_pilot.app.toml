@@ -21,4 +21,4 @@ app_env = ["modern"]
 app_min_os = "3.8.1"     # on_blur, also on the way out of the full screen
 app_license = "MIT"
 app_source = "https://github.com/family-mruby/family-mruby-apps"
-app_files = ["picture.rb", "screen.rb", "shapes.rb", "solids.rb", "stick.rb", "words.rb"]
+app_files = ["big_text.rb", "picture.rb", "screen.rb", "shapes.rb", "solids.rb", "stick.rb", "words.rb"]

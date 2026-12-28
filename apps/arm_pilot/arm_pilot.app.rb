@@ -32,7 +32,8 @@
 # faces. The 3D one goes by the angles the arm publishes ten times a second
 # and is drawn in pieces between two jogs, so that it does not hold them up.
 #
-# stick.rb: what is held; screen.rb: the screen; picture.rb: the 3D picture;
+# stick.rb: what is held; screen.rb: the screen, big_text.rb: its font in the full
+# screen; picture.rb: the 3D picture;
 # solids.rb: where the arm's parts are; shapes.rb: what they look like; words.rb:
 # the words in English and Japanese.
 ARM_PILOT_DIR = FmrbApp.app_dir # /app/usr/arm_pilot, or on the SD card
@@ -628,4 +629,5 @@ class ArmPilotApp < FmrbApp
 end
 
 require "#{ARM_PILOT_DIR}/words"
+require "#{ARM_PILOT_DIR}/big_text"
 require "#{ARM_PILOT_DIR}/screen"
