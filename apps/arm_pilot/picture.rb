@@ -102,13 +102,21 @@ class ArmPicture
   def read_way(dir, way)
     if @data.nil?
       require "#{dir}/face_data"
-      as_shapes { @data = ArmFaceData.new(ArmShapes.arm(SHELL, DARK)) }
-      give_things
+      as_shapes do
+        # what making them leaves is much for the room there is
+        GC.start
+        arm = ArmShapes.arm(SHELL, DARK)
+        GC.start
+        @data = ArmFaceData.new(arm, thing_shapes)
+      end
     end
-    faces = ArmFaceData.read_faces(dir, way).new(@data, GRAIN[way])
-    made = faces.as_ruby.nil?
-    @ways[made ? :aot : :ruby] = faces
-    made || way == :ruby
+    work_rows(false)
+    faces = ArmFaceData.read_faces(dir, way)
+    work_rows(true)
+    faces = faces.new(@data, GRAIN[way])
+    made = faces.machine?
+    @ways[made ? :aot : :ruby] = faces unless made.nil?
+    made == (way == :aot)
   end
 
   def way=(way)
@@ -117,11 +125,18 @@ class ArmPicture
     @meter.reset
   end
 
-  # The things on the desk for the ways that have shapes of their own.
-  def give_things
-    as_shapes { @data.put_things(@things.map { |t, color| ArmShapes.thing(t["shape"], t["size"], color) }) }
+  def work_rows(there)
+    @data.work_rows(there)
     @ways.each_value { |f| f.take(@data) }
   end
+
+  # The things on the desk for the ways that have shapes of their own.
+  def give_things
+    as_shapes { @data.put_things(thing_shapes) }
+    @ways.each_value { |f| f.take(@data) }
+  end
+
+  def thing_shapes = @things.map { |t, color| ArmShapes.thing(t["shape"], t["size"], color) }
 
   # shapes.rb makes ArmShapes of its shapes meanwhile.
   def as_shapes
