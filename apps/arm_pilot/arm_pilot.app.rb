@@ -32,11 +32,13 @@
 # faces. The 3D one goes by the angles the arm publishes ten times a second
 # and is drawn in pieces between two jogs, so that it does not hold them up.
 #
-# stick.rb: what is held; screen.rb: the screen; picture.rb and solids.rb: the
-# 3D picture and its calculation; words.rb: its words in English and Japanese.
+# stick.rb: what is held; screen.rb: the screen; picture.rb: the 3D picture;
+# solids.rb: where the arm's parts are; shapes.rb: what they look like; words.rb:
+# the words in English and Japanese.
 ARM_PILOT_DIR = FmrbApp.app_dir # /app/usr/arm_pilot, or on the SD card
 require "#{ARM_PILOT_DIR}/stick"
 require "#{ARM_PILOT_DIR}/solids"
+require "#{ARM_PILOT_DIR}/shapes"
 require "#{ARM_PILOT_DIR}/picture"
 
 class ArmPilotApp < FmrbApp
@@ -72,10 +74,10 @@ class ArmPilotApp < FmrbApp
     @hand = true       # the hand's picture, else the joints
     @help = false
     @view = 0          # the desk from above, 1: the arm in 3D as lines, 2: as faces
-    @picture = nil     # made when it is first looked at
+    # made now and not when it is first looked at: it takes longer than a jog
+    @picture = ArmPicture.new(@gfx)
     @frame_at = 0
     @half_drawn = false
-    @faces_ms = 0      # the last calculation of the faces took
     @drag = nil
     @stick = ArmPilotStick.new
     @motions = {}      # arm's node => its motion's node
