@@ -53,42 +53,76 @@ class ArmShape
 end
 
 class ArmFaceData
-  # The class of faces.rb, made anew from the one file: with way :aot its marked
+  # The class of faces.rb, shown.rb and triangles.rb, made anew from the same files: with way :aot its marked
   # methods are machine code, where the firmware makes that (when a file is
   # required), and with :ruby they are Ruby (it leaves a loaded one alone).
   def self.read_faces(dir, way)
-    path = "#{dir}/faces.rb"
     Object.__send__(:remove_const, :ArmFaces) if Object.const_defined?(:ArmFaces)
-    if way == :aot
-      $LOADED_FEATURES.delete(path)
-      require path
-    else
-      load path
+    ["faces", "shown", "triangles"].each do |name|
+      path = "#{dir}/#{name}.rb"
+      GC.start # room for the compiler
+      if way == :aot
+        $LOADED_FEATURES.delete(path)
+        require path
+      else
+        load path
+      end
     end
     ArmFaces
   end
 
   attr_reader :arrays, :parts
 
-  # arm: its ArmShapes
-  def initialize(arm)
-    @arm = arm
-    @sine = Array.new(257) { |i| (16384 * Math.sin(i * Math::PI / 512)).round }
-    @eye = Array.new(11, 0)
-    @light = Array.new(6, 0)
-    put_things([])
+  # arm, things: ArmShapes. Only their rows are kept: the shapes themselves would
+  # be as large again.
+  def initialize(arm, things = [])
+    @sine = Array.new(257) { |i| (16384 * Math.sin(i * Math::PI / 512)).round } + []
+    @eye = zeros(11)
+    @light = zeros(6)
+    @rows = [[], [], [], [], [0], [0], [0]]
+    add(arm)
+    GC.start # the longer rows it began with
+    @arm = @rows.map { |r| r.size }
+    put_things(things)
   end
+
+  # A number takes 16 bytes. A row made by * or + has just its size; << and
+  # Array.new leave it up to twice that.
+  def zeros(n) = [0] * n
 
   # The rows for the arm and the things on the desk (ArmShapes).
   def put_things(things)
-    first_point = [0]
-    first_face = [0]
-    first_corner = [0]
-    points = []
-    planes = []
-    corners = []
-    tone = []
-    (@arm + things).each do |s|
+    @arrays = nil
+    @rows.each_with_index { |r, i| r.pop while r.size > @arm[i] }
+    add(things)
+    points, planes, corners, tone, first_corner, first_point, first_face = @rows
+    @parts = tone.size
+    @places = zeros(6 * @parts)
+    @arrays = {
+      "@sine" => @sine, "@eye" => @eye, "@light" => @light, "@places" => @places,
+      "@r" => zeros(18), "@view" => zeros(18),
+      "@first_point" => first_point, "@first_face" => first_face, "@first_corner" => first_corner,
+      "@tone" => tone, "@points" => points, "@planes" => planes, "@corners" => corners
+    }
+    work_rows(true)
+  end
+
+  # The rows the work is done in, 30 KB: made, or let go while the next way is
+  # read, when there is little room.
+  def work_rows(there)
+    n = @rows[0].size / 3
+    f = @rows[4].size - 1
+    ["@x", "@y", "@z"].each { |k| @arrays[k] = there ? zeros(n) : nil }
+    ["@depth", "@color", "@order"].each { |k| @arrays[k] = there ? zeros(f) : nil }
+  end
+
+  # Puts shapes at the end of the rows: the points, the planes, the faces' corners
+  # (numbers of points), the colors, and where each face's corners and each
+  # shape's points and faces end.
+  def add(shapes)
+    return if shapes.empty?
+    points, planes, corners, tone, first_corner, first_point, first_face = @rows
+    shapes.each do |s|
       k = points.size / 3
       points.concat(s.points)
       planes.concat(s.planes)
@@ -104,18 +138,7 @@ class ArmFaceData
       first_point << points.size / 3
       first_face << first_corner.size - 1
     end
-    n = points.size / 3
-    f = first_corner.size - 1
-    @parts = tone.size
-    @places = Array.new(6 * @parts, 0)
-    @arrays = {
-      "@sine" => @sine, "@eye" => @eye, "@light" => @light, "@places" => @places,
-      "@r" => Array.new(18, 0), "@view" => Array.new(18, 0),
-      "@first_point" => first_point, "@first_face" => first_face, "@first_corner" => first_corner,
-      "@tone" => tone, "@points" => points, "@planes" => planes, "@corners" => corners,
-      "@x" => Array.new(n, 0), "@y" => Array.new(n, 0), "@z" => Array.new(n, 0),
-      "@depth" => Array.new(f, 0), "@color" => Array.new(f, 0), "@order" => Array.new(f, 0)
-    }
+    @rows = @rows.map { |r| r + [] }
   end
 
   # The camera, and the light as fill_meshes takes it.

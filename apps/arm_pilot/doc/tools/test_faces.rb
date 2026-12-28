@@ -12,7 +12,7 @@ require "tmpdir"
 
 APP = File.expand_path("../..", __dir__)
 CORE = ARGV.shift || File.expand_path("../../../../../fmruby-core", __dir__)
-%w[solids shapes face_data faces].each { |f| load "#{APP}/#{f}.rb" }
+%w[solids shapes face_data faces shown triangles].each { |f| load "#{APP}/#{f}.rb" }
 
 module Machine
   def self.board_millis = (@ms = (@ms || 0) + 1)
@@ -142,7 +142,7 @@ class TestFaces < Minitest::Test
   end
 
   # The one that is machine code gives nil; as it stands it is Ruby.
-  def test_tells_what_it_is = assert_equal(1, ArmFaces.new(ArmFaceData.new([]), 1).as_ruby)
+  def test_tells_what_it_is = assert_equal(false, ArmFaces.new(ArmFaceData.new([]), 1).machine?)
 
   private
 
