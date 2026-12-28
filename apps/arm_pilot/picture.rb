@@ -382,6 +382,7 @@ end
 class ArmGlide
   SHORT = 60
   LONG = 250
+  QUICK = 40           # at most, when it is to be seen soon: the hand is steered
 
   attr_reader :now
 
@@ -392,9 +393,10 @@ class ArmGlide
   end
 
   # values: six angles and the gripper.
-  def take(values, ms)
+  def take(values, ms, quick = false)
     span = ms - @at
     @span = span < SHORT ? SHORT : (span > LONG ? LONG : span)
+    @span = QUICK if quick
     @at = ms
     @from = @now || values
     @to = values

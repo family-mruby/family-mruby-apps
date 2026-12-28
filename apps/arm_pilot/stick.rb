@@ -79,6 +79,9 @@ class ArmPilotStick
     @forward || @back || @left || @right || @up || @down || tilt(@lx) != 0.0 || tilt(@ly) != 0.0 || tilt(@ry) != 0.0
   end
 
+  # Whether that makes the hand move.
+  def moves? = !@locked && held?
+
   # [forward, left, up] in m/s. A stick pushed away or to the left is
   # negative.
   def velocity
