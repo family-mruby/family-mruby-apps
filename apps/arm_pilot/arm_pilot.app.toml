@@ -1,0 +1,24 @@
+app_screen_name = "Arm Pilot"
+app_screen_name_ja = "アームの操縦"
+default_window_mode = "window"
+default_window_width = 200
+default_window_height = 150
+default_window_pos_x = 8
+default_window_pos_y = 26
+resizable = 1
+min_window_width = 200
+min_window_height = 150
+fullscreen_hires = true
+
+# Keys the store reads.
+app_id = "arm_pilot"
+app_version = "1.0.0"
+app_author = "Family mruby"
+app_description = "Steer a robot arm over Asterism (needs Asterism's examples/arm on a PC)"
+app_description_ja = "Asterism でロボットアームを動かす (PC で Asterism の examples/arm が要る)"
+app_category = "tool"
+app_env = ["modern"]
+app_min_os = "3.8.1"     # on_blur, also on the way out of the full screen
+app_license = "MIT"
+app_source = "https://github.com/family-mruby/family-mruby-apps"
+app_files = ["screen.rb", "stick.rb", "words.rb"]
