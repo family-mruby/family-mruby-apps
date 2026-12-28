@@ -94,6 +94,7 @@ class ArmPilotApp
     @half_drawn = false
     if picture?
       @picture.place(*@box)
+      @picture.big = @big
       @stale = true
       @shown_things = nil
       draw_picture(Machine.board_millis, nil)
@@ -103,7 +104,7 @@ class ArmPilotApp
   end
 
   # Draws it when something in it is not as it was, up to limit
-  # (board_millis; nil: all of it). True when it is to be presented.
+  # (board_millis; nil: all of it, now). True when it is to be presented.
   def draw_picture(now, limit)
     unless @half_drawn
       moved = @glide.go(now)
@@ -112,12 +113,15 @@ class ArmPilotApp
         @picture.things = @things
         moved = true
       end
-      return false unless moved || @stale
+      unless moved || @stale || @picture.old_numbers?
+        @picture.meter.idle(now)
+        return false
+      end
       a = @glide.now
       @picture.pose(a, a ? a[6] : 0.0)
       @stale = false
       @picture.start(@view == 2, @marks, @focused)
-      if limit # the calculation is a piece of its own
+      if @jogging && limit # the calculation is a piece of its own
         @half_drawn = true
         return false
       end

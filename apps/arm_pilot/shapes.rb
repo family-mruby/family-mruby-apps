@@ -21,6 +21,12 @@ module ArmShapes
   FIRST = 1            # which ends of a tube are closed
   LAST = 2
 
+  # What a shape becomes: FmrbGfx::Mesh, or what is made the same way
+  # (face_data.rb).
+  def self.kind=(kind)
+    @kind = kind
+  end
+
   # The base, the six links, the palm, the gripper's four links, its two
   # fingers: the order of ArmSolids#places. The numbers were measured on the
   # maker's model of the arm.
@@ -80,7 +86,7 @@ module ArmShapes
       out << points[i + 1] * -10 << points[i + 2] * 10 << points[i] * 10
       i += 3
     end
-    FmrbGfx::Mesh.new(out, lines, color, faces: faces)
+    (@kind || FmrbGfx::Mesh).new(out, lines, color, faces: faces)
   end
 
   # A tube along the line of points (three numbers each) that lie in a plane.

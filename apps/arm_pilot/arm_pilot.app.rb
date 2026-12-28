@@ -31,11 +31,14 @@
 # The hand's picture is the desk from above, or the arm in 3D as lines or as
 # faces. The 3D one goes by the angles the arm publishes ten times a second
 # and is drawn in pieces between two jogs, so that it does not hold them up.
+# The faces are worked out by the firmware's C; P goes on to the same in machine
+# code made from Ruby (PicoAOT) and in plain Ruby, to see the difference. What
+# these need is read when they are first chosen, while the arm stands still.
 #
 # stick.rb: what is held; screen.rb: the screen, big_text.rb: its font in the full
 # screen; picture.rb: the 3D picture;
-# solids.rb: where the arm's parts are; shapes.rb: what they look like; words.rb:
-# the words in English and Japanese.
+# solids.rb: where the arm's parts are; shapes.rb: what they look like; faces.rb,
+# face_data.rb: the faces worked out in Ruby; words.rb: the words in English and Japanese.
 ARM_PILOT_DIR = FmrbApp.app_dir # /app/usr/arm_pilot, or on the SD card
 require "#{ARM_PILOT_DIR}/stick"
 require "#{ARM_PILOT_DIR}/solids"
@@ -50,6 +53,7 @@ class ArmPilotApp < FmrbApp
   FRAME_MS = 40        # from one 3D picture to the next, at least
   STEER_MS = 20        # from one jog to the next
   PIECE_MS = 10        # of it for the 3D picture
+  SLOW_PIECE_MS = 60   # and while the hand rests, when it is not the firmware's
   AWAY_MS = 150        # between two updates: this app stood still
   CALL_TIMEOUT = 1.0
   STATE_EVERY_MS = 200
@@ -80,6 +84,8 @@ class ArmPilotApp < FmrbApp
     @frame_at = 0
     @half_drawn = false
     @drag = nil
+    @wanted = nil      # the way to work the faces out that was asked for
+    @read_at = nil     # and when it is read
     @stick = ArmPilotStick.new
     @motions = {}      # arm's node => its motion's node
     @asked = []        # [motion's node, Future of info]
@@ -300,6 +306,72 @@ class ArmPilotApp < FmrbApp
     lay_out
   end
 
+  # ------------------------------------------------ how the faces are worked out
+
+  # The firmware's C, machine code, Ruby.
+  def next_way
+    ways = ArmPicture::WAYS.keys
+    ways.delete(:aot) if @no_aot
+    @wanted = ways[(ways.index(@wanted || @picture.way) + 1) % ways.size]
+    @read_at = @picture.loading = nil
+  end
+
+  # Goes over to the way asked for. What has to be read first takes longer than
+  # a jog may be late: not before the arm stands still, and the screen says so
+  # before.
+  def change_way(now)
+    way = @wanted
+    return if way.nil?
+    if @picture.ready?(way)
+      @picture.way = way
+      end_change
+    elsif @view != 2 || !picture?
+      end_change
+    elsif !still?
+      @read_at = @picture.loading = nil
+      @note = tr(:way_waits)
+    elsif @read_at.nil?
+      @read_at = now + 2 * DRAW_MS
+      @note = tr(:way_loads)
+      @picture.loading = way
+    elsif now >= @read_at && !@half_drawn
+      read_way(way)
+    end
+  end
+
+  def read_way(way)
+    t = Machine.board_millis
+    unless @picture.read_way(ARM_PILOT_DIR, way)
+      Log.info("arm_pilot: PicoAOT is left out: the marked methods of faces.rb stayed Ruby (this firmware has none, or tells why above)")
+      @no_aot = true
+      way = :ruby
+    end
+    @picture.way = way
+    Log.info("arm_pilot: #{ArmPicture::WAYS[way]} read in #{Machine.board_millis - t} ms")
+    end_change
+  rescue StandardError, NoMemoryError => e
+    Log.error("arm_pilot: #{way} cannot be used: #{e.message}")
+    end_change
+    @note = e.message
+  ensure
+    # this app did not stand still (AWAY_MS)
+    @updated_at = Machine.board_millis
+  end
+
+  def end_change
+    @wanted = @read_at = @picture.loading = nil
+    @note = "" if @note == tr(:way_waits) || @note == tr(:way_loads)
+  end
+
+  # Whether nothing moves the arm that this app knows of.
+  def still?
+    return false if @jogging || @flight.size > 0 || @stick.held?
+    j = @st ? @st["job"] : nil
+    return false if j && j["status"] == "running"
+    p = @hand_st ? @hand_st["plan"] : nil
+    p.nil? || !["planning", "ready", "running", "arriving"].include?(p["status"])
+  end
+
   # The arm halts now; what is held has to be let go first.
   def stop_arm
     @stick.lock
@@ -505,6 +577,7 @@ class ArmPilotApp < FmrbApp
     end
     if @hand
       return next_view if ev[:type] == :key_down && ev[:scancode] == FmrbConst::KEY_V
+      return next_way if ev[:type] == :key_down && ev[:scancode] == FmrbConst::KEY_P && @view == 2
       return next_arm if ev[:type] == :key_down && ev[:scancode] == FmrbConst::KEY_TAB
       run_hand_key(ev) if @body
       return
@@ -558,7 +631,9 @@ class ArmPilotApp < FmrbApp
     x = ev[:x].to_i
     y = ev[:y].to_i
     case ev[:type]
-    when :mouse_down then @drag = [x, y] if ev[:button] == 1 && in_picture?(x, y)
+    when :mouse_down
+      return unless ev[:button] == 1 && in_picture?(x, y)
+      @picture.button?(x, y) ? next_way : @drag = [x, y]
     when :mouse_up then @drag = nil
     when :mouse_move
       return if @drag.nil?
@@ -603,8 +678,9 @@ class ArmPilotApp < FmrbApp
       @keys = []
       @stick.lock
     end
+    change_way(Machine.board_millis)
     draw(Machine.board_millis)
-    return 30 unless steering?
+    return @half_drawn ? 1 : 30 unless steering?
     left = STEER_MS - (Machine.board_millis - @updated_at)
     left < 1 ? 1 : left
   end
@@ -617,8 +693,19 @@ class ArmPilotApp < FmrbApp
       draw_changes
     elsif picture? && (@half_drawn || now >= @frame_at)
       @frame_at = now + FRAME_MS unless @half_drawn
-      @gfx.present if draw_picture(now, @jogging ? now + PIECE_MS : nil)
+      t = Machine.uptime_us
+      whole = draw_picture(now, piece_end(now))
+      @gfx.present if whole
+      return unless whole || @half_drawn
+      @picture.meter.add(Machine.uptime_us - t)
+      @picture.meter.shown(Machine.board_millis) if whole
     end
+  end
+
+  # Until when a piece of the picture may take; nil: all of it is one.
+  def piece_end(now)
+    return now + PIECE_MS if @jogging
+    @view == 2 && @picture.way != :c ? now + SLOW_PIECE_MS : nil
   end
 
   def on_destroy

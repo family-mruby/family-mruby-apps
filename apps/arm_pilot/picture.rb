@@ -7,6 +7,11 @@
 # them, one shown while the next picture is drawn into the other: the screen
 # may be put together at any time, and one image showed it half drawn. place
 # makes them, close gives them back.
+#
+# There are three ways to work the faces out, to be compared: the firmware's C
+# (:c, the usual one), and faces.rb as machine code (:aot) or as Ruby (:ruby),
+# which send what comes out with fill_triangles. Those two are read when they
+# are first asked for. The picture they make is the same, dot for dot.
 class ArmPicture
   BACK = 0x25          # dark blue
   DESK = 0x72
@@ -32,8 +37,12 @@ class ArmPicture
   SIDE = 300
   STEP = 100
   TILT = [-1.45, -0.1] # the eye stays over the desk
+  WAYS = { c: "C", aot: "PicoAOT", ruby: "Ruby" }
+  GRAIN = { aot: 64, ruby: 16 } # faces put in order at a time (ArmFaces)
 
-  attr_reader :solids
+  attr_reader :solids, :way, :meter
+  attr_accessor :loading # the way that is about to be read, or nil
+  attr_writer :big     # the font of the screen is the one of 16 dots
 
   def initialize(gfx)
     @gfx = gfx
@@ -42,7 +51,12 @@ class ArmPicture
     @arm = @solids.places
     ArmShapes.arm(SHELL, DARK).each_with_index { |m, i| @arm[i][0] = m }
     @parts = @arm # and the things
+    @things = []
     @grid3 = grid
+    @way = :c
+    @faces = nil       # the ArmFaces in use; nil: fill_meshes
+    @ways = {}         # those there are
+    @meter = ArmMeter.new
     @yaw = -0.8
     @pitch = -0.45
   end
@@ -62,6 +76,8 @@ class ArmPicture
       @cam.cy = h / 2
       turn(0, 0)
     end
+    @x = x
+    @y = y
     @shown.move(x, y)
     @shown.visible = true
   end
@@ -75,6 +91,68 @@ class ArmPicture
     @shown.destroy
     @images.each { |i| i.destroy }
     @images = @shown = nil
+  end
+
+  # ------------------------------------------------------------ the ways
+
+  def ready?(way) = way == :c || !@ways[way].nil?
+
+  # Reads what the way needs, some tenths of a second. false: there is no
+  # machine code to be had, so what was read is the way :ruby.
+  def read_way(dir, way)
+    if @data.nil?
+      require "#{dir}/face_data"
+      as_shapes { @data = ArmFaceData.new(ArmShapes.arm(SHELL, DARK)) }
+      give_things
+    end
+    faces = ArmFaceData.read_faces(dir, way).new(@data, GRAIN[way])
+    made = faces.as_ruby.nil?
+    @ways[made ? :aot : :ruby] = faces
+    made || way == :ruby
+  end
+
+  def way=(way)
+    @way = way
+    @faces = @ways[way]
+    @meter.reset
+  end
+
+  # The things on the desk for the ways that have shapes of their own.
+  def give_things
+    as_shapes { @data.put_things(@things.map { |t, color| ArmShapes.thing(t["shape"], t["size"], color) }) }
+    @ways.each_value { |f| f.take(@data) }
+  end
+
+  # shapes.rb makes ArmShapes of its shapes meanwhile.
+  def as_shapes
+    ArmShapes.kind = ArmShape
+    yield
+  ensure
+    ArmShapes.kind = nil
+  end
+
+  # The button in the corner with the way's name and its numbers: whether
+  # (x, y) of the window is on it.
+  def button?(x, y)
+    @fill && @button && x >= @x && x < @x + @button[0] && y >= @y && y < @y + @button[1]
+  end
+
+  # Whether it shows something older than the numbers there are, or there are
+  # none yet.
+  def old_numbers? = @fill && (@told != numbers || @meter.text == ArmMeter::NONE)
+
+  def numbers = @loading ? [WAYS[@loading], "loading"] : [WAYS[@way], @meter.text]
+
+  def draw_numbers
+    @told = numbers
+    name, text = @told
+    line = @big ? 16 : 8 * @gfx.current_text_size
+    w = [@gfx.text_width(name), @gfx.text_width(text)].max + 5
+    @button = [w, 2 * line + 5]
+    @gfx.fill_rect(0, 0, w, @button[1], BACK)
+    @gfx.draw_rect(0, 0, w, @button[1], GRID)
+    @gfx.draw_text(3, 3, name, 0xFF)
+    @gfx.draw_text(3, 3 + line, text, 0xFF)
   end
 
   # The picture follows the hand that drags it, dots.
@@ -107,14 +185,17 @@ class ArmPicture
   # What is on the desk, as the arm's motion tells it.
   def things=(list)
     parts = @arm.dup
+    @things = []
     list.each do |t|
       next if t["pos"].nil? || t["size"].nil?
       place = ArmSolids.thing_place(t)
       color = THING_COLORS[(parts.size - @arm.size) % THING_COLORS.size]
       place[0] = ArmShapes.thing(t["shape"], t["size"], color)
       parts << place
+      @things << [t, color]
     end
     @parts = parts
+    give_things if @data
   end
 
   # The arm as it stands: six degrees, 0 (closed) to 100. nil: only the desk.
@@ -132,26 +213,38 @@ class ArmPicture
 
   # The same a piece at a time, for a caller that has something else to do
   # every few ms: start, then step until it returns true. Not to be
-  # presented before that. The faces are one piece.
+  # presented before that. The faces are one piece when the firmware works them
+  # out.
   def start(fill, marks, live)
     @fill = fill
     @marks = marks
     @live = live
     @done = 0
     @count = @known ? (fill ? 1 : @parts.size) + 1 : 0 # the last: the guides
+    if fill && @faces
+      @data.look(@cam, @w, @h, @light)
+      @data.put_places(@parts)
+      @faces.start
+    end
     @images[@next].set_target
     backdrop
     @images[@next].reset_target
   end
 
   # Goes on until all is drawn or limit (Machine.board_millis) is reached.
+  # Without a limit it is wanted at once: the firmware does it, whatever the way.
   def step(limit)
     @images[@next].set_target
     while @done < @count && (limit.nil? || Machine.board_millis < limit)
       if @done == @count - 1
         guides
+        draw_numbers if @fill
+      elsif !@fill
+        wire
+      elsif @faces && limit
+        next unless @faces.step(@gfx, limit)
       else
-        @fill ? faces : wire
+        faces
       end
       @done += 1
     end
@@ -222,6 +315,66 @@ class ArmPicture
     end
     g
   end
+end
+
+# How long a picture takes and how many come in a second, over TELL_MS each.
+# The time is all this app works for one, from the angles to the call that
+# shows it: where the parts are, the backdrop, the faces, the guides, the
+# commands to draw them. Not in it: what the app does between two pieces of a
+# picture, and what the drawing side needs later on. The number a second is that
+# of the pictures shown, whatever held them up.
+class ArmMeter
+  TELL_MS = 700
+  NONE = "- ms"
+  STILL_MS = 300       # nothing to draw for so long: the time is not counted
+
+  attr_reader :text
+
+  def initialize
+    reset
+  end
+
+  def reset
+    @text = NONE
+    @work = 0
+    rest
+  end
+
+  def rest
+    @us = @n = 0
+    @since = nil
+  end
+
+  # us more for the picture that is made.
+  def add(us)
+    @work += us
+  end
+
+  # It is shown now (board_millis).
+  def shown(ms)
+    @last = ms
+    if @since.nil?
+      # nothing to count from
+      @since = ms
+      @text = took(@work) if @text == NONE
+    else
+      @us += @work
+      @n += 1
+      if ms - @since >= TELL_MS
+        @text = format("%s %.1ffps", took(@us / @n), @n * 1000.0 / (ms - @since))
+        @us = @n = 0
+        @since = ms
+      end
+    end
+    @work = 0
+  end
+
+  # There was nothing to draw.
+  def idle(ms)
+    rest if @since && ms - @last > STILL_MS
+  end
+
+  def took(us) = us < 100_000 ? format("%.1fms", us / 1000.0) : "#{(us / 1000.0).round}ms"
 end
 
 # The angles between two readings: the way to the newest one takes as long as
