@@ -12,10 +12,12 @@ class ArmPilotApp
       stopped: "stopped", moving: "moving", arrived: "arrived", planning: "planning", kept: "kept",
       not_kept: "nothing kept yet", no_motion: "motion.rb is not there", looking: "looking for an arm",
       power_off: "the servos have no power",
+      way_waits: "let the arm stand still first", way_loads: "loading, wait a moment",
       waiting_wifi: "waiting for WiFi", connecting: "connecting", retrying: "not connected",
       help: ["Arrows: forward back left right", "R F: up, down  1 2 3: speed", "O C: open, close  H: ready",
              "A B: keep this place", "Shift+A, B: go there", "Space, S: STOP   Tab: next arm", "M: the hand / the joints",
              "V: top, lines, solid; drag: turn",
+             "P: solid by C, PicoAOT, Ruby",
              "Joints: up, down: which one", " left, right: 5 deg, Shift: 1", "Controller: left stick, right",
              " stick up, down; L1 R1: gripper", " triangle: ready, cross: STOP"]
     },
@@ -29,10 +31,12 @@ class ArmPilotApp
       stopped: "停止した", moving: "移動中", arrived: "着いた", planning: "計画中", kept: "覚えた",
       not_kept: "まだ覚えていない", no_motion: "motion.rb が無い", looking: "アームを探している",
       power_off: "サーボの電源が入っていない",
+      way_waits: "アームが止まったら読み込む", way_loads: "読み込んでいる",
       waiting_wifi: "WiFi を待っている", connecting: "接続中", retrying: "つながっていない",
       help: ["矢印: 前後左右   R F: 上下", "1 2 3: 速さ   O C: 開く 閉じる", "H: 始めの姿勢", "A B: 今の場所を覚える",
              "Shift+A, B: そこへ動く", "Space, S: 停止   Tab: 次のアーム", "M: 手先と関節の切り替え",
              "V: 上から・線・塗り  ドラッグ: 回す",
+             "P: 塗りの計算 C・PicoAOT・Ruby",
              "関節: 上下で選ぶ", " 左右で 5 度、Shift で 1 度", "コントローラー: 左で前後左右", " 右で上下、L1 R1 で開閉",
              " 三角で始めの姿勢、バツで停止"]
     }
