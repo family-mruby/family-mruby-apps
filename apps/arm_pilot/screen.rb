@@ -91,20 +91,17 @@ class ArmPilotApp
     @drag = nil
     @half_drawn = false
     if picture?
-      @picture ||= ArmPicture.new(@gfx)
       @picture.place(*@box)
       @stale = true
       @shown_things = nil
       draw_picture(Machine.board_millis, nil)
-    elsif @picture
+    else
       @picture.hide
     end
   end
 
   # Draws it when something in it is not as it was, up to limit
   # (board_millis; nil: all of it). True when it is to be presented.
-  # Where the faces take too long to calculate (no machine code: it cannot be
-  # cut in pieces) the arm is shown as lines while the hand is steered.
   def draw_picture(now, limit)
     unless @half_drawn
       moved = @glide.go(now)
@@ -116,11 +113,8 @@ class ArmPilotApp
       return false unless moved || @stale
       a = @glide.now
       @picture.pose(a, a ? a[6] : 0.0)
-      fill = @view == 2 && !(limit && @faces_ms > PIECE_MS * 2)
-      @stale = @view == 2 && !fill # the faces come after
-      at = Machine.board_millis
-      @picture.start(fill, @marks, @focused)
-      @faces_ms = Machine.board_millis - at if fill
+      @stale = false
+      @picture.start(@view == 2, @marks, @focused)
       if limit # the calculation is a piece of its own
         @half_drawn = true
         return false
