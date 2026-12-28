@@ -18,7 +18,10 @@ class ArmPilotApp
     line = 10 * @ts
     top = 12 * @ts
     detach_ui(@ui) if @ui
-    @ui = FmrbUI.new(self, text_size: @ts)
+    @big = @ts == 2 && ArmBigText.there?
+    @gfx.set_font(*(@big ? ArmBigText::FONT : [:default]))
+    @gfx.set_text_size(@big ? 1 : @ts)
+    @ui = FmrbUI.new(@big ? ArmBigText.new(self) : self, text_size: @ts)
     column = w * 2 / 5
     column = 92 * @ts if column < 92 * @ts
     column = 120 * @ts if column > 120 * @ts
@@ -42,7 +45,6 @@ class ArmPilotApp
       @box = [3, @body_y, x - 7, @state_y - @body_y - 2]
     end
     clear_user_area
-    @gfx.set_text_size(@ts)
     @panel = nil
     @rows = []
     place_picture
@@ -176,7 +178,7 @@ class ArmPilotApp
   end
 
   def text(x, y, str, color)
-    @gfx.draw_text_mixed(x, y, str, color)
+    @big ? @gfx.draw_text(x, y, str, color) : @gfx.draw_text_mixed(x, y, str, color)
   end
 
   def draw_help
@@ -185,7 +187,7 @@ class ArmPilotApp
     step = 14 * @ts if step > 14 * @ts
     i = 0
     while i < tr(:help).size
-      text(4, y, @gfx.fit_text(tr(:help)[i], @user_area_width - 8, "..", nil, :default), theme_fg)
+      text(4, y, @gfx.fit_text(tr(:help)[i], @user_area_width - 8, ".."), theme_fg)
       y += step
       i += 1
     end
@@ -219,7 +221,7 @@ class ArmPilotApp
         @rows[i] = row
         changed = true
         @gfx.fill_rect(x, y + i * step, w, step, chosen ? theme_accent : theme_bg)
-        str = @gfx.fit_text(row[1, row.size].to_s, w - 4, "..", nil, :default)
+        str = @gfx.fit_text(row[1, row.size].to_s, w - 4, "..")
         text(x + 2, y + i * step + (step - 8 * @ts) / 2, str, i < 6 ? theme_fg : theme_border)
       end
       i += 1

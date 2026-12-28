@@ -119,7 +119,7 @@ module ArmShapes
         lines << e << m if ring
         if i > 0
           faces << [e - 8, e, m, m - 8]
-          lines << e - 8 << e if j % 2 == 1
+          lines << e - 8 << e # all eight: the outline is among those that show
         end
         j += 1
       end
