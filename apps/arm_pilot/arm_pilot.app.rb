@@ -28,16 +28,25 @@
 # The next press goes on from the target asked last while that job is the arm's
 # newest one, else from the angles read, so quick presses add up.
 #
-# stick.rb: what is held; screen.rb: the screen; words.rb: its words in English
-# and Japanese.
+# The hand's picture is the desk from above, or the arm in 3D as lines or as
+# faces. The 3D one goes by the angles the arm publishes ten times a second
+# and is drawn in pieces between two jogs, so that it does not hold them up.
+#
+# stick.rb: what is held; screen.rb: the screen; picture.rb and solids.rb: the
+# 3D picture and its calculation; words.rb: its words in English and Japanese.
 ARM_PILOT_DIR = FmrbApp.app_dir # /app/usr/arm_pilot, or on the SD card
 require "#{ARM_PILOT_DIR}/stick"
+require "#{ARM_PILOT_DIR}/solids"
+require "#{ARM_PILOT_DIR}/picture"
 
 class ArmPilotApp < FmrbApp
   ARMS = "*/arm/body"
   MOTIONS = "*/arm/motion"
   JOGS_ON_THE_WAY = 4  # not answered yet: no more are sent
   DRAW_MS = 100
+  FRAME_MS = 40        # from one 3D picture to the next, at least
+  STEER_MS = 20        # from one jog to the next
+  PIECE_MS = 10        # of it for the 3D picture
   AWAY_MS = 150        # between two updates: this app stood still
   CALL_TIMEOUT = 1.0
   STATE_EVERY_MS = 200
@@ -62,6 +71,12 @@ class ArmPilotApp < FmrbApp
     @focused = false
     @hand = true       # the hand's picture, else the joints
     @help = false
+    @view = 0          # the desk from above, 1: the arm in 3D as lines, 2: as faces
+    @picture = nil     # made when it is first looked at
+    @frame_at = 0
+    @half_drawn = false
+    @faces_ms = 0      # the last calculation of the faces took
+    @drag = nil
     @stick = ArmPilotStick.new
     @motions = {}      # arm's node => its motion's node
     @asked = []        # [motion's node, Future of info]
@@ -79,6 +94,7 @@ class ArmPilotApp < FmrbApp
     @arms = []
     @motions = {}
     @asked = []
+    @heard = nil
     choose(nil)
   end
 
@@ -88,6 +104,9 @@ class ArmPilotApp < FmrbApp
     @info = nil
     @info_f = nil
     @st = nil
+    @glide = ArmGlide.new
+    @stale = true      # the 3D picture has to be drawn, moved or not
+    @glided_at = 0
     @state_f = nil
     @state_at = 0
     @target = nil      # the angles asked last
@@ -155,7 +174,13 @@ class ArmPilotApp < FmrbApp
     @arm = node
     forget_arm
     @flight = []
-    @body = node ? @link.conn["#{node}/arm/body", timeout: CALL_TIMEOUT].async : nil
+    @heard.close if @heard
+    @heard = nil
+    @body = nil
+    if node
+      @body = @link.conn["#{node}/arm/body", timeout: CALL_TIMEOUT].async
+      @heard = @link.conn.subscribe("#{node}/arm/state") { |st, _| hear(st) }
+    end
     @note = ""
     Log.info("arm_pilot: arm #{node ? node : 'none'}")
   end
@@ -180,6 +205,13 @@ class ArmPilotApp < FmrbApp
     end
   rescue ::Asterism::Error => e
     @note = e.message
+  end
+
+  # The angles for the 3D picture.
+  def hear(st)
+    return if st["angles"].nil?
+    @glided_at = Machine.board_millis
+    @glide.take(st["angles"] + [st["gripper"] || 50.0], @glided_at)
   end
 
   # ------------------------------------------------------------ the hand
@@ -260,6 +292,11 @@ class ArmPilotApp < FmrbApp
     lay_out
   end
 
+  def next_view
+    @view = (@view + 1) % 3
+    lay_out
+  end
+
   # The arm halts now; what is held has to be let go first.
   def stop_arm
     @stick.lock
@@ -294,6 +331,7 @@ class ArmPilotApp < FmrbApp
     return if a.nil?
     @places[name] = a
     @marks[name] = @hand_st ? @hand_st["tool"] : nil
+    @stale = true
     @ui.set_enabled(name == "A" ? :go_a : :go_b, true)
     @note = "#{name}: #{tr(:kept)}"
   end
@@ -348,6 +386,7 @@ class ArmPilotApp < FmrbApp
     case id
     when :help then return show(@hand, !@help)
     when :joints then return show(!@hand, false)
+    when :view then return next_view
     when :full then return toggle_fullscreen
     when :slow then return gear(0)
     when :middle then return gear(1)
@@ -381,6 +420,8 @@ class ArmPilotApp < FmrbApp
       @state_f = nil
       @st = value_of(:arm, f)
       tell_job if @st
+      # an arm that does not publish its state
+      hear(@st) if @st && Machine.board_millis - @glided_at > 1000
     end
     while @flight.size > 0 && @flight[0][1].done?
       label, f, to = @flight.shift
@@ -460,6 +501,7 @@ class ArmPilotApp < FmrbApp
       return show(!@hand, false)
     end
     if @hand
+      return next_view if ev[:type] == :key_down && ev[:scancode] == FmrbConst::KEY_V
       return next_arm if ev[:type] == :key_down && ev[:scancode] == FmrbConst::KEY_TAB
       run_hand_key(ev) if @body
       return
@@ -505,14 +547,33 @@ class ArmPilotApp < FmrbApp
       run_button(id)
     end
     @drawn_at = 0 if ev[:type] == :mouse_down || ev[:type] == :mouse_up
+    drag(ev) if picture?
+  end
+
+  # The 3D picture turns under the mouse.
+  def drag(ev)
+    x = ev[:x].to_i
+    y = ev[:y].to_i
+    case ev[:type]
+    when :mouse_down then @drag = [x, y] if ev[:button] == 1 && in_picture?(x, y)
+    when :mouse_up then @drag = nil
+    when :mouse_move
+      return if @drag.nil?
+      @picture.turn(x - @drag[0], y - @drag[1])
+      @drag = [x, y]
+      @stale = true
+    end
   end
 
   def on_focus
     @focused = true
+    @stale = true
   end
 
   def on_blur
     @focused = false
+    @stale = true
+    @drag = nil
     leave_hand
   end
 
@@ -539,16 +600,27 @@ class ArmPilotApp < FmrbApp
       @keys = []
       @stick.lock
     end
-    now = Machine.board_millis
-    if now - @drawn_at >= DRAW_MS
+    draw(Machine.board_millis)
+    return 30 unless steering?
+    left = STEER_MS - (Machine.board_millis - @updated_at)
+    left < 1 ? 1 : left
+  end
+
+  # While the hand is steered a 3D picture is drawn over several updates; the
+  # words wait until it is whole, since they would show it half drawn.
+  def draw(now)
+    if now - @drawn_at >= DRAW_MS && !@half_drawn
       @drawn_at = now
       draw_changes
+    elsif picture? && (@half_drawn || now >= @frame_at)
+      @frame_at = now + FRAME_MS unless @half_drawn
+      @gfx.present if draw_picture(now, @jogging ? now + PIECE_MS : nil)
     end
-    steering? ? 20 : 30
   end
 
   def on_destroy
     leave_hand
+    @picture.close if @picture
     @link.close
   end
 end

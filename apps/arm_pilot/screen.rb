@@ -1,7 +1,8 @@
-# The screen of arm_pilot.app.rb: on the left the hand from above
-# with its height beside it, or the six joints; on the right the buttons; two
-# lines of state at the bottom. It is laid out for the size there is, from a
-# window of 200x150 to 640x360. Only what changed is drawn.
+# The screen of arm_pilot.app.rb: on the left the hand from above with its
+# height beside it, or the arm in 3D (picture.rb), or the six joints; on the
+# right the buttons; two lines of state at the bottom. It is laid out for the
+# size there is, from a window of 200x150 to 640x360. Only what changed is
+# drawn.
 class ArmPilotApp
   RED = 0xC0
   FORWARD_MM = 300     # what the picture shows from the arm's base,
@@ -31,7 +32,9 @@ class ArmPilotApp
     if @help
       @ui.button(:stop, 3, 1, x - 8, top, tr(:stop))
     else
-      @ui.label(:name, 3, 1, x - 6, top, "")
+      v = @hand ? 36 * @ts : 0
+      @ui.label(:name, 3, 1, x - 7 - v, top, "")
+      @ui.button(:view, x - 3 - v, 1, v, top, tr([:from_above, :lines, :faces][@view])) if @hand
       @state_y = h - 2 * line - 1
       @ui.label(:place, 3, @state_y, w - 6, line, "")
       @ui.label(:say, 3, @state_y + line, w - 6 - resize_corner, line, "")
@@ -42,6 +45,7 @@ class ArmPilotApp
     @gfx.set_text_size(@ts)
     @panel = nil
     @rows = []
+    place_picture
     draw_help if @help
     draw_changes
     present_window
@@ -73,13 +77,67 @@ class ArmPilotApp
     @ui.set_enabled(:go_b, !@places["B"].nil?)
   end
 
+  # ------------------------------------------------------- the arm in 3D
+
+  def picture?
+    @view > 0 && @hand && !@help
+  end
+
+  def in_picture?(x, y)
+    x >= @box[0] && x < @box[0] + @box[2] && y >= @box[1] && y < @box[1] + @box[3]
+  end
+
+  def place_picture
+    @drag = nil
+    @half_drawn = false
+    if picture?
+      @picture ||= ArmPicture.new(@gfx)
+      @picture.place(*@box)
+      @stale = true
+      @shown_things = nil
+      draw_picture(Machine.board_millis, nil)
+    elsif @picture
+      @picture.hide
+    end
+  end
+
+  # Draws it when something in it is not as it was, up to limit
+  # (board_millis; nil: all of it). True when it is to be presented.
+  # Where the faces take too long to calculate (no machine code: it cannot be
+  # cut in pieces) the arm is shown as lines while the hand is steered.
+  def draw_picture(now, limit)
+    unless @half_drawn
+      moved = @glide.go(now)
+      if @shown_things != @things
+        @shown_things = @things
+        @picture.things = @things
+        moved = true
+      end
+      return false unless moved || @stale
+      a = @glide.now
+      @picture.pose(a, a ? a[6] : 0.0)
+      fill = @view == 2 && !(limit && @faces_ms > PIECE_MS * 2)
+      @stale = @view == 2 && !fill # the faces come after
+      at = Machine.board_millis
+      @picture.start(fill, @marks, @focused)
+      @faces_ms = Machine.board_millis - at if fill
+      if limit # the calculation is a piece of its own
+        @half_drawn = true
+        return false
+      end
+    end
+    whole = @picture.step(limit)
+    @half_drawn = !whole
+    whole
+  end
+
   def draw_changes
     drawn = false
     unless @help
       @ui.set_text(:name, name_text)
       @ui.set_text(:place, place_text)
       @ui.set_text(:say, say_text)
-      drawn = @hand ? draw_hand : draw_joints
+      drawn = @hand ? (@view == 0 && draw_hand) : draw_joints
     end
     drawn = true if @ui.paint
     @gfx.present if drawn
