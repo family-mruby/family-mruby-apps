@@ -13,6 +13,12 @@
 # while a key or a USB controller's stick is held:
 # - jog goes out every update while something is held, one zero when it is let
 #   go. The arm stops 0.3 s after the last one, whatever happens to this app.
+#   The first one and the zero go out with the key itself, before anything is
+#   drawn.
+# - It does not wait for the answers: over WiFi one may take longer than the
+#   next jogs. But when one has been out for LATE_MS no more are sent until
+#   answers come: the arm has stopped by then, and what piles up on the way would
+#   move it when the way is free again. The zero is always sent.
 # - Only while this app has the keyboard. When that goes to another window
 #   (on_blur) a key let go is never told here: what was held is forgotten and
 #   a hand that was steered is stopped. A motion that was asked for (to A or B,
@@ -48,12 +54,12 @@ require "#{ARM_PILOT_DIR}/picture"
 class ArmPilotApp < FmrbApp
   ARMS = "*/arm/body"
   MOTIONS = "*/arm/motion"
-  JOGS_ON_THE_WAY = 4  # not answered yet: no more are sent
+  LATE_MS = 300        # a jog without its answer for so long: no more are sent
   DRAW_MS = 100
   FRAME_MS = 40        # from one 3D picture to the next, at least
   STEER_MS = 20        # from one jog to the next
   PIECE_MS = 10        # of it for the 3D picture
-  SLOW_PIECE_MS = 60   # and while the hand rests, when it is not the firmware's
+  REST_PIECE_MS = 20   # and while the hand rests
   AWAY_MS = 150        # between two updates: this app stood still
   CALL_TIMEOUT = 1.0
   STATE_EVERY_MS = 200
@@ -125,7 +131,8 @@ class ArmPilotApp < FmrbApp
     @motion_info = nil
     @hand_st = nil     # what motion told last
     @hand_f = nil
-    @jogs = []         # Futures
+    @jogs = []         # [Future, when it was sent]
+    @jogged_at = 0
     @scene_f = nil
     @scene_at = 0
     @things = []       # on the desk
@@ -220,7 +227,7 @@ class ArmPilotApp < FmrbApp
   def hear(st)
     return if st["angles"].nil?
     @glided_at = Machine.board_millis
-    @glide.take(st["angles"] + [st["gripper"] || 50.0], @glided_at)
+    @glide.take(st["angles"] + [st["gripper"] || 50.0], @glided_at, @jogging)
   end
 
   # ------------------------------------------------------------ the hand
@@ -229,17 +236,26 @@ class ArmPilotApp < FmrbApp
     @focused && @hand && !@help
   end
 
-  def steer
+  def steer(now)
     v = steering? ? @stick.velocity : [0.0, 0.0, 0.0]
     moving = v[0] != 0.0 || v[1] != 0.0 || v[2] != 0.0
     return unless moving || @jogging
+    # the event has just sent it
+    return if moving && @jogging && now - @jogged_at < STEER_MS / 2
+    unless @link.up?
+      # what is held when the way is back has to be let go first
+      @stick.lock
+      @jogging = false
+      return
+    end
     if @motion.nil?
       @note = tr(:no_motion) if moving
       @jogging = false
       return
     end
-    return if @jogs.size >= JOGS_ON_THE_WAY
-    @jogs << @motion.jog(v)
+    return if moving && @jogs.size > 0 && now - @jogs[0][1] > LATE_MS
+    @jogs << [@motion.jog(v), now]
+    @jogged_at = now
     @jogging = moving
   rescue ::Asterism::Error => e
     @jogging = false
@@ -247,8 +263,10 @@ class ArmPilotApp < FmrbApp
   end
 
   def collect_hand
-    while @jogs.size > 0 && @jogs[0].done?
-      st = value_of(:steer, @jogs.shift)
+    last = nil # of those that are there; the ones before it tell nothing more
+    last = @jogs.shift[0] while @jogs.size > 0 && @jogs[0][0].done?
+    if last
+      st = value_of(:steer, last)
       @hand_st = st if st
     end
     f = @hand_f
@@ -614,12 +632,16 @@ class ArmPilotApp < FmrbApp
 
   def on_event(ev)
     @stick.take(ev)
-    id = @ui.handle(ev)
-    if stop_event?(ev)
+    stop = stop_event?(ev)
+    if stop
       stop_arm
-    elsif ev[:type] == :key_down || ev[:type] == :gamepad_down
-      @keys << ev
-    elsif id
+    elsif @stick.moves? != @jogging
+      steer(Machine.board_millis)
+    end
+    id = @ui.handle(ev)
+    if ev[:type] == :key_down || ev[:type] == :gamepad_down
+      @keys << ev unless stop
+    elsif id && !stop
       run_button(id)
     end
     @drawn_at = 0 if ev[:type] == :mouse_down || ev[:type] == :mouse_up
@@ -672,7 +694,7 @@ class ArmPilotApp < FmrbApp
       collect_hand
       collect
       run_key(@keys.shift) until @keys.empty?
-      steer
+      steer(Machine.board_millis)
       ask
     else
       @keys = []
@@ -680,13 +702,14 @@ class ArmPilotApp < FmrbApp
     end
     change_way(Machine.board_millis)
     draw(Machine.board_millis)
-    return @half_drawn ? 1 : 30 unless steering?
+    return 1 if @half_drawn && !@jogging
+    return 30 unless steering?
     left = STEER_MS - (Machine.board_millis - @updated_at)
     left < 1 ? 1 : left
   end
 
-  # While the hand is steered a 3D picture is drawn over several updates; the
-  # words wait until it is whole, since they would show it half drawn.
+  # A 3D picture is drawn over several updates; the words wait until it is
+  # whole, since they would show it half drawn.
   def draw(now)
     if now - @drawn_at >= DRAW_MS && !@half_drawn
       @drawn_at = now
@@ -702,11 +725,9 @@ class ArmPilotApp < FmrbApp
     end
   end
 
-  # Until when a piece of the picture may take; nil: all of it is one.
-  def piece_end(now)
-    return now + PIECE_MS if @jogging
-    @view == 2 && @picture.way != :c ? now + SLOW_PIECE_MS : nil
-  end
+  # Until when a piece of the picture may take. Between two of them the keys are
+  # heard.
+  def piece_end(now) = now + (@jogging ? PIECE_MS : REST_PIECE_MS)
 
   def on_destroy
     leave_hand
