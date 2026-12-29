@@ -18,7 +18,7 @@ An AREA512 app is a folder with a `main.manifest`, as on AREA512's card.
   `/home/area512/home/game/bomb/` as on AREA512's card). Its `.mrb` files may
   stay; the `.rb` next to each is read. These are started in the host app
   (`area512_host.app.rb`, not in the launcher), which is handed the folder.
-  A missing SD card is just an empty place.
+  With no SD card in, `/sd/area512/` is treated as empty.
 
 The File Manager opens a `main.manifest` in the host app too: the first time
 the launcher runs it adds `manifest = "/app/usr/area512_runner/area512_host.app.rb"`

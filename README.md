@@ -18,7 +18,7 @@ install the release's Linux package into a Docker container.
 - Linux on x86-64 or arm64, including WSL2 on Windows. (macOS is untested:
   the tools reach the container through Unix sockets in a mounted folder.)
 - Docker, usable without sudo (your user in the `docker` group, or Docker
-  Desktop). Installing Docker is the only step that needs sudo.
+  Desktop). Installing these packages needs sudo; the later steps do not.
 - Ruby 3.1 or later (with rake) and git. No gems: the tools use the standard
   library only.
 - Claude Code.
@@ -281,7 +281,7 @@ app_files = ["data.txt", "assets/"] # optional, more files to install (see "More
 stage = "dev"                        # optional, still being made (see "Apps still being made")
 ```
 
-The app itself only defines a class. Once the file has been read, the firmware
+The app defines a class. Once the file has been read, the firmware
 makes the one `FmrbApp` subclass in it and starts it, so there is no
 `MyApp.new.start` at the end (with two subclasses in one file, name the one
 to start with `class = "MyApp"` in the manifest). Coordinates are relative to
@@ -384,7 +384,7 @@ The gems an app uses (see "Ruby gems an app uses") go where the app goes.
 
 The device does let a `.rb` carry its keys in a fenced `#---fmrb` comment at
 the top, and that is fine for a script you launch yourself from the editor or
-the shell. **It is not enough for an app someone installs.**
+the shell. An app that the store installs needs the separate file.
 
 The installed `<app_id>.app.toml` is the store's record of the install: the
 store on the device reads `app_version` from it to tell whether an app is
@@ -393,14 +393,14 @@ removing that directory. An app whose keys live only in a fence would install
 and then look as if it never had.
 
 So `<app_id>.app.toml` is required here, and `rake validate` says so. It also
-complains if you leave a fence in the `.rb` as well: the sidecar wins, and two
-copies of the same keys drift apart without anyone noticing.
+complains if you leave a fence in the `.rb` as well: the sidecar is the
+one that is read, so a second copy of the keys can become out of date.
 
 ### Picture
 
-Commit one PNG that shows what your app is: `<app_id>.png`. A capture of your
-app's window, or of the whole screen, is the obvious choice, but it does not
-have to be one -- drawn artwork or a title card is just as good.
+Commit one PNG that shows what your app is: `<app_id>.png`. It can be a
+capture of your app's window or of the whole screen, drawn artwork, or a
+title card.
 
 The store shows no pictures in its list. When someone selects your app and
 presses Space or **Pictures**, the store fetches your picture and shows it
@@ -423,17 +423,17 @@ manifests may still carry, is read and ignored.
 
 ### Stack
 
-`task_stack_kb` raises the app's C stack above the default 16 KB. **Leave it
-out unless something actually overflows.** That stack is internal RAM, which
-is the scarcest thing on a board: with WiFi and BLE both up, a NARYA v4
-refused to start a 32 KB app at all -- *largest internal block 31744 < 40960
-needed* -- while the same app runs fine on the default. An app that asks for
-more than it needs is an app that will not start on a busy machine.
+`task_stack_kb` raises the app's C stack above the default 16 KB. Leave it
+out unless the stack overflows. The stack is taken from internal RAM, which
+is limited: with WiFi and BLE both up, a NARYA v4 did not start a 32 KB app
+(*largest internal block 31744 < 40960 needed*), while the same app ran on
+the default. A larger stack than the app needs can keep it from starting
+when other things use internal RAM.
 
 ### Memory
 
-Leave it out unless you know you need it. An app that fits Retro's 500 KB pool
-fits everywhere else, and that is nearly every app.
+Leave these keys out unless the app runs out of memory. An app that fits
+Retro's 500 KB pool fits the other machines too, and most apps do.
 
 ```toml
 required_heap_kb_esp32 = 700    # Retro / Modern
@@ -505,10 +505,10 @@ These tabs come with Family mruby 3.5.3. On 3.5.2 and older the launcher
 shows an installed app under Store (and All) only, whatever its category.
 
 `app_env` says where you have actually run the app: `retro`, `modern`,
-`web`. It is a note, not a gate. A store on a machine the list leaves out
-still installs the app and marks its line "not checked on <machine>", so an
-app you have only run in the runtime (`modern`) can be tried on a Retro
-board or in the browser straight away. List only what you have run.
+`web`. A store on a machine the list leaves out still installs the app and
+marks its line "not checked on <machine>", so an app you have run only in the
+runtime (`modern`) can also be tried on a Retro board or in the browser.
+List only what you have run.
 
 ### Apps still being made
 
@@ -520,8 +520,9 @@ so an app can be tried on boards and in the browser before it is offered to
 everyone. To offer it, delete the line. An app once installed shows under
 "Installed" whatever the setting.
 
-This hides the app from the list, nothing more: the repository is public. A
-store on a firmware older than the key shows the app like any other.
+The key hides the app from the list; its files can still be read, as the
+repository is public. A store on a firmware older than the key shows the app
+like any other.
 
 ## Stamp packs
 
@@ -579,18 +580,18 @@ its licence (below), like everything else in `apps/`.
 ## Submitting
 
 ```
-rake            # selftest + validate + registry, exactly what CI runs
+rake            # selftest + validate + registry, as CI runs them
 ```
 
 `registry.json` and `registry.tsv` are generated. Run
 `rake registry` and commit the result along with your app -- CI regenerates
 them and fails if what you committed is not what the tools produce.
 
-The two registries hold the same list. The store on a device reads the `.tsv`:
-picoruby's JSON parser needed **7.6 seconds** for the 2.8 KB JSON on an
-ESP32-P4, and splitting lines costs nothing. The `.json` is there for people
-and for tools. Both come out of your `.app.toml` in the same pass, so they
-cannot disagree -- and that is why a tab or a newline in a field is rejected.
+The two registries hold the same list. The store on a device reads the `.tsv`,
+because picoruby's JSON parser needed 7.6 seconds for the 2.8 KB JSON on an
+ESP32-P4. The `.json` is for people and tools. Both are made from your
+`.app.toml` in the same pass. A tab or a newline in a field is rejected,
+because the `.tsv` cannot hold one.
 
 ## Apps that come from the firmware
 
@@ -626,7 +627,7 @@ release's tag, and copy and bump `app_version` for each app that changed.
 ## Ruby gems
 
 `gems/` holds Ruby gems a Modern board (and the Linux build) installs from
-this list with the shell's `gem install NAME` or the store: the real rack,
+this list with the shell's `gem install NAME` or the store: rack,
 Sinatra and what they need, at the versions fmruby-web pins (its
 `web/gems.json`, each `.gem` checked by its sha256 and its licence read).
 One directory a gem, `gems/NAME-VERSION/`:
