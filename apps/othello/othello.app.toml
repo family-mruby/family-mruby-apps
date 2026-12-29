@@ -11,7 +11,7 @@ single_instance = true
 
 # Keys the store reads.
 app_id = "othello"
-app_version = "1.0.0"
+app_version = "1.0.1"
 app_author = "Family mruby"
 app_description = "Othello at a table on a game host (Asterism)"
 app_description_ja = "ゲームホストの卓で遊ぶオセロ (Asterism)"

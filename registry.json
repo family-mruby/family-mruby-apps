@@ -3,7 +3,7 @@
   "apps": [
     {
       "id": "ai_helper",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "name": "AI Helper",
       "name_ja": "AI ヘルパー",
       "description": "Ask an AI about your programs (needs an AI host your family set up)",
@@ -18,7 +18,7 @@
       "min_os": "3.5.2",
       "sd_ok": true,
       "base": "apps/ai_helper/",
-      "sha256": "a4497ad4415926674f5c9641775b3e691bb402cad02658c9edb236040d076410",
+      "sha256": "9751bdec70ab34e773570a813b6d43db8d8a83ac339244d2fdb4cf05f3f639c1",
       "images": [
         {
           "path": "ai_helper.png",
@@ -46,7 +46,7 @@
     },
     {
       "id": "area512_runner",
-      "version": "0.5.4",
+      "version": "0.5.5",
       "name": "AREA512 Launcher",
       "name_ja": "AREA512 ランチャー",
       "description": "Runs apps written for AREA512 (PicoRuby OS for the Cardputer) as they are",
@@ -62,7 +62,7 @@
       "min_os": "3.5.2",
       "sd_ok": true,
       "base": "apps/area512_runner/",
-      "sha256": "fc91a12e6529c325e88e9ff5e5f4a1d671f2d687fa2116851d4ca2b42a52ab63",
+      "sha256": "052887f8421461696976d9d8b0c1e8a0f85554f149348b27c532dad767f046b1",
       "images": [
         {
           "path": "area512_runner.png",
@@ -84,7 +84,7 @@
         },
         {
           "path": "README.md",
-          "size": 2831
+          "size": 2845
         },
         {
           "path": "area512.rb",
@@ -200,6 +200,84 @@
       ]
     },
     {
+      "id": "arm_pilot",
+      "version": "1.0.0",
+      "name": "Arm Pilot",
+      "name_ja": "アームの操縦",
+      "description": "Steer a robot arm over Asterism (needs Asterism's examples/arm on a PC)",
+      "description_ja": "Asterism でロボットアームを動かす (PC で Asterism の examples/arm が要る)",
+      "category": "tool",
+      "author": "Family mruby",
+      "license": "MIT",
+      "source": "https://github.com/family-mruby/family-mruby-apps",
+      "env": [
+        "modern"
+      ],
+      "min_os": "3.9.0",
+      "base": "apps/arm_pilot/",
+      "sha256": "3acec10b5b0dd7a02d971a1af45a3d16573428386b638679a67bd41dc58984bc",
+      "images": [
+        {
+          "path": "arm_pilot.png",
+          "size": 2318
+        }
+      ],
+      "files": [
+        {
+          "path": "arm_pilot.app.toml",
+          "size": 960
+        },
+        {
+          "path": "arm_pilot.app.rb",
+          "size": 21878
+        },
+        {
+          "path": "big_text.rb",
+          "size": 1354
+        },
+        {
+          "path": "face_data.rb",
+          "size": 5349
+        },
+        {
+          "path": "faces.rb",
+          "size": 5917
+        },
+        {
+          "path": "picture.rb",
+          "size": 13231
+        },
+        {
+          "path": "screen.rb",
+          "size": 11114
+        },
+        {
+          "path": "shapes.rb",
+          "size": 8418
+        },
+        {
+          "path": "shown.rb",
+          "size": 2843
+        },
+        {
+          "path": "solids.rb",
+          "size": 7594
+        },
+        {
+          "path": "stick.rb",
+          "size": 3005
+        },
+        {
+          "path": "triangles.rb",
+          "size": 4060
+        },
+        {
+          "path": "words.rb",
+          "size": 3437
+        }
+      ]
+    },
+    {
       "id": "basic_music",
       "version": "1.0.0",
       "name": "Music",
@@ -273,7 +351,7 @@
     },
     {
       "id": "board",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "name": "Board",
       "name_ja": "お絵かき",
       "description": "Draw together on a shared board on a game host (Asterism)",
@@ -289,7 +367,7 @@
       "min_os": "3.5.2",
       "sd_ok": true,
       "base": "apps/board/",
-      "sha256": "dddcfcc3a15cc3b37b93a01f14ab961fb80ca41c547df794820f329430d7b698",
+      "sha256": "910a9847a37c655b69529efc52dc90f739a62de5316380417e72ab63599161e5",
       "images": [
         {
           "path": "board.png",
@@ -303,7 +381,7 @@
         },
         {
           "path": "board.app.rb",
-          "size": 33438
+          "size": 33435
         },
         {
           "path": "board_icon.icon",
@@ -548,11 +626,11 @@
     },
     {
       "id": "hello_store",
-      "version": "1.1.1",
+      "version": "1.1.2",
       "name": "Hello Store",
       "name_ja": "こんにちは",
-      "description": "The smallest app the store can carry",
-      "description_ja": "店が運べる一番小さなアプリ",
+      "description": "A minimal example of an app in the store",
+      "description_ja": "ストアで配布するアプリの最小の例",
       "category": "demo",
       "author": "family-mruby",
       "license": "MIT",
@@ -563,7 +641,7 @@
       ],
       "sd_ok": true,
       "base": "apps/hello_store/",
-      "sha256": "8c2293b0f30386e71cae9d97f610ef2153d32ada23859bd395db43418449252f",
+      "sha256": "19cfbc54e4de5ba5f33b52385a8b721cbd992cde248b35f6dca2dfc9d18871ff",
       "images": [
         {
           "path": "hello_store.png",
@@ -573,7 +651,7 @@
       "files": [
         {
           "path": "hello_store.app.toml",
-          "size": 620
+          "size": 633
         },
         {
           "path": "hello_store.app.rb",
@@ -838,7 +916,7 @@
     },
     {
       "id": "mahjong",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "name": "Hide Jong",
       "name_ja": "ヒデ雀",
       "description": "Four-player mahjong at a table on a game host (Asterism)",
@@ -853,7 +931,7 @@
       "min_os": "3.5.2",
       "sd_ok": true,
       "base": "apps/mahjong/",
-      "sha256": "1adef3a48f6f1faafc4414aa9d43f7996208af85356ec62abec6ffbef6208317",
+      "sha256": "a8e79d11bbe12260d8aa158386cfb28e2523beb1c5c964a0f4a891c5d1a48584",
       "images": [
         {
           "path": "mahjong.png",
@@ -867,7 +945,7 @@
         },
         {
           "path": "mahjong.app.rb",
-          "size": 59190
+          "size": 59187
         },
         {
           "path": "mahjong_640.rb",
@@ -1048,7 +1126,7 @@
     },
     {
       "id": "nova_front",
-      "version": "0.1.3",
+      "version": "0.1.4",
       "name": "Nova Front",
       "name_ja": "ノヴァ戦線",
       "description": "A turn-based tactics game of a future army: take bases, earn funds, build units and break the enemy's headquarters",
@@ -1065,7 +1143,7 @@
       "stage": "dev",
       "sd_ok": true,
       "base": "apps/nova_front/",
-      "sha256": "4e1ec5a0e1196e9fdd0248a77504d1eb894a706c1b71aff6f87c69a92c5f2bd5",
+      "sha256": "9eb0dc47c4df5aa3741391bd13e2506c2b144053d8decb68c60ed74e029fbb80",
       "images": [
         {
           "path": "nova_front.png",
@@ -1079,7 +1157,7 @@
         },
         {
           "path": "nova_front.app.rb",
-          "size": 49981
+          "size": 49987
         },
         {
           "path": "engine/ai.rb",
@@ -1161,7 +1239,7 @@
     },
     {
       "id": "othello",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "name": "Othello (table)",
       "name_ja": "オセロ (卓)",
       "description": "Othello at a table on a game host (Asterism)",
@@ -1177,7 +1255,7 @@
       "min_os": "3.5.2",
       "sd_ok": true,
       "base": "apps/othello/",
-      "sha256": "3b5d50c9d5b23a129f8c285d13ee0a60b5c597b4775d5b1b42b618f2ddcada86",
+      "sha256": "2eb2bf0e813d6e02d7ef97dc7b6ea5c98a79240a5900524bef172a06c5c03eda",
       "images": [
         {
           "path": "othello.png",
@@ -1191,7 +1269,7 @@
         },
         {
           "path": "othello.app.rb",
-          "size": 22002
+          "size": 21999
         },
         {
           "path": "othello_icon.icon",
@@ -1279,11 +1357,11 @@
     },
     {
       "id": "raycaster",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "name": "Raycaster",
       "name_ja": "迷路",
       "description": "Walk a 3D maze (a raycaster, compiled with Spinel)",
-      "description_ja": "3D の迷路を歩く (レイキャスタ。Spinel で速くした見本)",
+      "description_ja": "3D の迷路を歩く (レイキャスタ。Spinel でコンパイル)",
       "category": "game",
       "author": "Family mruby",
       "license": "MIT",
@@ -1295,7 +1373,7 @@
       "min_os": "3.5.2",
       "sd_ok": true,
       "base": "apps/raycaster/",
-      "sha256": "cd56966d96c4abb9ed7a090f1d419ff4a7fc11a954428687bd2056ff288c34ba",
+      "sha256": "3f9f0805e2cd2b3b1ed837a3ffbf926f82a3c5f4cf33638a43f315147d83fba8",
       "images": [
         {
           "path": "raycaster.png",
@@ -1305,7 +1383,7 @@
       "files": [
         {
           "path": "raycaster.app.toml",
-          "size": 564
+          "size": 561
         },
         {
           "path": "raycaster.app.rb",
@@ -1315,11 +1393,11 @@
     },
     {
       "id": "rd_engine",
-      "version": "1.3.7",
+      "version": "1.3.8",
       "name": "RPG Engine",
       "name_ja": "RPGエンジン",
-      "description": "The engine the RPG games made with the RPG editor run on (RPG Demo and others). Installed with them; opened by itself it only says what it is",
-      "description_ja": "RPG エディタで作った RPG (RPGデモなど) が動くエンジン。ゲームと一緒に入る。これだけを開くと何かを言うだけ",
+      "description": "The engine the RPG games made with the RPG editor run on (RPG Demo and others). Installed with them; opened by itself, it lists the games that use it",
+      "description_ja": "RPG エディタで作った RPG (RPGデモなど) が動くエンジン。ゲームと一緒に入る。開くと、使っているゲームの一覧が出る",
       "category": "development",
       "author": "Family mruby",
       "license": "MIT",
@@ -1331,7 +1409,7 @@
       "stage": "dev",
       "sd_ok": true,
       "base": "apps/rd_engine/",
-      "sha256": "41abc0b5c99008dcec29761a0067e90920853765b9eb04264f093fb44630c770",
+      "sha256": "5414b4026c50b8b9bb55a7f54ba0592676e09a46b271bd56e02342ad34be4e91",
       "images": [
         {
           "path": "rd_engine.png",
@@ -1341,7 +1419,7 @@
       "files": [
         {
           "path": "rd_engine.app.toml",
-          "size": 1208
+          "size": 1225
         },
         {
           "path": "rd_engine.app.rb",
@@ -1455,7 +1533,7 @@
     },
     {
       "id": "robo_explorer",
-      "version": "1.0.2",
+      "version": "1.0.3",
       "name": "RoboExplorer",
       "name_ja": "ロボットエクスプローラー",
       "description": "A maze robot you drive from your own program (RoboPilot in Ruby, RoboPilot.py in Python)",
@@ -1471,7 +1549,7 @@
       "min_os": "3.5.2",
       "sd_ok": true,
       "base": "apps/robo_explorer/",
-      "sha256": "1c25405f80d753fb1456f4d977e8047db36fe3399f9bbe6914ea0f4c590b6116",
+      "sha256": "ae0c82bdb41b0e88b933d30b23c83ce0e6e3a5808b7bc46ac7b8ec4546faa3df",
       "images": [
         {
           "path": "robo_explorer.png",
@@ -1517,7 +1595,7 @@
         },
         {
           "path": "README.ja.md",
-          "size": 2682
+          "size": 2628
         }
       ]
     },
@@ -2477,11 +2555,11 @@
     },
     {
       "id": "vector_wing",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "name": "Vector Wing",
       "name_ja": "ベクターウイング",
       "description": "A wireframe 3D rail shooter: fly over the plains, through a belt of rocks and down the fortress's trench. Three stages, three bosses, about 10 minutes",
-      "description_ja": "線で描いた立体シューティング。平原、岩の帯、要塞の溝を飛ぶ全3ステージ、ボス3体、通して約10分",
+      "description_ja": "ワイヤーフレームの 3D シューティング。平原、岩の帯、要塞の溝を飛ぶ全3ステージ、ボス3体、通して約10分",
       "category": "game",
       "author": "Family mruby",
       "license": "MIT",
@@ -2493,7 +2571,7 @@
       "min_os": "3.8.0",
       "sd_ok": true,
       "base": "apps/vector_wing/",
-      "sha256": "8a4d4504ddeea8b8a7b77be93e05bfd195c3ce0adacba6441f6743538521db6b",
+      "sha256": "7f909415fc9ac79945d8eab428f72f87971eb2ca4bbfe237025498df997163af",
       "images": [
         {
           "path": "vector_wing.png",
@@ -2503,7 +2581,7 @@
       "files": [
         {
           "path": "vector_wing.app.toml",
-          "size": 828
+          "size": 838
         },
         {
           "path": "vector_wing.app.rb",

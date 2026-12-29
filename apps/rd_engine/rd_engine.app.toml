@@ -9,7 +9,7 @@ default_window_pos_y = 30
 
 # Keys the store reads.
 app_id = "rd_engine"
-app_version = "1.3.7"
+app_version = "1.3.8"
 app_author = "Family mruby"
 app_description = "The engine the RPG games made with the RPG editor run on (RPG Demo and others). Installed with them; opened by itself, it lists the games that use it"
 app_description_ja = "RPG エディタで作った RPG (RPGデモなど) が動くエンジン。ゲームと一緒に入る。開くと、使っているゲームの一覧が出る"

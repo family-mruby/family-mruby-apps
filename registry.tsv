@@ -1,15 +1,15 @@
 1
-A	ai_helper	1.0.1	AI Helper	AI ヘルパー	Ask an AI about your programs (needs an AI host your family set up)	プログラムのことを AI に聞く (家の人が用意した AI ホストが要る)	development	Family mruby	modern					a4497ad4415926674f5c9641775b3e691bb402cad02658c9edb236040d076410	apps/ai_helper/				3.5.2			1
+A	ai_helper	1.0.2	AI Helper	AI ヘルパー	Ask an AI about your programs (needs an AI host your family set up)	プログラムのことを AI に聞く (家の人が用意した AI ホストが要る)	development	Family mruby	modern					9751bdec70ab34e773570a813b6d43db8d8a83ac339244d2fdb4cf05f3f639c1	apps/ai_helper/				3.5.2			1
 F	ai_helper.app.toml	814
 F	ai_helper.app.rb	25318
 F	editor.rb	22909
 F	screen.rb	15473
 I	ai_helper.png	5890
-A	area512_runner	0.5.4	AREA512 Launcher	AREA512 ランチャー	Runs apps written for AREA512 (PicoRuby OS for the Cardputer) as they are	AREA512 (Cardputer の PicoRuby の OS) 向けのアプリを元のまま動かす	tool	Family mruby	retro,modern					fc91a12e6529c325e88e9ff5e5f4a1d671f2d687fa2116851d4ca2b42a52ab63	apps/area512_runner/				3.5.2			1
+A	area512_runner	0.5.5	AREA512 Launcher	AREA512 ランチャー	Runs apps written for AREA512 (PicoRuby OS for the Cardputer) as they are	AREA512 (Cardputer の PicoRuby の OS) 向けのアプリを元のまま動かす	tool	Family mruby	retro,modern					052887f8421461696976d9d8b0c1e8a0f85554f149348b27c532dad767f046b1	apps/area512_runner/				3.5.2			1
 F	area512_runner.app.toml	932
 F	area512_runner.app.rb	7248
 F	LICENSE	1535
-F	README.md	2831
+F	README.md	2845
 F	area512.rb	19545
 F	a512_sprite.rb	2232
 F	a512_quaternary.rb	1679
@@ -33,6 +33,21 @@ F	scenes_picture.rb	5605
 F	scenes_more.rb	5410
 F	main.rb	3778
 I	area512_tour.png	2302
+A	arm_pilot	1.0.0	Arm Pilot	アームの操縦	Steer a robot arm over Asterism (needs Asterism's examples/arm on a PC)	Asterism でロボットアームを動かす (PC で Asterism の examples/arm が要る)	tool	Family mruby	modern					3acec10b5b0dd7a02d971a1af45a3d16573428386b638679a67bd41dc58984bc	apps/arm_pilot/				3.9.0
+F	arm_pilot.app.toml	960
+F	arm_pilot.app.rb	21878
+F	big_text.rb	1354
+F	face_data.rb	5349
+F	faces.rb	5917
+F	picture.rb	13231
+F	screen.rb	11114
+F	shapes.rb	8418
+F	shown.rb	2843
+F	solids.rb	7594
+F	stick.rb	3005
+F	triangles.rb	4060
+F	words.rb	3437
+I	arm_pilot.png	2318
 A	basic_music	1.0.0	Music	オンガク	Music with PLAY in Family BASIC	Family BASIC の PLAY で音楽	media	Family mruby	retro,modern					96f350914923b52cc26d5f3768f7baa58020309752932c43f970a9a1f1123ebe	apps/basic_music/				3.5.2			1
 F	basic_music.app.toml	574
 F	basic_music.app.bas	1799
@@ -41,9 +56,9 @@ A	basic_shoot	1.0.0	Shoot	シュート	A small shooting game in Family BASIC	Fam
 F	basic_shoot.app.toml	603
 F	basic_shoot.app.bas	3077
 I	basic_shoot.png	502
-A	board	1.0.1	Board	お絵かき	Draw together on a shared board on a game host (Asterism)	ゲームホストの卓でいっしょに絵を描く (Asterism)	game	Family mruby	retro,modern					dddcfcc3a15cc3b37b93a01f14ab961fb80ca41c547df794820f329430d7b698	apps/board/				3.5.2			1
+A	board	1.0.2	Board	お絵かき	Draw together on a shared board on a game host (Asterism)	ゲームホストの卓でいっしょに絵を描く (Asterism)	game	Family mruby	retro,modern					910a9847a37c655b69529efc52dc90f739a62de5316380417e72ab63599161e5	apps/board/				3.5.2			1
 F	board.app.toml	763
-F	board.app.rb	33438
+F	board.app.rb	33435
 F	board_icon.icon	183
 F	board_icon.png	127
 I	board.png	1909
@@ -90,8 +105,8 @@ F	scenario/items.json	1616
 F	scenario/monsters.json	1716
 F	scenario/scenario.json	8775
 I	dungeon_tale.png	17640
-A	hello_store	1.1.1	Hello Store	こんにちは	The smallest app the store can carry	店が運べる一番小さなアプリ	demo	family-mruby	retro,modern,web					8c2293b0f30386e71cae9d97f610ef2153d32ada23859bd395db43418449252f	apps/hello_store/							1
-F	hello_store.app.toml	620
+A	hello_store	1.1.2	Hello Store	こんにちは	A minimal example of an app in the store	ストアで配布するアプリの最小の例	demo	family-mruby	retro,modern,web					19cfbc54e4de5ba5f33b52385a8b721cbd992cde248b35f6dca2dfc9d18871ff	apps/hello_store/							1
+F	hello_store.app.toml	633
 F	hello_store.app.rb	1341
 I	hello_store.png	801
 A	i2c_kbd	1.0.0	I2C Kbd	I2Cキー	Reads an I2C keyboard (CardKB and the like) wired to the board	端末につないだ I2C のキーボード (CardKB など) を読む	iot	Family mruby	retro,modern					53b3c97b3311426469f08ce031fab2befc8452170b65771aa2fa6c14ac0c72ca	apps/i2c_kbd/				3.5.2			1
@@ -123,9 +138,9 @@ A	lottery	1.1.1	Lottery	ちゅうせん	Draw names from /home/lottery/names.txt 
 F	lottery.app.toml	828
 F	lottery.app.rb	33661
 I	lottery.png	11888
-A	mahjong	1.0.1	Hide Jong	ヒデ雀	Four-player mahjong at a table on a game host (Asterism)	ゲームホストの卓で 4 人で打つ麻雀 (Asterism)	game	Family mruby	modern					1adef3a48f6f1faafc4414aa9d43f7996208af85356ec62abec6ffbef6208317	apps/mahjong/				3.5.2			1
+A	mahjong	1.0.2	Hide Jong	ヒデ雀	Four-player mahjong at a table on a game host (Asterism)	ゲームホストの卓で 4 人で打つ麻雀 (Asterism)	game	Family mruby	modern					a8e79d11bbe12260d8aa158386cfb28e2523beb1c5c964a0f4a891c5d1a48584	apps/mahjong/				3.5.2			1
 F	mahjong.app.toml	1891
-F	mahjong.app.rb	59190
+F	mahjong.app.rb	59187
 F	mahjong_640.rb	5725
 F	mahjong_panels.rb	48721
 F	mahjong_replay.rb	20567
@@ -161,9 +176,9 @@ F	joplin_entertainer.mid	22084
 F	scale.mid	105
 F	CREDITS.md	406
 I	midi_apu.png	1515
-A	nova_front	0.1.3	Nova Front	ノヴァ戦線	A turn-based tactics game of a future army: take bases, earn funds, build units and break the enemy's headquarters	未来の軍隊のターン制戦術シミュレーション。拠点を取り、資金で部隊を生産し、敵の司令部を落とす	game	kishima	modern	426	240			4e1ec5a0e1196e9fdd0248a77504d1eb894a706c1b71aff6f87c69a92c5f2bd5	apps/nova_front/				3.5.0	dev		1
+A	nova_front	0.1.4	Nova Front	ノヴァ戦線	A turn-based tactics game of a future army: take bases, earn funds, build units and break the enemy's headquarters	未来の軍隊のターン制戦術シミュレーション。拠点を取り、資金で部隊を生産し、敵の司令部を落とす	game	kishima	modern	426	240			9eb0dc47c4df5aa3741391bd13e2506c2b144053d8decb68c60ed74e029fbb80	apps/nova_front/				3.5.0	dev		1
 F	nova_front.app.toml	976
-F	nova_front.app.rb	49981
+F	nova_front.app.rb	49987
 F	engine/ai.rb	12138
 F	engine/board.rb	10510
 F	engine/json.rb	5003
@@ -184,9 +199,9 @@ F	sounds/red.fmsq	1033
 F	sounds/title.fmsq	873
 F	sounds/win.fmsq	235
 I	nova_front.png	10190
-A	othello	1.0.0	Othello (table)	オセロ (卓)	Othello at a table on a game host (Asterism)	ゲームホストの卓で遊ぶオセロ (Asterism)	game	Family mruby	retro,modern					3b5d50c9d5b23a129f8c285d13ee0a60b5c597b4775d5b1b42b618f2ddcada86	apps/othello/				3.5.2			1
+A	othello	1.0.1	Othello (table)	オセロ (卓)	Othello at a table on a game host (Asterism)	ゲームホストの卓で遊ぶオセロ (Asterism)	game	Family mruby	retro,modern					2eb2bf0e813d6e02d7ef97dc7b6ea5c98a79240a5900524bef172a06c5c03eda	apps/othello/				3.5.2			1
 F	othello.app.toml	761
-F	othello.app.rb	22002
+F	othello.app.rb	21999
 F	othello_icon.icon	185
 F	othello_icon.png	112
 I	othello.png	1944
@@ -198,12 +213,12 @@ A	piano	1.0.0	Piano	ピアノ	A small keyboard to play with the mouse or the key
 F	piano.app.toml	612
 F	piano.app.rb	6650
 I	piano.png	1210
-A	raycaster	1.0.1	Raycaster	迷路	Walk a 3D maze (a raycaster, compiled with Spinel)	3D の迷路を歩く (レイキャスタ。Spinel で速くした見本)	game	Family mruby	retro,modern					cd56966d96c4abb9ed7a090f1d419ff4a7fc11a954428687bd2056ff288c34ba	apps/raycaster/				3.5.2			1
-F	raycaster.app.toml	564
+A	raycaster	1.0.2	Raycaster	迷路	Walk a 3D maze (a raycaster, compiled with Spinel)	3D の迷路を歩く (レイキャスタ。Spinel でコンパイル)	game	Family mruby	retro,modern					3f9f0805e2cd2b3b1ed837a3ffbf926f82a3c5f4cf33638a43f315147d83fba8	apps/raycaster/				3.5.2			1
+F	raycaster.app.toml	561
 F	raycaster.app.rb	27476
 I	raycaster.png	1897
-A	rd_engine	1.3.7	RPG Engine	RPGエンジン	The engine the RPG games made with the RPG editor run on (RPG Demo and others). Installed with them; opened by itself it only says what it is	RPG エディタで作った RPG (RPGデモなど) が動くエンジン。ゲームと一緒に入る。これだけを開くと何かを言うだけ	development	Family mruby	modern					41abc0b5c99008dcec29761a0067e90920853765b9eb04264f093fb44630c770	apps/rd_engine/				3.5.2	dev		1
-F	rd_engine.app.toml	1208
+A	rd_engine	1.3.8	RPG Engine	RPGエンジン	The engine the RPG games made with the RPG editor run on (RPG Demo and others). Installed with them; opened by itself, it lists the games that use it	RPG エディタで作った RPG (RPGデモなど) が動くエンジン。ゲームと一緒に入る。開くと、使っているゲームの一覧が出る	development	Family mruby	modern					5414b4026c50b8b9bb55a7f54ba0592676e09a46b271bd56e02342ad34be4e91	apps/rd_engine/				3.5.2	dev		1
+F	rd_engine.app.toml	1225
 F	rd_engine.app.rb	2264
 F	rd_engine.rb	4139
 F	engine/battle.rb	16308
@@ -232,7 +247,7 @@ F	engine/walk.rb	4615
 F	engine/window.rb	7754
 F	engine/world.rb	21721
 I	rd_engine.png	1928
-A	robo_explorer	1.0.2	RoboExplorer	ロボットエクスプローラー	A maze robot you drive from your own program (RoboPilot in Ruby, RoboPilot.py in Python)	自分のプログラムで動かす迷路のロボット (Ruby の RoboPilot、Python の RoboPilot.py)	demo	Family mruby	retro,modern					1c25405f80d753fb1456f4d977e8047db36fe3399f9bbe6914ea0f4c590b6116	apps/robo_explorer/				3.5.2			1
+A	robo_explorer	1.0.3	RoboExplorer	ロボットエクスプローラー	A maze robot you drive from your own program (RoboPilot in Ruby, RoboPilot.py in Python)	自分のプログラムで動かす迷路のロボット (Ruby の RoboPilot、Python の RoboPilot.py)	demo	Family mruby	retro,modern					ae0c82bdb41b0e88b933d30b23c83ce0e6e3a5808b7bc46ac7b8ec4546faa3df	apps/robo_explorer/				3.5.2			1
 F	robo_explorer.app.toml	949
 F	robo_explorer.app.rb	12701
 F	robo_pilot.app.rb	12753
@@ -242,7 +257,7 @@ F	robo_pilot_py.app.toml	292
 F	my_pilot.rb	2855
 F	my_pilot.py	3224
 F	README.md	1114
-F	README.ja.md	2682
+F	README.ja.md	2628
 I	robo_explorer.png	4431
 A	rpg_demo	2.0.2	RPG Demo	RPGデモ	The Waking Dragon: a short original RPG. Travel the field, a town, a castle and two caves with up to four companions, and seal the dragon (30-60 min)	竜の封印: フィールド・町・城・洞穴2つを4人までの仲間と旅して、竜を封じる短いRPG (30〜60分)	development	Family mruby	modern	426	240			28a1bb87f2dbc5e6c09a94c065a7b2fa3c16818930938e277624c0a7182292bf	apps/rpg_demo/			rd_engine	3.5.2	dev		1
 F	rpg_demo.app.toml	1630
@@ -430,8 +445,8 @@ A	talk_client	1.0.1	Talk	伝言	Sends messages to a Talk Board on another machin
 F	talk_client.app.toml	652
 F	talk_client.app.rb	2619
 I	talk_client.png	1282
-A	vector_wing	1.1.0	Vector Wing	ベクターウイング	A wireframe 3D rail shooter: fly over the plains, through a belt of rocks and down the fortress's trench. Three stages, three bosses, about 10 minutes	線で描いた立体シューティング。平原、岩の帯、要塞の溝を飛ぶ全3ステージ、ボス3体、通して約10分	game	Family mruby	modern,web					8a4d4504ddeea8b8a7b77be93e05bfd195c3ce0adacba6441f6743538521db6b	apps/vector_wing/				3.8.0			1
-F	vector_wing.app.toml	828
+A	vector_wing	1.1.1	Vector Wing	ベクターウイング	A wireframe 3D rail shooter: fly over the plains, through a belt of rocks and down the fortress's trench. Three stages, three bosses, about 10 minutes	ワイヤーフレームの 3D シューティング。平原、岩の帯、要塞の溝を飛ぶ全3ステージ、ボス3体、通して約10分	game	Family mruby	modern,web					7f909415fc9ac79945d8eab428f72f87971eb2ca4bbfe237025498df997163af	apps/vector_wing/				3.8.0			1
+F	vector_wing.app.toml	838
 F	vector_wing.app.rb	39768
 F	lib/pad_keys.rb	2182
 F	lib/vw_boss.rb	5768
