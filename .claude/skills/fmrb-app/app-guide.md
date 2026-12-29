@@ -353,8 +353,14 @@ The device's Ruby is small. The PC's Ruby will run things it will not.
   before 3.5.0 they raise NoMethodError / NameError.
 - `rand` with no argument returns a Float in 0...1, as in CRuby; `rand(n)`
   returns an Integer. `Hash#merge!` needs at least one argument.
-- Still missing: `Regexp` (no `=~`, no pattern in `gsub`). `File.binread` and
-  `defined?` were missing in 3.2.0; check them in a scratch app before use.
+- `Regexp` (`/.../`, `=~`, `match`, `scan`, a pattern in `gsub` / `sub` /
+  `split`) is there from 3.7.0 on Modern and from 3.9.0 on Retro: an app that
+  uses it needs `app_min_os = "3.7.0"`, or `"3.9.0"` when it also runs on
+  Retro. `\w` and `\d` are ASCII only, and there is no `\p{...}`. `scan`,
+  `match`, `match?` and `=~` join `String` when the app first uses a `Regexp`;
+  called with a String before that, they raise NoMethodError.
+- `File.binread` and `defined?` were missing in 3.2.0; check them in a scratch
+  app before use.
 - There, though easy to doubt: `Array#pack`, `String#unpack`, `gsub` /
   `sub` with a String pattern, `format`, `inject` / `reduce`, `sort { }`,
   `find`, `any?`, `flatten`, `rjust`, `divmod`, `Array.new(n) { }`.
