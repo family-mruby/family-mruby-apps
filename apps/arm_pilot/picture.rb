@@ -393,42 +393,51 @@ class ArmMeter
 end
 
 # The angles between two readings: the way to the newest one takes as long as
-# the one before was ago.
+# the one before was ago. Readings may come more often than pictures: each one
+# goes on from where the way before had got to by then, not from what the last
+# picture showed, or the picture would fall behind the more, the more of them
+# come, and creep on after the arm rests.
 class ArmGlide
-  SHORT = 60
   LONG = 250
   QUICK = 40           # at most, when it is to be seen soon: the hand is steered
 
   attr_reader :now
 
   def initialize
-    @from = @to = @now = nil
+    @from = @to = @now = @told = nil
     @at = 0
-    @span = SHORT
+    @span = 1
   end
 
   # values: six angles and the gripper.
   def take(values, ms, quick = false)
+    walk(ms)
     span = ms - @at
-    @span = span < SHORT ? SHORT : (span > LONG ? LONG : span)
-    @span = QUICK if quick
+    most = quick ? QUICK : LONG
+    @span = span < 1 ? 1 : (span > most ? most : span)
     @at = ms
     @from = @now || values
     @to = values
   end
 
-  # Goes on to where it is at ms; false when it already was there.
+  # Goes on to where it is at ms; false when the last call told the same.
   def go(ms)
-    return false if @to.nil? || @now.equal?(@to)
-    if @now.nil?
-      @now = @to
-      return true
-    end
+    walk(ms)
+    return false if @now == @told
+    @told = @now
+    true
+  end
+
+  private
+
+  def walk(ms)
+    return if @to.nil? || @now.equal?(@to)
     k = (ms - @at) / @span.to_f
-    if k >= 1.0 || @from == @to
+    if @now.nil? || k >= 1.0 || @from == @to
       @now = @to
-      return @from != @to
+      return
     end
+    return if k <= 0.0
     v = []
     i = 0
     while i < @to.size
@@ -436,6 +445,5 @@ class ArmGlide
       i += 1
     end
     @now = v
-    true
   end
 end
