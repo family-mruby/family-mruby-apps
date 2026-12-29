@@ -46,8 +46,8 @@ module RpgEditor
       version(m)
       texts(m)
       requires(m)
-      add(:stage, "stage", "note", "stage = \"dev\": 開発中の印 (ストアは「開発中のアプリを表示」のときだけ出す)",
-          "出すときにこの行を消す。要る本体の版が出ていなければ、出てから") if m["stage"] == "dev"
+      add(:stage, "stage", "note", "stage = \"dev\": 開発中の印 (ストアは「開発中のアプリを表示」がオンのときに出す)",
+          "公開するときにこの行を消す。必要なファームウェアが未リリースなら、リリースの後に消す") if m["stage"] == "dev"
       credits
       baked
       result
@@ -96,20 +96,20 @@ module RpgEditor
       reg = registry
       listed = reg && reg["apps"].find { |a| a["id"] == m["app_id"] }
       unless listed
-        add(:version, "版 #{v}", "note", "まだストアの一覧 (registry.json) に無い: 初めて出す")
+        add(:version, "バージョン #{v}", "note", "まだストアの一覧 (registry.json) に無い: 初めて出す")
         return
       end
       now = Registry.app_digest(@p.app, Manifest.install_files(m))
       cmp = Validate.version_cmp(v, listed["version"].to_s)
       if cmp.positive?
-        add(:version, "版 #{v}", "ok", "一覧の #{listed['version']} から上がる")
+        add(:version, "バージョン #{v}", "ok", "一覧の #{listed['version']} から上がる")
       elsif cmp.negative?
-        add(:version, "版 #{v}", "ng", "一覧の #{listed['version']} より古い", "ゲームの設定の「版」で上げる")
+        add(:version, "バージョン #{v}", "ng", "一覧の #{listed['version']} より古い", "ゲームの設定の「バージョン」で上げる")
       elsif listed["sha256"] == now
-        add(:version, "版 #{v}", "ok", "一覧と同じ版、同じ中身 (出し直すものは無い)")
+        add(:version, "バージョン #{v}", "ok", "一覧とバージョンも中身も同じ (公開し直すものは無い)")
       else
-        add(:version, "版 #{v}", "ng", "一覧と同じ版 #{v} なのに中身が違う: 端末の店は新しいと気づかない",
-            "ゲームの設定の「版」で上げる (直しは +0.0.1、足したら +0.1.0)")
+        add(:version, "バージョン #{v}", "ng", "一覧と同じバージョン #{v} で中身が違う: 端末のストアは更新と判断しない",
+            "ゲームの設定の「バージョン」で上げる (修正は +0.0.1、追加は +0.1.0)")
       end
     end
 
@@ -122,7 +122,7 @@ module RpgEditor
         elsif v == placeholder
           add(:texts, label, "ng", "雛形のまま (#{v})", "ゲームの設定の「#{label}」に、どんなゲームかを書く")
         elsif v.size > DESC_LONG
-          add(:texts, label, "note", "#{v.size} 文字: 店は 2 行に折り返し、入らない分は切る", "長ければ縮める")
+          add(:texts, label, "note", "#{v.size} 文字: ストアは 2 行に折り返し、入らない分は切る", "長ければ縮める")
         else
           add(:texts, label, "ok", v)
         end

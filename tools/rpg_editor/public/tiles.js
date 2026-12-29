@@ -346,7 +346,7 @@ async function tlSave() {
   const out = [];
   if (TL.dirty) {
     const r = await api("PUT", "/api/tiles/" + TL.set, tlBody());
-    out.push(r.written.length ? "保存: " + r.written.join(", ") + (r.backup ? " (前の版は " + r.backup + ")" : "") : "保存: 変更なし");
+    out.push(r.written.length ? "保存: " + r.written.join(", ") + (r.backup ? " (前のファイルは " + r.backup + ")" : "") : "保存: 変更なし");
     delete S.sets[TL.set];
     if (S.map && S.map.tiles === TL.set && !S.dirty) await openMap(S.map.name);
     await tlOpen(TL.set);

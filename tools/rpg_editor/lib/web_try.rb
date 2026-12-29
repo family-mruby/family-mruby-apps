@@ -151,14 +151,14 @@ module RpgEditor
     def studio_problem(hello, apps)
       need = ([STUDIO_MIN[:os]] + apps.map { |_id, dir, _n| Manifest.load(dir)["app_min_os"].to_s }.reject(&:empty?))
              .max { |a, b| Validate.version_cmp(a, b) }
-      want = "Family mruby #{need} 以上で、ゲームを受け取る口 (版 #{STUDIO_MIN[:receive]} 以上) のあるもの"
-      return "このブラウザ版はゲームを受け取る口が無いので試せません (古いブラウザ版です。要るのは #{want})" unless hello
+      want = "Family mruby #{need} 以上で、ゲームの受信機能 (バージョン #{STUDIO_MIN[:receive]} 以上) のあるもの"
+      return "このブラウザ版にはゲームを受け取る機能が無いので試せません (古いブラウザ版です。必要なもの: #{want})" unless hello
 
       os = hello["os_version"].to_s
       rv = hello["receive"].to_i
       if os.empty? || Validate.version_cmp(os, need).negative? || rv < STUDIO_MIN[:receive]
-        return "このブラウザ版は古いので試せません (このブラウザ版: Family mruby #{os.empty? ? '版が分からない' : os}、" \
-               "受け取る口の版 #{rv}。要るのは #{want})"
+        return "このブラウザ版は古いので試せません (このブラウザ版: Family mruby #{os.empty? ? '(バージョン不明)' : os}、" \
+               "受信機能のバージョン #{rv}。必要なもの: #{want})"
       end
       nil
     end

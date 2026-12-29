@@ -39,7 +39,7 @@ async function gsMusic() {
   box.innerHTML = "";
   const done = async (r, what) => {
     log(what + ": " + (r.written || []).join(", ") + (r.removed && r.removed.length ? " (消した: " + r.removed.join(", ") + ")" : "") +
-        (r.backup ? " 前の版は " + r.backup : ""));
+        (r.backup ? " 前のファイルは " + r.backup : ""));
     status(what);
     await gsMusic();
   };
@@ -268,8 +268,8 @@ function gsToml() {
     b.onclick = () => { t.app_version = gsBump(d.toml.app_version, k); gsT(); gsToml(); };
     return b;
   });
-  gsRow(box, "版 (app_version)", ver, ...bumps);
-  gsRow(box, "", el("span", { className: "hint" }, "端末のストアはこの版で新しいものを知る。変えて出すときは上げる (README: bump app_version)。前の版 " + d.toml.app_version));
+  gsRow(box, "バージョン (app_version)", ver, ...bumps);
+  gsRow(box, "", el("span", { className: "hint" }, "端末のストアはこの値で更新を判断する。中身を変えて公開するときは上げる (README: bump app_version)。保存済みの値 " + d.toml.app_version));
   // app_images
   const imgs = el("div", { className: "gs-images" });
   const list = t.app_images || [d.toml_shown.app_id + ".png"];
@@ -294,17 +294,17 @@ function gsToml() {
   gsRow(box, "app_min_os", el("b", {}, String(os)), el("span", { className: "hint" }, "ここでは変えない"));
   if (d.uses_set_visible.length) {
     box.appendChild(el("div", { className: "gs-note" },
-      "このゲームは develop の API (set_visible: " + d.uses_set_visible.join(", ") + ") を使っている。リリースの版 " + os +
-      " の端末にはまだ無い。その API を含むリリースが出たら app_min_os をその版に (" + d.toml_file + " の注のとおり)"));
+      "このゲームは develop の API (set_visible: " + d.uses_set_visible.join(", ") + ") を使っている。リリース " + os +
+      " の端末にはまだ無い。その API を含むリリースが出たら app_min_os をそのバージョンに (" + d.toml_file + " の注のとおり)"));
   }
-  if (d.toml_shown.stage) gsRow(box, "stage", el("b", {}, d.toml_shown.stage), el("span", { className: "hint" }, "開発中のアプリ: ストアで「開発中のアプリを表示」のときだけ出る"));
+  if (d.toml_shown.stage) gsRow(box, "stage", el("b", {}, d.toml_shown.stage), el("span", { className: "hint" }, "開発中のアプリ: ストアで「開発中のアプリを表示」がオンのときに出る"));
 }
 
 async function gsSave() {
   const out = [];
   if (GS.gameDirty) {
     const r = await api("PUT", "/api/settings/game", { version: GS.data.version, game: GS.game });
-    out.push(r.written.length ? "保存: " + r.written.join(", ") + (r.backup ? " (前の版は " + r.backup + ")" : "") : "保存: game.json は変更なし");
+    out.push(r.written.length ? "保存: " + r.written.join(", ") + (r.backup ? " (前のファイルは " + r.backup + ")" : "") : "保存: game.json は変更なし");
     GS.data.version = r.version;
     GS.gameDirty = false;
   }
@@ -323,7 +323,7 @@ async function gsSave() {
 async function gsPrestore() {
   const box = $("gs-pre");
   box.innerHTML = "";
-  box.appendChild(el("span", { className: "hint" }, "確かめています (焼き直して比べる)…"));
+  box.appendChild(el("span", { className: "hint" }, "確認しています (焼き直して比べる)…"));
   const r = await api("GET", "/api/prestore");
   box.innerHTML = "";
   const names = { ok: "よい", ng: "足りない", note: "注意" };

@@ -696,15 +696,15 @@ function edgePanel() {
 
 async function save() {
   if (!S.map) return false;
-  status("保存の前に make_maps.rb で確かめています...");
+  status("保存の前に make_maps.rb で確認しています...");
   try {
     const r = await api("PUT", "/api/maps/" + S.map.name, {
       rows: S.map.rows, regions: S.map.regions || null, exits: S.map.exits, edge: S.map.edge, places: S.map.places,
       moves: Object.values(S.moves), version: S.map.version,
     });
     const name = S.map.name, cur = S.cursor;
-    log(r.written.length ? "保存: " + r.written.join(", ") + (r.backup ? " (前の版は " + r.backup + ")" : "") : "保存: 変更なし");
-    if (r.warnings && r.warnings.length) log("確かめ (書きました、知らせるだけ):\n" + r.warnings.join("\n"));
+    log(r.written.length ? "保存: " + r.written.join(", ") + (r.backup ? " (前のファイルは " + r.backup + ")" : "") : "保存: 変更なし");
+    if (r.warnings && r.warnings.length) log("確認の結果 (保存は済んでいます):\n" + r.warnings.join("\n"));
     plForget(name);
     await openMap(name);
     S.cursor = cur;
@@ -994,7 +994,7 @@ const relScen = (f) => f.replace(/^.*?scenario\//, "scenario/");
 async function mapAfter(r, what, name) {
   const ok = !!(r.bake && r.bake.ok);
   const text = what + ": " + (r.written || []).join(", ") + (r.removed && r.removed.length ? "\n消したファイル: " + r.removed.join(", ") : "") +
-      (r.backup ? "\n前の版は " + r.backup : "") + "\n焼く: " + (ok ? "できました" : "失敗\n" + (r.bake ? r.bake.output : ""));
+      (r.backup ? "\n前のファイルは " + r.backup : "") + "\n焼く: " + (ok ? "できました" : "失敗\n" + (r.bake ? r.bake.output : ""));
   sessionStorage.setItem("rpg_editor_log", JSON.stringify([!ok, text]));
   if (typeof plForget === "function") plForget();
   location.hash = name;
@@ -1037,7 +1037,7 @@ $("map-resize").onclick = async () => {
     const v = await plForm("地図 " + name + " の大きさ (今 " + w0 + "x" + h0 + ")", [
       { key: "width", label: "幅", type: "number", value: w0, hint: "右で足す・削る" },
       { key: "height", label: "高さ", type: "number", value: h0, hint: "下で足す・削る" },
-      { key: "fill", label: "足す所の地面", type: "select", options: pal.map((p) => [p.char, p.char + "  (" + p.walk + ")"]), value: ground }], "次へ (確かめる)");
+      { key: "fill", label: "足す所の地面", type: "select", options: pal.map((p) => [p.char, p.char + "  (" + p.walk + ")"]), value: ground }], "次へ (確認)");
     if (!v) return;
     const body = { width: v.width, height: v.height, fill: v.fill };
     const plan = await api("POST", "/api/maps/" + name + "/resize/plan", body);

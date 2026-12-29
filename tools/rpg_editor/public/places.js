@@ -765,7 +765,7 @@ async function quickHere(q, kind) {
   if (typeof EV !== "undefined" && EV.dirty && EV.map === S.map.name) { status("イベントのタブに保存していない変更があります。先にそちらを保存してください", true); return; }
   const body = Object.assign({ kind, x: q.x, y: q.y, version: S.map.version }, v);
   if (v.to) body.to = { map: v.to.map, place: v.to.place || null, tx: v.to.place ? null : v.to.x, ty: v.to.place ? null : v.to.y, dir: v.to.dir || null };
-  status("作っています (確かめて書きます)...");
+  status("作っています (確認して書きます)...");
   try {
     const r = await api("POST", "/api/maps/" + S.map.name + "/quick", body);
     log(title + ": " + r.written.join(", ") + (r.warnings && r.warnings.length ? "\n" + r.warnings.join("\n") : ""));

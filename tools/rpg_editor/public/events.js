@@ -435,14 +435,14 @@ function talkView(list, start, count) {
     t.rows = Math.max(2, t.value.split("\n").length);
     name.textContent = CMD_JA.talk + " " + parts.length + " 個の say";
     meter.innerHTML = "";
-    meter.appendChild(el("div", { className: "hint" }, "空行で台詞 (say) が分かれます。1 つの台詞の中の改行は窓の改行"));
+    meter.appendChild(el("div", { className: "hint" }, "空行で台詞 (say) が分かれます。1 つの台詞の中の改行は Window の中の改行"));
     parts.forEach((p, k) => {
       const lines = p.split("\n");
       const wide = lines.map((l) => textWidth(l)).filter((px) => px > w.text_w);
       if (wide.length || lines.length > w.lines) {
         meter.appendChild(el("div", { className: "error" }, (k + 1) + " 個目: " +
           (wide.length ? "はみ出す行 " + wide.length + " (" + Math.max(...wide) + "/" + w.text_w + " px) " : "") +
-          (lines.length > w.lines ? lines.length + " 行 > 窓の " + w.lines + " 行" : "")));
+          (lines.length > w.lines ? lines.length + " 行 > Window の " + w.lines + " 行" : "")));
       }
     });
   };
@@ -509,7 +509,7 @@ function windowText(obj, key) {
       const px = textWidth(l);
       meter.appendChild(el("div", { className: px > w.text_w ? "error" : "" }, (k + 1) + ": " + px + "/" + w.text_w + " px" + (px > w.text_w ? " はみ出す (折り返される)" : "")));
     });
-    if (lines.length > w.lines) meter.appendChild(el("div", { className: "error" }, lines.length + " 行 > 窓の " + w.lines + " 行 (始めの行が押し出される)"));
+    if (lines.length > w.lines) meter.appendChild(el("div", { className: "error" }, lines.length + " 行 > Window の " + w.lines + " 行 (始めの行が押し出される)"));
   };
   t.oninput = () => { obj[key] = t.value; t.rows = Math.max(1, t.value.split("\n").length); upd(); evChanged(); };
   upd();
@@ -935,7 +935,7 @@ function evWarnings() {
       box.appendChild(d);
     });
   });
-  $("ev-warn-title").textContent = "はみ出し (" + n + ")  窓 " + w.text_w + " px・" + w.lines + " 行・" + w.font;
+  $("ev-warn-title").textContent = "はみ出し (" + n + ")  Window " + w.text_w + " px・" + w.lines + " 行・" + w.font;
   const un = EV.data.unwritten || [];
   const ub = $("ev-unread");
   ub.innerHTML = "";
@@ -1004,12 +1004,12 @@ async function evSave() {
   EV.objs.forEach((o) => { if (!o.dropped && o.model.kind === "person") ids[o.model.id] = (ids[o.model.id] || 0) + 1; });
   const twice = Object.keys(ids).filter((k) => ids[k] > 1);
   if (twice.length) log("同じ id の人がいます (" + twice.join(", ") + "): 記録 (me.self・初めて) を分け合います。保存はします", true);
-  status("確かめて保存しています...");
+  status("確認して保存しています...");
   try {
     const r = await api("PUT", "/api/events/" + EV.map, { version: EV.data.version, changes: evChanges() });
-    log(r.written.length ? "保存: " + r.written.join(", ") + (r.backup ? " (前の版は " + r.backup + ")" : "") : "保存: 変更なし");
+    log(r.written.length ? "保存: " + r.written.join(", ") + (r.backup ? " (前のファイルは " + r.backup + ")" : "") : "保存: 変更なし");
     if (r.warnings.length) log("はみ出し " + r.warnings.length + " か所 (書きました):\n" + r.warnings.map((w) => w.label + ": " + w.why).join("\n"));
-    if (r.checks && r.checks.length) log("確かめ (書きました、知らせるだけ):\n" + r.checks.join("\n"));
+    if (r.checks && r.checks.length) log("確認の結果 (保存は済んでいます):\n" + r.checks.join("\n"));
     if (typeof plForget === "function") plForget(EV.map);
     await evOpen(true);
     if (typeof reopenMapIfClean === "function") await reopenMapIfClean();
@@ -1078,7 +1078,7 @@ async function evRenameNames() {
   if (!(await renameDialog(from, plan, NAMES_NOTE[kind]))) { status("名前は変えませんでした"); return; }
   try {
     const r = await api("POST", "/api/names/rename", { kind, from, to, version: plan.version });
-    log("名前を変えました: " + from + " → " + to + " (" + r.edits + " 行、" + r.written.join(", ") + ")" + (r.backup ? " 前の版は " + r.backup : ""));
+    log("名前を変えました: " + from + " → " + to + " (" + r.edits + " 行、" + r.written.join(", ") + ")" + (r.backup ? " 前のファイルは " + r.backup : ""));
     if (typeof plForget === "function") plForget();
     await evOpen(true);
     if (typeof reopenMapIfClean === "function") await reopenMapIfClean();

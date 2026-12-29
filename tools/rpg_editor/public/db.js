@@ -373,12 +373,12 @@ function dbMove(d) {
 // ---- save and rename -----------------------------------------------------
 
 async function dbSave() {
-  status("確かめて保存しています...");
+  status("確認して保存しています...");
   const body = { version: DB.data.version, levels: DB.levels };
   Object.keys(DB.rows).forEach((t) => { body[t] = DB.rows[t].map((e) => ({ orig: e.orig, row: e.row })); });
   try {
     const r = await api("PUT", "/api/db", body);
-    log(r.written.length ? "保存: " + r.written.join(", ") + (r.backup ? " (前の版は " + r.backup + ")" : "") : "保存: 変更なし");
+    log(r.written.length ? "保存: " + r.written.join(", ") + (r.backup ? " (前のファイルは " + r.backup + ")" : "") : "保存: 変更なし");
     if (r.gfx) log("敵の絵・並び・大きさが変わりました。「焼く」で monsters.png / big.png を焼き直してください");
     await dbOpen(true);
     status("保存しました");
@@ -414,7 +414,7 @@ async function dbRename(e) {
   if (!ok) { status("名前は変えませんでした"); return; }
   try {
     const r = await api("POST", "/api/db/rename", { kind, from, to: plan.to, version: plan.version });
-    log("名前を変えました: " + from + " → " + plan.to + " (" + r.edits + " 行、" + r.written.join(", ") + ")" + (r.backup ? " 前の版は " + r.backup : ""));
+    log("名前を変えました: " + from + " → " + plan.to + " (" + r.edits + " 行、" + r.written.join(", ") + ")" + (r.backup ? " 前のファイルは " + r.backup : ""));
     await dbOpen(true);
     if (typeof reopenMapIfClean === "function") await reopenMapIfClean();
     status("名前を変えました");
