@@ -267,7 +267,7 @@ class NovaFrontApp < FmrbApp
       v = list[i][1]
       m = map_items[v["map"].to_i] || "?"
       line = "#{m}  #{v["fog"] == true ? "霧あり" : "霧なし"}  #{OWNER_SHORT[3 - v["side"].to_i]}で"
-      line += "（版違い）" unless @net.same_version?(v)
+      line += "（バージョン違い）" unless @net.same_version?(v)
       items << line
       i += 1
     end
@@ -559,7 +559,7 @@ class NovaFrontApp < FmrbApp
         draw_net_list
       elsif ok && n > 0 && !@net.same_version?(@net.found[@net_i][1])
         @sound.se(:no)
-        @net_note = "版が違うので入れません（同じ版のアプリどうしで）"
+        @net_note = "アプリのバージョンが相手と違うので入れません"
         draw_net_list
       elsif ok && n > 0
         @sound.se(:ok)

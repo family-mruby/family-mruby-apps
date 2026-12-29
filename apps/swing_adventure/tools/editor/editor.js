@@ -98,7 +98,7 @@ function drawSections() {
     e.style.left = s.from * S + "px"; e.style.width = (s.to - s.from) * S - 2 + "px";
     e.style.background = s.got === 0 && !s.way ? "#ff7060" : p < 5 ? "#f0b040" : "#70d880";
     e.textContent = s.got === 0 ? (s.way ? `難しい・道はある（${s.way.toFixed(1)} 秒）` : "道が見つからない") : `${p < 1 ? p.toFixed(1) : Math.round(p)}% 通れた・最速 ${s.best.toFixed(1)} 秒`;
-    e.title = `でたらめな操作 ${s.tries} 回のうち ${s.got} 回が通れた`;
+    e.title = `ランダムな操作 ${s.tries} 回のうち ${s.got} 回が通れた`;
     box.append(e);
   }
 }
@@ -195,7 +195,7 @@ $("grid").onchange = draw;
 document.querySelectorAll("[data-tool]").forEach((b) => { b.onclick = () => { tool = b.dataset.tool; if (tool !== "reach") { reachAt = reach = null; draw(); } buttons(); }; });
 $("check").onclick = async () => {
   $("check").disabled = true; note("調べています…");
-  try { const t = text(), d = await api("POST", "/api/check", { text: whole() }); if (t === text()) { checked = d.sections; drawSections(); note("旗から旗まで、でたらめな操作で試した結果です"); } }
+  try { const t = text(), d = await api("POST", "/api/check", { text: whole() }); if (t === text()) { checked = d.sections; drawSections(); note("旗から旗まで、ランダムな操作で試した結果です"); } }
   catch (e) { tell(e); note(""); } finally { $("check").disabled = false; }
 };
 
