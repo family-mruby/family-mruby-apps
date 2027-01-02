@@ -14,8 +14,9 @@
 # A bar whose notes do not add up to it, or a note off the scale of its
 # chords, stops the script.
 #
-# A score: bpm; swing (true: a shuffle); once (true: it does not go round);
-# arp :up :down :wide :none; bass :octaves :gallop :pulse :hold; drums, and
+# A score: bpm; quiet (true: softer, to think by); swing (true: a shuffle); once (true: it does not go round);
+# arp :up :down :wide :none; bass :octaves :gallop :pulse :hold
+# :pluck (two short notes a bar: the triangle has but one loudness); drums, and
 # fill for each fourth bar; chords, one a bar; lead, a text a bar.
 
 module Chiptune
@@ -109,8 +110,8 @@ module Chiptune
 
     # The lead speaks loud, settles, and a long one trembles.
     def lead(f, to, n)
-      t = pulse(f, 0x00, n, 2, 10)
-      @ev[f + 5] << [0x00, 0xB0 | 7] if to - f > 7
+      t = pulse(f, 0x00, n, 2, @t[:quiet] ? 8 : 10)
+      @ev[f + 5] << [0x00, 0xB0 | (@t[:quiet] ? 5 : 7)] if to - f > 7
       g = f + 18
       k = 0
       while g < to - 4
@@ -135,8 +136,8 @@ module Chiptune
       n = 60 + ch[i % 3] + 12 * (i / 3)
       n -= 12 if n > 76
       f = frame(step)
-      pulse(f, 0x04, n, 1, 5)
-      @ev[f + 2] << [0x04, 0x70 | 3]
+      pulse(f, 0x04, n, 1, @t[:quiet] ? 3 : 5)
+      @ev[f + 2] << [0x04, 0x70 | (@t[:quiet] ? 2 : 3)]
       off(frame(step + 1) - 1, 0x04)
     end
 
@@ -148,6 +149,7 @@ module Chiptune
             when :gallop then (0..3).flat_map { |i| [[i * 4, 2, 0], [i * 4 + 2, 1, 0], [i * 4 + 3, 1, 12]] }
             when :pulse then [[0, 3, 0], [3, 3, 0], [6, 2, 7], [8, 3, 12], [11, 3, 0], [14, 2, 7]]
             when :hold then [[0, 14, 0]]
+          when :pluck then [[0, 2, 12], [8, 2, 19]]
             end
       pat.each do |s, len, up|
         t = timer(r + up, 32)

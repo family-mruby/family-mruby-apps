@@ -2,7 +2,7 @@
 # time. A tile can go when nothing lies on it and its left or right is free.
 #
 # The pile and its rules are lib/mk_board.rb (no drawing), its shape
-# data/turtle.txt, the sounds lib/mk_sound.rb, the gamepad lib/pad_keys.rb. The
+# data/turtle.txt, the sounds lib/mk_sound.rb and sounds/, the gamepad lib/pad_keys.rb. The
 # tiles' pictures are those of apps/mahjong. The screen (640x360) is drawn
 # again only when something on it changed; the frames round tiles (the one
 # picked, the cursor, a hint) are sprites over it.
@@ -57,7 +57,10 @@ class MahjongKuzushiApp < FmrbApp
     set = app_settings
     @light = set["light"] == true
     @best = set["best"].to_i             # seconds, 0: none
-    @sound = MkSound.new(self, set["sound"] != false)
+    v = set["sound"]                      # true or false before 0.2.0
+    v = v == false ? 0 : MkSound::MOST unless v.is_a?(Integer)
+    @sound = MkSound.new(self, @gfx, MK_DIR, v.clamp(0, MkSound::MOST))
+    @piles = rand(MkSound::TUNES.size)   # counts up, for the tunes to take turns
     @pad = PadKeys.new(self)
     @buttons = [[:hint, "ヒント", "Hint", "H"], [:undo, "1手戻す", "Undo", "U"], [:light, "明暗", "Light", "D"], [:menu, "メニュー", "Menu", "Esc"]]
     @menu = nil                # the lines of the box that is open: [what, words]
@@ -130,6 +133,8 @@ class MahjongKuzushiApp < FmrbApp
     @cursor = @board.top { |i| @board.open?(i) }
     close_menu
     draw_all
+    @piles += 1
+    @sound.tune(@piles)
     GC.start
   end
 
@@ -243,8 +248,8 @@ class MahjongKuzushiApp < FmrbApp
   end
 
   def turn_sound
-    @sound.on = !@sound.on
-    save_app_settings({ "sound" => @sound.on })
+    @sound.level = @sound.level == 0 ? MkSound::MOST : @sound.level - 1
+    save_app_settings({ "sound" => @sound.level })
     @sound.se(:pick)
   end
 
@@ -429,7 +434,7 @@ class MahjongKuzushiApp < FmrbApp
   end
 
   def menu_lines
-    snd = [:sound, say("音: #{@sound.on ? "あり" : "なし"}", "Sound: #{@sound.on ? "on" : "off"}")]
+    snd = [:sound, [say("音: なし", "Sound: off"), say("音: 効果音だけ", "Sound: effects"), say("音: 曲と効果音", "Sound: music too")][@sound.level]]
     new = [:new, say("新しい山", "New pile")]
     mix = [:mix, say("残りを混ぜ直す", "Shuffle the rest")]
     quit = [:quit, say("やめる", "Quit")]

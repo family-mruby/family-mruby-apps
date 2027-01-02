@@ -1,8 +1,15 @@
-# Mahjong Kuzushi: the sound effects, notes on the SUB APU. tick runs the later
-# steps of what sounds, every frame. Without sound (none on the machine, or
-# turned off) nothing here does anything.
+# Mahjong Kuzushi: the music and the sound effects. A tune is
+# sounds/<name>.fmsq (made on the PC by tools/make_music.rb), which the audio
+# task plays by itself, over and over, on the MAIN APU. The effects are notes
+# on the SUB APU, so they never cut the tune; tick runs their later steps, every
+# frame. Without sound (none on the machine, or turned off) nothing here does
+# anything.
 
 class MkSound
+  SLOT = 10                  # the machine's slots are shared: loaded anew each time
+  TUNES = %w[garden evening]
+  # level: 0 nothing, 1 the effects, 2 the music as well
+  MOST = 2
   # name => [channel, steps, channel, steps, ...]; channels 0 and 1 are pulses,
   # 3 the noise; the steps are [ms from the start, freq, volume 0-15, duty 0-3]
   # flat in one array, the last one an end (freq -1).
@@ -20,28 +27,43 @@ class MkSound
           0, [330, 784, 4, 1, 560, 659, 4, 1, 670, 784, 4, 1, 1000, -1, 0, 0]]
   }
 
-  attr_reader :on
+  attr_reader :level
 
-  def initialize(app, on)
-    @on = on
+  def initialize(app, gfx, dir, level)
+    @level = level
+    @dir = dir + "sounds/"
+    @tune = nil
     @steps = [nil, nil, nil, nil]      # by channel: what sounds there,
     @at = [0, 0, 0, 0]                 # its next step,
     @from = [0, 0, 0, 0]               # and when it began
     @audio = nil
     begin
+      # the audio side reads its own files: they are put there first
+      TUNES.each { |t| gfx.sync_file(@dir + t + ".fmsq") }
       @audio = FmrbAudio.new(app)
     rescue => e
       puts "mahjong_kuzushi: no sound (#{e.message})"
     end
   end
 
-  def on=(v)
-    silence unless v
-    @on = v
+  def level=(v)
+    was = @level
+    quiet_effects if v == 0
+    @level = v
+    return unless @audio
+    if v == MOST then start_tune
+    elsif was == MOST then @audio.stop
+    end
+  end
+
+  # The nth tune, in turn.
+  def tune(n)
+    @tune = TUNES[n % TUNES.size]
+    start_tune
   end
 
   def se(name)
-    return unless @audio && @on
+    return unless @audio && @level > 0
     s = SE[name]
     now = Machine.board_millis
     i = 0
@@ -56,7 +78,7 @@ class MkSound
   end
 
   def tick
-    return unless @audio && @on
+    return unless @audio && @level > 0
     now = Machine.board_millis
     ch = 0
     while ch < 4
@@ -69,6 +91,22 @@ class MkSound
 
   def silence
     return unless @audio
+    quiet_effects
+    @audio.stop
+  end
+
+  private
+
+  def start_tune
+    return unless @audio && @tune && @level == MOST
+    @audio.load_fmsq_file(SLOT, @dir + @tune + ".fmsq")
+    @audio.play_slot_raw(SLOT, FmrbAudio::MAIN)
+  rescue => e
+    puts "mahjong_kuzushi: tune #{@tune}: #{e.message}"
+  end
+
+  def quiet_effects
+    return unless @audio
     ch = 0
     while ch < 4
       @audio.note_off(ch) if @steps[ch]
@@ -76,8 +114,6 @@ class MkSound
       ch += 1
     end
   end
-
-  private
 
   # Plays the last step that is due on a channel.
   def run(ch, now)
