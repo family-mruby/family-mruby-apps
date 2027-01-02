@@ -1039,7 +1039,7 @@
     },
     {
       "id": "mahjong_kuzushi",
-      "version": "0.2.0",
+      "version": "1.0.0",
       "name": "Mahjong Kuzushi",
       "name_ja": "麻雀くずし",
       "description": "Take down a pile of 144 mahjong tiles, two of a kind at a time. Every pile can be solved",
@@ -1052,24 +1052,23 @@
         "modern"
       ],
       "min_os": "3.8.0",
-      "stage": "dev",
       "sd_ok": true,
       "base": "apps/mahjong_kuzushi/",
-      "sha256": "40476dd9f5175e6d0d5dfa128b7f8ad5dc15ed94b81e4bf11a4e22cca5b43a92",
+      "sha256": "b2fe92c3a292bd59872d166a9d87d4ebd92e0fc7ab648371003279be23c1adf9",
       "images": [
         {
           "path": "mahjong_kuzushi.png",
-          "size": 9017
+          "size": 9284
         }
       ],
       "files": [
         {
           "path": "mahjong_kuzushi.app.toml",
-          "size": 781
+          "size": 767
         },
         {
           "path": "mahjong_kuzushi.app.rb",
-          "size": 19988
+          "size": 20096
         },
         {
           "path": "lib/mk_board.rb",
