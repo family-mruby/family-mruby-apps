@@ -1,0 +1,22 @@
+app_handle_name = "mahjong_kuzushi"
+app_screen_name = "Mahjong Kuzushi"
+app_screen_name_ja = "麻雀くずし"
+default_window_mode = "fullscreen"
+# 640x360 on Modern and the browser build while it is on top.
+fullscreen_hires = true
+
+# Keys the store reads.
+app_id = "mahjong_kuzushi"
+app_version = "0.1.0"
+app_author = "Family mruby"
+app_description = "Take down a pile of 144 mahjong tiles, two of a kind at a time. Every pile can be solved"
+app_description_ja = "積み上げた麻雀牌 144 枚を、同じ絵柄 2 枚ずつ取って崩すパズル。山は必ず解ける"
+app_category = "game"
+app_env = ["modern"]
+app_min_os = "3.8.0"
+app_min_width = 640
+app_min_height = 360
+app_license = "MIT"
+app_files = ["lib/", "data/"]
+app_source = "https://github.com/family-mruby/family-mruby-apps"
+stage = "dev"
