@@ -425,7 +425,8 @@ class MahjongKuzushiApp < FmrbApp
       @played += Machine.board_millis - @since
     end
     unhint
-    @cursor_s.move(OFF, OFF)
+    # the frames lie over the box as well; draw_all brings them back
+    [@cursor_s, @picked_s, *@spark_s].each { |s| s.move(OFF, OFF) }
     @menu_kind = kind
     @note = nil
     @at = 0
