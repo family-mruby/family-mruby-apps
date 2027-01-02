@@ -1038,6 +1038,70 @@
       ]
     },
     {
+      "id": "mahjong_kuzushi",
+      "version": "0.1.0",
+      "name": "Mahjong Kuzushi",
+      "name_ja": "麻雀くずし",
+      "description": "Take down a pile of 144 mahjong tiles, two of a kind at a time. Every pile can be solved",
+      "description_ja": "積み上げた麻雀牌 144 枚を、同じ絵柄 2 枚ずつ取って崩すパズル。山は必ず解ける",
+      "category": "game",
+      "author": "Family mruby",
+      "license": "MIT",
+      "source": "https://github.com/family-mruby/family-mruby-apps",
+      "env": [
+        "modern"
+      ],
+      "min_os": "3.8.0",
+      "stage": "dev",
+      "sd_ok": true,
+      "base": "apps/mahjong_kuzushi/",
+      "sha256": "ce6ab14f2431f2230d490817cd9803db55ed7914e47ab4c38ee405768b33ae5d",
+      "images": [
+        {
+          "path": "mahjong_kuzushi.png",
+          "size": 9017
+        }
+      ],
+      "files": [
+        {
+          "path": "mahjong_kuzushi.app.toml",
+          "size": 770
+        },
+        {
+          "path": "mahjong_kuzushi.app.rb",
+          "size": 19594
+        },
+        {
+          "path": "lib/mk_board.rb",
+          "size": 6331
+        },
+        {
+          "path": "lib/mk_sound.rb",
+          "size": 2756
+        },
+        {
+          "path": "lib/pad_keys.rb",
+          "size": 2182
+        },
+        {
+          "path": "data/tiles_dark.png",
+          "size": 2344
+        },
+        {
+          "path": "data/tiles_hand.png",
+          "size": 3157
+        },
+        {
+          "path": "data/tiles_river.png",
+          "size": 1740
+        },
+        {
+          "path": "data/turtle.txt",
+          "size": 369
+        }
+      ]
+    },
+    {
       "id": "mic_spectrum",
       "version": "1.0.1",
       "name": "Mic Spectrum",
