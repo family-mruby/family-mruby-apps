@@ -1039,7 +1039,7 @@
     },
     {
       "id": "mahjong_kuzushi",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "name": "Mahjong Kuzushi",
       "name_ja": "麻雀くずし",
       "description": "Take down a pile of 144 mahjong tiles, two of a kind at a time. Every pile can be solved",
@@ -1055,7 +1055,7 @@
       "stage": "dev",
       "sd_ok": true,
       "base": "apps/mahjong_kuzushi/",
-      "sha256": "ce6ab14f2431f2230d490817cd9803db55ed7914e47ab4c38ee405768b33ae5d",
+      "sha256": "40476dd9f5175e6d0d5dfa128b7f8ad5dc15ed94b81e4bf11a4e22cca5b43a92",
       "images": [
         {
           "path": "mahjong_kuzushi.png",
@@ -1065,11 +1065,11 @@
       "files": [
         {
           "path": "mahjong_kuzushi.app.toml",
-          "size": 770
+          "size": 781
         },
         {
           "path": "mahjong_kuzushi.app.rb",
-          "size": 19594
+          "size": 19988
         },
         {
           "path": "lib/mk_board.rb",
@@ -1077,7 +1077,7 @@
         },
         {
           "path": "lib/mk_sound.rb",
-          "size": 2756
+          "size": 3904
         },
         {
           "path": "lib/pad_keys.rb",
@@ -1098,6 +1098,14 @@
         {
           "path": "data/turtle.txt",
           "size": 369
+        },
+        {
+          "path": "sounds/evening.fmsq",
+          "size": 7362
+        },
+        {
+          "path": "sounds/garden.fmsq",
+          "size": 9370
         }
       ]
     },

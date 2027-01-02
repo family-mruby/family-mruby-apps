@@ -164,16 +164,18 @@ F	voice/tsumo.wav	7228
 F	mahjong_icon.icon	187
 F	mahjong_icon.png	116
 I	mahjong.png	1995
-A	mahjong_kuzushi	0.1.0	Mahjong Kuzushi	麻雀くずし	Take down a pile of 144 mahjong tiles, two of a kind at a time. Every pile can be solved	積み上げた麻雀牌 144 枚を、同じ絵柄 2 枚ずつ取って崩すパズル。山は必ず解ける	game	Family mruby	modern					ce6ab14f2431f2230d490817cd9803db55ed7914e47ab4c38ee405768b33ae5d	apps/mahjong_kuzushi/				3.8.0	dev		1
-F	mahjong_kuzushi.app.toml	770
-F	mahjong_kuzushi.app.rb	19594
+A	mahjong_kuzushi	0.2.0	Mahjong Kuzushi	麻雀くずし	Take down a pile of 144 mahjong tiles, two of a kind at a time. Every pile can be solved	積み上げた麻雀牌 144 枚を、同じ絵柄 2 枚ずつ取って崩すパズル。山は必ず解ける	game	Family mruby	modern					40476dd9f5175e6d0d5dfa128b7f8ad5dc15ed94b81e4bf11a4e22cca5b43a92	apps/mahjong_kuzushi/				3.8.0	dev		1
+F	mahjong_kuzushi.app.toml	781
+F	mahjong_kuzushi.app.rb	19988
 F	lib/mk_board.rb	6331
-F	lib/mk_sound.rb	2756
+F	lib/mk_sound.rb	3904
 F	lib/pad_keys.rb	2182
 F	data/tiles_dark.png	2344
 F	data/tiles_hand.png	3157
 F	data/tiles_river.png	1740
 F	data/turtle.txt	369
+F	sounds/evening.fmsq	7362
+F	sounds/garden.fmsq	9370
 I	mahjong_kuzushi.png	9017
 A	mic_spectrum	1.0.1	Mic Spectrum	マイクの音を見る	Shows the microphone's sound as a spectrum	マイクの音をスペクトルで見る	media	Family mruby	modern					fd1c0ad10dc2b3d90001683499c6f644417ad920841d300e2dfbd56e14f05190	apps/mic_spectrum/				3.5.2			1
 F	mic_spectrum.app.toml	765
